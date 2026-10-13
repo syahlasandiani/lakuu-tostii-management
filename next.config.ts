@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  allowedDevOrigins: ["192.168.1.2"],
+  // Halaman pertama adalah login. Setelah login tersedia, pengguna yang sudah masuk
+  // diarahkan ke Dashboard.
+  async redirects() {
+    return [{ source: "/", destination: "/login", permanent: false }];
+  },
 };
 
 export default nextConfig;
