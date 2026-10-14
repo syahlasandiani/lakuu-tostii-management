@@ -1,0 +1,93 @@
+import { Suspense } from "react";
+import { Search } from "lucide-react";
+
+import { Brand } from "@/components/layout/brand";
+import { MobileNav } from "@/components/layout/mobile-nav";
+import { SidebarNav } from "@/components/layout/sidebar-nav";
+import { UserMenu } from "@/components/layout/user-menu";
+import { Input } from "@/components/ui/input";
+import type { Role } from "@/generated/prisma/client";
+import { requirePageUser } from "@/server/auth/current-user";
+import { formatLongDate } from "@/lib/format";
+
+type AppShellProps = { role: Role; children: React.ReactNode };
+
+// Membaca sesi di dalam batas Suspense supaya kerangka halaman tetap tampil cepat.
+// Pengguna yang belum login atau berbeda peran dialihkan dari sini.
+async function UserSlot({ role, variant }: { role: Role; variant: "sidebar" | "avatar" }) {
+  const user = await requirePageUser(role);
+  const subtitle = role === "super_admin" ? "Super Admin" : (user.warehouseName ?? "Admin outlet");
+  return <UserMenu user={{ name: user.name, subtitle }} variant={variant} />;
+}
+
+async function OutletHeading() {
+  const user = await requirePageUser("outlet_admin");
+  return (
+    <div className="flex flex-col leading-tight">
+      <span className="font-semibold">{user.businessName}</span>
+      <span className="text-xs text-muted-foreground">{formatLongDate(new Date())}</span>
+    </div>
+  );
+}
+
+const avatarSkeleton = <span className="size-10 rounded-full bg-black/5" aria-hidden />;
+const cardSkeleton = <span className="h-14 rounded-lg bg-black/5" aria-hidden />;
+
+// Kerangka semua halaman setelah login: latar abu muda dengan kartu putih di atasnya.
+// Laptop: sidebar di kiri. HP: header di atas, navigasi di bawah.
+export function AppShell({ role, children }: AppShellProps) {
+  const isSuper = role === "super_admin";
+  return (
+    <div className="flex min-h-svh bg-canvas">
+      <aside className="sticky top-0 hidden h-svh w-[17rem] shrink-0 flex-col gap-fib-4 border-r px-fib-3 py-fib-3 lg:flex">
+        <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
+        <div className="flex-1 overflow-y-auto">
+          <SidebarNav area={isSuper ? "super" : "outlet"} />
+        </div>
+        <Suspense fallback={cardSkeleton}>
+          <UserSlot role={role} variant="sidebar" />
+        </Suspense>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-fib-2 border-b bg-canvas/95 px-fib-2 backdrop-blur sm:px-fib-3 lg:h-[4.5rem] lg:px-fib-4">
+          <div className="lg:hidden">
+            <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
+          </div>
+          {isSuper ? (
+            // Pencarian membuka Stok saat ini dengan kata kunci terisi.
+            <form action="/super/stock" role="search" className="relative hidden w-80 lg:block">
+              <Input
+                type="search"
+                name="q"
+                placeholder="Cari barang"
+                aria-label="Cari barang di stok"
+                autoComplete="off"
+                className="h-11 pr-10"
+              />
+              <Search
+                className="pointer-events-none absolute top-1/2 right-fib-2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+            </form>
+          ) : (
+            <div className="hidden lg:block">
+              <Suspense fallback={null}>
+                <OutletHeading />
+              </Suspense>
+            </div>
+          )}
+          <div className="lg:hidden">
+            <Suspense fallback={avatarSkeleton}>
+              <UserSlot role={role} variant="avatar" />
+            </Suspense>
+          </div>
+        </header>
+        <main className="stagger flex flex-1 flex-col gap-fib-3 px-fib-2 pt-fib-3 pb-28 sm:px-fib-3 lg:px-fib-4 lg:py-fib-4">
+          {children}
+        </main>
+      </div>
+      <MobileNav area={isSuper ? "super" : "outlet"} />
+    </div>
+  );
+}

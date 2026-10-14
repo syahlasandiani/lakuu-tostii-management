@@ -3,7 +3,8 @@
 Aplikasi web untuk mengelola stok, pembelian dan reimburse, serta pemasukan harian dua usaha FNB:
 Lakuu dan Tostii. Dibuat sebagai Tugas Akhir.
 
-Status: tampilan masih memakai data contoh; penyambungan ke database dikerjakan per milestone.
+Status: login, master barang, harga, dan karyawan sudah memakai database. Dashboard dan Activities
+masih memakai data contoh dan disambungkan pada milestone berikutnya.
 
 ## Teknologi
 
@@ -24,14 +25,35 @@ cp .env.example .env
 # 3. Nyalakan database PostgreSQL
 docker compose up -d
 
-# 4. Siapkan kode akses database
-npx prisma generate
+# 4. Buat tabel dan isi data contoh
+npx prisma migrate dev
+npx prisma db seed
 
 # 5. Jalankan aplikasi, lalu buka http://localhost:3000
 npm run dev
 ```
 
 Untuk mematikan database: `docker compose stop`. Datanya tetap tersimpan.
+
+### Akun contoh dari seed
+
+| Peran               | Email                                | Kata sandi  |
+| ------------------- | ------------------------------------ | ----------- |
+| Super Admin         | fasya@example.com, ninuk@example.com | password123 |
+| Admin outlet Tostii | admin.tostii@example.com             | password123 |
+| Admin outlet Lakuu  | admin.lakuu@example.com              | password123 |
+
+Akun ini hanya untuk pengembangan. Email dan kata sandi Super Admin bisa diganti lewat `.env`.
+
+### Database uji
+
+`npm test` dan `npm run test:e2e` memakai database terpisah (`TEST_DATABASE_URL`), jadi data
+pengembangan tidak tersentuh. Database ini dibuat otomatis saat volume Docker dibuat pertama kali.
+Bila volume Docker sudah ada sebelumnya, buat sekali secara manual:
+
+```bash
+docker compose exec db psql -U postgres -c "create database stok_lakuu_tostii_test"
+```
 
 ## Perintah
 
@@ -55,8 +77,9 @@ src/
   components/   komponen tampilan bersama
   config/       daftar menu, gudang, kanal pemasukan
   features/     kode per fitur (stok, keuangan, activities, ...)
-  lib/          fungsi bantu (format angka, koneksi database)
-prisma/         skema database
+  lib/          fungsi bantu yang dipakai browser dan server (format dan baca angka)
+  server/       khusus server: koneksi database, sesi login, izin, layanan, bentuk data per peran
+prisma/         skema database, migrasi, dan seed
 tests/
   unit/         pengujian fungsi dan aturan
   integration/  pengujian yang memakai database

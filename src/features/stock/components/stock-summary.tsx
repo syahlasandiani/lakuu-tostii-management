@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 
 const statusOrder: StockStatus[] = ["in_stock", "low_stock", "out_of_stock"];
 
-export function StockSummary({ rows }: { rows: StockRow[] }) {
-  const totalValue = rows.reduce((sum, row) => sum + row.value, 0);
+export function StockSummary({ rows, showValue }: { rows: StockRow[]; showValue: boolean }) {
+  const totalValue = rows.reduce((sum, row) => sum + (row.value ?? 0), 0);
   const counts = statusOrder.map((status) => ({
     status,
     count: rows.filter((row) => row.status === status).length,
@@ -18,12 +18,14 @@ export function StockSummary({ rows }: { rows: StockRow[] }) {
     // Satu kartu dibagi dua menurut golden ratio (38,2% : 61,8%).
     <section
       aria-label="Ringkasan stok"
-      className={cn(cardClass, "grid md:grid-cols-[38.2fr_61.8fr]")}
+      className={cn(cardClass, "grid", showValue && "md:grid-cols-[38.2fr_61.8fr]")}
     >
-      <div className="flex flex-col justify-center gap-1 border-b p-fib-3 md:border-r md:border-b-0">
-        <p className="text-sm text-muted-foreground">Nilai stok</p>
-        <p className="text-xl font-semibold">{formatRupiah(totalValue)}</p>
-      </div>
+      {showValue ? (
+        <div className="flex flex-col justify-center gap-1 border-b p-fib-3 md:border-r md:border-b-0">
+          <p className="text-sm text-muted-foreground">Nilai stok</p>
+          <p className="text-xl font-semibold">{formatRupiah(totalValue)}</p>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-fib-2 p-fib-3">
         <p className="flex items-baseline gap-fib-1">
           <span className="text-xl font-semibold">{rows.length}</span>

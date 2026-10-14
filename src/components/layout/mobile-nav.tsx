@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { mainNav } from "@/config/navigation";
+import { outletMobileNav, superMobileNav } from "@/config/navigation";
 import { isActivePath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 // Navigasi bawah untuk HP.
-export function MobileNav() {
+export function MobileNav({ area }: { area: "super" | "outlet" }) {
   const pathname = usePathname();
+  const items = area === "super" ? superMobileNav : outletMobileNav;
 
   return (
     <nav
@@ -17,7 +18,7 @@ export function MobileNav() {
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul className="grid grid-cols-4 px-fib-1">
-        {mainNav.map((item) => {
+        {items.map((item) => {
           const active = isActivePath(pathname, item.href);
           return (
             <li key={item.href}>

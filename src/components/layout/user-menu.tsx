@@ -1,5 +1,7 @@
+"use client";
+
+import { ChevronDown, KeyRound, LogOut } from "lucide-react";
 import Link from "next/link";
-import { ChevronDown, LogOut } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -10,26 +12,30 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { logoutAction } from "@/features/auth/actions";
 
-// Data contoh sampai login tersedia.
-const placeholderUser = {
-  name: "Super Admin",
-  warehouse: "Gudang Pusat",
-  initials: "SA",
-};
+export type UserMenuUser = { name: string; subtitle: string };
 
 type UserMenuProps = {
+  user: UserMenuUser;
   // "sidebar": di bawah sidebar (laptop). "avatar": bulatan di header (HP).
   variant: "sidebar" | "avatar";
 };
 
-export function UserMenu({ variant }: UserMenuProps) {
-  const user = placeholderUser;
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
 
+export function UserMenu({ user, variant }: UserMenuProps) {
   const avatar = (
     <Avatar className="size-10">
       <AvatarFallback className="bg-primary text-xs font-medium text-primary-foreground">
-        {user.initials}
+        {initials(user.name)}
       </AvatarFallback>
     </Avatar>
   );
@@ -45,7 +51,7 @@ export function UserMenu({ variant }: UserMenuProps) {
             {avatar}
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-sm font-semibold">{user.name}</span>
-              <span className="truncate text-xs text-muted-foreground">{user.warehouse}</span>
+              <span className="truncate text-xs text-muted-foreground">{user.subtitle}</span>
             </span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
@@ -62,14 +68,22 @@ export function UserMenu({ variant }: UserMenuProps) {
       >
         <DropdownMenuLabel>
           <p className="text-sm font-medium text-foreground">{user.name}</p>
-          <p className="text-xs font-normal text-muted-foreground">{user.warehouse}</p>
+          <p className="text-xs font-normal text-muted-foreground">{user.subtitle}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/login">
-            <LogOut aria-hidden />
-            Keluar
+          <Link href="/change-password">
+            <KeyRound aria-hidden />
+            Ganti kata sandi
           </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <form action={logoutAction} className="w-full">
+            <button type="submit" className="flex w-full items-center gap-2">
+              <LogOut className="size-4" aria-hidden />
+              Keluar
+            </button>
+          </form>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

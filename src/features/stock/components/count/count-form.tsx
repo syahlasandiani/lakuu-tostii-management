@@ -49,7 +49,6 @@ type CountFormProps = {
 // TAHAP DESAIN: isian hanya disimpan di layar dan hilang saat halaman dimuat ulang.
 export function CountForm({ items, warehouseName }: CountFormProps) {
   const [entries, setEntries] = useState<Record<string, CountEntry>>({});
-  const [filledBy, setFilledBy] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   // Kode barang yang disembunyikan oleh "Sembunyikan yang sudah diisi". Dicatat saat sakelar dinyalakan,
@@ -161,19 +160,7 @@ export function CountForm({ items, warehouseName }: CountFormProps) {
           </div>
         ) : null}
 
-        <div className="grid gap-fib-2 md:grid-cols-[38.2fr_61.8fr]">
-          <div className="flex flex-col gap-fib-1">
-            <Label htmlFor="filled-by">Diisi oleh (opsional)</Label>
-            <Input
-              id="filled-by"
-              value={filledBy}
-              disabled={locked}
-              onChange={(event) => setFilledBy(event.target.value)}
-              placeholder="Nama karyawan"
-              autoComplete="off"
-              className="h-11"
-            />
-          </div>
+        <div className="md:max-w-md">
           <div className="flex flex-col gap-fib-1">
             <Label htmlFor="count-search">Cari barang</Label>
             <div className="relative">

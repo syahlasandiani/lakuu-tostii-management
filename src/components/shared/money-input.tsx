@@ -11,11 +11,13 @@ type MoneyInputProps = {
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
+  // Bila diisi, nilai ikut terkirim bersama form (angka tanpa titik).
+  name?: string;
 };
 
 // Kolom nominal rupiah. Hanya angka yang diterima, dan titik ribuan ditulis otomatis
 // saat mengetik, sehingga "17.000" selalu berarti tujuh belas ribu (Bagian 5.7).
-export function MoneyInput({ value, onChange, className, ...props }: MoneyInputProps) {
+export function MoneyInput({ value, onChange, className, name, ...props }: MoneyInputProps) {
   return (
     <div className="relative">
       <span
@@ -36,6 +38,7 @@ export function MoneyInput({ value, onChange, className, ...props }: MoneyInputP
         }}
         className={cn("h-11 pl-11 text-right", className)}
       />
+      {name ? <input type="hidden" name={name} value={value ?? ""} /> : null}
     </div>
   );
 }

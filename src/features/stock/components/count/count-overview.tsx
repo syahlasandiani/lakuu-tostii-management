@@ -1,34 +1,31 @@
-import { connection } from "next/server";
-
 import { PageHeader } from "@/components/layout/page-header";
-import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
-import { outletWarehouses } from "@/config/warehouses";
-import { formatLongDate } from "@/lib/format";
 import { CountForm } from "@/features/stock/components/count/count-form";
-import { StockSectionTabs } from "@/features/stock/components/stock-section-tabs";
-import { getDummyCountItems } from "@/features/stock/data/dummy";
+import { formatLongDate } from "@/lib/format";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getOutletStock } from "@/server/dto/stock";
+import { todayKey } from "@/server/time";
 
-type CountOverviewProps = Pick<PageProps<"/stock/count">, "searchParams">;
-
-export async function CountOverview({ searchParams }: CountOverviewProps) {
-  const { warehouse } = await searchParams;
-  const active = outletWarehouses.find((item) => item.slug === warehouse) ?? outletWarehouses[0];
-  // Tanggal hari ini harus dihitung saat halaman diminta, bukan saat disiapkan lebih dulu.
-  await connection();
-  const today = formatLongDate(new Date());
+// Cek Stok harian untuk gudang outlet milik admin yang login.
+// Penyimpanan ke database dibuat di Milestone 4; sampai saat itu isian hanya ada di layar.
+export async function CountOverview() {
+  const user = await requirePageUser("outlet_admin");
+  const rows = await getOutletStock(db, user, user.warehouseId!, todayKey());
+  const items = rows.map((row) => ({
+    code: row.code,
+    name: row.name,
+    category: row.category,
+    baseUnit: row.unit,
+    expected: Number(row.quantity),
+  }));
 
   return (
     <>
-      <StockSectionTabs />
-      <PageHeader title={`Cek Stok Harian ${active.name}`} description={today}>
-        <WarehouseTabs warehouses={outletWarehouses} active={active.slug} basePath="/stock/count" />
-      </PageHeader>
-      {/* key: isian kembali kosong saat gudang diganti */}
-      <CountForm
-        key={active.slug}
-        items={getDummyCountItems(active.slug)}
-        warehouseName={active.name}
+      <PageHeader
+        title={`Cek Stok Harian ${user.warehouseName}`}
+        description={formatLongDate(new Date())}
       />
+      <CountForm items={items} warehouseName={user.warehouseName ?? "outlet"} />
     </>
   );
 }

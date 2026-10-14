@@ -2,12 +2,13 @@ import Link from "next/link";
 import { Store, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { pillTabClass } from "@/components/shared/pill-tab";
-import type { Warehouse, WarehouseSlug } from "@/config/warehouses";
+
+export type WarehouseTab = { key: string; name: string; central?: boolean };
 
 type WarehouseTabsProps = {
-  warehouses: Warehouse[];
-  active: WarehouseSlug;
-  // Halaman yang sedang dibuka, misalnya "/stock" atau "/finance".
+  warehouses: WarehouseTab[];
+  active: string;
+  // Halaman yang sedang dibuka, misalnya "/super/stock".
   basePath: string;
 };
 
@@ -16,12 +17,12 @@ export function WarehouseTabs({ warehouses, active, basePath }: WarehouseTabsPro
   return (
     <nav aria-label="Pilih gudang" className="flex w-full gap-fib-1 lg:w-auto">
       {warehouses.map((warehouse) => {
-        const isActive = warehouse.slug === active;
-        const Icon = warehouse.slug === "central" ? WarehouseIcon : Store;
+        const isActive = warehouse.key === active;
+        const Icon = warehouse.central ? WarehouseIcon : Store;
         return (
           <Link
-            key={warehouse.slug}
-            href={`${basePath}?warehouse=${warehouse.slug}`}
+            key={warehouse.key}
+            href={`${basePath}?warehouse=${warehouse.key}`}
             aria-current={isActive ? "page" : undefined}
             className={pillTabClass(isActive, "flex-1 lg:flex-none")}
           >

@@ -2,7 +2,7 @@
 // Nama barang diambil dari form stok; angka stok, minimum, dan harga adalah karangan.
 import { getStockStatus } from "@/features/stock/lib/stock-status";
 import type { WarehouseSlug } from "@/config/warehouses";
-import type { CountItem, Packaging, StockRow } from "@/features/stock/types";
+import type { StockRow } from "@/features/stock/types";
 
 type DummyItem = {
   code: string;
@@ -177,34 +177,6 @@ const items: DummyItem[] = [
   },
 ];
 
-// Kemasan contoh per kode barang; isi dinyatakan dalam satuan dasar.
-const packagings: Record<string, Packaging[]> = {
-  "BRG-004": [
-    { name: "ml", baseQuantity: 0.001 },
-    { name: "karton (12 liter)", baseQuantity: 12 },
-  ],
-  "BRG-005": [
-    { name: "pack kecil (1 kg)", baseQuantity: 1 },
-    { name: "pack besar (2,5 kg)", baseQuantity: 2.5 },
-  ],
-  "BRG-006": [{ name: "kret (30 pcs)", baseQuantity: 30 }],
-  "BRG-007": [{ name: "gram", baseQuantity: 0.001 }],
-  "BRG-008": [{ name: "ml", baseQuantity: 0.001 }],
-  "BRG-013": [{ name: "slop (50 pcs)", baseQuantity: 50 }],
-  "BRG-014": [{ name: "slop (50 pcs)", baseQuantity: 50 }],
-};
-
-export function getDummyCountItems(warehouse: WarehouseSlug): CountItem[] {
-  return getDummyStock(warehouse).map((row) => ({
-    code: row.code,
-    name: row.name,
-    category: row.category,
-    baseUnit: row.baseUnit,
-    expected: row.quantity,
-    packagings: packagings[row.code] ?? [],
-  }));
-}
-
 export function getDummyStock(warehouse: WarehouseSlug): StockRow[] {
   return items.flatMap((item) => {
     const entry = item.stock[warehouse];
@@ -216,7 +188,6 @@ export function getDummyStock(warehouse: WarehouseSlug): StockRow[] {
         name: item.name,
         category: item.category,
         baseUnit: item.baseUnit,
-        price: item.price,
         quantity,
         minStock,
         status: getStockStatus(quantity, minStock),

@@ -1,0 +1,237 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { parseMoney } from "@/lib/money";
+import { parseQuantity } from "@/lib/quantity";
+import { requireActionUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { BusinessError, runAction, type ActionResult } from "@/server/errors";
+import {
+  setEmployeeActive,
+  createEmployeeWithAccount,
+  resetPassword,
+  updateEmployee,
+} from "@/server/services/employees";
+import {
+  createCategory,
+  createItem,
+  setItemStatus,
+  setWarehouseItems,
+  updateItem,
+} from "@/server/services/items";
+import { addPrice } from "@/server/services/prices";
+import { isValidDateKey, todayKey } from "@/server/time";
+
+const ITEMS_PATH = "/super/master/items";
+const EMPLOYEES_PATH = "/super/master/employees";
+
+const units = ["liter", "kg", "gram", "pcs", "pack"] as const;
+
+const text = (label: string, max = 120) =>
+  z.string().trim().min(1, `${label} wajib diisi.`).max(max, `${label} terlalu panjang.`);
+const id = z.coerce.number().int().positive();
+const dateKey = z.string().refine((value) => isValidDateKey(value), "Tanggal belum benar.");
+const money = z.string().transform((value, ctx) => {
+  const parsed = parseMoney(value);
+  if (parsed.kind !== "valid") {
+    ctx.addIssue({ code: "custom", message: "Harga belum benar. Contoh: 17.000" });
+    return z.NEVER;
+  }
+  return parsed.value;
+});
+const quantity = z.string().transform((value, ctx) => {
+  const parsed = parseQuantity(value === "" ? "0" : value);
+  if (parsed.kind !== "valid") {
+    ctx.addIssue({
+      code: "custom",
+      message: "Stok minimum harus berupa angka, misalnya 2 atau 0,5.",
+    });
+    return z.NEVER;
+  }
+  return String(parsed.value);
+});
+
+function invalid(error: z.ZodError): ActionResult<never> {
+  return {
+    ok: false,
+    code: "INVALID_INPUT",
+    message: error.issues[0]?.message ?? "Isian belum benar.",
+  };
+}
+
+// Menjalankan satu perubahan master dalam satu transaksi, khusus Super Admin.
+async function superAction<T>(
+  path: string,
+  fn: (user: Awaited<ReturnType<typeof requireActionUser>>) => Promise<T>,
+) {
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    return fn(user);
+  });
+  if (result.ok) revalidatePath(path);
+  return result;
+}
+
+// ───────── Barang ─────────
+
+const itemSchema = z.object({
+  code: text("Kode", 20).transform((value) => value.toUpperCase()),
+  name: text("Nama barang"),
+  categoryId: id,
+  unit: z.enum(units, { message: "Pilih satuan." }),
+});
+
+export async function createItemAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = itemSchema
+    .extend({ pricePerUnit: money, priceEffectiveFrom: dateKey })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  return superAction(ITEMS_PATH, async (user) => {
+    await db.$transaction((tx) => createItem(tx, user, parsed.data));
+    return undefined;
+  });
+}
+
+export async function updateItemAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = itemSchema.extend({ itemId: id }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  const { itemId, ...fields } = parsed.data;
+  return superAction(ITEMS_PATH, async (user) => {
+    await db.$transaction((tx) => updateItem(tx, user, itemId, fields));
+    return undefined;
+  });
+}
+
+export async function setItemActiveAction(itemId: number, active: boolean): Promise<ActionResult> {
+  return superAction(ITEMS_PATH, async (user) => {
+    await db.$transaction((tx) => setItemStatus(tx, user, itemId, active ? "active" : "inactive"));
+    return undefined;
+  });
+}
+
+export async function addPriceAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = z
+    .object({ itemId: id, pricePerUnit: money, effectiveFrom: dateKey })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  return superAction(ITEMS_PATH, async (user) => {
+    await db.$transaction((tx) => addPrice(tx, user, parsed.data));
+    return undefined;
+  });
+}
+
+export async function setWarehouseItemsAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const itemId = id.safeParse(form.get("itemId"));
+  if (!itemId.success)
+    return { ok: false, code: "INVALID_INPUT", message: "Barang tidak dikenali." };
+
+  // Setiap gudang yang dicentang mengirim "warehouse" berisi id-nya dan "minStock-<id>".
+  const entries: { warehouseId: number; minStock: string }[] = [];
+  for (const raw of form.getAll("warehouse")) {
+    const warehouseId = Number(raw);
+    const minStock = quantity.safeParse(String(form.get(`minStock-${warehouseId}`) ?? ""));
+    if (!minStock.success) return invalid(minStock.error);
+    entries.push({ warehouseId, minStock: minStock.data });
+  }
+  return superAction(ITEMS_PATH, async (user) => {
+    await db.$transaction((tx) => setWarehouseItems(tx, user, itemId.data, entries));
+    return undefined;
+  });
+}
+
+export async function createCategoryAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = z.object({ name: text("Nama kategori", 60) }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  return superAction(ITEMS_PATH, async (user) => {
+    await db.$transaction((tx) => createCategory(tx, user, parsed.data.name));
+    return undefined;
+  });
+}
+
+// ───────── Karyawan dan akun ─────────
+
+const employeeSchema = z.object({
+  name: text("Nama"),
+  businessId: id,
+  position: text("Jabatan", 60),
+  startDate: dateKey,
+});
+const temporaryPassword = z.string().min(8, "Kata sandi sementara minimal 8 karakter.");
+
+export async function createEmployeeAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = employeeSchema
+    .extend({ email: z.string().trim().email("Format email belum benar."), temporaryPassword })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  if (parsed.data.startDate > todayKey()) {
+    return {
+      ok: false,
+      code: "FUTURE_DATE",
+      message: "Tanggal mulai kerja tidak boleh lebih dari hari ini.",
+    };
+  }
+  return superAction(EMPLOYEES_PATH, async (user) => {
+    await db.$transaction((tx) => createEmployeeWithAccount(tx, user, parsed.data));
+    return undefined;
+  });
+}
+
+export async function updateEmployeeAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = employeeSchema.extend({ employeeId: id }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  const { employeeId, ...fields } = parsed.data;
+  return superAction(EMPLOYEES_PATH, async (user) => {
+    await db.$transaction((tx) => updateEmployee(tx, user, employeeId, fields));
+    return undefined;
+  });
+}
+
+export async function setEmployeeActiveAction(
+  employeeId: number,
+  active: boolean,
+): Promise<ActionResult> {
+  return superAction(EMPLOYEES_PATH, async (user) => {
+    await db.$transaction((tx) => setEmployeeActive(tx, user, employeeId, active));
+    return undefined;
+  });
+}
+
+export async function resetPasswordAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = z.object({ userId: id, temporaryPassword }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  return superAction(EMPLOYEES_PATH, async (user) => {
+    if (parsed.data.userId === user.userId) {
+      throw new BusinessError("INVALID_INPUT", "Ganti kata sandi Anda sendiri lewat menu akun.");
+    }
+    await db.$transaction((tx) =>
+      resetPassword(tx, user, parsed.data.userId, parsed.data.temporaryPassword),
+    );
+    return undefined;
+  });
+}

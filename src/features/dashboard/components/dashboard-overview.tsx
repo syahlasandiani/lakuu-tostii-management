@@ -14,7 +14,7 @@ import { getDummyDashboard, type CountStatus } from "@/features/dashboard/data/d
 import { getDummyStock } from "@/features/stock/data/dummy";
 import { formatLongDate, formatRupiah, formatShortDate } from "@/lib/format";
 
-type DashboardOverviewProps = Pick<PageProps<"/dashboard">, "searchParams">;
+type DashboardOverviewProps = Pick<PageProps<"/super/dashboard">, "searchParams">;
 
 const countStatusText: Record<CountStatus, { value: string; hint: string }> = {
   completed: { value: "Selesai", hint: "Sudah diisi hari ini" },
@@ -54,7 +54,11 @@ export async function DashboardOverview({ searchParams }: DashboardOverviewProps
   return (
     <>
       <PageHeader title={`Dashboard ${active.name}`} description={formatLongDate(now)}>
-        <WarehouseTabs warehouses={outletWarehouses} active={active.slug} basePath="/dashboard" />
+        <WarehouseTabs
+          warehouses={outletWarehouses.map((item) => ({ key: item.slug, name: item.name }))}
+          active={active.slug}
+          basePath="/super/dashboard"
+        />
       </PageHeader>
 
       <section
@@ -115,7 +119,7 @@ export async function DashboardOverview({ searchParams }: DashboardOverviewProps
         </SectionCard>
       </div>
 
-      <RestockTable rows={restock} stockHref={`/stock?warehouse=${active.slug}`} />
+      <RestockTable rows={restock} stockHref="/super/stock" />
     </>
   );
 }

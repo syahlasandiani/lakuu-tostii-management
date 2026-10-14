@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+
+import { expectNoHorizontalScroll, login, signIn, SUPER, unique } from "./helpers";
+
+test.describe.configure({ mode: "serial" });
+
+test("Super Admin menambah barang beserta harganya", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
+  const code = `TES-${unique()}`.toUpperCase();
+
+  await signIn(page, SUPER);
+  await page.goto("/super/master/items");
+  await page.getByRole("button", { name: "Tambah barang" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Kode").fill(code);
+  await dialog.getByLabel("Nama barang").fill(`Barang uji ${code}`);
+  await dialog.getByLabel("Kategori").selectOption({ label: "Bahan" });
+  await dialog.getByLabel("Satuan", { exact: true }).selectOption("kg");
+  await dialog.getByLabel("Harga per satuan").fill("18.000");
+  await dialog.getByRole("button", { name: "Simpan barang" }).click();
+
+  await expect(dialog).toBeHidden();
+  const row = page.getByRole("row", { name: new RegExp(code) });
+  await expect(row).toContainText("Rp 18.000 / kg");
+});
+
+test("Super Admin menambah karyawan, karyawan wajib ganti kata sandi saat login pertama", async ({
+  browser,
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
+  const id = unique();
+  const email = `uji.${id}@example.com`;
+
+  await signIn(page, SUPER);
+  await page.goto("/super/master/employees");
+  await page.getByRole("button", { name: "Tambah karyawan" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nama").fill(`Karyawan ${id}`);
+  await dialog.getByLabel("Usaha").selectOption({ label: "Lakuu" });
+  await dialog.getByLabel("Jabatan").fill("Kasir");
+  await dialog.getByLabel("Email untuk login").fill(email);
+  await dialog.getByLabel("Kata sandi sementara").fill("sementara123");
+  await dialog.getByRole("button", { name: "Simpan karyawan" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("row", { name: new RegExp(`Karyawan ${id}`) })).toContainText(
+    "Belum mengganti kata sandi",
+  );
+
+  // Login pertama karyawan baru di browser terpisah.
+  const employee = await (await browser.newContext()).newPage();
+  await login(employee, { email, password: "sementara123" });
+  await expect(employee).toHaveURL(/\/change-password$/);
+  await employee.getByLabel("Kata sandi saat ini").fill("sementara123");
+  await employee.getByLabel("Kata sandi baru (minimal 8 karakter)").fill("kataSandiBaru1");
+  await employee.getByLabel("Ulangi kata sandi baru").fill("kataSandiBaru1");
+  await employee.getByRole("button", { name: "Simpan kata sandi" }).click();
+  await expect(employee).toHaveURL(/\/outlet\/home$/);
+  await expect(employee.getByRole("heading", { name: `Halo, Karyawan ${id}` })).toBeVisible();
+
+  // Dinonaktifkan Super Admin: sesi karyawan langsung berakhir.
+  await page.reload();
+  await page
+    .getByRole("button", { name: `Tindakan untuk Karyawan ${id}` })
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Nonaktifkan" }).click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+
+  await employee.goto("/outlet/home");
+  await expect(employee).toHaveURL(/\/login$/);
+});
+
+test("halaman master tidak bisa digeser ke samping", async ({ page }) => {
+  await signIn(page, SUPER);
+  for (const path of ["/super/master/items", "/super/master/employees", "/super/stock"]) {
+    await page.goto(path);
+    await expectNoHorizontalScroll(page);
+  }
+});

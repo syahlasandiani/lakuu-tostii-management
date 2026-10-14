@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { BrandLogo } from "@/components/layout/brand";
 import { cardClass } from "@/components/shared/section-card";
@@ -6,8 +8,16 @@ import { siteConfig } from "@/config/site";
 import { LoginBackdrop } from "@/features/auth/components/login-backdrop";
 import { LoginForm } from "@/features/auth/components/login-form";
 import { cn } from "@/lib/utils";
+import { getCurrentUser, homePathFor } from "@/server/auth/current-user";
 
 export const metadata: Metadata = { title: "Masuk" };
+
+// Pengguna yang sudah login langsung dibawa ke berandanya.
+async function RedirectIfSignedIn() {
+  const user = await getCurrentUser();
+  if (user) redirect(user.mustChangePassword ? "/change-password" : homePathFor(user.role));
+  return null;
+}
 
 export default function LoginPage() {
   return (
@@ -51,6 +61,9 @@ export default function LoginPage() {
             </p>
           </div>
           <LoginForm />
+          <Suspense fallback={null}>
+            <RedirectIfSignedIn />
+          </Suspense>
         </div>
       </main>
     </div>

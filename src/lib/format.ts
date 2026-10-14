@@ -90,3 +90,27 @@ const clockFormatter = new Intl.DateTimeFormat("id-ID", {
 export function formatClock(date: Date) {
   return clockFormatter.format(date);
 }
+
+const unitLabels: Record<string, string> = {
+  liter: "liter",
+  kg: "kg",
+  gram: "gram",
+  pcs: "pcs",
+  pack: "pack",
+};
+
+export function formatUnit(unit: string) {
+  return unitLabels[unit] ?? unit;
+}
+
+const shortDayFormatter = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+// Tanggal bisnis "2026-10-16" ditulis "16 Okt 2026".
+export function formatDateKey(key: string) {
+  return shortDayFormatter.format(new Date(`${key}T00:00:00.000Z`));
+}

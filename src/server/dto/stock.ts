@@ -1,0 +1,93 @@
+import "server-only";
+
+import type { UserContext } from "@/server/auth/current-user";
+import type { Tx } from "@/server/db";
+import { assertWarehouseAccess } from "@/server/permissions";
+import { getPriceOn } from "@/server/services/prices";
+import { getStockLevels } from "@/server/services/stock";
+import type { DateKey } from "@/server/time";
+
+// Bentuk data stok per peran. Admin outlet memakai daftar kolom tetap tanpa harga dan nilai,
+// sehingga datanya memang tidak pernah dikirim ke browser admin (bukan sekadar disembunyikan).
+
+export type OutletStockRow = {
+  itemId: number;
+  code: string;
+  name: string;
+  category: string;
+  unit: string;
+  quantity: string;
+  minStock: string;
+};
+
+export type SuperStockRow = OutletStockRow & {
+  pricePerUnit: string | null;
+  value: string | null;
+};
+
+async function baseRows(tx: Tx, warehouseId: number, date: DateKey): Promise<OutletStockRow[]> {
+  const [registered, levels] = await Promise.all([
+    tx.warehouseItem.findMany({
+      where: { warehouseId, item: { status: "active" } },
+      select: {
+        minStock: true,
+        item: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            unit: true,
+            category: { select: { name: true } },
+          },
+        },
+      },
+      orderBy: { item: { code: "asc" } },
+    }),
+    getStockLevels(tx, warehouseId, date),
+  ]);
+  return registered.map(({ item, minStock }) => ({
+    itemId: item.id,
+    code: item.code,
+    name: item.name,
+    category: item.category.name,
+    unit: item.unit,
+    quantity: levels.get(item.id) ?? "0",
+    minStock: minStock.toString(),
+  }));
+}
+
+export async function getOutletStock(
+  tx: Tx,
+  user: UserContext,
+  warehouseId: number,
+  date: DateKey,
+) {
+  assertWarehouseAccess(user, warehouseId);
+  const rows = await baseRows(tx, warehouseId, date);
+  // Daftar putih kolom: objek baru tanpa kunci lain.
+  return rows.map((row): OutletStockRow => ({
+    itemId: row.itemId,
+    code: row.code,
+    name: row.name,
+    category: row.category,
+    unit: row.unit,
+    quantity: row.quantity,
+    minStock: row.minStock,
+  }));
+}
+
+export async function getSuperStock(tx: Tx, user: UserContext, warehouseId: number, date: DateKey) {
+  if (user.role !== "super_admin") throw new Error("Hanya untuk Super Admin");
+  const rows = await baseRows(tx, warehouseId, date);
+  return Promise.all(
+    rows.map(async (row): Promise<SuperStockRow> => {
+      const price = await getPriceOn(tx, row.itemId, date);
+      const pricePerUnit = price?.pricePerUnit ?? null;
+      return {
+        ...row,
+        pricePerUnit: pricePerUnit?.toString() ?? null,
+        value: pricePerUnit ? pricePerUnit.mul(row.quantity).toFixed(0) : null,
+      };
+    }),
+  );
+}

@@ -35,9 +35,11 @@ type StockTableProps = {
   rows: StockRow[];
   initialQuery?: string;
   warehouseName: string;
+  // Kolom Nilai hanya untuk Super Admin.
+  showValue: boolean;
 };
 
-export function StockTable({ rows, initialQuery = "", warehouseName }: StockTableProps) {
+export function StockTable({ rows, initialQuery = "", warehouseName, showValue }: StockTableProps) {
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);
@@ -58,7 +60,16 @@ export function StockTable({ rows, initialQuery = "", warehouseName }: StockTabl
   // Mengekspor barang yang sedang tampil menurut pencarian dan filter.
   function handleExport() {
     downloadCsv(`stok-${warehouseName.toLowerCase()}.csv`, [
-      ["Kode", "Barang", "Kategori", "Stok", "Minimum", "Satuan", "Status", "Nilai"],
+      [
+        "Kode",
+        "Barang",
+        "Kategori",
+        "Stok",
+        "Minimum",
+        "Satuan",
+        "Status",
+        ...(showValue ? ["Nilai"] : []),
+      ],
       ...filtered.map((row) => [
         row.code,
         row.name,
@@ -67,7 +78,7 @@ export function StockTable({ rows, initialQuery = "", warehouseName }: StockTabl
         String(row.minStock).replace(".", ","),
         row.baseUnit,
         stockStatusLabel[row.status],
-        Math.round(row.value),
+        ...(showValue ? [Math.round(row.value ?? 0)] : []),
       ]),
     ]);
   }
@@ -153,12 +164,9 @@ export function StockTable({ rows, initialQuery = "", warehouseName }: StockTabl
           <table className="hidden w-full table-fixed border-collapse md:table">
             {/* Kolom terbagi rata dan semuanya rata kiri, supaya jarak antar kolom seragam. */}
             <colgroup>
-              <col className="w-[28%]" />
-              <col className="w-[14%]" />
-              <col className="w-[14%]" />
-              <col className="w-[14%]" />
-              <col className="w-[15%]" />
-              <col className="w-[15%]" />
+              {(showValue ? [28, 14, 14, 14, 15, 15] : [34, 16, 16, 16, 18]).map((width, index) => (
+                <col key={index} style={{ width: `${width}%` }} />
+              ))}
             </colgroup>
             <thead>
               <tr className="bg-surface">
@@ -177,9 +185,11 @@ export function StockTable({ rows, initialQuery = "", warehouseName }: StockTabl
                 <th scope="col" className={headCell}>
                   Status
                 </th>
-                <th scope="col" className={headCell}>
-                  Nilai
-                </th>
+                {showValue ? (
+                  <th scope="col" className={headCell}>
+                    Nilai
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -202,7 +212,11 @@ export function StockTable({ rows, initialQuery = "", warehouseName }: StockTabl
                   <td className={bodyCell}>
                     <StockStatusBadge status={row.status} />
                   </td>
-                  <td className={bodyCell}>{formatRupiah(row.value)}</td>
+                  {showValue ? (
+                    <td className={bodyCell}>
+                      {row.value === null ? "-" : formatRupiah(row.value)}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

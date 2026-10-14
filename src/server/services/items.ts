@@ -1,0 +1,154 @@
+import "server-only";
+
+import type { ItemStatus, Unit } from "@/generated/prisma/client";
+import type { UserContext } from "@/server/auth/current-user";
+import { writeAudit } from "@/server/audit";
+import type { Tx } from "@/server/db";
+import { BusinessError } from "@/server/errors";
+import { assertSuperAdmin } from "@/server/permissions";
+import { addPrice } from "@/server/services/prices";
+import type { DateKey } from "@/server/time";
+
+type ItemFields = { code: string; name: string; categoryId: number; unit: Unit };
+
+async function assertCodeFree(tx: Tx, code: string, exceptId?: number) {
+  const other = await tx.item.findUnique({ where: { code }, select: { id: true } });
+  if (other && other.id !== exceptId) throw new BusinessError("CODE_TAKEN");
+}
+
+export async function createItem(
+  tx: Tx,
+  user: UserContext,
+  input: ItemFields & { pricePerUnit: string; priceEffectiveFrom: DateKey },
+) {
+  assertSuperAdmin(user);
+  await assertCodeFree(tx, input.code);
+  const item = await tx.item.create({
+    data: { code: input.code, name: input.name, categoryId: input.categoryId, unit: input.unit },
+  });
+  await writeAudit(tx, {
+    tableName: "items",
+    recordId: item.id,
+    action: "create",
+    newValues: { code: item.code, name: item.name, categoryId: item.categoryId, unit: item.unit },
+    userId: user.userId,
+  });
+  await addPrice(tx, user, {
+    itemId: item.id,
+    pricePerUnit: input.pricePerUnit,
+    effectiveFrom: input.priceEffectiveFrom,
+  });
+  return item;
+}
+
+// Satuan tidak bisa diubah setelah barang punya mutasi (briefing: Satuan dan harga).
+export async function updateItem(tx: Tx, user: UserContext, itemId: number, input: ItemFields) {
+  assertSuperAdmin(user);
+  const before = await tx.item.findUnique({ where: { id: itemId } });
+  if (!before) throw new BusinessError("NOT_FOUND");
+  await assertCodeFree(tx, input.code, itemId);
+
+  if (before.unit !== input.unit) {
+    const hasMovements = await tx.stockMovement.count({ where: { itemId }, take: 1 });
+    if (hasMovements > 0) throw new BusinessError("UNIT_LOCKED");
+  }
+
+  const after = await tx.item.update({ where: { id: itemId }, data: input });
+  await writeAudit(tx, {
+    tableName: "items",
+    recordId: itemId,
+    action: "update",
+    oldValues: {
+      code: before.code,
+      name: before.name,
+      categoryId: before.categoryId,
+      unit: before.unit,
+    },
+    newValues: {
+      code: after.code,
+      name: after.name,
+      categoryId: after.categoryId,
+      unit: after.unit,
+    },
+    userId: user.userId,
+  });
+  return after;
+}
+
+// Barang tidak dihapus; dinonaktifkan supaya riwayatnya tetap utuh.
+export async function setItemStatus(tx: Tx, user: UserContext, itemId: number, status: ItemStatus) {
+  assertSuperAdmin(user);
+  const before = await tx.item.findUnique({ where: { id: itemId }, select: { status: true } });
+  if (!before) throw new BusinessError("NOT_FOUND");
+  await tx.item.update({ where: { id: itemId }, data: { status } });
+  await writeAudit(tx, {
+    tableName: "items",
+    recordId: itemId,
+    action: "update",
+    oldValues: { status: before.status },
+    newValues: { status },
+    userId: user.userId,
+  });
+}
+
+// Mendaftarkan barang ke gudang (atau mengubah stok minimumnya); daftar gudang menentukan isi form Cek Stok.
+export async function setWarehouseItems(
+  tx: Tx,
+  user: UserContext,
+  itemId: number,
+  entries: { warehouseId: number; minStock: string }[],
+) {
+  assertSuperAdmin(user);
+  const before = await tx.warehouseItem.findMany({
+    where: { itemId },
+    select: { warehouseId: true, minStock: true },
+  });
+  const keep = new Set(entries.map((entry) => entry.warehouseId));
+
+  // Barang yang sudah punya mutasi di suatu gudang tidak boleh dicabut dari gudang itu.
+  for (const old of before) {
+    if (keep.has(old.warehouseId)) continue;
+    const used = await tx.stockMovement.count({
+      where: { itemId, warehouseId: old.warehouseId },
+      take: 1,
+    });
+    if (used > 0) {
+      throw new BusinessError(
+        "INVALID_INPUT",
+        "Barang ini sudah punya riwayat stok di gudang tersebut, jadi tidak bisa dicabut.",
+      );
+    }
+  }
+
+  await tx.warehouseItem.deleteMany({ where: { itemId, warehouseId: { notIn: [...keep] } } });
+  for (const entry of entries) {
+    await tx.warehouseItem.upsert({
+      where: { itemId_warehouseId: { itemId, warehouseId: entry.warehouseId } },
+      create: { itemId, warehouseId: entry.warehouseId, minStock: entry.minStock },
+      update: { minStock: entry.minStock },
+    });
+  }
+  await writeAudit(tx, {
+    tableName: "warehouse_items",
+    recordId: itemId,
+    action: "update",
+    oldValues: { warehouses: before },
+    newValues: { warehouses: entries },
+    userId: user.userId,
+  });
+}
+
+export async function createCategory(tx: Tx, user: UserContext, name: string) {
+  assertSuperAdmin(user);
+  const exists = await tx.category.findUnique({ where: { name }, select: { id: true } });
+  if (exists) throw new BusinessError("NAME_TAKEN");
+  const category = await tx.category.create({ data: { name } });
+  await writeAudit(tx, {
+    tableName: "categories",
+    recordId: category.id,
+    action: "create",
+    newValues: { name },
+    userId: user.userId,
+  });
+  return category;
+}

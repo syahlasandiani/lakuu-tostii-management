@@ -1,9 +1,14 @@
-import { History, LayoutDashboard, Package, Wallet, type LucideIcon } from "lucide-react";
-
-export type NavChild = {
-  title: string;
-  href: string;
-};
+import {
+  Boxes,
+  ClipboardCheck,
+  History,
+  House,
+  LayoutDashboard,
+  Package,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 export type NavItem = {
   title: string;
@@ -11,39 +16,60 @@ export type NavItem = {
   shortTitle: string;
   href: string;
   icon: LucideIcon;
-  // Sub-menu: tampil di sidebar (laptop) dan sebagai tab di halaman (HP).
-  children?: NavChild[];
 };
 
-// Empat menu utama untuk semua peran (Bagian 3 aturan proses bisnis).
-export const mainNav: NavItem[] = [
+export type NavGroup = { label: string; items: NavItem[] };
+
+// Menu Super Admin. Halaman fitur berikutnya ditambahkan ke grupnya saat dibuat.
+export const superNav: NavGroup[] = [
   {
-    title: "Dashboard",
-    shortTitle: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    title: "Kelola Stok",
-    shortTitle: "Stok",
-    href: "/stock",
-    icon: Package,
-    // Pembelian, pengiriman, dan lainnya ditambahkan di sini.
-    children: [
-      { title: "Stok", href: "/stock" },
-      { title: "Cek Stok", href: "/stock/count" },
+    label: "Ringkasan",
+    items: [
+      {
+        title: "Dashboard",
+        shortTitle: "Dashboard",
+        href: "/super/dashboard",
+        icon: LayoutDashboard,
+      },
     ],
   },
   {
-    title: "Laporan Keuangan",
-    shortTitle: "Keuangan",
-    href: "/finance",
-    icon: Wallet,
+    label: "Stok",
+    items: [{ title: "Stok saat ini", shortTitle: "Stok", href: "/super/stock", icon: Package }],
   },
   {
-    title: "Activities",
-    shortTitle: "Activities",
-    href: "/activities",
-    icon: History,
+    label: "Master data",
+    items: [
+      { title: "Barang", shortTitle: "Barang", href: "/super/master/items", icon: Boxes },
+      { title: "Karyawan", shortTitle: "Karyawan", href: "/super/master/employees", icon: Users },
+    ],
+  },
+  {
+    label: "Sistem",
+    items: [
+      { title: "Activities", shortTitle: "Activities", href: "/super/activities", icon: History },
+    ],
   },
 ];
+
+// Menu admin outlet: empat tugas harian.
+export const outletNav: NavGroup[] = [
+  {
+    label: "Menu",
+    items: [
+      { title: "Beranda", shortTitle: "Beranda", href: "/outlet/home", icon: House },
+      { title: "Cek Stok", shortTitle: "Cek Stok", href: "/outlet/count", icon: ClipboardCheck },
+      { title: "Pemasukan", shortTitle: "Pemasukan", href: "/outlet/revenue", icon: Wallet },
+      { title: "Stok", shortTitle: "Stok", href: "/outlet/stock", icon: Package },
+    ],
+  },
+];
+
+// Navigasi bawah di HP: paling banyak empat menu.
+export const superMobileNav: NavItem[] = [
+  superNav[0].items[0],
+  superNav[1].items[0],
+  { ...superNav[2].items[0], shortTitle: "Master" },
+  superNav[3].items[0],
+];
+export const outletMobileNav: NavItem[] = outletNav[0].items;

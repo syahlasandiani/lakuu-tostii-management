@@ -1,0 +1,27 @@
+import { expect, type Page } from "@playwright/test";
+
+export const SUPER = { email: "fasya@example.com", password: "password123" };
+export const TOSTII = { email: "admin.tostii@example.com", password: "password123" };
+
+export async function login(page: Page, account: { email: string; password: string }) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(account.password);
+  await page.getByRole("button", { name: "Masuk" }).click();
+}
+
+// Login lalu menunggu sampai benar-benar keluar dari halaman login.
+export async function signIn(page: Page, account: { email: string; password: string }) {
+  await login(page, account);
+  await expect(page).not.toHaveURL(/\/login$/);
+}
+
+export async function expectNoHorizontalScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(false);
+}
+
+// Nama unik per jalannya tes, supaya tes bisa diulang tanpa menghapus data.
+export const unique = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;

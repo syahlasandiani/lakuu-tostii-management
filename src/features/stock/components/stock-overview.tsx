@@ -1,35 +1,62 @@
 import { PageHeader } from "@/components/layout/page-header";
 import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
-import { warehouses } from "@/config/warehouses";
-import { StockSectionTabs } from "@/features/stock/components/stock-section-tabs";
 import { StockSummary } from "@/features/stock/components/stock-summary";
 import { StockTable } from "@/features/stock/components/stock-table";
-import { getDummyStock } from "@/features/stock/data/dummy";
+import { toStockRows } from "@/features/stock/lib/rows";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getOutletStock, getSuperStock } from "@/server/dto/stock";
+import { todayKey } from "@/server/time";
 
-type StockOverviewProps = Pick<PageProps<"/stock">, "searchParams">;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-// Bagian halaman yang bergantung pada gudang terpilih di URL (?warehouse=...).
-export async function StockOverview({ searchParams }: StockOverviewProps) {
+// Stok saat ini untuk Super Admin: semua gudang, dengan nilai rupiah.
+export async function SuperStockOverview({ searchParams }: { searchParams: SearchParams }) {
+  const user = await requirePageUser("super_admin");
   const { warehouse, q } = await searchParams;
   // Kata kunci dari pencarian di bilah atas.
   const initialQuery = typeof q === "string" ? q : "";
-  const active = warehouses.find((item) => item.slug === warehouse) ?? warehouses[0];
-  const rows = getDummyStock(active.slug);
+
+  const warehouses = await db.warehouse.findMany({ orderBy: [{ type: "asc" }, { id: "asc" }] });
+  const active = warehouses.find((item) => String(item.id) === warehouse) ?? warehouses[0];
+  const rows = toStockRows(await getSuperStock(db, user, active.id, todayKey()));
 
   return (
     <>
-      <StockSectionTabs />
       <PageHeader title={`Stok ${active.name}`}>
-        <WarehouseTabs warehouses={warehouses} active={active.slug} basePath="/stock" />
+        <WarehouseTabs
+          warehouses={warehouses.map((item) => ({
+            key: String(item.id),
+            name: item.name,
+            central: item.type === "central",
+          }))}
+          active={String(active.id)}
+          basePath="/super/stock"
+        />
       </PageHeader>
-      <StockSummary rows={rows} />
+      <StockSummary rows={rows} showValue />
       {/* key: pencarian, filter, dan halaman kembali ke awal saat gudang atau kata kunci diganti */}
       <StockTable
-        key={`${active.slug}:${initialQuery}`}
+        key={`${active.id}:${initialQuery}`}
         rows={rows}
         initialQuery={initialQuery}
         warehouseName={active.name}
+        showValue
       />
+    </>
+  );
+}
+
+// Stok untuk admin outlet: hanya gudang usahanya, tanpa harga dan nilai.
+export async function OutletStockOverview() {
+  const user = await requirePageUser("outlet_admin");
+  const rows = toStockRows(await getOutletStock(db, user, user.warehouseId!, todayKey()));
+
+  return (
+    <>
+      <PageHeader title={`Stok ${user.warehouseName}`} />
+      <StockSummary rows={rows} showValue={false} />
+      <StockTable rows={rows} warehouseName={user.warehouseName ?? "outlet"} showValue={false} />
     </>
   );
 }

@@ -1,12 +1,19 @@
+import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  // Mengikuti alias "@/..." dari tsconfig.json.
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    // Mengikuti alias "@/..." dari tsconfig.json.
+    tsconfigPaths: true,
+    alias: { "server-only": fileURLToPath(new URL("./tests/support/empty.ts", import.meta.url)) },
+  },
   test: {
-    // Membaca DATABASE_URL dari .env untuk tes integrasi.
-    setupFiles: ["dotenv/config"],
+    globalSetup: ["tests/support/global-setup.ts"],
+    setupFiles: ["tests/support/setup.ts"],
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
     environment: "node",
+    // Tes integrasi berbagi satu database uji, jadi dijalankan berurutan.
+    fileParallelism: false,
   },
 });

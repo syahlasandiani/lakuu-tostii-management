@@ -2,7 +2,6 @@
 
 import { TriangleAlert } from "lucide-react";
 
-import { NativeSelect } from "@/components/shared/native-select";
 import { Input } from "@/components/ui/input";
 import type { CountItem } from "@/features/stock/types";
 import { formatQuantity } from "@/lib/format";
@@ -13,13 +12,11 @@ import { cn } from "@/lib/utils";
 
 export type CountEntry = {
   text: string;
-  // -1 = satuan dasar; selain itu indeks kemasan.
-  packagingIndex: number;
   // Pilihan pengguna saat angkanya ambigu ("1.500").
   reading: "decimal" | "thousands" | null;
 };
 
-export const emptyEntry: CountEntry = { text: "", packagingIndex: -1, reading: null };
+export const emptyEntry: CountEntry = { text: "", reading: null };
 
 export type CountResult =
   | { kind: "empty" }
@@ -27,16 +24,14 @@ export type CountResult =
   | { kind: "ambiguous"; decimal: number; thousands: number }
   | { kind: "ready"; physical: number };
 
-// Mengubah isian menjadi sisa fisik dalam satuan dasar.
-export function resolveEntry(item: CountItem, entry: CountEntry): CountResult {
+// Mengubah isian menjadi sisa fisik dalam satuan barang (satu satuan per barang, tanpa kemasan).
+export function resolveEntry(_item: CountItem, entry: CountEntry): CountResult {
   const parsed = parseQuantity(entry.text);
   if (parsed.kind === "empty") return { kind: "empty" };
   if (parsed.kind === "invalid") return { kind: "invalid" };
 
-  const multiplier =
-    entry.packagingIndex === -1 ? 1 : item.packagings[entry.packagingIndex].baseQuantity;
-  const decimal = roundQuantity(parsed.value * multiplier);
-  const thousands = roundQuantity(parsed.thousandsValue * multiplier);
+  const decimal = roundQuantity(parsed.value);
+  const thousands = roundQuantity(parsed.thousandsValue);
 
   if (parsed.ambiguous && entry.reading === null) {
     return { kind: "ambiguous", decimal, thousands };
@@ -56,7 +51,7 @@ export type CountRowProps = {
 
 export const countInputId = (item: CountItem) => `count-${item.code}`;
 
-// Kolom sisa fisik dan pilihan satuan. Satuan dipilih, bukan diketik (Bagian 5.9).
+// Kolom sisa fisik. Satuan tertulis di dalam kolom, tidak bisa diganti.
 export function CountInput({
   item,
   entry,
@@ -67,7 +62,7 @@ export function CountInput({
   const invalid = resolveEntry(item, entry).kind === "invalid";
 
   return (
-    <div className={cn("flex gap-fib-1", className)}>
+    <div className={cn("relative", className)}>
       <Input
         id={countInputId(item)}
         inputMode="decimal"
@@ -76,30 +71,16 @@ export function CountInput({
         value={entry.text}
         disabled={disabled}
         aria-invalid={invalid}
+        aria-describedby={`${countInputId(item)}-unit`}
         onChange={(event) => onChange({ ...entry, text: event.target.value, reading: null })}
-        className="h-11 min-w-0 flex-1"
+        className="h-11 pr-16"
       />
-      <NativeSelect
-        aria-label={`Satuan untuk ${item.name}`}
-        value={entry.packagingIndex}
-        disabled={disabled}
-        onChange={(event) =>
-          onChange({
-            ...entry,
-            packagingIndex: Number(event.target.value),
-            reading: null,
-          })
-        }
-        // Lebar tetap supaya kolom isian dan satuan rata di semua baris.
-        wrapperClassName="w-[8.5rem] shrink-0"
+      <span
+        id={`${countInputId(item)}-unit`}
+        className="pointer-events-none absolute top-1/2 right-fib-2 -translate-y-1/2 text-sm text-muted-foreground"
       >
-        <option value={-1}>{item.baseUnit}</option>
-        {item.packagings.map((packaging, index) => (
-          <option key={packaging.name} value={index}>
-            {packaging.name}
-          </option>
-        ))}
-      </NativeSelect>
+        {item.baseUnit}
+      </span>
     </div>
   );
 }

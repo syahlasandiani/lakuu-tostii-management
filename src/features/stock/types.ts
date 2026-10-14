@@ -8,16 +8,9 @@ export type StockRow = {
   baseUnit: string;
   quantity: number;
   minStock: number;
-  // Harga master per satuan dasar.
-  price: number;
   status: StockStatus;
-  value: number;
-};
-
-export type Packaging = {
-  name: string;
-  // Isi kemasan dalam satuan dasar.
-  baseQuantity: number;
+  // Nilai rupiah (jumlah × harga master). Selalu null untuk admin outlet.
+  value: number | null;
 };
 
 // Satu barang di form hitung fisik.
@@ -28,5 +21,4 @@ export type CountItem = {
   baseUnit: string;
   // "Seharusnya ada" menurut catatan sistem.
   expected: number;
-  packagings: Packaging[];
 };

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 // Lebar kolom di laptop, dipakai bersama oleh baris judul dan baris barang.
 export const countGrid =
-  "md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_19rem_minmax(0,1.5fr)] md:items-center md:gap-fib-3 md:px-fib-2";
+  "md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_13rem_minmax(0,1.5fr)] md:items-center md:gap-fib-3 md:px-fib-2";
 
 // Satu barang. Laptop: satu baris tabel empat kolom. HP: bertumpuk.
 export function CountRow(props: CountRowProps) {

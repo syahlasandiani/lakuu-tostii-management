@@ -1,13 +1,28 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { prisma } from "@/lib/prisma";
+import { db } from "@/server/db";
 
-// Memastikan aplikasi bisa terhubung ke PostgreSQL lokal (docker compose up -d).
-describe("koneksi database", () => {
-  afterAll(() => prisma.$disconnect());
+describe("database uji", () => {
+  it("sudah dimigrasi dan berisi data contoh", async () => {
+    // Pengujian browser bisa menambah data, jadi yang diperiksa adalah isi seed-nya.
+    expect(await db.warehouse.count()).toBe(3);
+    expect(
+      await db.item.count({ where: { code: { in: ["BHN-001", "BHN-008", "KMS-002"] } } }),
+    ).toBe(3);
+    expect(
+      await db.user.count({ where: { email: { in: ["fasya@example.com", "ninuk@example.com"] } } }),
+    ).toBe(2);
+  });
 
-  it("menjawab kueri sederhana", async () => {
-    const [row] = await prisma.$queryRaw<{ ok: number }[]>`SELECT 1 AS ok`;
-    expect(row.ok).toBe(1);
+  it("menolak gudang outlet tanpa usaha (batasan CHECK)", async () => {
+    await expect(
+      db.warehouse.create({ data: { name: "Outlet Liar", type: "outlet" } }),
+    ).rejects.toThrow();
+  });
+
+  it("menolak gudang Pusat kedua (indeks unik parsial)", async () => {
+    await expect(
+      db.warehouse.create({ data: { name: "Pusat 2", type: "central" } }),
+    ).rejects.toThrow();
   });
 });

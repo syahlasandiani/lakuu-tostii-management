@@ -1,11 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
+import "dotenv/config";
 
-// Tes alur di browser. Memakai server pengembangan yang sudah berjalan,
-// atau menyalakannya sendiri bila belum ada.
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+// Pengujian browser berjalan di server terpisah (port 3100) yang terhubung ke database uji,
+// supaya data pengembangan tidak tersentuh dan tidak bentrok dengan `npm run dev`.
+const port = 3100;
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
+  // Tes berbagi satu database dan beberapa akun, jadi dijalankan berurutan.
+  workers: 1,
   use: { baseURL },
   projects: [
     { name: "laptop", use: { ...devices["Desktop Chrome"] } },
@@ -21,9 +26,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
-    url: baseURL,
-    reuseExistingServer: true,
-    timeout: 120_000,
+    command: `npx next build && npx next start -p ${port}`,
+    url: `${baseURL}/login`,
+    reuseExistingServer: false,
+    timeout: 240_000,
+    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" },
   },
 });

@@ -17,9 +17,9 @@ export function BrandLogo({ className }: { className?: string }) {
   );
 }
 
-export function Brand() {
+export function Brand({ href }: { href: string }) {
   return (
-    <Link href="/dashboard">
+    <Link href={href}>
       <BrandLogo />
     </Link>
   );
