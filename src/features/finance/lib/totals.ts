@@ -1,7 +1,6 @@
 import type { DailyReportDraft, Money } from "@/features/finance/types";
 
-const sum = (values: Money[]) =>
-  values.reduce<number>((total, value) => total + (value ?? 0), 0);
+const sum = (values: Money[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
 
 // Total tidak disimpan; selalu dihitung dari rinciannya (Bagian 17.2).
 export function computeTotals(draft: DailyReportDraft) {

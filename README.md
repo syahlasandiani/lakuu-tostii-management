@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lakuu & Tostii Management
 
-## Getting Started
+Aplikasi web untuk mengelola stok, pembelian dan reimburse, serta pemasukan harian dua usaha FNB:
+Lakuu dan Tostii. Dibuat sebagai Tugas Akhir.
 
-First, run the development server:
+Status: tampilan masih memakai data contoh; penyambungan ke database dikerjakan per milestone.
+
+## Teknologi
+
+Next.js (App Router) dan TypeScript, PostgreSQL, Prisma, Tailwind CSS dan shadcn/ui,
+Vitest dan Playwright untuk pengujian.
+
+## Menjalankan di laptop
+
+Yang perlu terpasang: Node.js 24 dan Docker Desktop.
 
 ```bash
+# 1. Pasang paket
+npm install
+
+# 2. Salin pengaturan lokal (isinya sudah cocok dengan Docker)
+cp .env.example .env
+
+# 3. Nyalakan database PostgreSQL
+docker compose up -d
+
+# 4. Siapkan kode akses database
+npx prisma generate
+
+# 5. Jalankan aplikasi, lalu buka http://localhost:3000
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Untuk mematikan database: `docker compose stop`. Datanya tetap tersimpan.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Perintah
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Perintah            | Gunanya                                                                    |
+| ------------------- | -------------------------------------------------------------------------- |
+| `npm run dev`       | Menjalankan aplikasi untuk pengembangan                                    |
+| `npm run build`     | Membuat versi produksi                                                     |
+| `npm run lint`      | Memeriksa kesalahan umum di kode                                           |
+| `npm run typecheck` | Memeriksa tipe TypeScript                                                  |
+| `npm run format`    | Merapikan penulisan kode                                                   |
+| `npm test`          | Menjalankan pengujian aturan dan koneksi database (database harus menyala) |
+| `npm run test:e2e`  | Menjalankan pengujian di browser, ukuran laptop dan HP                     |
 
-## Learn More
+Sekali saja sebelum `npm run test:e2e` pertama: `npx playwright install chromium`.
 
-To learn more about Next.js, take a look at the following resources:
+## Struktur folder
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```text
+src/
+  app/          halaman (Next.js App Router)
+  components/   komponen tampilan bersama
+  config/       daftar menu, gudang, kanal pemasukan
+  features/     kode per fitur (stok, keuangan, activities, ...)
+  lib/          fungsi bantu (format angka, koneksi database)
+prisma/         skema database
+tests/
+  unit/         pengujian fungsi dan aturan
+  integration/  pengujian yang memakai database
+  e2e/          pengujian alur di browser
+docs/           catatan keputusan
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Keputusan teknis dan alasannya dicatat di [docs/decisions.md](docs/decisions.md).

@@ -1,0 +1,21 @@
+# Catatan keputusan
+
+Keputusan teknis dan desain yang sudah diambil, beserta alasannya. Tambahkan baris baru di bawah
+setiap ada keputusan yang mengubah cara kerja project.
+
+| Tanggal    | Keputusan                                                                                                             | Alasan                                                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 2026-10-11 | Next.js (App Router) dan TypeScript                                                                                   | Pilihan pemilik proyek                                                                                                     |
+| 2026-10-11 | PostgreSQL dengan Prisma                                                                                              | Desimal tepat, transaksi, batasan unik dan CHECK                                                                           |
+| 2026-10-13 | Nama tabel, kolom, kode, dan alamat halaman memakai bahasa Inggris dengan aturan umum (snake_case, tabel jamak)       | Konsisten dengan pustaka dan dokumentasi; istilah briefing diterjemahkan, misalnya `mutasi_stok` menjadi `stock_movements` |
+| 2026-10-13 | Semua teks yang dilihat pengguna berbahasa Indonesia                                                                  | Pengguna berbahasa Indonesia; dua bahasa ditunda                                                                           |
+| 2026-10-13 | Login dengan sesi buatan sendiri di database, kata sandi diacak dengan argon2id                                       | Kebutuhan kecil (email dan kata sandi, akun dibuat Super Admin); akun nonaktif harus langsung kehilangan akses             |
+| 2026-10-13 | npm, bukan pnpm                                                                                                       | Sudah terpasang dan berjalan; tidak ada manfaat nyata untuk berpindah                                                      |
+| 2026-10-13 | Satu satuan per barang, tanpa kemasan                                                                                 | Sesuai briefing; kemasan bisa ditambah kelak tanpa mengubah buku mutasi                                                    |
+| 2026-10-13 | Barang rusak dan pemeriksaan "bulan masih terbuka" sudah dihitung sejak fase 1; tombol dan halamannya di fase 2       | Rumus stok dan kasus uji fase 1 memerlukannya                                                                              |
+| 2026-10-13 | Pengiriman ditolak bila membuat stok Pusat negatif pada tanggal mana pun sesudah tanggal kirim                        | Memeriksa dua titik saja tidak menjamin hari-hari di antaranya                                                             |
+| 2026-10-13 | Kiriman bertanggal hari ini yang dicatat setelah outlet menekan Selesai dihitung masuk besok                          | Barang yang belum sampai tidak boleh terhitung sebagai pemakaian                                                           |
+| 2026-10-13 | Gaya visual: maroon #5d010c dan krem #fefcef, font Inter, golden ratio, gerak halus                                   | Keputusan pemilik proyek; menggantikan token desain di briefing                                                            |
+| 2026-10-13 | Nama menu "Cek Stok"; ejaan "Tostii" dan "Lakuu"                                                                      | Keputusan pemilik proyek                                                                                                   |
+| 2026-10-14 | Pengujian: Vitest (aturan dan database) dan Playwright (browser, lebar laptop dan 360 px) dengan perintah npm standar | Alat yang umum dipakai untuk Next.js                                                                                       |
+| 2026-10-14 | Database lokal lewat Docker (`docker compose up -d`)                                                                  | Project dikerjakan berdua; database semua orang sama persis                                                                |

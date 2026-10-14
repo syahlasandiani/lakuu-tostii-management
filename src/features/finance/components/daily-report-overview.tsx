@@ -11,8 +11,7 @@ type DailyReportOverviewProps = Pick<PageProps<"/finance">, "searchParams">;
 
 export async function DailyReportOverview({ searchParams }: DailyReportOverviewProps) {
   const { warehouse } = await searchParams;
-  const active =
-    outletWarehouses.find((item) => item.slug === warehouse) ?? outletWarehouses[0];
+  const active = outletWarehouses.find((item) => item.slug === warehouse) ?? outletWarehouses[0];
   // Tanggal hari ini harus dihitung saat halaman diminta, bukan saat disiapkan lebih dulu.
   await connection();
   const today = formatLongDate(new Date());
@@ -20,11 +19,7 @@ export async function DailyReportOverview({ searchParams }: DailyReportOverviewP
   return (
     <>
       <PageHeader title={`Laporan Harian ${active.name}`} description={today}>
-        <WarehouseTabs
-          warehouses={outletWarehouses}
-          active={active.slug}
-          basePath="/finance"
-        />
+        <WarehouseTabs warehouses={outletWarehouses} active={active.slug} basePath="/finance" />
       </PageHeader>
       {/* key: isian kembali ke awal saat outlet diganti */}
       <DailyReportForm

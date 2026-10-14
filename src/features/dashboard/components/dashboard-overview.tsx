@@ -26,8 +26,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export async function DashboardOverview({ searchParams }: DashboardOverviewProps) {
   const { warehouse } = await searchParams;
-  const active =
-    outletWarehouses.find((item) => item.slug === warehouse) ?? outletWarehouses[0];
+  const active = outletWarehouses.find((item) => item.slug === warehouse) ?? outletWarehouses[0];
   // Tanggal hari ini harus dihitung saat halaman diminta, bukan saat disiapkan lebih dulu.
   await connection();
   const now = new Date();
@@ -55,14 +54,13 @@ export async function DashboardOverview({ searchParams }: DashboardOverviewProps
   return (
     <>
       <PageHeader title={`Dashboard ${active.name}`} description={formatLongDate(now)}>
-        <WarehouseTabs
-          warehouses={outletWarehouses}
-          active={active.slug}
-          basePath="/dashboard"
-        />
+        <WarehouseTabs warehouses={outletWarehouses} active={active.slug} basePath="/dashboard" />
       </PageHeader>
 
-      <section aria-label="Ringkasan hari ini" className="grid grid-cols-2 gap-fib-2 xl:grid-cols-4">
+      <section
+        aria-label="Ringkasan hari ini"
+        className="grid grid-cols-2 gap-fib-2 xl:grid-cols-4"
+      >
         <StatCard
           label="Pemasukan hari ini"
           value={formatRupiah(incomeToday)}

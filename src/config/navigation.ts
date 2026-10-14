@@ -1,10 +1,4 @@
-import {
-  History,
-  LayoutDashboard,
-  Package,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { History, LayoutDashboard, Package, Wallet, type LucideIcon } from "lucide-react";
 
 export type NavChild = {
   title: string;

@@ -134,7 +134,6 @@
   --canvas: #f5f5f4;
 }
 
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -142,13 +141,16 @@
   body {
     @apply bg-background text-foreground;
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
   }
   html {
     @apply font-sans;
   }
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     @apply font-semibold;
   }
 }

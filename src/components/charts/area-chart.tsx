@@ -25,19 +25,12 @@ const padding = { top: 13, right: 13, bottom: 34, left: 55 };
 function niceMax(value: number) {
   if (value <= 0) return 1;
   const magnitude = 10 ** Math.floor(Math.log10(value));
-  const step =
-    [1, 2, 2.5, 5, 10].find((candidate) => candidate * magnitude >= value) ??
-    10;
+  const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * magnitude >= value) ?? 10;
   return step * magnitude;
 }
 
 // Grafik garis satu seri dengan isian halus, garis bidik, dan tooltip saat disentuh.
-export function AreaChart({
-  data,
-  seriesName,
-  formatValue,
-  formatAxis,
-}: AreaChartProps) {
+export function AreaChart({ data, seriesName, formatValue, formatAxis }: AreaChartProps) {
   const gradientId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   // Grafik mengisi wadahnya: lebar dan tinggi diukur dari elemen pembungkus.
@@ -61,12 +54,8 @@ export function AreaChart({
   const plotWidth = Math.max(0, width - padding.left - padding.right);
   const plotHeight = height - padding.top - padding.bottom;
   const x = (index: number) =>
-    padding.left +
-    (data.length === 1
-      ? plotWidth / 2
-      : (index / (data.length - 1)) * plotWidth);
-  const y = (value: number) =>
-    padding.top + plotHeight - (value / max) * plotHeight;
+    padding.left + (data.length === 1 ? plotWidth / 2 : (index / (data.length - 1)) * plotWidth);
+  const y = (value: number) => padding.top + plotHeight - (value / max) * plotHeight;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ratio * max);
   // Di layar sempit hanya sebagian label tanggal yang ditampilkan, dihitung mundur dari hari terakhir.
   const labelStep = Math.max(
@@ -75,10 +64,7 @@ export function AreaChart({
   );
 
   const line = data
-    .map(
-      (point, index) =>
-        `${index === 0 ? "M" : "L"}${x(index)},${y(point.value)}`,
-    )
+    .map((point, index) => `${index === 0 ? "M" : "L"}${x(index)},${y(point.value)}`)
     .join(" ");
   const area = `${line} L${x(data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
   const active = activeIndex === null ? null : data[activeIndex];
@@ -135,13 +121,7 @@ export function AreaChart({
                 key={point.label}
                 x={x(index)}
                 y={height - 8}
-                textAnchor={
-                  index === 0
-                    ? "start"
-                    : index === data.length - 1
-                      ? "end"
-                      : "middle"
-                }
+                textAnchor={index === 0 ? "start" : index === data.length - 1 ? "end" : "middle"}
                 className="fill-muted-foreground text-xs"
               >
                 {point.label}
@@ -149,7 +129,11 @@ export function AreaChart({
             ),
           )}
 
-          <path d={area} fill={`url(#${gradientId})`} className="animate-fade [animation-delay:400ms]" />
+          <path
+            d={area}
+            fill={`url(#${gradientId})`}
+            className="animate-fade [animation-delay:400ms]"
+          />
           <path
             d={line}
             fill="none"
@@ -202,17 +186,13 @@ export function AreaChart({
         <div
           className="pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-full flex-col gap-0.5 rounded-lg bg-card px-fib-2 py-fib-1 text-xs whitespace-nowrap shadow-lg ring-1 ring-black/10"
           style={{
-            left: Math.min(
-              Math.max(x(activeIndex), 80),
-              Math.max(80, width - 80),
-            ),
+            left: Math.min(Math.max(x(activeIndex), 80), Math.max(80, width - 80)),
             top: y(active.value) - 13,
           }}
         >
           <span className="text-muted-foreground">{active.label}</span>
           <span>
-            {seriesName}{" "}
-            <span className="font-semibold">{formatValue(active.value)}</span>
+            {seriesName} <span className="font-semibold">{formatValue(active.value)}</span>
           </span>
         </div>
       ) : null}

@@ -52,15 +52,26 @@ export function RestockTable({ rows, stockHref }: RestockTableProps) {
             </colgroup>
             <thead>
               <tr className="bg-surface">
-                <th scope="col" className={headCell}>Barang</th>
-                <th scope="col" className={headCell}>Stok</th>
-                <th scope="col" className={headCell}>Minimum</th>
-                <th scope="col" className={headCell}>Status</th>
+                <th scope="col" className={headCell}>
+                  Barang
+                </th>
+                <th scope="col" className={headCell}>
+                  Stok
+                </th>
+                <th scope="col" className={headCell}>
+                  Minimum
+                </th>
+                <th scope="col" className={headCell}>
+                  Status
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.code} className="border-b transition-colors last:border-0 hover:bg-surface/60">
+                <tr
+                  key={row.code}
+                  className="border-b transition-colors last:border-0 hover:bg-surface/60"
+                >
                   <td className={bodyCell}>
                     <div className="flex items-center gap-fib-2">
                       <ItemIcon category={row.category} />

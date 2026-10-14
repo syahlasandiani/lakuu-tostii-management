@@ -26,8 +26,8 @@ export default function LoginPage() {
             Stok dan laporan harian, tercatat di satu tempat.
           </h2>
           <p className="max-w-sm animate-rise text-primary-foreground/70 [animation-delay:200ms]">
-            Gudang Pusat, Tostii, dan Lakuu memakai catatan yang sama, jadi
-            tidak ada lagi angka yang ditulis dua kali.
+            Gudang Pusat, Tostii, dan Lakuu memakai catatan yang sama, jadi tidak ada lagi angka
+            yang ditulis dua kali.
           </p>
         </div>
         <p className="relative animate-fade text-xs text-primary-foreground/60 [animation-delay:400ms]">

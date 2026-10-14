@@ -29,9 +29,7 @@ const rowGrid =
 
 export function ExpenseList({ expenses, categories, disabled, onChange }: ExpenseListProps) {
   function update(key: string, patch: Partial<ExpenseRow>) {
-    onChange(
-      expenses.map((expense) => (expense.key === key ? { ...expense, ...patch } : expense)),
-    );
+    onChange(expenses.map((expense) => (expense.key === key ? { ...expense, ...patch } : expense)));
   }
 
   return (

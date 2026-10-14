@@ -119,7 +119,13 @@ export function ActivityTable({ activities, warehouses, dataTypes }: ActivityTab
 
   const groups = groupByDay(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
   // Jumlah filter yang sedang dipakai, di luar pencarian.
-  const activeFilterCount = [warehouse !== "all", dataType !== "all", user !== "all", from !== "", to !== ""].filter(Boolean).length;
+  const activeFilterCount = [
+    warehouse !== "all",
+    dataType !== "all",
+    user !== "all",
+    from !== "",
+    to !== "",
+  ].filter(Boolean).length;
   const filterActive = query !== "" || activeFilterCount > 0;
 
   // Setiap perubahan filter mengembalikan daftar ke halaman pertama.
@@ -142,7 +148,17 @@ export function ActivityTable({ activities, warehouses, dataTypes }: ActivityTab
 
   function handleExport() {
     downloadCsv("activities.csv", [
-      ["Waktu", "Pengguna", "Gudang", "Jenis data", "Aksi", "Data", "Nilai lama", "Nilai baru", "Alasan"],
+      [
+        "Waktu",
+        "Pengguna",
+        "Gudang",
+        "Jenis data",
+        "Aksi",
+        "Data",
+        "Nilai lama",
+        "Nilai baru",
+        "Alasan",
+      ],
       ...filtered.map((activity) => [
         activity.timeLabel,
         activity.user,
@@ -187,7 +203,11 @@ export function ActivityTable({ activities, warehouses, dataTypes }: ActivityTab
             aria-expanded={filtersOpen}
             aria-controls="activity-filters"
             onClick={() => setFiltersOpen((open) => !open)}
-            className={cn(toolButton, "lg:hidden", activeFilterCount > 0 && "border-primary text-primary")}
+            className={cn(
+              toolButton,
+              "lg:hidden",
+              activeFilterCount > 0 && "border-primary text-primary",
+            )}
           >
             <SlidersHorizontal className="size-4" aria-hidden />
             Filter
@@ -306,12 +326,24 @@ export function ActivityTable({ activities, warehouses, dataTypes }: ActivityTab
           <table className="hidden w-full border-collapse lg:table">
             <thead>
               <tr className="bg-surface">
-                <th scope="col" className={cn(headCell, "w-20")}>Jam</th>
-                <th scope="col" className={headCell}>Data</th>
-                <th scope="col" className={headCell}>Aksi</th>
-                <th scope="col" className={cn(headCell, "w-[38.2%]")}>Perubahan</th>
-                <th scope="col" className={headCell}>Pengguna</th>
-                <th scope="col" className={headCell}>Gudang</th>
+                <th scope="col" className={cn(headCell, "w-20")}>
+                  Jam
+                </th>
+                <th scope="col" className={headCell}>
+                  Data
+                </th>
+                <th scope="col" className={headCell}>
+                  Aksi
+                </th>
+                <th scope="col" className={cn(headCell, "w-[38.2%]")}>
+                  Perubahan
+                </th>
+                <th scope="col" className={headCell}>
+                  Pengguna
+                </th>
+                <th scope="col" className={headCell}>
+                  Gudang
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -327,7 +359,10 @@ export function ActivityTable({ activities, warehouses, dataTypes }: ActivityTab
                     </th>
                   </tr>
                   {group.items.map((activity) => (
-                    <tr key={activity.id} className="border-b transition-colors hover:bg-surface/60">
+                    <tr
+                      key={activity.id}
+                      className="border-b transition-colors hover:bg-surface/60"
+                    >
                       <td className={cn(bodyCell, "text-muted-foreground")}>
                         {activity.clockLabel}
                       </td>

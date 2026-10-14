@@ -13,6 +13,4 @@ export const warehouses: Warehouse[] = [
 ];
 
 // Outlet saja: untuk hitung fisik harian dan laporan keuangan (Pusat tidak punya keduanya).
-export const outletWarehouses = warehouses.filter(
-  (warehouse) => warehouse.slug !== "central",
-);
+export const outletWarehouses = warehouses.filter((warehouse) => warehouse.slug !== "central");

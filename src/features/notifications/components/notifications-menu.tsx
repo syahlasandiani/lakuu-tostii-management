@@ -58,12 +58,8 @@ export function NotificationsMenu() {
                   <PackageMinus className="size-[1.125rem]" aria-hidden />
                 </span>
                 <span className="flex flex-col leading-tight">
-                  <span className="text-sm font-medium">
-                    {count} barang perlu diisi ulang
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Gudang {warehouse.name}
-                  </span>
+                  <span className="text-sm font-medium">{count} barang perlu diisi ulang</span>
+                  <span className="text-xs text-muted-foreground">Gudang {warehouse.name}</span>
                 </span>
               </Link>
             </DropdownMenuItem>

@@ -1,13 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  CalendarOff,
-  ChevronDown,
-  CircleCheck,
-  PackageSearch,
-  Search,
-} from "lucide-react";
+import { CalendarOff, ChevronDown, CircleCheck, PackageSearch, Search } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { NativeSelect } from "@/components/shared/native-select";
@@ -31,10 +25,7 @@ import {
   resolveEntry,
   type CountEntry,
 } from "@/features/stock/components/count/count-fields";
-import {
-  countGrid,
-  CountRow,
-} from "@/features/stock/components/count/count-row";
+import { countGrid, CountRow } from "@/features/stock/components/count/count-row";
 import type { CountItem } from "@/features/stock/types";
 import { cn } from "@/lib/utils";
 
@@ -71,10 +62,7 @@ export function CountForm({ items, warehouseName }: CountFormProps) {
   const results = useMemo(
     () =>
       new Map(
-        items.map((item) => [
-          item.code,
-          resolveEntry(item, entries[item.code] ?? emptyEntry),
-        ]),
+        items.map((item) => [item.code, resolveEntry(item, entries[item.code] ?? emptyEntry)]),
       ),
     [items, entries],
   );
@@ -86,10 +74,7 @@ export function CountForm({ items, warehouseName }: CountFormProps) {
     return kind === "invalid" || kind === "ambiguous";
   }).length;
 
-  const categories = useMemo(
-    () => [...new Set(items.map((item) => item.category))],
-    [items],
-  );
+  const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
 
   const groups = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -224,7 +209,11 @@ export function CountForm({ items, warehouseName }: CountFormProps) {
             ))}
           </NativeSelect>
           {/* Layar lebih lebar: tombol kategori berjajar. */}
-          <div className="hidden flex-wrap gap-fib-1 sm:flex" role="group" aria-label="Filter kategori">
+          <div
+            className="hidden flex-wrap gap-fib-1 sm:flex"
+            role="group"
+            aria-label="Filter kategori"
+          >
             {["all", ...categories].map((name) => (
               <button
                 key={name}
@@ -278,9 +267,7 @@ export function CountForm({ items, warehouseName }: CountFormProps) {
 
             {groups.map((group) => {
               const open = !collapsed.has(group.name);
-              const filled = group.items.filter((item) =>
-                isReady(item.code),
-              ).length;
+              const filled = group.items.filter((item) => isReady(item.code)).length;
               return (
                 <section key={group.name} aria-label={group.name}>
                   <button
@@ -337,11 +324,7 @@ export function CountForm({ items, warehouseName }: CountFormProps) {
             >
               Hari ini libur
             </Button>
-            <Button
-              className="h-11 px-fib-3"
-              disabled={blockedCount > 0}
-              onClick={handleFinish}
-            >
+            <Button className="h-11 px-fib-3" disabled={blockedCount > 0} onClick={handleFinish}>
               Selesai
             </Button>
           </div>
@@ -375,9 +358,7 @@ export function CountForm({ items, warehouseName }: CountFormProps) {
                 if (confirm) setStatus(confirm);
               }}
             >
-              {confirm === "holiday"
-                ? "Ya, hari ini libur"
-                : "Ya, tidak ada perubahan"}
+              {confirm === "holiday" ? "Ya, hari ini libur" : "Ya, tidak ada perubahan"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

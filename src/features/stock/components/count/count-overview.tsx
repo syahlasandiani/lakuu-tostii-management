@@ -10,11 +10,9 @@ import { getDummyCountItems } from "@/features/stock/data/dummy";
 
 type CountOverviewProps = Pick<PageProps<"/stock/count">, "searchParams">;
 
-
 export async function CountOverview({ searchParams }: CountOverviewProps) {
   const { warehouse } = await searchParams;
-  const active =
-    outletWarehouses.find((item) => item.slug === warehouse) ?? outletWarehouses[0];
+  const active = outletWarehouses.find((item) => item.slug === warehouse) ?? outletWarehouses[0];
   // Tanggal hari ini harus dihitung saat halaman diminta, bukan saat disiapkan lebih dulu.
   await connection();
   const today = formatLongDate(new Date());
@@ -22,15 +20,8 @@ export async function CountOverview({ searchParams }: CountOverviewProps) {
   return (
     <>
       <StockSectionTabs />
-      <PageHeader
-        title={`Cek Stok Harian ${active.name}`}
-        description={today}
-      >
-        <WarehouseTabs
-          warehouses={outletWarehouses}
-          active={active.slug}
-          basePath="/stock/count"
-        />
+      <PageHeader title={`Cek Stok Harian ${active.name}`} description={today}>
+        <WarehouseTabs warehouses={outletWarehouses} active={active.slug} basePath="/stock/count" />
       </PageHeader>
       {/* key: isian kembali kosong saat gudang diganti */}
       <CountForm

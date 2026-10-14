@@ -13,8 +13,7 @@ export async function StockOverview({ searchParams }: StockOverviewProps) {
   const { warehouse, q } = await searchParams;
   // Kata kunci dari pencarian di bilah atas.
   const initialQuery = typeof q === "string" ? q : "";
-  const active =
-    warehouses.find((item) => item.slug === warehouse) ?? warehouses[0];
+  const active = warehouses.find((item) => item.slug === warehouse) ?? warehouses[0];
   const rows = getDummyStock(active.slug);
 
   return (

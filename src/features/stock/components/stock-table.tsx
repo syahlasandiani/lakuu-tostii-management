@@ -162,12 +162,24 @@ export function StockTable({ rows, initialQuery = "", warehouseName }: StockTabl
             </colgroup>
             <thead>
               <tr className="bg-surface">
-                <th scope="col" className={headCell}>Barang</th>
-                <th scope="col" className={headCell}>Kategori</th>
-                <th scope="col" className={headCell}>Stok</th>
-                <th scope="col" className={headCell}>Minimum</th>
-                <th scope="col" className={headCell}>Status</th>
-                <th scope="col" className={headCell}>Nilai</th>
+                <th scope="col" className={headCell}>
+                  Barang
+                </th>
+                <th scope="col" className={headCell}>
+                  Kategori
+                </th>
+                <th scope="col" className={headCell}>
+                  Stok
+                </th>
+                <th scope="col" className={headCell}>
+                  Minimum
+                </th>
+                <th scope="col" className={headCell}>
+                  Status
+                </th>
+                <th scope="col" className={headCell}>
+                  Nilai
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -190,9 +202,7 @@ export function StockTable({ rows, initialQuery = "", warehouseName }: StockTabl
                   <td className={bodyCell}>
                     <StockStatusBadge status={row.status} />
                   </td>
-                  <td className={bodyCell}>
-                    {formatRupiah(row.value)}
-                  </td>
+                  <td className={bodyCell}>{formatRupiah(row.value)}</td>
                 </tr>
               ))}
             </tbody>
@@ -218,9 +228,7 @@ export function StockTable({ rows, initialQuery = "", warehouseName }: StockTabl
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-fib-1">
-                  <p className="font-medium">
-                    {formatQuantity(row.quantity, row.baseUnit)}
-                  </p>
+                  <p className="font-medium">{formatQuantity(row.quantity, row.baseUnit)}</p>
                   <StockStatusBadge status={row.status} />
                 </div>
               </li>

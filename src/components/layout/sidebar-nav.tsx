@@ -55,9 +55,7 @@ export function SidebarNav() {
                       aria-current={childActive ? "page" : undefined}
                       className={cn(
                         "flex h-9 items-center rounded-md px-fib-2 text-sm transition-colors",
-                        childActive
-                          ? activeCard
-                          : "text-muted-foreground hover:text-foreground",
+                        childActive ? activeCard : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       {child.title}

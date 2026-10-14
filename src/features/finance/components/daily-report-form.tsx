@@ -18,10 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  ExpenseList,
-  isExpenseIncomplete,
-} from "@/features/finance/components/expense-list";
+import { ExpenseList, isExpenseIncomplete } from "@/features/finance/components/expense-list";
 import { ReportSummary } from "@/features/finance/components/report-summary";
 import { computeTotals, shiftTotal } from "@/features/finance/lib/totals";
 import type { DailyReportDraft, Money } from "@/features/finance/types";
@@ -109,11 +106,7 @@ export function DailyReportForm({ initial, categories, warehouseName }: DailyRep
               ? "Hari ini ditandai libur."
               : "Laporan hari ini tersimpan. Bisa diubah sampai pukul 23.00."}
           </p>
-          <Button
-            variant="outline"
-            className="h-9 px-fib-2"
-            onClick={() => setStatus("editing")}
-          >
+          <Button variant="outline" className="h-9 px-fib-2" onClick={() => setStatus("editing")}>
             Ubah lagi
           </Button>
         </div>

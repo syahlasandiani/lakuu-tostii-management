@@ -45,18 +45,12 @@ export function UserMenu({ variant }: UserMenuProps) {
             {avatar}
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-sm font-semibold">{user.name}</span>
-              <span className="truncate text-xs text-muted-foreground">
-                {user.warehouse}
-              </span>
+              <span className="truncate text-xs text-muted-foreground">{user.warehouse}</span>
             </span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         ) : (
-          <button
-            type="button"
-            aria-label={`Menu pengguna: ${user.name}`}
-            className="rounded-full"
-          >
+          <button type="button" aria-label={`Menu pengguna: ${user.name}`} className="rounded-full">
             {avatar}
           </button>
         )}
@@ -68,9 +62,7 @@ export function UserMenu({ variant }: UserMenuProps) {
       >
         <DropdownMenuLabel>
           <p className="text-sm font-medium text-foreground">{user.name}</p>
-          <p className="text-xs font-normal text-muted-foreground">
-            {user.warehouse}
-          </p>
+          <p className="text-xs font-normal text-muted-foreground">{user.warehouse}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>

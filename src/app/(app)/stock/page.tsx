@@ -1,10 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import {
-  StockOverview,
-  StockOverviewSkeleton,
-} from "@/features/stock/components/stock-overview";
+import { StockOverview, StockOverviewSkeleton } from "@/features/stock/components/stock-overview";
 
 export const metadata: Metadata = { title: "Kelola Stok" };
 

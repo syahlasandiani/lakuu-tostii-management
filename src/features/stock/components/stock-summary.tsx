@@ -22,15 +22,11 @@ export function StockSummary({ rows }: { rows: StockRow[] }) {
     >
       <div className="flex flex-col justify-center gap-1 border-b p-fib-3 md:border-r md:border-b-0">
         <p className="text-sm text-muted-foreground">Nilai stok</p>
-        <p className="text-xl font-semibold">
-          {formatRupiah(totalValue)}
-        </p>
+        <p className="text-xl font-semibold">{formatRupiah(totalValue)}</p>
       </div>
       <div className="flex flex-col gap-fib-2 p-fib-3">
         <p className="flex items-baseline gap-fib-1">
-          <span className="text-xl font-semibold">
-            {rows.length}
-          </span>
+          <span className="text-xl font-semibold">{rows.length}</span>
           <span className="text-sm text-muted-foreground">barang</span>
         </p>
         <div className="flex h-2 origin-left animate-grow-x gap-1" aria-hidden>
@@ -51,9 +47,7 @@ export function StockSummary({ rows }: { rows: StockRow[] }) {
                 className={cn("h-3 w-1 rounded-full", stockStatusColor[status].dot)}
                 aria-hidden
               />
-              <span className="text-muted-foreground">
-                {stockStatusLabel[status]}:
-              </span>
+              <span className="text-muted-foreground">{stockStatusLabel[status]}:</span>
               <span className="font-medium">{count}</span>
             </li>
           ))}

@@ -6,9 +6,7 @@ import { StockOverviewSkeleton } from "@/features/stock/components/stock-overvie
 
 export const metadata: Metadata = { title: "Cek Stok" };
 
-export default function StockCountPage({
-  searchParams,
-}: PageProps<"/stock/count">) {
+export default function StockCountPage({ searchParams }: PageProps<"/stock/count">) {
   return (
     <Suspense fallback={<StockOverviewSkeleton />}>
       <CountOverview searchParams={searchParams} />

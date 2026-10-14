@@ -11,9 +11,7 @@ export function BrandLogo({ className }: { className?: string }) {
       </span>
       <span className="flex flex-col leading-tight">
         <span className="font-semibold">{siteConfig.name}</span>
-        <span className="text-xs text-muted-foreground">
-          {siteConfig.tagline}
-        </span>
+        <span className="text-xs text-muted-foreground">{siteConfig.tagline}</span>
       </span>
     </span>
   );

@@ -34,9 +34,7 @@ export function resolveEntry(item: CountItem, entry: CountEntry): CountResult {
   if (parsed.kind === "invalid") return { kind: "invalid" };
 
   const multiplier =
-    entry.packagingIndex === -1
-      ? 1
-      : item.packagings[entry.packagingIndex].baseQuantity;
+    entry.packagingIndex === -1 ? 1 : item.packagings[entry.packagingIndex].baseQuantity;
   const decimal = roundQuantity(parsed.value * multiplier);
   const thousands = roundQuantity(parsed.thousandsValue * multiplier);
 
@@ -78,9 +76,7 @@ export function CountInput({
         value={entry.text}
         disabled={disabled}
         aria-invalid={invalid}
-        onChange={(event) =>
-          onChange({ ...entry, text: event.target.value, reading: null })
-        }
+        onChange={(event) => onChange({ ...entry, text: event.target.value, reading: null })}
         className="h-11 min-w-0 flex-1"
       />
       <NativeSelect
@@ -147,9 +143,7 @@ export function CountFeedback({ item, entry, onChange }: Omit<CountRowProps, "di
       <div className="flex flex-col gap-0.5 text-xs">
         <p>
           <span className="text-muted-foreground">Terbaca </span>
-          <span className="font-medium">
-            = {formatQuantity(result.physical, item.baseUnit)}
-          </span>
+          <span className="font-medium">= {formatQuantity(result.physical, item.baseUnit)}</span>
         </p>
         {usage >= 0 ? (
           <p className="text-muted-foreground">
@@ -160,8 +154,8 @@ export function CountFeedback({ item, entry, onChange }: Omit<CountRowProps, "di
         ) : (
           <p className="flex items-start gap-1.5 text-amber-700">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Lebih {formatQuantity(-usage, item.baseUnit)} dari catatan. Tetap
-            disimpan dan ditandai untuk ditinjau Super Admin.
+            Lebih {formatQuantity(-usage, item.baseUnit)} dari catatan. Tetap disimpan dan ditandai
+            untuk ditinjau Super Admin.
           </p>
         )}
       </div>
