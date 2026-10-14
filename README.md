@@ -3,7 +3,7 @@
 Aplikasi web untuk mengelola stok, pembelian dan reimburse, serta pemasukan harian dua usaha FNB:
 Lakuu dan Tostii. Dibuat sebagai Tugas Akhir.
 
-Status: login, master barang, harga, dan karyawan sudah memakai database. Dashboard dan Activities
+Status: login, master barang, harga, karyawan, dan pembelian sudah memakai database. Dashboard dan Activities
 masih memakai data contoh dan disambungkan pada milestone berikutnya.
 
 ## Teknologi
@@ -79,6 +79,7 @@ src/
   features/     kode per fitur (stok, keuangan, activities, ...)
   lib/          fungsi bantu yang dipakai browser dan server (format dan baca angka)
   server/       khusus server: koneksi database, sesi login, izin, layanan, bentuk data per peran
+storage/        foto nota saat pengembangan (tidak masuk git)
 prisma/         skema database, migrasi, dan seed
 tests/
   unit/         pengujian fungsi dan aturan

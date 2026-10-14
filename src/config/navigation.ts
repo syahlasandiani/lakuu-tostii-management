@@ -5,6 +5,7 @@ import {
   House,
   LayoutDashboard,
   Package,
+  ShoppingCart,
   Users,
   Wallet,
   type LucideIcon,
@@ -35,7 +36,10 @@ export const superNav: NavGroup[] = [
   },
   {
     label: "Stok",
-    items: [{ title: "Stok saat ini", shortTitle: "Stok", href: "/super/stock", icon: Package }],
+    items: [
+      { title: "Stok saat ini", shortTitle: "Stok", href: "/super/stock", icon: Package },
+      { title: "Pembelian", shortTitle: "Pembelian", href: "/super/purchases", icon: ShoppingCart },
+    ],
   },
   {
     label: "Master data",
@@ -66,10 +70,11 @@ export const outletNav: NavGroup[] = [
 ];
 
 // Navigasi bawah di HP: paling banyak empat menu.
+// Pembelian sering dicatat dari HP saat belanja, jadi masuk navigasi bawah.
 export const superMobileNav: NavItem[] = [
   superNav[0].items[0],
   superNav[1].items[0],
+  superNav[1].items[1],
   { ...superNav[2].items[0], shortTitle: "Master" },
-  superNav[3].items[0],
 ];
 export const outletMobileNav: NavItem[] = outletNav[0].items;

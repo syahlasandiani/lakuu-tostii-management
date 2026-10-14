@@ -13,7 +13,17 @@ const groupLabel = "px-fib-2 text-xs tracking-wide text-muted-foreground upperca
 
 // Menerima nama wilayah, bukan daftar menu: ikon tidak bisa dikirim dari server ke komponen browser.
 export function SidebarNav({ area }: { area: "super" | "outlet" }) {
-  const pathname = usePathname();
+  return <SidebarNavList area={area} pathname={usePathname()} />;
+}
+
+// Versi tanpa sorotan menu aktif, ditampilkan sesaat sebelum alamat halaman terbaca.
+export function SidebarNavList({
+  area,
+  pathname,
+}: {
+  area: "super" | "outlet";
+  pathname: string | null;
+}) {
   const groups = area === "super" ? superNav : outletNav;
 
   return (
@@ -23,7 +33,7 @@ export function SidebarNav({ area }: { area: "super" | "outlet" }) {
           <p className={groupLabel}>{group.label}</p>
           <div className="flex flex-col gap-1">
             {group.items.map((item) => {
-              const active = isActivePath(pathname, item.href);
+              const active = pathname !== null && isActivePath(pathname, item.href);
               return (
                 <Link
                   key={item.href}

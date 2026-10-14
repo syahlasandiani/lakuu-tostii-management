@@ -55,6 +55,10 @@ describe("pembatasan harga untuk admin outlet", () => {
       const user = await contextFor(tx, SUPER_EMAIL);
       const pusat = await tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } });
       const gula = await tx.item.findUniqueOrThrow({ where: { code: "BHN-002" } });
+      // Database uji bisa sudah berisi pembelian dari tes lain, jadi yang diperiksa adalah pertambahannya.
+      const before = (await getSuperStock(tx, user, pusat.id, "2026-10-14")).find(
+        (row) => row.code === "BHN-002",
+      )!;
       await addPurchaseMovement(tx, {
         userId: user.userId,
         itemId: gula.id,
@@ -62,12 +66,12 @@ describe("pembatasan harga untuk admin outlet", () => {
         quantity: "50",
         date: "2026-10-10",
       });
-      const rows = await getSuperStock(tx, user, pusat.id, "2026-10-14");
-      expect(rows.find((row) => row.code === "BHN-002")).toMatchObject({
-        quantity: "50",
-        pricePerUnit: "17000",
-        value: "850000",
-      });
+      const after = (await getSuperStock(tx, user, pusat.id, "2026-10-14")).find(
+        (row) => row.code === "BHN-002",
+      )!;
+      expect(Number(after.quantity) - Number(before.quantity)).toBe(50);
+      expect(after.pricePerUnit).toBe("17000");
+      expect(Number(after.value)).toBe(Number(after.quantity) * 17000);
     });
   });
 });

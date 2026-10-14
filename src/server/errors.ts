@@ -16,6 +16,11 @@ export const errorMessages = {
   EMAIL_TAKEN: "Email sudah dipakai akun lain.",
   NAME_TAKEN: "Nama sudah dipakai.",
   NOT_FOUND: "Data tidak ditemukan.",
+  RECEIPT_REQUIRED: "Tambahkan minimal satu foto nota.",
+  ITEMS_REQUIRED: "Tambahkan minimal satu barang.",
+  PURCHASE_LOCKED: "Pembelian ini sudah direimburse. Batalkan pembayaran dulu untuk mengubahnya.",
+  INVALID_PAYER: "Penalang harus Fasya atau Ninuk (akun Super Admin).",
+  FILE_INVALID: "Foto nota harus berupa gambar JPG, PNG, atau WEBP, atau file PDF, maksimal 5 MB.",
   INVALID_INPUT: "Isian belum benar. Periksa kembali.",
 } as const;
 

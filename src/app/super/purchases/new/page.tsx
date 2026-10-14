@@ -1,0 +1,34 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+
+import { PageHeader } from "@/components/layout/page-header";
+import { PurchaseForm } from "@/features/purchases/components/purchase-form";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getPurchaseFormOptions } from "@/server/services/purchase-queries";
+import { todayKey } from "@/server/time";
+
+export const metadata: Metadata = { title: "Catat pembelian" };
+
+async function NewPurchase() {
+  const user = await requirePageUser("super_admin");
+  const today = todayKey();
+  const options = await getPurchaseFormOptions(db, user, today);
+  return (
+    <PurchaseForm options={options} initial={null} currentUserId={user.userId} today={today} />
+  );
+}
+
+export default function NewPurchasePage() {
+  return (
+    <>
+      <PageHeader
+        title="Catat pembelian"
+        description="Satu belanja boleh berisi barang untuk beberapa gudang."
+      />
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+        <NewPurchase />
+      </Suspense>
+    </>
+  );
+}

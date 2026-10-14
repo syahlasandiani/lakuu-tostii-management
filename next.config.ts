@@ -3,6 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  experimental: {
+    // Foto nota dikirim lewat Server Action. Gambar sudah diperkecil di browser (sekitar 1 MB per
+    // foto), jadi 15 MB cukup untuk beberapa nota sekaligus.
+    serverActions: { bodySizeLimit: "15mb" },
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {

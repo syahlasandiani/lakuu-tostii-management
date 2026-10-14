@@ -9,7 +9,17 @@ import { cn } from "@/lib/utils";
 
 // Navigasi bawah untuk HP.
 export function MobileNav({ area }: { area: "super" | "outlet" }) {
-  const pathname = usePathname();
+  return <MobileNavList area={area} pathname={usePathname()} />;
+}
+
+// Versi tanpa sorotan menu aktif, ditampilkan sesaat sebelum alamat halaman terbaca.
+export function MobileNavList({
+  area,
+  pathname,
+}: {
+  area: "super" | "outlet";
+  pathname: string | null;
+}) {
   const items = area === "super" ? superMobileNav : outletMobileNav;
 
   return (
@@ -19,7 +29,7 @@ export function MobileNav({ area }: { area: "super" | "outlet" }) {
     >
       <ul className="grid grid-cols-4 px-fib-1">
         {items.map((item) => {
-          const active = isActivePath(pathname, item.href);
+          const active = pathname !== null && isActivePath(pathname, item.href);
           return (
             <li key={item.href}>
               <Link

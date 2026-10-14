@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { Search } from "lucide-react";
 
 import { Brand } from "@/components/layout/brand";
-import { MobileNav } from "@/components/layout/mobile-nav";
-import { SidebarNav } from "@/components/layout/sidebar-nav";
+import { MobileNav, MobileNavList } from "@/components/layout/mobile-nav";
+import { SidebarNav, SidebarNavList } from "@/components/layout/sidebar-nav";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Input } from "@/components/ui/input";
 import type { Role } from "@/generated/prisma/client";
@@ -42,7 +42,12 @@ export function AppShell({ role, children }: AppShellProps) {
       <aside className="sticky top-0 hidden h-svh w-[17rem] shrink-0 flex-col gap-fib-4 border-r px-fib-3 py-fib-3 lg:flex">
         <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
         <div className="flex-1 overflow-y-auto">
-          <SidebarNav area={isSuper ? "super" : "outlet"} />
+          {/* Alamat halaman dibaca di browser; halaman beralamat dinamis membutuhkan batas Suspense. */}
+          <Suspense
+            fallback={<SidebarNavList area={isSuper ? "super" : "outlet"} pathname={null} />}
+          >
+            <SidebarNav area={isSuper ? "super" : "outlet"} />
+          </Suspense>
         </div>
         <Suspense fallback={cardSkeleton}>
           <UserSlot role={role} variant="sidebar" />
@@ -87,7 +92,9 @@ export function AppShell({ role, children }: AppShellProps) {
           {children}
         </main>
       </div>
-      <MobileNav area={isSuper ? "super" : "outlet"} />
+      <Suspense fallback={<MobileNavList area={isSuper ? "super" : "outlet"} pathname={null} />}>
+        <MobileNav area={isSuper ? "super" : "outlet"} />
+      </Suspense>
     </div>
   );
 }
