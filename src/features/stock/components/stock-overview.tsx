@@ -1,11 +1,16 @@
+import Link from "next/link";
+import { PackagePlus } from "lucide-react";
+
 import { PageHeader } from "@/components/layout/page-header";
 import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
+import { Button } from "@/components/ui/button";
 import { StockSummary } from "@/features/stock/components/stock-summary";
 import { StockTable } from "@/features/stock/components/stock-table";
 import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getOutletStock, getSuperStock } from "@/server/dto/stock";
+import { warehousesWithoutHistory } from "@/server/services/counts";
 import { todayKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -19,11 +24,24 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
 
   const warehouses = await db.warehouse.findMany({ orderBy: [{ type: "asc" }, { id: "asc" }] });
   const active = warehouses.find((item) => String(item.id) === warehouse) ?? warehouses[0];
-  const rows = toStockRows(await getSuperStock(db, user, active.id, todayKey()));
+  const [stock, withoutHistory] = await Promise.all([
+    getSuperStock(db, user, active.id, todayKey()),
+    warehousesWithoutHistory(db),
+  ]);
+  const rows = toStockRows(stock);
 
   return (
     <>
       <PageHeader title={`Stok ${active.name}`}>
+        {/* Hanya muncul selama masih ada gudang tanpa riwayat stok (persiapan go-live). */}
+        {withoutHistory.length > 0 ? (
+          <Button asChild variant="outline" className="h-11 px-fib-2">
+            <Link href="/super/stock/opening">
+              <PackagePlus aria-hidden />
+              Atur stok awal
+            </Link>
+          </Button>
+        ) : null}
         <WarehouseTabs
           warehouses={warehouses.map((item) => ({
             key: String(item.id),

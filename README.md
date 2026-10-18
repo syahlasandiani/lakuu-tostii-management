@@ -46,6 +46,14 @@ Untuk mematikan database: `docker compose stop`. Datanya tetap tersimpan.
 
 Akun ini hanya untuk pengembangan. Email dan kata sandi Super Admin bisa diganti lewat `.env`.
 
+Karyawan baru yang dibuat dari halaman Master data mendapat kata sandi sementara dari sistem
+(tampil sekali setelah disimpan). Login dikunci 15 menit setelah 5 kali gagal berturut-turut.
+
+### Persiapan go-live
+
+Gudang yang belum punya riwayat stok diisi lewat **Stok saat ini > Atur stok awal** (tombolnya
+hanya muncul selama masih ada gudang seperti itu). Semua barang terdaftar wajib diisi.
+
 ### Database uji
 
 `npm test` dan `npm run test:e2e` memakai database terpisah (`TEST_DATABASE_URL`), jadi data
@@ -55,6 +63,9 @@ Bila volume Docker sudah ada sebelumnya, buat sekali secara manual:
 ```bash
 docker compose exec db psql -U postgres -c "create database stok_lakuu_tostii_test"
 ```
+
+Setiap `npm run test:e2e` membuat satu outlet uji baru (`Outlet E2E ...`) di database uji,
+karena Cek Stok hanya bisa dikirim sekali per outlet per hari.
 
 ## Perintah
 

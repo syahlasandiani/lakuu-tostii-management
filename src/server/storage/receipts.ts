@@ -10,21 +10,29 @@ import path from "node:path";
 
 export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 
-const allowedTypes: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "application/pdf": "pdf",
+const mimeByExtension: Record<string, string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  // Hanya untuk membaca nota lama; unggahan baru tidak menerima PDF.
+  pdf: "application/pdf",
 };
 
-const mimeByExtension = Object.fromEntries(
-  Object.entries(allowedTypes).map(([mime, extension]) => [extension, mime]),
-);
+// Jenis file ditentukan dari isi (tanda tangan byte awal), bukan dari nama atau tipe kiriman browser.
+export function detectReceiptType(bytes: Uint8Array): "jpg" | "png" | "webp" | null {
+  const starts = (signature: number[], offset = 0) =>
+    signature.every((byte, index) => bytes[offset + index] === byte);
+  if (starts([0xff, 0xd8, 0xff])) return "jpg";
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "png";
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return "webp";
+  return null;
+}
 
 const root = path.join(process.cwd(), "storage", "receipts");
 
-export function isAllowedReceipt(file: File) {
-  return file.size > 0 && file.size <= RECEIPT_MAX_BYTES && file.type in allowedTypes;
+export async function isAllowedReceipt(file: File) {
+  if (file.size === 0 || file.size > RECEIPT_MAX_BYTES) return false;
+  return detectReceiptType(new Uint8Array(await file.slice(0, 12).arrayBuffer())) !== null;
 }
 
 function driver() {
@@ -37,10 +45,13 @@ function driver() {
 // Menyimpan file ke folder per bulan, misalnya storage/receipts/2026-10/<uuid>.jpg.
 export async function saveReceipt(file: File, month: string) {
   driver();
-  const extension = allowedTypes[file.type];
+  const data = Buffer.from(await file.arrayBuffer());
+  const extension = detectReceiptType(data);
+  if (!extension)
+    throw new Error("File nota tidak dikenali; periksa dengan isAllowedReceipt dulu.");
   const fileId = `${month}/${randomUUID()}.${extension}`;
   await mkdir(path.join(root, month), { recursive: true });
-  await writeFile(path.join(root, fileId), Buffer.from(await file.arrayBuffer()));
+  await writeFile(path.join(root, fileId), data);
   return { fileId, fileName: file.name || `nota.${extension}` };
 }
 

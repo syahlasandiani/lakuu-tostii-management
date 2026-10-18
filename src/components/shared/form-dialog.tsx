@@ -14,29 +14,38 @@ import {
 } from "@/components/ui/dialog";
 import type { ActionResult } from "@/server/errors";
 
-type FormAction = (previous: ActionResult | null, form: FormData) => Promise<ActionResult>;
+// Hasil sebelumnya tidak dipakai di sini; tiap action punya bentuk data sendiri.
+type FormAction<T> = (previous: never, form: FormData) => Promise<ActionResult<T>>;
 
-type FormDialogProps = {
+type FormDialogProps<T> = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
-  action: FormAction;
+  action: FormAction<T>;
   submitLabel: string;
   children: React.ReactNode;
+  // Dipanggil dengan data hasil action sebelum jendela tertutup.
+  onSuccess?: (data: T) => void;
 };
 
 // Jendela berisi form yang dikirim ke Server Action. Tertutup sendiri bila berhasil.
-function DialogForm({
+function DialogForm<T>({
   action,
   submitLabel,
   children,
+  onSuccess,
   onDone,
-}: Pick<FormDialogProps, "action" | "submitLabel" | "children"> & { onDone: () => void }) {
-  const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
+}: Pick<FormDialogProps<T>, "action" | "submitLabel" | "children" | "onSuccess"> & {
+  onDone: () => void;
+}) {
+  const [state, formAction, pending] = useActionState<ActionResult<T> | null, FormData>(
     async (previous, form) => {
-      const result = await action(previous, form);
-      if (result.ok) onDone();
+      const result = await action(previous as never, form);
+      if (result.ok) {
+        onSuccess?.(result.data);
+        onDone();
+      }
       return result;
     },
     null,
@@ -58,7 +67,13 @@ function DialogForm({
   );
 }
 
-export function FormDialog({ open, onOpenChange, title, description, ...form }: FormDialogProps) {
+export function FormDialog<T>({
+  open,
+  onOpenChange,
+  title,
+  description,
+  ...form
+}: FormDialogProps<T>) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90svh] overflow-y-auto p-fib-3 sm:max-w-lg">

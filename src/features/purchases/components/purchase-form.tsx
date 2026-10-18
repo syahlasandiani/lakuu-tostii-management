@@ -298,7 +298,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
             ref={fileInput}
             id="receipt-files"
             type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             className="sr-only"
             onChange={(event) => addFiles(event.target.files)}

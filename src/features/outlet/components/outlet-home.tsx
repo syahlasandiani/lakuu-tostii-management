@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ClipboardCheck, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Clock, Wallet, type LucideIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getIncomingToday } from "@/server/services/shipment-queries";
-import { todayKey, toDbDate } from "@/server/time";
+import { previousDateKey, todayKey, toDbDate } from "@/server/time";
 
 type TaskStatus = "done" | "holiday" | "pending";
 
@@ -62,10 +62,21 @@ export async function OutletHome() {
   const user = await requirePageUser("outlet_admin");
   const today = todayKey();
   const date = toDbDate(today);
-  const [session, revenueRows, incoming] = await Promise.all([
+  const yesterday = previousDateKey(today);
+  const [session, yesterdaySession, revenueRows, incoming] = await Promise.all([
     db.countSession.findUnique({
       where: { date_warehouseId_type: { date, warehouseId: user.warehouseId!, type: "daily" } },
       select: { status: true },
+    }),
+    db.countSession.findUnique({
+      where: {
+        date_warehouseId_type: {
+          date: toDbDate(yesterday),
+          warehouseId: user.warehouseId!,
+          type: "daily",
+        },
+      },
+      select: { id: true },
     }),
     db.dailyRevenue.count({ where: { date, warehouseId: user.warehouseId! } }),
     // Jumlah saja; admin outlet tidak menerima harga.
@@ -82,6 +93,17 @@ export async function OutletHome() {
   return (
     <>
       <PageHeader title={`Halo, ${user.name}`} description={formatLongDate(new Date())} />
+      {yesterdaySession ? null : (
+        <Link
+          href={`/outlet/count?date=${yesterday}`}
+          className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800 transition-colors hover:bg-amber-100"
+        >
+          <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            Cek Stok kemarin belum dikirim. Masih bisa diisi hari ini sebagai isian terlambat.
+          </span>
+        </Link>
+      )}
       <section aria-label="Tugas hari ini" className="grid gap-fib-2 md:grid-cols-2">
         <TaskCard
           title="Cek Stok"

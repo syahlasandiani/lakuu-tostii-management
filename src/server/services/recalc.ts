@@ -1,13 +1,103 @@
 import "server-only";
 
+import { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/server/db";
-import type { DateKey } from "@/server/time";
+import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
 export type StockPair = { warehouseId: number; itemId: number };
 
+// Hitung fisik harian dan opname menjadi "jangkar": setelah tanggal itu stok sistem sama persis
+// dengan sisa fisik. Stok awal bukan jangkar; mutasinya tetap seperti diisi.
+const ANCHOR_TYPES = ["daily", "full"] as const;
+
 // Dipanggil setiap kali data sumber stok (pembelian, pengiriman, retur, rusak, hitung fisik)
-// bertanggal D berubah. Di Milestone 4 fungsi ini menghitung ulang mutasi pemakaian dari
-// hitung fisik pada atau setelah D (briefing: Hitung ulang mutasi dari hitung fisik).
-// Sampai hitung fisik bisa disimpan, belum ada yang perlu dihitung ulang.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- parameter dipakai mulai Milestone 4
-export async function recalculateFrom(_tx: Tx, _pairs: StockPair[], _fromDate: DateKey) {}
+// bertanggal D berubah. Semua hitung fisik pada atau setelah D dihitung ulang berurutan:
+//   seharusnya ada = saldo sebelumnya + mutasi lain pada tanggal itu
+//   selisih        = sisa fisik − seharusnya ada
+//   selisih < 0    → mutasi pemakaian; selisih > 0 → penyesuaian bertanda kuning; 0 → tanpa mutasi
+// Pasangan gudang-barang harus sudah dikunci pemanggil (lockPairs).
+export async function recalculateFrom(tx: Tx, pairs: StockPair[], fromDate: DateKey) {
+  for (const pair of pairs) await recalculatePair(tx, pair, fromDate);
+}
+
+async function recalculatePair(tx: Tx, { warehouseId, itemId }: StockPair, fromDate: DateKey) {
+  const from = toDbDate(fromDate);
+  const counts = await tx.stockCount.findMany({
+    where: { warehouseId, itemId, type: { in: [...ANCHOR_TYPES] }, date: { gte: from } },
+    orderBy: { date: "asc" },
+    include: { stockMovements: true },
+  });
+  if (counts.length === 0) return;
+
+  // Berurutan, bukan paralel: query di dalam satu transaksi memakai satu koneksi.
+  const opening = await tx.stockMovement.aggregate({
+    where: { warehouseId, itemId, date: { lt: from } },
+    _sum: { quantity: true },
+  });
+  // Mutasi selain hasil hitung fisik jangkar, dijumlah per tanggal.
+  const others = await tx.stockMovement.groupBy({
+    by: ["date"],
+    where: {
+      warehouseId,
+      itemId,
+      date: { gte: from, lte: counts[counts.length - 1].date },
+      OR: [{ stockCountId: null }, { stockCount: { type: { notIn: [...ANCHOR_TYPES] } } }],
+    },
+    _sum: { quantity: true },
+  });
+  const otherByDate = new Map(
+    others.map((row) => [fromDbDate(row.date), row._sum.quantity ?? new Prisma.Decimal(0)]),
+  );
+
+  let balance = opening._sum.quantity ?? new Prisma.Decimal(0);
+  let lastDate = fromDate;
+  for (const count of counts) {
+    const date = fromDbDate(count.date);
+    // Mutasi lain di antara hitung fisik sebelumnya dan tanggal ini (termasuk tanggal ini).
+    for (const [otherDate, quantity] of otherByDate) {
+      if (otherDate >= lastDate && otherDate <= date) {
+        balance = balance.add(quantity);
+        otherByDate.delete(otherDate);
+      }
+    }
+    await syncCountMovement(tx, count, count.physicalQuantity.sub(balance));
+    balance = count.physicalQuantity;
+    lastDate = date;
+  }
+}
+
+type CountWithMovements = Prisma.StockCountGetPayload<{ include: { stockMovements: true } }>;
+
+async function syncCountMovement(tx: Tx, count: CountWithMovements, difference: Prisma.Decimal) {
+  const existing = count.stockMovements[0] ?? null;
+  if (difference.isZero()) {
+    if (existing) await tx.stockMovement.delete({ where: { id: existing.id } });
+    return;
+  }
+
+  const type = difference.isNegative() ? "usage" : "adjustment";
+  if (existing && existing.type === type && existing.quantity.equals(difference)) return;
+
+  const data = {
+    quantity: difference,
+    type,
+    // Penyesuaian plus selalu ditinjau ulang bila angkanya berubah.
+    needsReview: type === "adjustment",
+    reviewedById: null,
+    reviewedAt: null,
+    reviewNote: null,
+  } as const;
+  if (existing) {
+    await tx.stockMovement.update({ where: { id: existing.id }, data });
+  } else {
+    await tx.stockMovement.create({
+      data: {
+        ...data,
+        date: count.date,
+        warehouseId: count.warehouseId,
+        itemId: count.itemId,
+        stockCountId: count.id,
+      },
+    });
+  }
+}

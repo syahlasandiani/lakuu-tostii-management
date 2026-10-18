@@ -10,4 +10,11 @@ export default function setup() {
   const env = { ...process.env, DATABASE_URL: url };
   execSync("npx prisma migrate deploy", { env, stdio: "ignore" });
   execSync("npx prisma db seed", { env, stdio: "ignore" });
+
+  // Outlet baru untuk jalannya pengujian ini, diteruskan ke semua tes lewat environment.
+  const output = execSync("npx tsx tests/e2e/fresh-outlet.ts", { env, encoding: "utf8" });
+  const outlet = JSON.parse(output.trim().split("\n").pop()!);
+  process.env.E2E_OUTLET_NAME = outlet.name;
+  process.env.E2E_OUTLET_ID = String(outlet.id);
+  process.env.E2E_OUTLET_EMAIL = outlet.email;
 }

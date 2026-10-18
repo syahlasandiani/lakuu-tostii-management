@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { UserContext } from "@/server/auth/current-user";
-import { hashPassword } from "@/server/auth/password";
+import { generateTemporaryPassword, hashPassword } from "@/server/auth/password";
 import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
@@ -17,11 +17,12 @@ async function assertOutlet(tx: Tx, warehouseId: number) {
   if (warehouse.type !== "outlet") throw new BusinessError("EMPLOYEE_NOT_OUTLET");
 }
 
-// Karyawan selalu dibuat bersama akun admin outlet-nya. Kata sandi sementara wajib diganti saat login pertama.
+// Karyawan selalu dibuat bersama akun admin outlet-nya. Kata sandi sementara dibuat sistem,
+// ditampilkan sekali ke Super Admin, dan wajib diganti saat login pertama.
 export async function createEmployeeWithAccount(
   tx: Tx,
   user: UserContext,
-  input: EmployeeFields & { email: string; temporaryPassword: string },
+  input: EmployeeFields & { email: string },
 ) {
   assertSuperAdmin(user);
   await assertOutlet(tx, input.warehouseId);
@@ -30,11 +31,12 @@ export async function createEmployeeWithAccount(
     throw new BusinessError("EMAIL_TAKEN");
   }
 
+  const temporaryPassword = generateTemporaryPassword();
   const account = await tx.user.create({
     data: {
       name: input.name,
       email,
-      passwordHash: await hashPassword(input.temporaryPassword),
+      passwordHash: await hashPassword(temporaryPassword),
       role: "outlet_admin",
       mustChangePassword: true,
     },
@@ -52,10 +54,10 @@ export async function createEmployeeWithAccount(
     tableName: "employees",
     recordId: employee.id,
     action: "create",
-    newValues: { ...input, email, temporaryPassword: undefined, userId: account.id },
+    newValues: { ...input, email, userId: account.id },
     userId: user.userId,
   });
-  return employee;
+  return { ...employee, email, temporaryPassword };
 }
 
 export async function updateEmployee(
@@ -120,15 +122,14 @@ export async function setEmployeeActive(
 }
 
 // Reset oleh Super Admin: kata sandi sementara, wajib diganti, sesi lama diakhiri.
-export async function resetPassword(
-  tx: Tx,
-  user: UserContext,
-  targetUserId: number,
-  temporaryPassword: string,
-) {
+export async function resetPassword(tx: Tx, user: UserContext, targetUserId: number) {
   assertSuperAdmin(user);
-  const target = await tx.user.findUnique({ where: { id: targetUserId }, select: { id: true } });
+  const target = await tx.user.findUnique({
+    where: { id: targetUserId },
+    select: { id: true, email: true },
+  });
   if (!target) throw new BusinessError("NOT_FOUND");
+  const temporaryPassword = generateTemporaryPassword();
   await tx.user.update({
     where: { id: targetUserId },
     data: { passwordHash: await hashPassword(temporaryPassword), mustChangePassword: true },
@@ -141,4 +142,5 @@ export async function resetPassword(
     newValues: { passwordReset: true },
     userId: user.userId,
   });
+  return { email: target.email, temporaryPassword };
 }

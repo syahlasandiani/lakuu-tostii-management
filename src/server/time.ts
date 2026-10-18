@@ -37,6 +37,13 @@ export function nextDateKey(key: DateKey): DateKey {
   return fromDbDate(date);
 }
 
+// Tanggal sebelumnya, misalnya "2026-11-01" menjadi "2026-10-31".
+export function previousDateKey(key: DateKey): DateKey {
+  const date = toDbDate(key);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return fromDbDate(date);
+}
+
 const monthLabelFormatter = new Intl.DateTimeFormat("id-ID", {
   month: "long",
   year: "numeric",

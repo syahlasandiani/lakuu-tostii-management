@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MoreHorizontal, Plus, RefreshCw, UserSearch } from "lucide-react";
+import { Check, Copy, KeyRound, MoreHorizontal, Plus, UserSearch } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -16,12 +16,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   createEmployeeAction,
   resetPasswordAction,
   setEmployeeActiveAction,
   updateEmployeeAction,
+  type IssuedPassword,
 } from "@/features/master/actions";
 import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -45,12 +54,6 @@ const headCell =
 const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
 
 // Kata sandi sementara acak: huruf dan angka tanpa karakter yang mudah tertukar (0/O, 1/l).
-function generatePassword() {
-  const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
-}
-
 function initials(name: string) {
   return name
     .split(/\s+/)
@@ -112,6 +115,7 @@ function RowMenu({
 export function EmployeesView({ employees, outlets, today }: EmployeesViewProps) {
   const [outletFilter, setOutletFilter] = useState("all");
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [issued, setIssued] = useState<(IssuedPassword & { title: string }) | null>(null);
   const close = () => setDialog(null);
 
   const filtered = useMemo(
@@ -258,11 +262,14 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
         outlets={outlets}
         today={today}
         onClose={close}
+        onIssued={setIssued}
       />
       <ResetPasswordDialog
         employee={dialog?.kind === "reset" ? dialog.employee : null}
         onClose={close}
+        onIssued={setIssued}
       />
+      <IssuedPasswordDialog issued={issued} onClose={() => setIssued(null)} />
       <ConfirmDialog
         open={dialog?.kind === "status"}
         onOpenChange={(open) => !open && close()}
@@ -292,71 +299,37 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
   );
 }
 
-function TemporaryPasswordField({
-  id,
-  password,
-  onChange,
-}: {
-  id: string;
-  password: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field
-      label="Kata sandi sementara"
-      htmlFor={id}
-      hint="Berikan ke karyawan. Ia wajib menggantinya saat login pertama."
-    >
-      <div className="flex gap-fib-1">
-        <Input
-          id={id}
-          name="temporaryPassword"
-          value={password}
-          onChange={(event) => onChange(event.target.value)}
-          required
-          minLength={8}
-          autoComplete="off"
-          className="h-11 font-mono"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 shrink-0 px-fib-2"
-          onClick={() => onChange(generatePassword())}
-        >
-          <RefreshCw aria-hidden />
-          Acak
-        </Button>
-      </div>
-    </Field>
-  );
-}
-
 function EmployeeFormDialog({
   state,
   outlets,
   today,
   onClose,
+  onIssued,
 }: {
   state: { kind: "create" } | { kind: "edit"; employee: MasterEmployee } | null;
   outlets: { id: number; name: string }[];
   today: string;
   onClose: () => void;
+  onIssued: (issued: IssuedPassword & { title: string }) => void;
 }) {
   const employee = state?.kind === "edit" ? state.employee : null;
-  const [password, setPassword] = useState("");
 
   return (
-    <FormDialog
+    <FormDialog<IssuedPassword | undefined>
       open={state !== null}
       onOpenChange={(open) => {
-        if (open) return;
-        setPassword("");
-        onClose();
+        if (!open) onClose();
       }}
       title={employee ? `Ubah ${employee.name}` : "Tambah karyawan"}
-      description={employee ? undefined : "Karyawan dibuat bersama akun admin outlet di outletnya."}
+      description={
+        employee
+          ? undefined
+          : "Karyawan dibuat bersama akun admin outlet di outletnya. Kata sandi sementara dibuat sistem setelah disimpan."
+      }
       action={employee ? updateEmployeeAction : createEmployeeAction}
+      onSuccess={(data) => {
+        if (data) onIssued({ ...data, title: "Akun karyawan dibuat" });
+      }}
       submitLabel={employee ? "Simpan perubahan" : "Simpan karyawan"}
     >
       {employee ? <input type="hidden" name="employeeId" value={employee.id} /> : null}
@@ -423,11 +396,6 @@ function EmployeeFormDialog({
               className="h-11"
             />
           </Field>
-          <TemporaryPasswordField
-            id="employee-password"
-            password={password}
-            onChange={setPassword}
-          />
         </>
       )}
     </FormDialog>
@@ -437,27 +405,89 @@ function EmployeeFormDialog({
 function ResetPasswordDialog({
   employee,
   onClose,
+  onIssued,
 }: {
   employee: MasterEmployee | null;
   onClose: () => void;
+  onIssued: (issued: IssuedPassword & { title: string }) => void;
 }) {
-  const [password, setPassword] = useState("");
-
   return (
-    <FormDialog
+    <FormDialog<IssuedPassword>
       open={employee !== null}
       onOpenChange={(open) => {
-        if (open) return;
-        setPassword("");
-        onClose();
+        if (!open) onClose();
       }}
       title={employee ? `Reset kata sandi ${employee.name}` : "Reset kata sandi"}
-      description="Sesi login yang sedang aktif langsung berakhir. Catat kata sandi sementara ini sebelum menyimpan."
+      description="Sistem membuat kata sandi sementara baru dan sesi login yang sedang aktif langsung berakhir."
       action={resetPasswordAction}
+      onSuccess={(data) => onIssued({ ...data, title: "Kata sandi direset" })}
       submitLabel="Reset kata sandi"
     >
       {employee ? <input type="hidden" name="userId" value={employee.userId} /> : null}
-      <TemporaryPasswordField id="reset-password" password={password} onChange={setPassword} />
     </FormDialog>
+  );
+}
+
+// Kata sandi sementara hanya tampil sekali, tepat setelah dibuat. Setelah ditutup tidak bisa dilihat lagi.
+function IssuedPasswordDialog({
+  issued,
+  onClose,
+}: {
+  issued: (IssuedPassword & { title: string }) | null;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Dialog
+      open={issued !== null}
+      onOpenChange={(open) => {
+        if (open) return;
+        setCopied(false);
+        onClose();
+      }}
+    >
+      <DialogContent className="p-fib-3 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-fib-1 text-lg">
+            <KeyRound className="size-5 text-primary" aria-hidden />
+            {issued?.title}
+          </DialogTitle>
+          <DialogDescription>
+            Berikan ke karyawan. Kata sandi ini hanya tampil sekali dan wajib diganti saat login
+            pertama.
+          </DialogDescription>
+        </DialogHeader>
+        <dl className="flex flex-col gap-fib-1 text-sm">
+          <dt className="text-muted-foreground">Email</dt>
+          <dd className="font-medium">{issued?.email}</dd>
+          <dt className="text-muted-foreground">Kata sandi sementara</dt>
+          <dd className="flex items-center gap-fib-1">
+            <code
+              aria-label="Kata sandi sementara"
+              className="flex-1 rounded-lg bg-surface px-fib-2 py-fib-1 font-mono text-base"
+            >
+              {issued?.temporaryPassword}
+            </code>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 px-fib-2"
+              onClick={async () => {
+                await navigator.clipboard?.writeText(issued?.temporaryPassword ?? "");
+                setCopied(true);
+              }}
+            >
+              {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+              {copied ? "Tersalin" : "Salin"}
+            </Button>
+          </dd>
+        </dl>
+        <DialogFooter>
+          <Button className="h-11 px-fib-3" onClick={onClose}>
+            Sudah dicatat
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

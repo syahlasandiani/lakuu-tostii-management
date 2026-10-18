@@ -24,7 +24,19 @@ export const errorMessages = {
   NOT_OUTLET: "Pengiriman hanya ke gudang outlet.",
   EMPLOYEE_NOT_OUTLET: "Karyawan hanya bisa ditempatkan di outlet, bukan di Pusat.",
   SHIPMENT_CANCELLED: "Pengiriman ini sudah dibatalkan.",
-  FILE_INVALID: "Foto nota harus berupa gambar JPG, PNG, atau WEBP, atau file PDF, maksimal 5 MB.",
+  FILE_INVALID: "Foto nota harus berupa gambar JPG, PNG, atau WEBP, maksimal 5 MB.",
+  QUANTITY_MUST_BE_WHOLE: "Jumlah barang bersatuan pcs harus bilangan bulat.",
+  COUNT_LOCKED:
+    "Cek Stok tanggal ini sudah dikirim dan terkunci. Hubungi Super Admin bila perlu koreksi.",
+  COUNT_DATE_NOT_ALLOWED: "Cek Stok hanya bisa dikirim untuk hari ini atau kemarin.",
+  CONFIRM_NO_CHANGE: "Anda belum mengubah stok apa pun. Yakin tidak ada perubahan?",
+  CONFIRM_SURPLUS:
+    "Ada sisa fisik yang lebih banyak dari catatan sistem. Periksa lagi sebelum mengirim.",
+  HOLIDAY_REJECTED: "Tanggal ini sudah ada data terisi, jadi tidak bisa ditandai libur.",
+  OPENING_INCOMPLETE: "Isi sisa semua barang sebelum menyimpan stok awal.",
+  WAREHOUSE_HAS_HISTORY:
+    "Gudang ini sudah punya riwayat stok, jadi stok awal tidak bisa diatur lagi.",
+  TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan masuk yang gagal. Coba lagi 15 menit lagi.",
   INVALID_INPUT: "Isian belum benar. Periksa kembali.",
 } as const;
 
@@ -44,14 +56,20 @@ export class BusinessError extends Error {
 // Bentuk balikan setiap Server Action. Galat bisnis tidak dilempar ke klien.
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
-  | { ok: false; code: ErrorCode; message: string; fieldErrors?: Record<string, string> };
+  | {
+      ok: false;
+      code: ErrorCode;
+      message: string;
+      fieldErrors?: Record<string, string>;
+      details?: Record<string, unknown>;
+    };
 
 export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
     return { ok: true, data: await fn() };
   } catch (error) {
     if (error instanceof BusinessError) {
-      return { ok: false, code: error.code, message: error.message };
+      return { ok: false, code: error.code, message: error.message, details: error.details };
     }
     throw error;
   }

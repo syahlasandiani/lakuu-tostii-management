@@ -5,7 +5,12 @@ import { db } from "@/server/db";
 describe("database uji", () => {
   it("sudah dimigrasi dan berisi data contoh", async () => {
     // Pengujian browser bisa menambah data, jadi yang diperiksa adalah isi seed-nya.
-    expect(await db.warehouse.count()).toBe(4);
+    // Gudang dari seed; pengujian browser menambah "Outlet E2E ..." di luar daftar ini.
+    expect(
+      await db.warehouse.count({
+        where: { name: { in: ["Pusat", "Tostii", "Lakuu FIB", "Lakuu Soedarto"] } },
+      }),
+    ).toBe(4);
     expect(
       await db.item.count({ where: { code: { in: ["BHN-001", "BHN-008", "KMS-002"] } } }),
     ).toBe(3);

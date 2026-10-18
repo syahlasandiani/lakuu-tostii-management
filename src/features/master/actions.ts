@@ -173,14 +173,14 @@ const employeeSchema = z.object({
   position: text("Jabatan", 60),
   startDate: dateKey,
 });
-const temporaryPassword = z.string().min(8, "Kata sandi sementara minimal 8 karakter.");
+export type IssuedPassword = { email: string; temporaryPassword: string };
 
 export async function createEmployeeAction(
   _prev: ActionResult | null,
   form: FormData,
-): Promise<ActionResult> {
+): Promise<ActionResult<IssuedPassword>> {
   const parsed = employeeSchema
-    .extend({ email: z.string().trim().email("Format email belum benar."), temporaryPassword })
+    .extend({ email: z.string().trim().email("Format email belum benar.") })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
   if (parsed.data.startDate > todayKey()) {
@@ -191,8 +191,9 @@ export async function createEmployeeAction(
     };
   }
   return superAction(EMPLOYEES_PATH, async (user) => {
-    await db.$transaction((tx) => createEmployeeWithAccount(tx, user, parsed.data));
-    return undefined;
+    const created = await db.$transaction((tx) => createEmployeeWithAccount(tx, user, parsed.data));
+    // Satu-satunya kesempatan kata sandi sementara terlihat; tidak disimpan di mana pun selain hash.
+    return { email: created.email, temporaryPassword: created.temporaryPassword };
   });
 }
 
@@ -222,16 +223,13 @@ export async function setEmployeeActiveAction(
 export async function resetPasswordAction(
   _prev: ActionResult | null,
   form: FormData,
-): Promise<ActionResult> {
-  const parsed = z.object({ userId: id, temporaryPassword }).safeParse(Object.fromEntries(form));
+): Promise<ActionResult<IssuedPassword>> {
+  const parsed = z.object({ userId: id }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
   return superAction(EMPLOYEES_PATH, async (user) => {
     if (parsed.data.userId === user.userId) {
       throw new BusinessError("INVALID_INPUT", "Ganti kata sandi Anda sendiri lewat menu akun.");
     }
-    await db.$transaction((tx) =>
-      resetPassword(tx, user, parsed.data.userId, parsed.data.temporaryPassword),
-    );
-    return undefined;
+    return db.$transaction((tx) => resetPassword(tx, user, parsed.data.userId));
   });
 }

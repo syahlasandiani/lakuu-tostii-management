@@ -1,5 +1,5 @@
 // Memperkecil foto nota di browser sebelum diunggah: sisi terpanjang 1600 piksel, JPEG kualitas 0,8.
-// PDF dikirim apa adanya.
+// File selain gambar dikirim apa adanya dan ditolak server.
 const MAX_SIDE = 1600;
 
 export async function compressReceipt(file: File): Promise<File> {

@@ -25,3 +25,11 @@ export async function expectNoHorizontalScroll(page: Page) {
 
 // Nama unik per jalannya tes, supaya tes bisa diulang tanpa menghapus data.
 export const unique = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
+
+// Outlet baru yang dibuat global-setup untuk jalannya pengujian ini (belum punya riwayat stok).
+export function freshOutlet() {
+  const name = process.env.E2E_OUTLET_NAME;
+  const email = process.env.E2E_OUTLET_EMAIL;
+  if (!name || !email) throw new Error("Outlet uji belum dibuat global-setup.");
+  return { name, id: process.env.E2E_OUTLET_ID!, account: { email, password: "password123" } };
+}

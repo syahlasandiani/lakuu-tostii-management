@@ -7,7 +7,7 @@ import { parseMoney } from "@/lib/money";
 import { parseQuantity } from "@/lib/quantity";
 import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { BusinessError, type ActionResult } from "@/server/errors";
+import { BusinessError, errorMessages, type ActionResult } from "@/server/errors";
 import { createPurchase, updatePurchase, type ReceiptInput } from "@/server/services/purchases";
 import { isAllowedReceipt, saveReceipt } from "@/server/storage/receipts";
 import { isValidDateKey } from "@/server/time";
@@ -72,12 +72,8 @@ export async function savePurchaseAction(
   const files = form.getAll("receiptFile").filter((value): value is File => value instanceof File);
   const amounts = form.getAll("receiptAmount");
   for (const file of files) {
-    if (!isAllowedReceipt(file))
-      return {
-        ok: false,
-        code: "FILE_INVALID",
-        message: "Foto nota harus berupa gambar atau PDF, maksimal 5 MB.",
-      };
+    if (!(await isAllowedReceipt(file)))
+      return { ok: false, code: "FILE_INVALID", message: errorMessages.FILE_INVALID };
   }
   for (const [index] of files.entries()) {
     if (money(amounts[index]) === null)

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { authenticate, changeOwnPassword } from "@/server/services/accounts";
+import {
+  assertLoginAllowed,
+  authenticate,
+  changeOwnPassword,
+  LOGIN_MAX_FAILURES,
+  recordLoginAttempt,
+} from "@/server/services/accounts";
 import {
   createEmployeeWithAccount,
   resetPassword,
@@ -31,8 +37,9 @@ describe("akun dan karyawan", () => {
         position: "Barista",
         startDate: "2026-10-01",
         email: "salma@example.com",
-        temporaryPassword: "sementara1",
       });
+      // Kata sandi sementara dibuat sistem: 12 karakter, tanpa huruf yang mirip.
+      expect(employee.temporaryPassword).toMatch(/^[a-km-np-zA-HJ-NP-Z2-9]{12}$/);
       const account = await tx.user.findUniqueOrThrow({ where: { id: employee.userId } });
       expect(account).toMatchObject({
         role: "outlet_admin",
@@ -40,7 +47,7 @@ describe("akun dan karyawan", () => {
         isActive: true,
       });
       await changeOwnPassword(tx, account.id, {
-        currentPassword: "sementara1",
+        currentPassword: employee.temporaryPassword,
         newPassword: "kataSandiBaru",
       });
       expect(
@@ -60,7 +67,6 @@ describe("akun dan karyawan", () => {
           position: "Gudang",
           startDate: "2026-10-01",
           email: "dimas@example.com",
-          temporaryPassword: "sementara1",
         }),
       ).rejects.toMatchObject({ code: "EMPLOYEE_NOT_OUTLET" });
       const employee = await tx.employee.findFirstOrThrow();
@@ -95,10 +101,35 @@ describe("akun dan karyawan", () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
       const employee = await tx.employee.findFirstOrThrow();
-      await resetPassword(tx, user, employee.userId, "sementara2");
+      const issued = await resetPassword(tx, user, employee.userId);
       const account = await tx.user.findUniqueOrThrow({ where: { id: employee.userId } });
       expect(account.mustChangePassword).toBe(true);
-      expect((await authenticate(tx, account.email, "sementara2")).id).toBe(account.id);
+      expect(issued.email).toBe(account.email);
+      expect((await authenticate(tx, account.email, issued.temporaryPassword)).id).toBe(account.id);
+      // Kata sandi sementara tidak pernah masuk log perubahan.
+      const logs = await tx.auditLog.findMany({
+        where: { tableName: "users", recordId: String(account.id) },
+      });
+      expect(JSON.stringify(logs)).not.toContain(issued.temporaryPassword);
+    });
+  });
+
+  it("login ditolak setelah 5 kali gagal dalam 15 menit per email dan IP", async () => {
+    await inRollback(async (tx) => {
+      const attempt = { email: "Uji.Batas@example.com", ip: "10.0.0.9" };
+      for (let index = 0; index < LOGIN_MAX_FAILURES - 1; index++) {
+        await recordLoginAttempt(tx, { ...attempt, succeeded: false });
+      }
+      await assertLoginAllowed(tx, attempt.email, attempt.ip);
+      // Login berhasil di sela-sela tidak menghapus hitungan gagal.
+      await recordLoginAttempt(tx, { ...attempt, succeeded: true });
+      await recordLoginAttempt(tx, { ...attempt, succeeded: false });
+      await expect(assertLoginAllowed(tx, attempt.email, attempt.ip)).rejects.toMatchObject({
+        code: "TOO_MANY_ATTEMPTS",
+      });
+      // IP lain dan 15 menit kemudian tidak terkena batas.
+      await assertLoginAllowed(tx, attempt.email, "10.0.0.10");
+      await assertLoginAllowed(tx, attempt.email, attempt.ip, new Date(Date.now() + 16 * 60_000));
     });
   });
 });

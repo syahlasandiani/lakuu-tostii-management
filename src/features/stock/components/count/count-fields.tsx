@@ -21,11 +21,12 @@ export const emptyEntry: CountEntry = { text: "", reading: null };
 export type CountResult =
   | { kind: "empty" }
   | { kind: "invalid" }
+  | { kind: "fractional" }
   | { kind: "ambiguous"; decimal: number; thousands: number }
   | { kind: "ready"; physical: number };
 
 // Mengubah isian menjadi sisa fisik dalam satuan barang (satu satuan per barang, tanpa kemasan).
-export function resolveEntry(_item: CountItem, entry: CountEntry): CountResult {
+export function resolveEntry(item: CountItem, entry: CountEntry): CountResult {
   const parsed = parseQuantity(entry.text);
   if (parsed.kind === "empty") return { kind: "empty" };
   if (parsed.kind === "invalid") return { kind: "invalid" };
@@ -36,10 +37,9 @@ export function resolveEntry(_item: CountItem, entry: CountEntry): CountResult {
   if (parsed.ambiguous && entry.reading === null) {
     return { kind: "ambiguous", decimal, thousands };
   }
-  return {
-    kind: "ready",
-    physical: parsed.ambiguous && entry.reading === "thousands" ? thousands : decimal,
-  };
+  const physical = parsed.ambiguous && entry.reading === "thousands" ? thousands : decimal;
+  if (item.wholeOnly && !Number.isInteger(physical)) return { kind: "fractional" };
+  return { kind: "ready", physical };
 }
 
 export type CountRowProps = {
@@ -59,7 +59,8 @@ export function CountInput({
   onChange,
   className,
 }: CountRowProps & { className?: string }) {
-  const invalid = resolveEntry(item, entry).kind === "invalid";
+  const kind = resolveEntry(item, entry).kind;
+  const invalid = kind === "invalid" || kind === "fractional";
 
   return (
     <div className={cn("relative", className)}>
@@ -93,6 +94,14 @@ export function CountFeedback({ item, entry, onChange }: Omit<CountRowProps, "di
     return (
       <p className="text-xs text-destructive">
         Angka tidak dikenali. Contoh yang benar: 2 atau 0,5.
+      </p>
+    );
+  }
+
+  if (result.kind === "fractional") {
+    return (
+      <p className="text-xs text-destructive">
+        Satuannya {item.baseUnit}, jadi isi bilangan bulat tanpa koma.
       </p>
     );
   }

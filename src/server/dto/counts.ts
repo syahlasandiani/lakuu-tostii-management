@@ -1,0 +1,104 @@
+import "server-only";
+
+import type { UserContext } from "@/server/auth/current-user";
+import type { Tx } from "@/server/db";
+import { BusinessError } from "@/server/errors";
+import { allowedCountDates, expectedQuantities } from "@/server/services/counts";
+import { todayKey, toDbDate, type DateKey } from "@/server/time";
+
+// Data halaman Cek Stok untuk admin outlet: daftar kolom tetap, tanpa harga atau nilai.
+
+export type CountSheetItem = {
+  itemId: number;
+  code: string;
+  name: string;
+  category: string;
+  unit: string;
+  // "Seharusnya ada" menurut sistem, sebelum hitung fisik tanggal itu.
+  expected: string;
+  // Sisa fisik yang sudah dikirim; null bila barang itu tidak diisi.
+  physicalQuantity: string | null;
+};
+
+export type CountDayStatus = "open" | "completed" | "holiday";
+
+export type CountSheet = {
+  date: DateKey;
+  late: boolean;
+  session: {
+    status: "completed" | "holiday";
+    noChange: boolean;
+    completedAt: string;
+    completedBy: string;
+  } | null;
+  days: { date: DateKey; status: CountDayStatus }[];
+  items: CountSheetItem[];
+};
+
+export async function getCountSheet(tx: Tx, user: UserContext, date: DateKey): Promise<CountSheet> {
+  const warehouseId = user.warehouseId;
+  if (user.role !== "outlet_admin" || !warehouseId) throw new BusinessError("UNAUTHORIZED");
+  const dates = allowedCountDates();
+  if (!dates.includes(date)) throw new BusinessError("COUNT_DATE_NOT_ALLOWED");
+
+  const [registered, expected, counts, sessions] = await Promise.all([
+    tx.warehouseItem.findMany({
+      where: { warehouseId, item: { status: "active" } },
+      select: {
+        item: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            unit: true,
+            category: { select: { name: true } },
+          },
+        },
+      },
+      orderBy: { item: { code: "asc" } },
+    }),
+    expectedQuantities(tx, warehouseId, date),
+    tx.stockCount.findMany({
+      where: { warehouseId, date: toDbDate(date), type: "daily" },
+      select: { itemId: true, physicalQuantity: true },
+    }),
+    tx.countSession.findMany({
+      where: { warehouseId, type: "daily", date: { in: dates.map(toDbDate) } },
+      select: {
+        date: true,
+        status: true,
+        noChange: true,
+        completedAt: true,
+        completedBy: { select: { name: true } },
+      },
+    }),
+  ]);
+
+  const physical = new Map(counts.map((row) => [row.itemId, row.physicalQuantity.toString()]));
+  const sessionOf = (key: DateKey) =>
+    sessions.find((session) => session.date.getTime() === toDbDate(key).getTime()) ?? null;
+  const current = sessionOf(date);
+
+  return {
+    date,
+    late: date < todayKey(),
+    session: current
+      ? {
+          status: current.status,
+          noChange: current.noChange,
+          completedAt: current.completedAt.toISOString(),
+          completedBy: current.completedBy.name,
+        }
+      : null,
+    days: dates.map((key) => ({ date: key, status: sessionOf(key)?.status ?? "open" })),
+    items: registered.map(({ item }) => ({
+      itemId: item.id,
+      code: item.code,
+      name: item.name,
+      category: item.category.name,
+      unit: item.unit,
+      expected: (expected.get(item.id) ?? 0).toString(),
+      physicalQuantity: physical.get(item.id) ?? null,
+    })),
+  };
+}

@@ -40,18 +40,23 @@ test("Super Admin menambah karyawan, karyawan wajib ganti kata sandi saat login 
   await dialog.getByLabel("Outlet").selectOption({ label: "Lakuu Soedarto" });
   await dialog.getByLabel("Jabatan").fill("Kasir");
   await dialog.getByLabel("Email untuk login").fill(email);
-  await dialog.getByLabel("Kata sandi sementara").fill("sementara123");
   await dialog.getByRole("button", { name: "Simpan karyawan" }).click();
-  await expect(dialog).toBeHidden();
+
+  // Kata sandi sementara dibuat sistem dan hanya tampil sekali.
+  const issued = page.getByRole("dialog", { name: "Akun karyawan dibuat" });
+  const password = (await issued.getByLabel("Kata sandi sementara").textContent()) ?? "";
+  expect(password).toMatch(/^[A-Za-z2-9]{12}$/);
+  await issued.getByRole("button", { name: "Sudah dicatat" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByRole("row", { name: new RegExp(`Karyawan ${id}`) })).toContainText(
     "Belum mengganti kata sandi",
   );
 
   // Login pertama karyawan baru di browser terpisah.
   const employee = await (await browser.newContext()).newPage();
-  await login(employee, { email, password: "sementara123" });
+  await login(employee, { email, password });
   await expect(employee).toHaveURL(/\/change-password$/);
-  await employee.getByLabel("Kata sandi saat ini").fill("sementara123");
+  await employee.getByLabel("Kata sandi saat ini").fill(password);
   await employee.getByLabel("Kata sandi baru (minimal 8 karakter)").fill("kataSandiBaru1");
   await employee.getByLabel("Ulangi kata sandi baru").fill("kataSandiBaru1");
   await employee.getByRole("button", { name: "Simpan kata sandi" }).click();

@@ -15,10 +15,16 @@ export type StockRow = {
 
 // Satu barang di form hitung fisik.
 export type CountItem = {
+  itemId: number;
   code: string;
   name: string;
   category: string;
+  // Label satuan untuk tampilan ("kg", "pcs").
   baseUnit: string;
+  // Barang bersatuan pcs hanya menerima bilangan bulat.
+  wholeOnly: boolean;
   // "Seharusnya ada" menurut catatan sistem.
   expected: number;
+  // Sisa fisik yang sudah dikirim (halaman terkunci); null bila tidak diisi.
+  submitted: number | null;
 };

@@ -15,7 +15,7 @@ type WarehouseTabsProps = {
 // Pemilih gudang. Hanya untuk Super Admin; admin outlet langsung ke gudangnya sendiri.
 export function WarehouseTabs({ warehouses, active, basePath }: WarehouseTabsProps) {
   return (
-    <nav aria-label="Pilih gudang" className="flex w-full gap-fib-1 lg:w-auto">
+    <nav aria-label="Pilih gudang" className="flex w-full flex-wrap gap-fib-1 lg:w-auto">
       {warehouses.map((warehouse) => {
         const isActive = warehouse.key === active;
         const Icon = warehouse.central ? WarehouseIcon : Store;

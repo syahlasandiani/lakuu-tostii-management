@@ -23,18 +23,17 @@ export async function lowestBalanceFrom(
   itemId: number,
   fromDate: DateKey,
 ) {
-  const [opening, daily] = await Promise.all([
-    tx.stockMovement.aggregate({
-      where: { warehouseId, itemId, date: { lt: toDbDate(fromDate) } },
-      _sum: { quantity: true },
-    }),
-    tx.stockMovement.groupBy({
-      by: ["date"],
-      where: { warehouseId, itemId, date: { gte: toDbDate(fromDate) } },
-      _sum: { quantity: true },
-      orderBy: { date: "asc" },
-    }),
-  ]);
+  // Berurutan: di dalam transaksi semua query memakai satu koneksi.
+  const opening = await tx.stockMovement.aggregate({
+    where: { warehouseId, itemId, date: { lt: toDbDate(fromDate) } },
+    _sum: { quantity: true },
+  });
+  const daily = await tx.stockMovement.groupBy({
+    by: ["date"],
+    where: { warehouseId, itemId, date: { gte: toDbDate(fromDate) } },
+    _sum: { quantity: true },
+    orderBy: { date: "asc" },
+  });
 
   let balance = opening._sum.quantity ?? new Prisma.Decimal(0);
   let lowest = { balance, date: fromDate };

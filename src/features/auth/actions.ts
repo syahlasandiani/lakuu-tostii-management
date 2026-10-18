@@ -8,7 +8,12 @@ import { getCurrentUser, homePathFor } from "@/server/auth/current-user";
 import { createSession, deleteCurrentSession } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { BusinessError, type ActionResult } from "@/server/errors";
-import { authenticate, changeOwnPassword } from "@/server/services/accounts";
+import {
+  assertLoginAllowed,
+  authenticate,
+  changeOwnPassword,
+  recordLoginAttempt,
+} from "@/server/services/accounts";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Format email belum benar."),
@@ -27,16 +32,30 @@ export async function loginAction(
     return { ok: false, code: "INVALID_INPUT", message: parsed.error.issues[0].message };
   }
 
+  const requestHeaders = await headers();
+  // IP pertama dari proxy; di laptop pengembangan biasanya tidak ada, jadi semua dianggap satu IP.
+  const ip =
+    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    requestHeaders.get("x-real-ip") ||
+    "unknown";
+  const attempt = { email: parsed.data.email, ip };
+
   let destination: string;
   try {
+    await assertLoginAllowed(db, attempt.email, ip);
     const user = await db.$transaction((tx) =>
       authenticate(tx, parsed.data.email, parsed.data.password),
     );
-    await createSession(user.id, (await headers()).get("user-agent"));
+    await recordLoginAttempt(db, { ...attempt, succeeded: true });
+    await createSession(user.id, requestHeaders.get("user-agent"));
     destination = user.mustChangePassword ? "/change-password" : homePathFor(user.role);
   } catch (error) {
-    if (error instanceof BusinessError)
+    if (error instanceof BusinessError) {
+      if (error.code === "INVALID_CREDENTIALS") {
+        await recordLoginAttempt(db, { ...attempt, succeeded: false });
+      }
       return { ok: false, code: error.code, message: error.message };
+    }
     throw error;
   }
   redirect(destination);

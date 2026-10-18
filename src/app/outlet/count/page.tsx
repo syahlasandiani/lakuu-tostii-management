@@ -6,10 +6,19 @@ import { StockOverviewSkeleton } from "@/features/stock/components/stock-overvie
 
 export const metadata: Metadata = { title: "Cek Stok" };
 
-export default function OutletCountPage() {
+async function CountContent({
+  searchParams,
+}: {
+  searchParams: PageProps<"/outlet/count">["searchParams"];
+}) {
+  const { date } = await searchParams;
+  return <CountOverview date={typeof date === "string" ? date : undefined} />;
+}
+
+export default function OutletCountPage({ searchParams }: PageProps<"/outlet/count">) {
   return (
     <Suspense fallback={<StockOverviewSkeleton />}>
-      <CountOverview />
+      <CountContent searchParams={searchParams} />
     </Suspense>
   );
 }

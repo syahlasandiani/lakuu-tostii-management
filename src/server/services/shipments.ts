@@ -6,6 +6,7 @@ import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
+import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom, type StockPair } from "@/server/services/recalc";
 import { lockPairs, lowestBalanceFrom } from "@/server/services/stock-guard";
 import { fromDbDate, nextDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
@@ -59,7 +60,7 @@ async function validate(tx: Tx, input: ShipmentInput) {
     seen.add(line.itemId);
     const registration = await tx.warehouseItem.findUnique({
       where: { itemId_warehouseId: { itemId: line.itemId, warehouseId: input.toWarehouseId } },
-      select: { item: { select: { name: true, status: true } } },
+      select: { item: { select: { name: true, status: true, unit: true } } },
     });
     if (!registration) {
       const item = await tx.item.findUnique({ where: { id: line.itemId }, select: { name: true } });
@@ -71,6 +72,7 @@ async function validate(tx: Tx, input: ShipmentInput) {
     if (registration.item.status !== "active") {
       throw new BusinessError("ITEM_INACTIVE", `${registration.item.name} sudah tidak aktif.`);
     }
+    assertQuantity(registration.item, line.quantity);
   }
 }
 
