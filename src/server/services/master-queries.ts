@@ -76,8 +76,8 @@ export type MasterEmployee = {
   userId: number;
   name: string;
   email: string;
-  businessId: number;
-  business: string;
+  warehouseId: number;
+  outlet: string;
   position: string;
   startDate: DateKey;
   status: "active" | "inactive";
@@ -86,27 +86,31 @@ export type MasterEmployee = {
 
 export async function getMasterEmployees(tx: Tx, user: UserContext) {
   assertSuperAdmin(user);
-  const [employees, businesses] = await Promise.all([
+  const [employees, outlets] = await Promise.all([
     tx.employee.findMany({
       orderBy: [{ status: "asc" }, { name: "asc" }],
       include: {
-        business: { select: { name: true } },
+        warehouse: { select: { name: true } },
         user: { select: { email: true, mustChangePassword: true } },
       },
     }),
-    tx.business.findMany({ orderBy: { id: "asc" }, select: { id: true, name: true } }),
+    tx.warehouse.findMany({
+      where: { type: "outlet" },
+      orderBy: { id: "asc" },
+      select: { id: true, name: true },
+    }),
   ]);
   const rows: MasterEmployee[] = employees.map((employee) => ({
     id: employee.id,
     userId: employee.userId,
     name: employee.name,
     email: employee.user.email,
-    businessId: employee.businessId,
-    business: employee.business.name,
+    warehouseId: employee.warehouseId,
+    outlet: employee.warehouse.name,
     position: employee.position,
     startDate: fromDbDate(employee.startDate),
     status: employee.status,
     mustChangePassword: employee.user.mustChangePassword,
   }));
-  return { employees: rows, businesses };
+  return { employees: rows, outlets };
 }

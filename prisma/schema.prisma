@@ -105,16 +105,14 @@ enum AuditAction {
 
 // ───────────────────────── Master dan akses ─────────────────────────
 
-// usaha: Tostii, Lakuu.
+// usaha: Tostii, Lakuu. Satu usaha boleh punya beberapa outlet (Lakuu: FIB dan Soedarto).
 model Business {
   id        Int      @id @default(autoincrement())
   name      String   @unique
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  warehouses    Warehouse[]
-  employees     Employee[]
-  dailyRevenues DailyRevenue[]
+  warehouses Warehouse[]
 
   @@map("businesses")
 }
@@ -138,6 +136,8 @@ model Warehouse {
   countSessions  CountSession[]
   stockCounts    StockCount[]
   stockMovements StockMovement[]
+  employees      Employee[]
+  dailyRevenues  DailyRevenue[]
 
   @@map("warehouses")
 }
@@ -181,18 +181,18 @@ model User {
 
 // karyawan. Setiap karyawan punya satu akun admin outlet. Tidak ada karyawan Pusat.
 model Employee {
-  id         Int            @id @default(autoincrement())
-  name       String
-  businessId Int            @map("business_id")
-  position   String
-  startDate  DateTime       @map("start_date") @db.Date
-  status     EmployeeStatus @default(active)
-  userId     Int            @unique @map("user_id")
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  id          Int            @id @default(autoincrement())
+  name        String
+  warehouseId Int            @map("warehouse_id") // outlet tempat bekerja
+  position    String
+  startDate   DateTime       @map("start_date") @db.Date
+  status      EmployeeStatus @default(active)
+  userId      Int            @unique @map("user_id")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  business Business @relation(fields: [businessId], references: [id])
-  user     User     @relation(fields: [userId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
 
   @@map("employees")
 }
@@ -558,21 +558,21 @@ model StockMovement {
 
 // ───────────────────────── Pemasukan ─────────────────────────
 
-// pemasukan_harian: satu baris per tanggal, usaha, dan sumber.
+// pemasukan_harian: satu baris per tanggal, outlet, dan sumber (seperti tab OMZET per outlet).
 model DailyRevenue {
   id          Int           @id @default(autoincrement())
   date        DateTime      @db.Date
-  businessId  Int           @map("business_id")
+  warehouseId Int           @map("warehouse_id")
   source      RevenueSource
   amount      Decimal       @db.Decimal(16, 0)
   createdById Int           @map("created_by_id")
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
-  business  Business @relation(fields: [businessId], references: [id])
-  createdBy User     @relation(fields: [createdById], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  createdBy User      @relation(fields: [createdById], references: [id])
 
-  @@unique([date, businessId, source])
+  @@unique([date, warehouseId, source])
   @@map("daily_revenues")
 }
 

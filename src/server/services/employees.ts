@@ -8,7 +8,14 @@ import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { toDbDate, type DateKey } from "@/server/time";
 
-type EmployeeFields = { name: string; businessId: number; position: string; startDate: DateKey };
+type EmployeeFields = { name: string; warehouseId: number; position: string; startDate: DateKey };
+
+// Karyawan hanya bekerja di outlet (Tostii, Lakuu FIB, Lakuu Soedarto), tidak di Pusat.
+async function assertOutlet(tx: Tx, warehouseId: number) {
+  const warehouse = await tx.warehouse.findUnique({ where: { id: warehouseId } });
+  if (!warehouse) throw new BusinessError("NOT_FOUND");
+  if (warehouse.type !== "outlet") throw new BusinessError("EMPLOYEE_NOT_OUTLET");
+}
 
 // Karyawan selalu dibuat bersama akun admin outlet-nya. Kata sandi sementara wajib diganti saat login pertama.
 export async function createEmployeeWithAccount(
@@ -17,6 +24,7 @@ export async function createEmployeeWithAccount(
   input: EmployeeFields & { email: string; temporaryPassword: string },
 ) {
   assertSuperAdmin(user);
+  await assertOutlet(tx, input.warehouseId);
   const email = input.email.trim().toLowerCase();
   if (await tx.user.findUnique({ where: { email }, select: { id: true } })) {
     throw new BusinessError("EMAIL_TAKEN");
@@ -34,7 +42,7 @@ export async function createEmployeeWithAccount(
   const employee = await tx.employee.create({
     data: {
       name: input.name,
-      businessId: input.businessId,
+      warehouseId: input.warehouseId,
       position: input.position,
       startDate: toDbDate(input.startDate),
       userId: account.id,
@@ -59,6 +67,7 @@ export async function updateEmployee(
   assertSuperAdmin(user);
   const before = await tx.employee.findUnique({ where: { id: employeeId } });
   if (!before) throw new BusinessError("NOT_FOUND");
+  await assertOutlet(tx, input.warehouseId);
   const after = await tx.employee.update({
     where: { id: employeeId },
     data: { ...input, startDate: toDbDate(input.startDate) },
@@ -70,13 +79,13 @@ export async function updateEmployee(
     action: "update",
     oldValues: {
       name: before.name,
-      businessId: before.businessId,
+      warehouseId: before.warehouseId,
       position: before.position,
       startDate: before.startDate,
     },
     newValues: {
       name: after.name,
-      businessId: after.businessId,
+      warehouseId: after.warehouseId,
       position: after.position,
       startDate: after.startDate,
     },

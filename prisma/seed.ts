@@ -55,27 +55,41 @@ async function upsertUser(input: {
   });
 }
 
+// Outlet per usaha. Lakuu punya dua outlet (FIB dan Soedarto), sesuai spreadsheet lama.
+const outletList = [
+  { name: "Tostii", business: "Tostii", admin: "admin.tostii@example.com" },
+  { name: "Lakuu FIB", business: "Lakuu", admin: "admin.lakuu@example.com" },
+  { name: "Lakuu Soedarto", business: "Lakuu", admin: "admin.soedarto@example.com" },
+];
+
 async function main() {
-  const businesses = await Promise.all(
-    ["Tostii", "Lakuu"].map((name) =>
-      db.business.upsert({ where: { name }, update: {}, create: { name } }),
-    ),
-  );
+  const businesses = new Map<string, number>();
+  for (const name of ["Tostii", "Lakuu"]) {
+    const business = await db.business.upsert({ where: { name }, update: {}, create: { name } });
+    businesses.set(name, business.id);
+  }
+
+  // Database lama punya gudang "Lakuu"; namanya diganti, isinya tetap.
+  const oldLakuu = await db.warehouse.findUnique({ where: { name: "Lakuu" } });
+  if (oldLakuu && !(await db.warehouse.findUnique({ where: { name: "Lakuu FIB" } }))) {
+    await db.warehouse.update({ where: { id: oldLakuu.id }, data: { name: "Lakuu FIB" } });
+  }
 
   const central = await db.warehouse.upsert({
     where: { name: "Pusat" },
     update: {},
     create: { name: "Pusat", type: "central" },
   });
-  const outlets = await Promise.all(
-    businesses.map((business) =>
-      db.warehouse.upsert({
-        where: { name: business.name },
+  const outlets = [];
+  for (const outlet of outletList) {
+    outlets.push(
+      await db.warehouse.upsert({
+        where: { name: outlet.name },
         update: {},
-        create: { name: business.name, type: "outlet", businessId: business.id },
+        create: { name: outlet.name, type: "outlet", businessId: businesses.get(outlet.business)! },
       }),
-    ),
-  );
+    );
+  }
 
   const categories = new Map<string, number>();
   for (const name of ["Bahan", "Kemasan", "Kebersihan", "Alat tulis"]) {
@@ -121,12 +135,11 @@ async function main() {
     });
   }
 
-  // Satu karyawan contoh per usaha, masing-masing dengan akun admin outlet.
-  for (const business of businesses) {
-    const slug = business.name.toLowerCase();
+  // Satu karyawan contoh per outlet, masing-masing dengan akun admin outlet.
+  for (const [index, outlet] of outletList.entries()) {
     const user = await upsertUser({
-      name: `Admin ${business.name}`,
-      email: `admin.${slug}@example.com`,
+      name: `Admin ${outlet.name}`,
+      email: outlet.admin,
       password: env("SEED_OUTLET_ADMIN_PASSWORD", "password123"),
       role: "outlet_admin",
     });
@@ -135,7 +148,7 @@ async function main() {
       update: {},
       create: {
         name: user.name,
-        businessId: business.id,
+        warehouseId: outlets[index].id,
         position: "Barista",
         startDate: new Date("2026-01-01T00:00:00.000Z"),
         userId: user.id,
@@ -144,7 +157,7 @@ async function main() {
   }
 
   console.log(
-    "Seed selesai: 2 usaha, 3 gudang, 4 kategori, 10 barang, 2 Super Admin, 2 admin outlet.",
+    "Seed selesai: 2 usaha, 4 gudang, 4 kategori, 10 barang, 2 Super Admin, 3 admin outlet.",
   );
 }
 

@@ -29,7 +29,7 @@ import type { MasterEmployee } from "@/server/services/master-queries";
 
 type EmployeesViewProps = {
   employees: MasterEmployee[];
-  businesses: { id: number; name: string }[];
+  outlets: { id: number; name: string }[];
   today: string;
 };
 
@@ -109,17 +109,17 @@ function RowMenu({
   );
 }
 
-export function EmployeesView({ employees, businesses, today }: EmployeesViewProps) {
-  const [businessFilter, setBusinessFilter] = useState("all");
+export function EmployeesView({ employees, outlets, today }: EmployeesViewProps) {
+  const [outletFilter, setOutletFilter] = useState("all");
   const [dialog, setDialog] = useState<DialogState>(null);
   const close = () => setDialog(null);
 
   const filtered = useMemo(
     () =>
       employees.filter(
-        (employee) => businessFilter === "all" || String(employee.businessId) === businessFilter,
+        (employee) => outletFilter === "all" || String(employee.warehouseId) === outletFilter,
       ),
-    [employees, businessFilter],
+    [employees, outletFilter],
   );
 
   return (
@@ -136,15 +136,15 @@ export function EmployeesView({ employees, businesses, today }: EmployeesViewPro
         title="Daftar karyawan"
         action={
           <NativeSelect
-            aria-label="Filter usaha"
-            value={businessFilter}
-            onChange={(event) => setBusinessFilter(event.target.value)}
+            aria-label="Filter outlet"
+            value={outletFilter}
+            onChange={(event) => setOutletFilter(event.target.value)}
             wrapperClassName="w-40"
           >
-            <option value="all">Semua usaha</option>
-            {businesses.map((business) => (
-              <option key={business.id} value={business.id}>
-                {business.name}
+            <option value="all">Semua outlet</option>
+            {outlets.map((outlet) => (
+              <option key={outlet.id} value={outlet.id}>
+                {outlet.name}
               </option>
             ))}
           </NativeSelect>
@@ -174,7 +174,7 @@ export function EmployeesView({ employees, businesses, today }: EmployeesViewPro
                     Nama
                   </th>
                   <th scope="col" className={headCell}>
-                    Usaha
+                    Outlet
                   </th>
                   <th scope="col" className={headCell}>
                     Jabatan
@@ -214,7 +214,7 @@ export function EmployeesView({ employees, businesses, today }: EmployeesViewPro
                         </div>
                       </div>
                     </td>
-                    <td className={bodyCell}>{employee.business}</td>
+                    <td className={bodyCell}>{employee.outlet}</td>
                     <td className={bodyCell}>{employee.position}</td>
                     <td className={bodyCell}>{formatDateKey(employee.startDate)}</td>
                     <td className={cn(bodyCell, "truncate")}>{employee.email}</td>
@@ -238,7 +238,7 @@ export function EmployeesView({ employees, businesses, today }: EmployeesViewPro
                   <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
                     <p className="truncate font-medium">{employee.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {employee.business} · {employee.position}
+                      {employee.outlet} · {employee.position}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">{employee.email}</p>
                   </div>
@@ -255,7 +255,7 @@ export function EmployeesView({ employees, businesses, today }: EmployeesViewPro
 
       <EmployeeFormDialog
         state={dialog?.kind === "create" || dialog?.kind === "edit" ? dialog : null}
-        businesses={businesses}
+        outlets={outlets}
         today={today}
         onClose={close}
       />
@@ -334,12 +334,12 @@ function TemporaryPasswordField({
 
 function EmployeeFormDialog({
   state,
-  businesses,
+  outlets,
   today,
   onClose,
 }: {
   state: { kind: "create" } | { kind: "edit"; employee: MasterEmployee } | null;
-  businesses: { id: number; name: string }[];
+  outlets: { id: number; name: string }[];
   today: string;
   onClose: () => void;
 }) {
@@ -355,9 +355,7 @@ function EmployeeFormDialog({
         onClose();
       }}
       title={employee ? `Ubah ${employee.name}` : "Tambah karyawan"}
-      description={
-        employee ? undefined : "Karyawan dibuat bersama akun admin outlet untuk usahanya."
-      }
+      description={employee ? undefined : "Karyawan dibuat bersama akun admin outlet di outletnya."}
       action={employee ? updateEmployeeAction : createEmployeeAction}
       submitLabel={employee ? "Simpan perubahan" : "Simpan karyawan"}
     >
@@ -373,19 +371,19 @@ function EmployeeFormDialog({
         />
       </Field>
       <div className="grid gap-fib-2 sm:grid-cols-2">
-        <Field label="Usaha" htmlFor="employee-business">
+        <Field label="Outlet" htmlFor="employee-outlet">
           <NativeSelect
-            id="employee-business"
-            name="businessId"
-            defaultValue={employee?.businessId ?? ""}
+            id="employee-outlet"
+            name="warehouseId"
+            defaultValue={employee?.warehouseId ?? ""}
             required
           >
             <option value="" disabled>
-              Pilih usaha
+              Pilih outlet
             </option>
-            {businesses.map((business) => (
-              <option key={business.id} value={business.id}>
-                {business.name}
+            {outlets.map((outlet) => (
+              <option key={outlet.id} value={outlet.id}>
+                {outlet.name}
               </option>
             ))}
           </NativeSelect>

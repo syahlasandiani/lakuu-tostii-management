@@ -20,6 +20,10 @@ export const errorMessages = {
   ITEMS_REQUIRED: "Tambahkan minimal satu barang.",
   PURCHASE_LOCKED: "Pembelian ini sudah direimburse. Batalkan pembayaran dulu untuk mengubahnya.",
   INVALID_PAYER: "Penalang harus Fasya atau Ninuk (akun Super Admin).",
+  CENTRAL_STOCK_SHORT: "Stok Pusat tidak cukup.",
+  NOT_OUTLET: "Pengiriman hanya ke gudang outlet.",
+  EMPLOYEE_NOT_OUTLET: "Karyawan hanya bisa ditempatkan di outlet, bukan di Pusat.",
+  SHIPMENT_CANCELLED: "Pengiriman ini sudah dibatalkan.",
   FILE_INVALID: "Foto nota harus berupa gambar JPG, PNG, atau WEBP, atau file PDF, maksimal 5 MB.",
   INVALID_INPUT: "Isian belum benar. Periksa kembali.",
 } as const;

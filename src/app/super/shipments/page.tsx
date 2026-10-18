@@ -1,0 +1,36 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+
+import { ShipmentList } from "@/features/shipments/components/shipment-list";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { listShipments } from "@/server/services/shipment-queries";
+import { monthFromParam } from "@/server/time";
+
+export const metadata: Metadata = { title: "Pengiriman" };
+
+async function Shipments({ searchParams }: Pick<PageProps<"/super/shipments">, "searchParams">) {
+  const user = await requirePageUser("super_admin");
+  const params = await searchParams;
+  const { month, from, to, label } = monthFromParam(params.month);
+  const outlet = typeof params.outlet === "string" ? params.outlet : "";
+  const [rows, outlets] = await Promise.all([
+    listShipments(db, user, { from, to, toWarehouseId: outlet ? Number(outlet) : undefined }),
+    db.warehouse.findMany({
+      where: { type: "outlet" },
+      orderBy: { id: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
+  return (
+    <ShipmentList rows={rows} month={month} monthLabel={label} outlets={outlets} outlet={outlet} />
+  );
+}
+
+export default function ShipmentsPage({ searchParams }: PageProps<"/super/shipments">) {
+  return (
+    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+      <Shipments searchParams={searchParams} />
+    </Suspense>
+  );
+}

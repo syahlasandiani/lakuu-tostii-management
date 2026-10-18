@@ -24,8 +24,10 @@ test("admin outlet masuk ke beranda outletnya dan tidak bisa membuka wilayah Sup
   await expect(page).toHaveURL(/\/outlet\/home$/);
   await expect(page.getByRole("link", { name: /Cek Stok/ }).first()).toBeVisible();
 
-  await page.goto("/super/master/items");
-  await expect(page).toHaveURL(/\/outlet\/home$/);
+  for (const target of ["/super/master/items", "/super/shipments", "/super/purchases"]) {
+    await page.goto(target);
+    await expect(page).toHaveURL(/\/outlet\/home$/);
+  }
 });
 
 // Kasus uji wajib 7 (bagian layar): halaman stok admin outlet tidak menampilkan rupiah sama sekali.

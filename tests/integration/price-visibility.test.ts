@@ -43,8 +43,19 @@ describe("pembatasan harga untuk admin outlet", () => {
   it("admin outlet tidak bisa membaca stok gudang lain", async () => {
     await inRollback(async (tx) => {
       const admin = await contextFor(tx, TOSTII_ADMIN_EMAIL);
-      const lakuu = await tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu" } });
+      const lakuu = await tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu FIB" } });
       await expect(getOutletStock(tx, admin, lakuu.id, "2026-10-14")).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+    });
+  });
+
+  it("admin Lakuu FIB tidak bisa membaca stok Lakuu Soedarto walau satu usaha", async () => {
+    await inRollback(async (tx) => {
+      const admin = await contextFor(tx, "admin.lakuu@example.com");
+      expect(admin).toMatchObject({ businessName: "Lakuu", warehouseName: "Lakuu FIB" });
+      const soedarto = await tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu Soedarto" } });
+      await expect(getOutletStock(tx, admin, soedarto.id, "2026-10-14")).rejects.toMatchObject({
         code: "UNAUTHORIZED",
       });
     });

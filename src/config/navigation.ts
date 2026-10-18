@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Package,
   ShoppingCart,
+  Truck,
   Users,
   Wallet,
   type LucideIcon,
@@ -39,6 +40,7 @@ export const superNav: NavGroup[] = [
     items: [
       { title: "Stok saat ini", shortTitle: "Stok", href: "/super/stock", icon: Package },
       { title: "Pembelian", shortTitle: "Pembelian", href: "/super/purchases", icon: ShoppingCart },
+      { title: "Pengiriman", shortTitle: "Pengiriman", href: "/super/shipments", icon: Truck },
     ],
   },
   {

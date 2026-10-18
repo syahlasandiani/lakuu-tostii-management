@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ArrowRight, ClipboardCheck, Wallet, type LucideIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { cardClass } from "@/components/shared/section-card";
-import { formatLongDate } from "@/lib/format";
+import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { formatLongDate, formatQuantity, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
+import { getIncomingToday } from "@/server/services/shipment-queries";
 import { todayKey, toDbDate } from "@/server/time";
 
 type TaskStatus = "done" | "holiday" | "pending";
@@ -59,13 +60,16 @@ function TaskCard({
 // Beranda admin outlet: dua tugas hari ini beserta statusnya.
 export async function OutletHome() {
   const user = await requirePageUser("outlet_admin");
-  const date = toDbDate(todayKey());
-  const [session, revenueRows] = await Promise.all([
+  const today = todayKey();
+  const date = toDbDate(today);
+  const [session, revenueRows, incoming] = await Promise.all([
     db.countSession.findUnique({
       where: { date_warehouseId_type: { date, warehouseId: user.warehouseId!, type: "daily" } },
       select: { status: true },
     }),
-    db.dailyRevenue.count({ where: { date, businessId: user.businessId! } }),
+    db.dailyRevenue.count({ where: { date, warehouseId: user.warehouseId! } }),
+    // Jumlah saja; admin outlet tidak menerima harga.
+    getIncomingToday(db, user.warehouseId!, today),
   ]);
   const countStatus: TaskStatus = session
     ? session.status === "holiday"
@@ -87,6 +91,25 @@ export async function OutletHome() {
         />
         <TaskCard title="Pemasukan" status={revenueStatus} href="/outlet/revenue" icon={Wallet} />
       </section>
+      <SectionCard title="Barang masuk hari ini">
+        {incoming.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Belum ada kiriman dari Pusat hari ini.</p>
+        ) : (
+          <ul className="flex flex-col">
+            {incoming.map((line) => (
+              <li
+                key={line.name}
+                className="flex justify-between gap-fib-2 border-b py-fib-1 text-sm last:border-0"
+              >
+                <span>{line.name}</span>
+                <span className="font-medium">
+                  {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
     </>
   );
 }

@@ -51,17 +51,8 @@ export async function readSession() {
           employee: {
             select: {
               status: true,
-              business: {
-                select: {
-                  id: true,
-                  name: true,
-                  warehouses: {
-                    where: { type: "outlet" },
-                    select: { id: true, name: true },
-                    orderBy: { id: "asc" },
-                    take: 1,
-                  },
-                },
+              warehouse: {
+                select: { id: true, name: true, business: { select: { id: true, name: true } } },
               },
             },
           },

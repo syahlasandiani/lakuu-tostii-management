@@ -24,7 +24,7 @@ async function OutletHeading() {
   const user = await requirePageUser("outlet_admin");
   return (
     <div className="flex flex-col leading-tight">
-      <span className="font-semibold">{user.businessName}</span>
+      <span className="font-semibold">{user.warehouseName}</span>
       <span className="text-xs text-muted-foreground">{formatLongDate(new Date())}</span>
     </div>
   );

@@ -37,7 +37,7 @@ test("Super Admin menambah karyawan, karyawan wajib ganti kata sandi saat login 
   await page.getByRole("button", { name: "Tambah karyawan" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nama").fill(`Karyawan ${id}`);
-  await dialog.getByLabel("Usaha").selectOption({ label: "Lakuu" });
+  await dialog.getByLabel("Outlet").selectOption({ label: "Lakuu Soedarto" });
   await dialog.getByLabel("Jabatan").fill("Kasir");
   await dialog.getByLabel("Email untuk login").fill(email);
   await dialog.getByLabel("Kata sandi sementara").fill("sementara123");

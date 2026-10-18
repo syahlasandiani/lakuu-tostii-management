@@ -5,7 +5,7 @@ import { db } from "@/server/db";
 describe("database uji", () => {
   it("sudah dimigrasi dan berisi data contoh", async () => {
     // Pengujian browser bisa menambah data, jadi yang diperiksa adalah isi seed-nya.
-    expect(await db.warehouse.count()).toBe(3);
+    expect(await db.warehouse.count()).toBe(4);
     expect(
       await db.item.count({ where: { code: { in: ["BHN-001", "BHN-008", "KMS-002"] } } }),
     ).toBe(3);

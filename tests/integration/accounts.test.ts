@@ -24,10 +24,10 @@ describe("akun dan karyawan", () => {
   it("karyawan baru dibuat bersama akun yang wajib ganti kata sandi", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const tostii = await tx.business.findUniqueOrThrow({ where: { name: "Tostii" } });
+      const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } });
       const employee = await createEmployeeWithAccount(tx, user, {
         name: "Salma",
-        businessId: tostii.id,
+        warehouseId: tostii.id,
         position: "Barista",
         startDate: "2026-10-01",
         email: "salma@example.com",
@@ -46,6 +46,27 @@ describe("akun dan karyawan", () => {
       expect(
         (await tx.user.findUniqueOrThrow({ where: { id: account.id } })).mustChangePassword,
       ).toBe(false);
+    });
+  });
+
+  it("karyawan tidak bisa ditempatkan di Pusat, baik lewat layanan maupun langsung ke database", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      const pusat = await tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } });
+      await expect(
+        createEmployeeWithAccount(tx, user, {
+          name: "Dimas",
+          warehouseId: pusat.id,
+          position: "Gudang",
+          startDate: "2026-10-01",
+          email: "dimas@example.com",
+          temporaryPassword: "sementara1",
+        }),
+      ).rejects.toMatchObject({ code: "EMPLOYEE_NOT_OUTLET" });
+      const employee = await tx.employee.findFirstOrThrow();
+      await expect(
+        tx.employee.update({ where: { id: employee.id }, data: { warehouseId: pusat.id } }),
+      ).rejects.toThrow(/hanya boleh menunjuk gudang outlet/);
     });
   });
 

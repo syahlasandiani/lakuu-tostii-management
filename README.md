@@ -3,7 +3,7 @@
 Aplikasi web untuk mengelola stok, pembelian dan reimburse, serta pemasukan harian dua usaha FNB:
 Lakuu dan Tostii. Dibuat sebagai Tugas Akhir.
 
-Status: login, master barang, harga, karyawan, dan pembelian sudah memakai database. Dashboard dan Activities
+Status: login, master barang, harga, karyawan, pembelian, dan pengiriman sudah memakai database. Dashboard dan Activities
 masih memakai data contoh dan disambungkan pada milestone berikutnya.
 
 ## Teknologi
@@ -37,11 +37,12 @@ Untuk mematikan database: `docker compose stop`. Datanya tetap tersimpan.
 
 ### Akun contoh dari seed
 
-| Peran               | Email                                | Kata sandi  |
-| ------------------- | ------------------------------------ | ----------- |
-| Super Admin         | fasya@example.com, ninuk@example.com | password123 |
-| Admin outlet Tostii | admin.tostii@example.com             | password123 |
-| Admin outlet Lakuu  | admin.lakuu@example.com              | password123 |
+| Peran                       | Email                                | Kata sandi  |
+| --------------------------- | ------------------------------------ | ----------- |
+| Super Admin                 | fasya@example.com, ninuk@example.com | password123 |
+| Admin outlet Tostii         | admin.tostii@example.com             | password123 |
+| Admin outlet Lakuu FIB      | admin.lakuu@example.com              | password123 |
+| Admin outlet Lakuu Soedarto | admin.soedarto@example.com           | password123 |
 
 Akun ini hanya untuk pengembangan. Email dan kata sandi Super Admin bisa diganti lewat `.env`.
 

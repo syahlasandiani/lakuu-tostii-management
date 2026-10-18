@@ -169,7 +169,7 @@ export async function createCategoryAction(
 
 const employeeSchema = z.object({
   name: text("Nama"),
-  businessId: id,
+  warehouseId: id,
   position: text("Jabatan", 60),
   startDate: dateKey,
 });

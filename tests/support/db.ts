@@ -21,10 +21,10 @@ export async function inRollback(fn: (tx: Tx) => Promise<void>) {
 export async function contextFor(tx: Tx, email: string): Promise<UserContext> {
   const user = await tx.user.findUniqueOrThrow({
     where: { email },
-    include: { employee: { include: { business: { include: { warehouses: true } } } } },
+    include: { employee: { include: { warehouse: { include: { business: true } } } } },
   });
-  const business = user.employee?.business ?? null;
-  const warehouse = business?.warehouses.find((w) => w.type === "outlet") ?? null;
+  const warehouse = user.employee?.warehouse ?? null;
+  const business = warehouse?.business ?? null;
   return {
     userId: user.id,
     name: user.name,
