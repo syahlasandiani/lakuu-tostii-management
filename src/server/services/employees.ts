@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { EmployeeType } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import { generateTemporaryPassword, hashPassword } from "@/server/auth/password";
 import { writeAudit } from "@/server/audit";
@@ -8,7 +9,13 @@ import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { toDbDate, type DateKey } from "@/server/time";
 
-type EmployeeFields = { name: string; warehouseId: number; position: string; startDate: DateKey };
+type EmployeeFields = {
+  name: string;
+  warehouseId: number;
+  position: string;
+  type: EmployeeType;
+  startDate: DateKey;
+};
 
 // Karyawan hanya bekerja di outlet (Tostii, Lakuu FIB, Lakuu Soedarto), tidak di Pusat.
 async function assertOutlet(tx: Tx, warehouseId: number) {
@@ -46,6 +53,7 @@ export async function createEmployeeWithAccount(
       name: input.name,
       warehouseId: input.warehouseId,
       position: input.position,
+      type: input.type,
       startDate: toDbDate(input.startDate),
       userId: account.id,
     },
@@ -83,12 +91,14 @@ export async function updateEmployee(
       name: before.name,
       warehouseId: before.warehouseId,
       position: before.position,
+      type: before.type,
       startDate: before.startDate,
     },
     newValues: {
       name: after.name,
       warehouseId: after.warehouseId,
       position: after.position,
+      type: after.type,
       startDate: after.startDate,
     },
     userId: user.userId,
@@ -143,4 +153,36 @@ export async function resetPassword(tx: Tx, user: UserContext, targetUserId: num
     userId: user.userId,
   });
   return { email: target.email, temporaryPassword };
+}
+
+// Hapus karyawan (spesifikasi KF-31): permanen bila akunnya belum pernah dipakai mencatat apa pun
+// (termasuk login); selain itu dinonaktifkan supaya riwayatnya tetap utuh.
+export async function deleteEmployee(tx: Tx, user: UserContext, employeeId: number) {
+  assertSuperAdmin(user);
+  const employee = await tx.employee.findUnique({ where: { id: employeeId } });
+  if (!employee) throw new BusinessError("NOT_FOUND");
+  const userId = employee.userId;
+  const history = [
+    await tx.attendance.count({ where: { OR: [{ employeeId }, { createdById: userId }] } }),
+    await tx.stockCount.count({ where: { createdById: userId } }),
+    await tx.countSession.count({ where: { completedById: userId } }),
+    await tx.dailyRevenue.count({ where: { createdById: userId } }),
+    await tx.auditLog.count({ where: { changedById: userId } }),
+  ].reduce((sum, count) => sum + count, 0);
+
+  if (history > 0) {
+    if (employee.status === "active") await setEmployeeActive(tx, user, employeeId, false);
+    return "deactivated" as const;
+  }
+  await tx.session.deleteMany({ where: { userId } });
+  await tx.employee.delete({ where: { id: employeeId } });
+  await tx.user.delete({ where: { id: userId } });
+  await writeAudit(tx, {
+    tableName: "employees",
+    recordId: employeeId,
+    action: "delete",
+    oldValues: { name: employee.name, warehouseId: employee.warehouseId, userId },
+    userId: user.userId,
+  });
+  return "deleted" as const;
 }

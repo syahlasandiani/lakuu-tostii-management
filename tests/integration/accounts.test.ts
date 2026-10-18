@@ -35,6 +35,7 @@ describe("akun dan karyawan", () => {
         name: "Salma",
         warehouseId: tostii.id,
         position: "Barista",
+        type: "permanent",
         startDate: "2026-10-01",
         email: "salma@example.com",
       });
@@ -65,6 +66,7 @@ describe("akun dan karyawan", () => {
           name: "Dimas",
           warehouseId: pusat.id,
           position: "Gudang",
+          type: "permanent",
           startDate: "2026-10-01",
           email: "dimas@example.com",
         }),

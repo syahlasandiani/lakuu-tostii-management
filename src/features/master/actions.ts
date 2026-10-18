@@ -9,6 +9,7 @@ import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { BusinessError, runAction, type ActionResult } from "@/server/errors";
 import {
+  deleteEmployee,
   setEmployeeActive,
   createEmployeeWithAccount,
   resetPassword,
@@ -171,6 +172,7 @@ const employeeSchema = z.object({
   name: text("Nama"),
   warehouseId: id,
   position: text("Jabatan", 60),
+  type: z.enum(["permanent", "intern"], { message: "Pilih tipe karyawan." }),
   startDate: dateKey,
 });
 export type IssuedPassword = { email: string; temporaryPassword: string };
@@ -232,4 +234,12 @@ export async function resetPasswordAction(
     }
     return db.$transaction((tx) => resetPassword(tx, user, parsed.data.userId));
   });
+}
+
+export async function deleteEmployeeAction(
+  employeeId: number,
+): Promise<ActionResult<{ outcome: "deleted" | "deactivated" }>> {
+  return superAction(EMPLOYEES_PATH, async (user) => ({
+    outcome: await db.$transaction((tx) => deleteEmployee(tx, user, employeeId)),
+  }));
 }

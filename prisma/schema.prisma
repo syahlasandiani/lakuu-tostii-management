@@ -44,6 +44,11 @@ enum EmployeeStatus {
   inactive
 }
 
+enum EmployeeType {
+  permanent // tetap
+  intern // magang
+}
+
 enum ApprovalStatus {
   pending // menunggu
   approved // disetujui
@@ -120,12 +125,16 @@ model Business {
 
 // gudang. Pusat tidak punya usaha; outlet wajib punya (dijaga CHECK di migrasi).
 model Warehouse {
-  id         Int           @id @default(autoincrement())
-  name       String        @unique
-  type       WarehouseType
-  businessId Int?          @map("business_id")
-  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  id             Int           @id @default(autoincrement())
+  name           String        @unique
+  type           WarehouseType
+  businessId     Int?          @map("business_id")
+  // Lokasi outlet untuk absensi (radius dalam meter). Pusat tidak memakai.
+  latitude       Decimal?      @db.Decimal(9, 6)
+  longitude      Decimal?      @db.Decimal(9, 6)
+  geofenceRadius Int           @default(150) @map("geofence_radius")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
   business       Business?       @relation(fields: [businessId], references: [id])
   warehouseItems WarehouseItem[]
@@ -173,6 +182,7 @@ model User {
   stockCounts            StockCount[]
   reviewedMovements      StockMovement[]
   dailyRevenues          DailyRevenue[]
+  attendances            Attendance[]
   closedPeriods          Period[]
   notifications          Notification[]
   auditLogs              AuditLog[]
@@ -186,14 +196,16 @@ model Employee {
   name        String
   warehouseId Int            @map("warehouse_id") // outlet tempat bekerja
   position    String
+  type        EmployeeType   @default(permanent)
   startDate   DateTime       @map("start_date") @db.Date
   status      EmployeeStatus @default(active)
   userId      Int            @unique @map("user_id")
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
-  user      User      @relation(fields: [userId], references: [id])
+  warehouse   Warehouse    @relation(fields: [warehouseId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  attendances Attendance[]
 
   @@map("employees")
 }
@@ -577,6 +589,51 @@ model DailyRevenue {
 
   @@unique([date, warehouseId, source])
   @@map("daily_revenues")
+}
+
+// ───────────────────────── SDM ─────────────────────────
+
+// absensi: satu baris per karyawan per tanggal. Waktu dari jam server saat tombol absen ditekan,
+// beserta lokasi HP (bukti). Absen pulang kosong sampai ditekan; tanpa shift lewat tengah malam.
+model Attendance {
+  id                Int       @id @default(autoincrement())
+  employeeId        Int       @map("employee_id")
+  date              DateTime  @db.Date
+  checkInAt         DateTime  @map("check_in_at") @db.Timestamptz
+  checkOutAt        DateTime? @map("check_out_at") @db.Timestamptz
+  checkInLatitude   Decimal?  @map("check_in_latitude") @db.Decimal(9, 6)
+  checkInLongitude  Decimal?  @map("check_in_longitude") @db.Decimal(9, 6)
+  checkInAccuracy   Int?      @map("check_in_accuracy") // meter
+  checkInDistance   Int?      @map("check_in_distance") // meter dari titik outlet
+  checkOutLatitude  Decimal?  @map("check_out_latitude") @db.Decimal(9, 6)
+  checkOutLongitude Decimal?  @map("check_out_longitude") @db.Decimal(9, 6)
+  checkOutAccuracy  Int?      @map("check_out_accuracy")
+  checkOutDistance  Int?      @map("check_out_distance")
+  createdById       Int       @map("created_by_id")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee  Employee @relation(fields: [employeeId], references: [id])
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@map("attendances")
+}
+
+// tarif_gaji: berlaku mulai tanggal tertentu; tarif baru = baris baru. Hanya untuk Super Admin.
+// Gaji dan insentif tidak disimpan, selalu dihitung dari absensi, pemasukan, dan tarif ini.
+model PayRate {
+  id                 Int      @id @default(autoincrement())
+  effectiveFrom      DateTime @unique @map("effective_from") @db.Date
+  permanentRate      Decimal  @map("permanent_rate") @db.Decimal(16, 0) // per jam, karyawan tetap
+  internRate         Decimal  @map("intern_rate") @db.Decimal(16, 0) // per jam, magang
+  incentive          Decimal  @db.Decimal(16, 0) // per hari masuk
+  incentiveThreshold Decimal  @map("incentive_threshold") @db.Decimal(16, 0) // omset outlet minimal
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("pay_rates")
 }
 
 // ───────────────────────── Sistem ─────────────────────────

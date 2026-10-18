@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Check, Copy, KeyRound, MoreHorizontal, Plus, UserSearch } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -8,6 +9,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { NativeSelect } from "@/components/shared/native-select";
+import { SwitchField } from "@/components/shared/switch-field";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,11 +29,13 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   createEmployeeAction,
+  deleteEmployeeAction,
   resetPasswordAction,
   setEmployeeActiveAction,
   updateEmployeeAction,
   type IssuedPassword,
 } from "@/features/master/actions";
+import { employeeTypeLabel } from "@/features/payroll/labels";
 import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { MasterEmployee } from "@/server/services/master-queries";
@@ -47,6 +51,7 @@ type DialogState =
   | { kind: "edit"; employee: MasterEmployee }
   | { kind: "reset"; employee: MasterEmployee }
   | { kind: "status"; employee: MasterEmployee }
+  | { kind: "delete"; employee: MasterEmployee }
   | null;
 
 const headCell =
@@ -107,6 +112,12 @@ function RowMenu({
         <DropdownMenuItem onSelect={() => onOpen({ kind: "status", employee })}>
           {employee.status === "active" ? "Nonaktifkan" : "Aktifkan kembali"}
         </DropdownMenuItem>
+        <DropdownMenuItem
+          className="text-destructive"
+          onSelect={() => onOpen({ kind: "delete", employee })}
+        >
+          Hapus karyawan
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -114,6 +125,8 @@ function RowMenu({
 
 export function EmployeesView({ employees, outlets, today }: EmployeesViewProps) {
   const [outletFilter, setOutletFilter] = useState("all");
+  const [showInactive, setShowInactive] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [issued, setIssued] = useState<(IssuedPassword & { title: string }) | null>(null);
   const close = () => setDialog(null);
@@ -121,9 +134,11 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
   const filtered = useMemo(
     () =>
       employees.filter(
-        (employee) => outletFilter === "all" || String(employee.warehouseId) === outletFilter,
+        (employee) =>
+          (outletFilter === "all" || String(employee.warehouseId) === outletFilter) &&
+          (showInactive || employee.status === "active"),
       ),
-    [employees, outletFilter],
+    [employees, outletFilter, showInactive],
   );
 
   return (
@@ -139,24 +154,36 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
       <SectionCard
         title="Daftar karyawan"
         action={
-          <NativeSelect
-            aria-label="Filter outlet"
-            value={outletFilter}
-            onChange={(event) => setOutletFilter(event.target.value)}
-            wrapperClassName="w-40"
-          >
-            <option value="all">Semua outlet</option>
-            {outlets.map((outlet) => (
-              <option key={outlet.id} value={outlet.id}>
-                {outlet.name}
-              </option>
-            ))}
-          </NativeSelect>
+          <div className="flex flex-wrap items-center gap-fib-2">
+            <SwitchField
+              label="Tampilkan nonaktif"
+              checked={showInactive}
+              onChange={setShowInactive}
+            />
+            <NativeSelect
+              aria-label="Filter outlet"
+              value={outletFilter}
+              onChange={(event) => setOutletFilter(event.target.value)}
+              wrapperClassName="w-40"
+            >
+              <option value="all">Semua outlet</option>
+              {outlets.map((outlet) => (
+                <option key={outlet.id} value={outlet.id}>
+                  {outlet.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
         }
       >
         <p className="-mt-fib-1 text-sm text-muted-foreground">
-          Setiap karyawan punya akun sendiri untuk mengisi Cek Stok dan pemasukan outletnya.
+          Setiap karyawan punya akun sendiri untuk mengisi Cek Stok, pemasukan, dan absensinya.
         </p>
+        {notice ? (
+          <p role="status" className="rounded-lg bg-emerald-50 p-fib-2 text-sm text-emerald-800">
+            {notice}
+          </p>
+        ) : null}
         {filtered.length === 0 ? (
           <EmptyState
             plain
@@ -209,7 +236,12 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
                           {initials(employee.name)}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate font-medium">{employee.name}</p>
+                          <Link
+                            href={`/super/master/employees/${employee.id}`}
+                            className="block truncate font-medium hover:text-primary hover:underline"
+                          >
+                            {employee.name}
+                          </Link>
                           {employee.mustChangePassword && employee.status === "active" ? (
                             <p className="text-xs text-amber-700">
                               Belum mengganti kata sandi sementara
@@ -219,7 +251,12 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
                       </div>
                     </td>
                     <td className={bodyCell}>{employee.outlet}</td>
-                    <td className={bodyCell}>{employee.position}</td>
+                    <td className={bodyCell}>
+                      {employee.position}
+                      <span className="block text-xs text-muted-foreground">
+                        {employeeTypeLabel[employee.type]}
+                      </span>
+                    </td>
                     <td className={bodyCell}>{formatDateKey(employee.startDate)}</td>
                     <td className={cn(bodyCell, "truncate")}>{employee.email}</td>
                     <td className={bodyCell}>
@@ -240,9 +277,14 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
                   className="flex items-start justify-between gap-fib-2 border-b py-fib-2 first:pt-0"
                 >
                   <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                    <p className="truncate font-medium">{employee.name}</p>
+                    <Link
+                      href={`/super/master/employees/${employee.id}`}
+                      className="truncate font-medium hover:text-primary hover:underline"
+                    >
+                      {employee.name}
+                    </Link>
                     <p className="text-xs text-muted-foreground">
-                      {employee.outlet} · {employee.position}
+                      {employee.outlet} · {employee.position} · {employeeTypeLabel[employee.type]}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">{employee.email}</p>
                   </div>
@@ -270,6 +312,26 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
         onIssued={setIssued}
       />
       <IssuedPasswordDialog issued={issued} onClose={() => setIssued(null)} />
+      <ConfirmDialog
+        open={dialog?.kind === "delete"}
+        onOpenChange={(open) => !open && close()}
+        title={dialog?.kind === "delete" ? `Hapus ${dialog.employee.name}?` : "Hapus karyawan?"}
+        description="Bila akunnya belum pernah dipakai, karyawan dan akunnya dihapus permanen. Bila sudah punya riwayat (login, absensi, isian), karyawan dinonaktifkan dan disembunyikan supaya riwayatnya tetap utuh."
+        confirmLabel="Hapus"
+        destructive
+        onConfirm={async () => {
+          if (dialog?.kind !== "delete") return { ok: true, data: undefined };
+          const name = dialog.employee.name;
+          const result = await deleteEmployeeAction(dialog.employee.id);
+          if (!result.ok) return result;
+          setNotice(
+            result.data.outcome === "deleted"
+              ? `${name} dihapus permanen.`
+              : `${name} sudah punya riwayat, jadi dinonaktifkan dan disembunyikan.`,
+          );
+          return { ok: true, data: undefined };
+        }}
+      />
       <ConfirmDialog
         open={dialog?.kind === "status"}
         onOpenChange={(open) => !open && close()}
@@ -373,6 +435,17 @@ function EmployeeFormDialog({
           />
         </Field>
       </div>
+      <Field label="Tipe" htmlFor="employee-type">
+        <NativeSelect
+          id="employee-type"
+          name="type"
+          defaultValue={employee?.type ?? "permanent"}
+          required
+        >
+          <option value="permanent">Tetap</option>
+          <option value="intern">Magang</option>
+        </NativeSelect>
+      </Field>
       <Field label="Mulai kerja" htmlFor="employee-start">
         <Input
           id="employee-start"

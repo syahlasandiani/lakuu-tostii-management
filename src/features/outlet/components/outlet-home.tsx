@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { ArrowRight, ClipboardCheck, Clock, Wallet, type LucideIcon } from "lucide-react";
+import {
+  ArrowRight,
+  ClipboardCheck,
+  Clock,
+  Package,
+  UserCheck,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
@@ -70,34 +78,44 @@ function LateReminder({ href, task }: { href: string; task: string }) {
   );
 }
 
-// Beranda admin outlet: dua tugas hari ini beserta statusnya.
+// Beranda admin outlet: tiga tugas hari ini beserta statusnya.
 export async function OutletHome() {
   const user = await requirePageUser("outlet_admin");
   const today = todayKey();
   const date = toDbDate(today);
   const yesterday = previousDateKey(today);
-  const [session, yesterdaySession, revenueRows, yesterdayRevenue, incoming] = await Promise.all([
-    db.countSession.findUnique({
-      where: { date_warehouseId_type: { date, warehouseId: user.warehouseId!, type: "daily" } },
-      select: { status: true },
-    }),
-    db.countSession.findUnique({
-      where: {
-        date_warehouseId_type: {
-          date: toDbDate(yesterday),
-          warehouseId: user.warehouseId!,
-          type: "daily",
+  const employee = await db.employee.findUnique({
+    where: { userId: user.userId },
+    select: { id: true },
+  });
+  const attendanceOn = (key: string) =>
+    employee
+      ? db.attendance.count({ where: { employeeId: employee.id, date: toDbDate(key) } })
+      : Promise.resolve(0);
+  const [session, yesterdaySession, revenueRows, yesterdayRevenue, attendanceToday, incoming] =
+    await Promise.all([
+      db.countSession.findUnique({
+        where: { date_warehouseId_type: { date, warehouseId: user.warehouseId!, type: "daily" } },
+        select: { status: true },
+      }),
+      db.countSession.findUnique({
+        where: {
+          date_warehouseId_type: {
+            date: toDbDate(yesterday),
+            warehouseId: user.warehouseId!,
+            type: "daily",
+          },
         },
-      },
-      select: { status: true },
-    }),
-    db.dailyRevenue.count({ where: { date, warehouseId: user.warehouseId! } }),
-    db.dailyRevenue.count({
-      where: { date: toDbDate(yesterday), warehouseId: user.warehouseId! },
-    }),
-    // Jumlah saja; admin outlet tidak menerima harga.
-    getIncomingToday(db, user.warehouseId!, today),
-  ]);
+        select: { status: true },
+      }),
+      db.dailyRevenue.count({ where: { date, warehouseId: user.warehouseId! } }),
+      db.dailyRevenue.count({
+        where: { date: toDbDate(yesterday), warehouseId: user.warehouseId! },
+      }),
+      attendanceOn(today),
+      // Jumlah saja; admin outlet tidak menerima harga.
+      getIncomingToday(db, user.warehouseId!, today),
+    ]);
   const countStatus: TaskStatus = session
     ? session.status === "holiday"
       ? "holiday"
@@ -115,7 +133,7 @@ export async function OutletHome() {
       {yesterdaySession?.status === "holiday" || yesterdayRevenue > 0 ? null : (
         <LateReminder href={`/outlet/revenue?date=${yesterday}`} task="Pemasukan" />
       )}
-      <section aria-label="Tugas hari ini" className="grid gap-fib-2 md:grid-cols-2">
+      <section aria-label="Tugas hari ini" className="grid gap-fib-2 md:grid-cols-3">
         <TaskCard
           title="Cek Stok"
           status={countStatus}
@@ -123,8 +141,25 @@ export async function OutletHome() {
           icon={ClipboardCheck}
         />
         <TaskCard title="Pemasukan" status={revenueStatus} href="/outlet/revenue" icon={Wallet} />
+        <TaskCard
+          title="Absensi"
+          status={attendanceToday > 0 ? "done" : "pending"}
+          href="/outlet/attendance"
+          icon={UserCheck}
+        />
       </section>
-      <SectionCard title="Barang masuk hari ini">
+      <SectionCard
+        title="Barang masuk hari ini"
+        action={
+          <Link
+            href="/outlet/stock"
+            className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          >
+            <Package className="size-4" aria-hidden />
+            Lihat stok outlet
+          </Link>
+        }
+      >
         {incoming.length === 0 ? (
           <p className="text-sm text-muted-foreground">Belum ada kiriman dari Pusat hari ini.</p>
         ) : (

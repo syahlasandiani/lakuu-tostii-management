@@ -79,6 +79,7 @@ export type MasterEmployee = {
   warehouseId: number;
   outlet: string;
   position: string;
+  type: "permanent" | "intern";
   startDate: DateKey;
   status: "active" | "inactive";
   mustChangePassword: boolean;
@@ -108,6 +109,7 @@ export async function getMasterEmployees(tx: Tx, user: UserContext) {
     warehouseId: employee.warehouseId,
     outlet: employee.warehouse.name,
     position: employee.position,
+    type: employee.type,
     startDate: fromDbDate(employee.startDate),
     status: employee.status,
     mustChangePassword: employee.user.mustChangePassword,

@@ -8,6 +8,7 @@ import {
   PackageMinus,
   ReceiptText,
   TriangleAlert,
+  UserX,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -108,7 +109,10 @@ export async function DashboardOverview() {
         </div>
       </section>
 
-      <section aria-label="Perlu perhatian" className="grid gap-fib-2 sm:grid-cols-3">
+      <section
+        aria-label="Perlu perhatian"
+        className="grid gap-fib-2 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <Link href="/super/stock" className="rounded-xl transition-shadow hover:shadow-md">
           <StatCard
             label="Di bawah stok minimum"
@@ -144,6 +148,16 @@ export async function DashboardOverview() {
               <p className="text-xs text-muted-foreground">
                 Sisa fisik lebih banyak dari catatan sistem
               </p>
+            }
+          />
+        </Link>
+        <Link href="/super/payroll" className="rounded-xl transition-shadow hover:shadow-md">
+          <StatCard
+            label="Lupa absen pulang"
+            value={`${data.openAttendances} absen`}
+            icon={UserX}
+            footer={
+              <p className="text-xs text-muted-foreground">Koreksi di halaman detail karyawan</p>
             }
           />
         </Link>

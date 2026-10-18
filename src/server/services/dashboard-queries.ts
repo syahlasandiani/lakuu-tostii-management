@@ -88,6 +88,10 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
   const needsReview = await tx.stockMovement.count({
     where: { needsReview: true, reviewedAt: null },
   });
+  // Absen yang belum ditutup sebelum hari ini (lupa absen pulang); perlu dikoreksi Super Admin.
+  const openAttendances = await tx.attendance.count({
+    where: { checkOutAt: null, date: { lt: toDbDate(today) } },
+  });
 
   return {
     dates,
@@ -99,6 +103,7 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
     lowStock,
     unpaid,
     needsReview,
+    openAttendances,
   };
 }
 

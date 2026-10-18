@@ -1,5 +1,7 @@
 import {
+  BadgeDollarSign,
   Boxes,
+  Clock,
   CalendarCheck,
   ClipboardCheck,
   FileWarning,
@@ -8,6 +10,7 @@ import {
   LayoutDashboard,
   Package,
   ShoppingCart,
+  Store,
   Truck,
   Users,
   Wallet,
@@ -59,13 +62,17 @@ export const superNav: NavGroup[] = [
   },
   {
     label: "Keuangan",
-    items: [{ title: "Pemasukan", shortTitle: "Pemasukan", href: "/super/revenue", icon: Wallet }],
+    items: [
+      { title: "Pemasukan", shortTitle: "Pemasukan", href: "/super/revenue", icon: Wallet },
+      { title: "Gaji", shortTitle: "Gaji", href: "/super/payroll", icon: BadgeDollarSign },
+    ],
   },
   {
     label: "Master data",
     items: [
       { title: "Barang", shortTitle: "Barang", href: "/super/master/items", icon: Boxes },
       { title: "Karyawan", shortTitle: "Karyawan", href: "/super/master/employees", icon: Users },
+      { title: "Outlet", shortTitle: "Outlet", href: "/super/master/outlets", icon: Store },
     ],
   },
   {
@@ -76,7 +83,7 @@ export const superNav: NavGroup[] = [
   },
 ];
 
-// Menu admin outlet: empat tugas harian.
+// Menu admin outlet: beranda, tiga tugas harian, dan stok outlet.
 export const outletNav: NavGroup[] = [
   {
     label: "Menu",
@@ -84,6 +91,7 @@ export const outletNav: NavGroup[] = [
       { title: "Beranda", shortTitle: "Beranda", href: "/outlet/home", icon: House },
       { title: "Cek Stok", shortTitle: "Cek Stok", href: "/outlet/count", icon: ClipboardCheck },
       { title: "Pemasukan", shortTitle: "Pemasukan", href: "/outlet/revenue", icon: Wallet },
+      { title: "Absensi", shortTitle: "Absensi", href: "/outlet/attendance", icon: Clock },
       { title: "Stok", shortTitle: "Stok", href: "/outlet/stock", icon: Package },
     ],
   },
@@ -97,4 +105,5 @@ export const superMobileNav: NavItem[] = [
   superNav[1].items[1],
   { ...superNav[3].items[0], shortTitle: "Master" },
 ];
-export const outletMobileNav: NavItem[] = outletNav[0].items;
+// HP: empat menu; halaman Stok dibuka dari beranda.
+export const outletMobileNav: NavItem[] = outletNav[0].items.slice(0, 4);

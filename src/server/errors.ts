@@ -42,6 +42,16 @@ export const errorMessages = {
   CONFIRM_ZERO_REVENUE: "Total pemasukan Rp0. Yakin?",
   REASON_REQUIRED: "Tulis alasan koreksi.",
   INVALID_AMOUNT: "Nominal harus berupa angka rupiah bulat, 0 atau lebih.",
+  ATTENDANCE_LOCKED:
+    "Absensi tanggal ini sudah dikirim dan terkunci. Hubungi Super Admin bila perlu koreksi.",
+  INVALID_HOURS: "Jam pulang harus setelah jam masuk, di hari yang sama.",
+  OUTLET_LOCATION_NOT_SET: "Lokasi outlet belum diatur Super Admin, jadi absen belum bisa dipakai.",
+  OUTSIDE_GEOFENCE: "Anda berada di luar area outlet, jadi belum bisa absen.",
+  LOCATION_INACCURATE: "Lokasi HP kurang akurat. Coba lagi.",
+  ALREADY_CLOCKED_IN: "Anda sudah absen masuk hari ini. Tekan Absen pulang saat selesai kerja.",
+  NOT_CLOCKED_IN: "Anda belum absen masuk hari ini.",
+  NOT_EMPLOYEE: "Akun ini tidak terhubung ke data karyawan.",
+  PAY_RATE_DATE_TAKEN: "Sudah ada tarif yang berlaku mulai tanggal itu.",
   TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan masuk yang gagal. Coba lagi 15 menit lagi.",
   INVALID_INPUT: "Isian belum benar. Periksa kembali.",
 } as const;

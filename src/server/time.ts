@@ -63,3 +63,29 @@ export function monthFromParam(value: unknown) {
     label: monthLabelFormatter.format(new Date(`${month}-01T00:00:00.000Z`)),
   };
 }
+
+const clockFormatter = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: APP_TIMEZONE,
+});
+
+// Jam "HH:MM" di zona bisnis untuk suatu waktu.
+export function clockKey(date: Date) {
+  return clockFormatter.format(date);
+}
+
+// Waktu dari tanggal bisnis dan jam "HH:MM" di zona bisnis, misalnya ("2026-10-18", "07:30").
+export function zonedDateTime(dateKey: DateKey, clock: string) {
+  const [hour, minute] = clock.split(":").map(Number);
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const guess = Date.UTC(year, month - 1, day, hour, minute);
+  // Selisih zona pada saat itu: bandingkan jam di zona bisnis dengan jam UTC tebakan.
+  const shown = clockKey(new Date(guess)).split(":").map(Number);
+  const shownDay = todayKey(new Date(guess));
+  let offsetMinutes = shown[0] * 60 + shown[1] - (hour * 60 + minute);
+  if (shownDay > dateKey) offsetMinutes += 24 * 60;
+  if (shownDay < dateKey) offsetMinutes -= 24 * 60;
+  return new Date(guess - offsetMinutes * 60_000);
+}

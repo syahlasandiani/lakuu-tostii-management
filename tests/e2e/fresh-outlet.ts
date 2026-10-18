@@ -13,7 +13,15 @@ async function main(url: string) {
     const id = Date.now().toString(36);
     const lakuu = await db.business.findUniqueOrThrow({ where: { name: "Lakuu" } });
     const outlet = await db.warehouse.create({
-      data: { name: `Outlet E2E ${id}`, type: "outlet", businessId: lakuu.id },
+      // Titik outlet untuk tes absensi (payroll.spec.ts memalsukan lokasi browser di sekitarnya).
+      data: {
+        name: `Outlet E2E ${id}`,
+        type: "outlet",
+        businessId: lakuu.id,
+        latitude: "-7.050000",
+        longitude: "110.440000",
+        geofenceRadius: 150,
+      },
     });
     const items = await db.item.findMany({
       where: { code: { in: ["BHN-001", "BHN-002", "KMS-001"] } },

@@ -1,0 +1,29 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+
+import { PageHeader } from "@/components/layout/page-header";
+import { AttendancePanel } from "@/features/attendance/components/attendance-form";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getAttendanceSheet } from "@/server/dto/attendance";
+
+export const metadata: Metadata = { title: "Absensi" };
+
+async function Attendance() {
+  const user = await requirePageUser("outlet_admin");
+  const sheet = await getAttendanceSheet(db, user);
+  return (
+    <>
+      <PageHeader title={`Absensi ${user.name}`} />
+      <AttendancePanel {...sheet} />
+    </>
+  );
+}
+
+export default function OutletAttendancePage() {
+  return (
+    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+      <Attendance />
+    </Suspense>
+  );
+}
