@@ -6,7 +6,13 @@ import { z } from "zod";
 import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { runAction, type ActionResult } from "@/server/errors";
-import { markHoliday, setOpeningStock, submitDailyCount } from "@/server/services/counts";
+import {
+  correctDailyCount,
+  markHoliday,
+  reviewAdjustment,
+  setOpeningStock,
+  submitDailyCount,
+} from "@/server/services/counts";
 import { isValidDateKey } from "@/server/time";
 
 const dateKey = z.string().refine(isValidDateKey, "Tanggal belum benar.");
@@ -23,7 +29,7 @@ const countSchema = z.object({
   confirmSurplus: z.boolean().optional(),
 });
 
-function invalid(error: z.ZodError): ActionResult {
+function invalid(error: z.ZodError): Extract<ActionResult, { ok: false }> {
   return {
     ok: false,
     code: "INVALID_INPUT",
@@ -35,7 +41,11 @@ function refreshOutlet() {
   revalidatePath("/outlet/count");
   revalidatePath("/outlet/home");
   revalidatePath("/outlet/stock");
+  revalidatePath("/outlet/revenue");
   revalidatePath("/super/stock");
+  revalidatePath("/super/dashboard");
+  revalidatePath("/super/daily");
+  revalidatePath("/super/revenue");
 }
 
 export async function submitCountAction(input: z.input<typeof countSchema>): Promise<ActionResult> {
@@ -84,6 +94,53 @@ export async function setOpeningStockAction(
   if (result.ok) {
     refreshOutlet();
     revalidatePath("/super/stock/opening");
+  }
+  return result;
+}
+
+const correctionSchema = z.object({
+  warehouseId: z.number().int().positive(),
+  date: dateKey,
+  entries: z
+    .array(z.object({ itemId: z.number().int().positive(), physicalQuantity: quantity.nullable() }))
+    .max(500),
+  reason: z.string().trim().min(3, "Tulis alasan koreksi.").max(300),
+});
+
+export async function correctCountAction(
+  input: z.input<typeof correctionSchema>,
+): Promise<ActionResult<{ changed: boolean }>> {
+  const parsed = correctionSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    const changed = await db.$transaction((tx) => correctDailyCount(tx, user, parsed.data), {
+      timeout: 30_000,
+    });
+    return { changed };
+  });
+  if (result.ok) refreshOutlet();
+  return result;
+}
+
+export async function reviewAdjustmentAction(
+  movementId: number,
+  note: string,
+): Promise<ActionResult> {
+  const parsed = z
+    .object({ movementId: z.number().int().positive(), note: z.string().trim().max(300) })
+    .safeParse({ movementId, note });
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    await db.$transaction((tx) =>
+      reviewAdjustment(tx, user, parsed.data.movementId, parsed.data.note || null),
+    );
+    return undefined;
+  });
+  if (result.ok) {
+    revalidatePath("/super/stock/review");
+    revalidatePath("/super/dashboard");
   }
   return result;
 }

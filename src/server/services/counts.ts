@@ -10,7 +10,7 @@ import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom } from "@/server/services/recalc";
 import { lockPairs } from "@/server/services/stock-guard";
-import { previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
+import { fromDbDate, previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type CountEntryInput = { itemId: number; physicalQuantity: string };
 
@@ -19,10 +19,11 @@ export function allowedCountDates(today: DateKey = todayKey()) {
   return [today, previousDateKey(today)];
 }
 
-// Kunci per outlet (barang 0) supaya dua admin yang menekan Kirim bersamaan tidak sama-sama lolos.
-const sessionLock = (warehouseId: number) => ({ warehouseId, itemId: 0 });
+// Kunci per outlet per hari (barang 0), dipakai Cek Stok, libur, dan pemasukan, supaya dua isian
+// bersamaan (misalnya libur dan pemasukan) tidak sama-sama lolos.
+export const dayLock = (warehouseId: number) => ({ warehouseId, itemId: 0 });
 
-function assertOutletAdmin(user: UserContext) {
+export function assertOutletAdmin(user: UserContext) {
   if (user.role !== "outlet_admin" || !user.warehouseId) throw new BusinessError("UNAUTHORIZED");
   return user.warehouseId;
 }
@@ -94,7 +95,7 @@ export async function submitDailyCount(
 ) {
   const warehouseId = assertOutletAdmin(user);
   const pairs = input.entries.map((entry) => ({ warehouseId, itemId: entry.itemId }));
-  await lockPairs(tx, [sessionLock(warehouseId), ...pairs]);
+  await lockPairs(tx, [dayLock(warehouseId), ...pairs]);
   await assertDateOpen(tx, warehouseId, input.date);
   const items = await validateEntries(tx, warehouseId, input.entries);
 
@@ -171,7 +172,7 @@ export async function markHoliday(tx: Tx, user: UserContext, date: DateKey, outl
     const outlet = await tx.warehouse.findUnique({ where: { id: warehouseId } });
     if (!outlet || outlet.type !== "outlet") throw new BusinessError("NOT_FOUND");
   }
-  await lockPairs(tx, [sessionLock(warehouseId)]);
+  await lockPairs(tx, [dayLock(warehouseId)]);
   if (isSuperAdmin(user)) {
     if (date > todayKey()) throw new BusinessError("FUTURE_DATE");
     if (await isMonthClosed(tx, date)) throw new BusinessError("MONTH_CLOSED");
@@ -282,4 +283,174 @@ export async function setOpeningStock(
     userId: user.userId,
   });
   return session;
+}
+
+// Koreksi Cek Stok oleh Super Admin: outlet dan tanggal mana pun sampai hari ini, alasan wajib.
+// physicalQuantity null menghapus hitung fisik barang itu (barang dianggap tidak berubah).
+// Bila outlet belum mengirim atau tanggalnya libur, sesi dibuat/diubah menjadi selesai.
+export async function correctDailyCount(
+  tx: Tx,
+  user: UserContext,
+  input: {
+    warehouseId: number;
+    date: DateKey;
+    entries: { itemId: number; physicalQuantity: string | null }[];
+    reason: string;
+  },
+) {
+  assertSuperAdmin(user);
+  const reason = input.reason.trim();
+  if (reason.length < 3) throw new BusinessError("REASON_REQUIRED");
+  const outlet = await tx.warehouse.findUnique({ where: { id: input.warehouseId } });
+  if (!outlet || outlet.type !== "outlet") throw new BusinessError("NOT_FOUND");
+  if (input.date > todayKey()) throw new BusinessError("FUTURE_DATE");
+  if (await isMonthClosed(tx, input.date)) throw new BusinessError("MONTH_CLOSED");
+
+  const pairs = input.entries.map((entry) => ({
+    warehouseId: input.warehouseId,
+    itemId: entry.itemId,
+  }));
+  await lockPairs(tx, [dayLock(input.warehouseId), ...pairs]);
+  const filled = input.entries.filter(
+    (entry): entry is CountEntryInput => entry.physicalQuantity !== null,
+  );
+  await validateEntries(tx, input.warehouseId, filled);
+  if (new Set(input.entries.map((entry) => entry.itemId)).size !== input.entries.length) {
+    throw new BusinessError("INVALID_INPUT", "Satu barang cukup diisi sekali.");
+  }
+
+  const date = toDbDate(input.date);
+  const existing = await tx.stockCount.findMany({
+    where: { warehouseId: input.warehouseId, date, type: "daily" },
+    select: { id: true, itemId: true, physicalQuantity: true },
+  });
+  const byItem = new Map(existing.map((row) => [row.itemId, row]));
+  const changes = input.entries.filter((entry) => {
+    const current = byItem.get(entry.itemId)?.physicalQuantity ?? null;
+    if (entry.physicalQuantity === null) return current !== null;
+    return current === null || !current.equals(entry.physicalQuantity);
+  });
+  const session = await tx.countSession.findUnique({
+    where: { date_warehouseId_type: { date, warehouseId: input.warehouseId, type: "daily" } },
+  });
+  // Tanpa perubahan barang dan sesi sudah selesai: tidak ada yang disimpan.
+  if (changes.length === 0 && session?.status === "completed") return false;
+
+  for (const entry of changes) {
+    const current = byItem.get(entry.itemId);
+    if (entry.physicalQuantity === null) {
+      // Mutasinya ikut terhapus (relasi cascade).
+      await tx.stockCount.delete({ where: { id: current!.id } });
+    } else if (current) {
+      await tx.stockCount.update({
+        where: { id: current.id },
+        data: { physicalQuantity: entry.physicalQuantity },
+      });
+    } else {
+      await tx.stockCount.create({
+        data: {
+          date,
+          warehouseId: input.warehouseId,
+          itemId: entry.itemId,
+          type: "daily",
+          physicalQuantity: entry.physicalQuantity,
+          createdById: user.userId,
+        },
+      });
+    }
+  }
+
+  const remaining = await tx.stockCount.count({
+    where: { warehouseId: input.warehouseId, date, type: "daily" },
+  });
+  if (session) {
+    await tx.countSession.update({
+      where: { id: session.id },
+      data: { status: "completed", noChange: remaining === 0 },
+    });
+  } else {
+    await tx.countSession.create({
+      data: {
+        date,
+        warehouseId: input.warehouseId,
+        type: "daily",
+        status: "completed",
+        noChange: remaining === 0,
+        completedById: user.userId,
+        completedAt: new Date(),
+      },
+    });
+  }
+
+  await recalculateFrom(
+    tx,
+    changes.map((entry) => ({ warehouseId: input.warehouseId, itemId: entry.itemId })),
+    input.date,
+  );
+  await writeAudit(tx, {
+    tableName: "stock_counts",
+    recordId: `${input.warehouseId}:${input.date}`,
+    action: "update",
+    oldValues: {
+      status: session?.status ?? null,
+      entries: changes.map((entry) => ({
+        itemId: entry.itemId,
+        physicalQuantity: byItem.get(entry.itemId)?.physicalQuantity.toString() ?? null,
+      })),
+    },
+    newValues: { status: "completed", entries: changes },
+    reason,
+    userId: user.userId,
+  });
+  return true;
+}
+
+// Daftar penyesuaian plus (tanda kuning) yang belum ditinjau Super Admin.
+export async function listPendingAdjustments(tx: Tx, user: UserContext) {
+  assertSuperAdmin(user);
+  const rows = await tx.stockMovement.findMany({
+    where: { needsReview: true, reviewedAt: null },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+    take: 100,
+    select: {
+      id: true,
+      date: true,
+      quantity: true,
+      warehouse: { select: { id: true, name: true } },
+      item: { select: { code: true, name: true, unit: true } },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    date: fromDbDate(row.date),
+    quantity: row.quantity.toString(),
+    warehouseId: row.warehouse.id,
+    warehouse: row.warehouse.name,
+    code: row.item.code,
+    name: row.item.name,
+    unit: row.item.unit,
+  }));
+}
+
+// Menandai penyesuaian sudah ditinjau. Bila angkanya berubah lewat hitung ulang, tanda kuning muncul lagi.
+export async function reviewAdjustment(
+  tx: Tx,
+  user: UserContext,
+  movementId: number,
+  note: string | null,
+) {
+  assertSuperAdmin(user);
+  const movement = await tx.stockMovement.findUnique({ where: { id: movementId } });
+  if (!movement || !movement.needsReview) throw new BusinessError("NOT_FOUND");
+  await tx.stockMovement.update({
+    where: { id: movementId },
+    data: { reviewedById: user.userId, reviewedAt: new Date(), reviewNote: note },
+  });
+  await writeAudit(tx, {
+    tableName: "stock_movements",
+    recordId: movementId,
+    action: "approve",
+    newValues: { reviewed: true, note },
+    userId: user.userId,
+  });
 }

@@ -1,125 +1,212 @@
+import Link from "next/link";
 import { connection } from "next/server";
-import { ClipboardCheck, PackageMinus, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarOff,
+  CircleCheck,
+  CircleDashed,
+  PackageMinus,
+  ReceiptText,
+  TriangleAlert,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { SectionCard } from "@/components/shared/section-card";
+import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
-import { Trend } from "@/components/shared/trend";
-import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
-import { salesChannels } from "@/config/sales-channels";
-import { outletWarehouses } from "@/config/warehouses";
-import { ChannelChart, IncomeChart } from "@/features/dashboard/components/dashboard-charts";
-import { RestockTable } from "@/features/dashboard/components/restock-table";
-import { getDummyDashboard, type CountStatus } from "@/features/dashboard/data/dummy";
-import { getDummyStock } from "@/features/stock/data/dummy";
-import { formatLongDate, formatRupiah, formatShortDate } from "@/lib/format";
+import { formatClock, formatDateKey, formatLongDate, formatRupiah } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getDashboard, type DayReport } from "@/server/services/dashboard-queries";
+import { todayKey } from "@/server/time";
 
-type DashboardOverviewProps = Pick<PageProps<"/super/dashboard">, "searchParams">;
+type Status = "done" | "holiday" | "open";
 
-const countStatusText: Record<CountStatus, { value: string; hint: string }> = {
-  completed: { value: "Selesai", hint: "Sudah diisi hari ini" },
-  in_progress: { value: "Sedang diisi", hint: "Batas pukul 23.00" },
-  not_started: { value: "Belum diisi", hint: "Batas pukul 23.00" },
+const statusStyle: Record<Status, { className: string; icon: typeof CircleCheck }> = {
+  done: { className: "bg-emerald-50 text-emerald-700", icon: CircleCheck },
+  holiday: { className: "bg-zinc-100 text-zinc-700", icon: CalendarOff },
+  open: { className: "bg-amber-50 text-amber-800", icon: CircleDashed },
 };
 
-const DAY = 24 * 60 * 60 * 1000;
+function StatusBadge({ status, label }: { status: Status; label: string }) {
+  const { className, icon: Icon } = statusStyle[status];
+  return (
+    <span
+      className={cn(
+        "inline-flex h-7 items-center gap-1 rounded-full px-fib-1 text-xs font-medium whitespace-nowrap",
+        className,
+      )}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      {label}
+    </span>
+  );
+}
 
-export async function DashboardOverview({ searchParams }: DashboardOverviewProps) {
-  const { warehouse } = await searchParams;
-  const active = outletWarehouses.find((item) => item.slug === warehouse) ?? outletWarehouses[0];
+const countStatus = (day: DayReport): Status =>
+  day.count === "completed" ? "done" : day.count === "holiday" ? "holiday" : "open";
+const revenueStatus = (day: DayReport): Status =>
+  day.revenue === "submitted" ? "done" : day.revenue === "holiday" ? "holiday" : "open";
+
+// Dashboard Super Admin (spesifikasi KF-10).
+export async function DashboardOverview() {
+  const user = await requirePageUser("super_admin");
   // Tanggal hari ini harus dihitung saat halaman diminta, bukan saat disiapkan lebih dulu.
   await connection();
-  const now = new Date();
-
-  const data = getDummyDashboard(active.slug);
-  const stock = getDummyStock(active.slug);
-  const restock = stock.filter((row) => row.status !== "in_stock");
-  const lowCount = restock.filter((row) => row.status === "low_stock").length;
-  const outCount = restock.length - lowCount;
-
-  const incomeToday = data.incomeLast7Days.at(-1) ?? 0;
-  const incomeYesterday = data.incomeLast7Days.at(-2) ?? 0;
-  const incomeSeries = data.incomeLast7Days.map((value, index, all) => ({
-    label: formatShortDate(new Date(now.getTime() - (all.length - 1 - index) * DAY)),
-    value,
-  }));
-  const countStatus = countStatusText[data.countStatus];
-
-  const channelSegments = salesChannels.map((channel) => ({
-    label: channel.label,
-    value: data.channels[channel.key],
-    color: channel.color,
-  }));
+  const today = todayKey();
+  const data = await getDashboard(db, user, today);
+  const lowTotal = data.lowStock.reduce((sum, row) => sum + row.count, 0);
+  const unpaidTotal = data.unpaid.reduce((sum, row) => sum + Number(row.amount), 0);
 
   return (
     <>
-      <PageHeader title={`Dashboard ${active.name}`} description={formatLongDate(now)}>
-        <WarehouseTabs
-          warehouses={outletWarehouses.map((item) => ({ key: item.slug, name: item.name }))}
-          active={active.slug}
-          basePath="/super/dashboard"
-        />
-      </PageHeader>
+      <PageHeader title="Dashboard" description={formatLongDate(new Date())} />
 
-      <section
-        aria-label="Ringkasan hari ini"
-        className="grid grid-cols-2 gap-fib-2 xl:grid-cols-4"
-      >
-        <StatCard
-          label="Pemasukan hari ini"
-          value={formatRupiah(incomeToday)}
-          icon={TrendingUp}
-          footer={<Trend current={incomeToday} previous={incomeYesterday} label="dari kemarin" />}
-        />
-        <StatCard
-          label="Pengeluaran hari ini"
-          value={formatRupiah(data.expensesToday)}
-          icon={TrendingDown}
-          footer={
-            <Trend
-              current={data.expensesToday}
-              previous={data.expensesYesterday}
-              label="dari kemarin"
-              invert
-            />
-          }
-        />
-        <StatCard
-          label="Perlu diisi ulang"
-          value={`${restock.length} barang`}
-          icon={PackageMinus}
-          footer={
-            <p className="text-xs text-muted-foreground">
-              {lowCount} stok rendah · {outCount} habis
-            </p>
-          }
-        />
-        <StatCard
-          label="Cek stok hari ini"
-          value={countStatus.value}
-          icon={ClipboardCheck}
-          footer={<p className="text-xs text-muted-foreground">{countStatus.hint}</p>}
-        />
+      <section aria-label="Laporan outlet hari ini" className="flex flex-col gap-fib-2">
+        <h2 className="text-lg">Laporan outlet hari ini</h2>
+        <div className="grid gap-fib-2 md:grid-cols-2 xl:grid-cols-3">
+          {data.outlets.map((outlet) => {
+            const day = outlet.days[0];
+            return (
+              <Link
+                key={outlet.id}
+                href={`/super/daily?warehouse=${outlet.id}`}
+                className={cn(
+                  cardClass,
+                  "flex items-center gap-fib-2 p-fib-2 transition-shadow hover:shadow-md sm:p-fib-3",
+                )}
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-fib-1">
+                  <span className="font-semibold">{outlet.name}</span>
+                  <div className="flex flex-wrap gap-fib-1">
+                    <StatusBadge
+                      status={countStatus(day)}
+                      label={
+                        day.count === "completed"
+                          ? `Cek Stok ${formatClock(new Date(day.countAt!))}`
+                          : day.count === "holiday"
+                            ? "Libur"
+                            : "Cek Stok belum"
+                      }
+                    />
+                    {day.revenue === "holiday" ? null : (
+                      <StatusBadge
+                        status={revenueStatus(day)}
+                        label={
+                          day.revenue === "submitted"
+                            ? formatRupiah(Number(day.revenueTotal))
+                            : "Pemasukan belum"
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+                <ArrowRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
-      {/* Grafik dibagi menurut golden ratio (61,8% : 38,2%). */}
-      <div className="grid gap-fib-3 xl:grid-cols-[61.8fr_38.2fr]">
-        <SectionCard
-          title="Pemasukan 7 hari terakhir"
-          action={
-            <p className="text-sm text-muted-foreground">
-              Total {formatRupiah(data.incomeLast7Days.reduce((sum, value) => sum + value, 0))}
-            </p>
-          }
-        >
-          <IncomeChart data={incomeSeries} />
-        </SectionCard>
-        <SectionCard title="Pemasukan hari ini per kanal">
-          <ChannelChart segments={channelSegments} />
-        </SectionCard>
-      </div>
+      <section aria-label="Perlu perhatian" className="grid gap-fib-2 sm:grid-cols-3">
+        <Link href="/super/stock" className="rounded-xl transition-shadow hover:shadow-md">
+          <StatCard
+            label="Di bawah stok minimum"
+            value={`${lowTotal} barang`}
+            icon={PackageMinus}
+            footer={
+              <p className="text-xs text-muted-foreground">
+                {data.lowStock.map((row) => `${row.name} ${row.count}`).join(" · ")}
+              </p>
+            }
+          />
+        </Link>
+        <Link href="/super/purchases" className="rounded-xl transition-shadow hover:shadow-md">
+          <StatCard
+            label="Reimburse belum dibayar"
+            value={formatRupiah(unpaidTotal)}
+            icon={ReceiptText}
+            footer={
+              <p className="text-xs text-muted-foreground">
+                {data.unpaid
+                  .map((row) => `${row.name} ${formatRupiah(Number(row.amount))}`)
+                  .join(" · ")}
+              </p>
+            }
+          />
+        </Link>
+        <Link href="/super/stock/review" className="rounded-xl transition-shadow hover:shadow-md">
+          <StatCard
+            label="Penyesuaian perlu ditinjau"
+            value={`${data.needsReview} catatan`}
+            icon={TriangleAlert}
+            footer={
+              <p className="text-xs text-muted-foreground">
+                Sisa fisik lebih banyak dari catatan sistem
+              </p>
+            }
+          />
+        </Link>
+      </section>
 
-      <RestockTable rows={restock} stockHref="/super/stock" />
+      <SectionCard title="Riwayat 7 hari">
+        <div className="relative -mx-fib-2 overflow-x-auto px-fib-2 sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[46rem] border-collapse">
+            <thead>
+              <tr className="bg-surface">
+                <th
+                  scope="col"
+                  className="h-[3.4375rem] rounded-l-lg px-fib-2 text-left text-xs font-medium"
+                >
+                  Outlet
+                </th>
+                {data.dates.map((date) => (
+                  <th
+                    key={date}
+                    scope="col"
+                    className="h-[3.4375rem] px-fib-1 text-left text-xs font-medium last:rounded-r-lg"
+                  >
+                    {date === today ? "Hari ini" : formatDateKey(date).replace(/ \d{4}$/, "")}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.outlets.map((outlet) => (
+                <tr key={outlet.id} className="border-b last:border-0">
+                  <th scope="row" className="px-fib-2 py-fib-1 text-left text-sm font-medium">
+                    {outlet.name}
+                  </th>
+                  {outlet.days.map((day) => (
+                    <td key={day.date} className="px-fib-1 py-fib-1 align-top">
+                      <Link
+                        href={`/super/daily?warehouse=${outlet.id}&date=${day.date}`}
+                        aria-label={`${outlet.name} ${formatDateKey(day.date)}`}
+                        className="flex flex-col gap-1 rounded-lg p-1 transition-colors hover:bg-surface"
+                      >
+                        {day.count === "holiday" ? (
+                          <StatusBadge status="holiday" label="Libur" />
+                        ) : (
+                          <>
+                            <StatusBadge
+                              status={countStatus(day)}
+                              label={day.count === "completed" ? "Stok" : "Stok belum"}
+                            />
+                            <StatusBadge
+                              status={revenueStatus(day)}
+                              label={day.revenue === "submitted" ? "Pemasukan" : "Pemasukan belum"}
+                            />
+                          </>
+                        )}
+                      </Link>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
     </>
   );
 }
@@ -128,9 +215,9 @@ export function DashboardSkeleton() {
   return (
     <div className="flex animate-pulse flex-col gap-fib-3" aria-hidden>
       <div className="h-11 w-64 rounded-lg bg-black/5" />
-      <div className="grid grid-cols-2 gap-fib-2 xl:grid-cols-4">
-        {[1, 2, 3, 4].map((key) => (
-          <div key={key} className="h-32 rounded-xl bg-black/5" />
+      <div className="grid gap-fib-2 md:grid-cols-3">
+        {[1, 2, 3].map((key) => (
+          <div key={key} className="h-28 rounded-xl bg-black/5" />
         ))}
       </div>
       <div className="h-80 rounded-xl bg-black/5" />

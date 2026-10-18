@@ -3,11 +3,12 @@ import { hash } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient } from "../../src/generated/prisma/client";
+import { pgConfig } from "../../src/server/db-config";
 
 // Cek Stok hanya bisa dikirim sekali per outlet per hari, jadi setiap jalannya pengujian memakai
 // outlet baru (usaha Lakuu) dengan semua barang contoh terdaftar dan satu admin outlet.
 async function main(url: string) {
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const db = new PrismaClient({ adapter: new PrismaPg(pgConfig(url)) });
   try {
     const id = Date.now().toString(36);
     const lakuu = await db.business.findUniqueOrThrow({ where: { name: "Lakuu" } });

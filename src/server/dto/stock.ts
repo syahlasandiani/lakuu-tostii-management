@@ -5,7 +5,7 @@ import type { Tx } from "@/server/db";
 import { assertWarehouseAccess } from "@/server/permissions";
 import { getPriceOn } from "@/server/services/prices";
 import { getStockLevels } from "@/server/services/stock";
-import type { DateKey } from "@/server/time";
+import { previousDateKey, type DateKey } from "@/server/time";
 
 // Bentuk data stok per peran. Admin outlet memakai daftar kolom tetap tanpa harga dan nilai,
 // sehingga datanya memang tidak pernah dikirim ke browser admin (bukan sekadar disembunyikan).
@@ -90,4 +90,31 @@ export async function getSuperStock(tx: Tx, user: UserContext, warehouseId: numb
       };
     }),
   );
+}
+
+// "Bandingkan 3 hari terakhir" (KF-12): stok akhir H-3, H-2, H-1, dan hari ini per barang.
+export async function getStockComparison(
+  tx: Tx,
+  user: UserContext,
+  warehouseId: number,
+  today: DateKey,
+) {
+  if (user.role !== "super_admin") throw new Error("Hanya untuk Super Admin");
+  const dates = [today];
+  while (dates.length < 4) dates.unshift(previousDateKey(dates[0]));
+  const rows = await baseRows(tx, warehouseId, today);
+  const levels: Map<number, string>[] = [];
+  for (const date of dates) levels.push(await getStockLevels(tx, warehouseId, date));
+  return {
+    dates,
+    rows: rows.map((row) => ({
+      itemId: row.itemId,
+      code: row.code,
+      name: row.name,
+      category: row.category,
+      unit: row.unit,
+      minStock: row.minStock,
+      quantities: levels.map((level) => level.get(row.itemId) ?? "0"),
+    })),
+  };
 }

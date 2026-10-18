@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import Link from "next/link";
 import {
   CalendarOff,
   ChevronDown,
@@ -13,10 +12,10 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import { DayTabs } from "@/components/shared/day-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FormError } from "@/components/shared/form-error";
 import { NativeSelect } from "@/components/shared/native-select";
-import { pillTabClass } from "@/components/shared/pill-tab";
 import { SectionCard } from "@/components/shared/section-card";
 import { SwitchField } from "@/components/shared/switch-field";
 import {
@@ -211,26 +210,13 @@ export function CountForm({
 
   return (
     <>
-      <nav aria-label="Tanggal Cek Stok" className="flex flex-wrap gap-fib-1">
-        {days.map((day) => (
-          <Link
-            key={day.date}
-            href={day.date === today ? "/outlet/count" : `/outlet/count?date=${day.date}`}
-            aria-current={day.date === date ? "page" : undefined}
-            className={pillTabClass(day.date === date)}
-          >
-            {day.date === today ? "Hari ini" : "Kemarin"}
-            <span
-              className={cn(
-                "text-xs font-normal",
-                day.date === date ? "text-primary-foreground/80" : "text-muted-foreground",
-              )}
-            >
-              {dayStatusLabel[day.status]}
-            </span>
-          </Link>
-        ))}
-      </nav>
+      <DayTabs
+        days={days.map((day) => ({ date: day.date, status: dayStatusLabel[day.status] }))}
+        active={date}
+        today={today}
+        basePath="/outlet/count"
+        label="Tanggal Cek Stok"
+      />
 
       {session ? (
         <div

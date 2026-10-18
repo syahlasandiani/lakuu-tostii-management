@@ -1,0 +1,105 @@
+import "server-only";
+
+import { Prisma } from "@/generated/prisma/client";
+import type { UserContext } from "@/server/auth/current-user";
+import type { Tx } from "@/server/db";
+import { assertSuperAdmin } from "@/server/permissions";
+import { getStockLevels } from "@/server/services/stock";
+import { fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
+
+export type DayReport = {
+  count: "open" | "completed" | "holiday";
+  countAt: string | null;
+  revenue: "open" | "submitted" | "holiday";
+  revenueTotal: string | null;
+};
+
+// Dashboard Super Admin (spesifikasi KF-10): laporan outlet hari ini dan 7 hari terakhir,
+// barang di bawah stok minimum, reimburse belum dibayar, dan penyesuaian yang perlu ditinjau.
+export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
+  assertSuperAdmin(user);
+  const dates = [today];
+  while (dates.length < 7) dates.push(previousDateKey(dates[dates.length - 1]));
+  const from = toDbDate(dates[dates.length - 1]);
+
+  const warehouses = await tx.warehouse.findMany({
+    orderBy: [{ type: "asc" }, { id: "asc" }],
+    select: { id: true, name: true, type: true },
+  });
+  const outlets = warehouses.filter((warehouse) => warehouse.type === "outlet");
+
+  const sessions = await tx.countSession.findMany({
+    where: { type: "daily", date: { gte: from } },
+    select: { warehouseId: true, date: true, status: true, completedAt: true },
+  });
+  const revenues = await tx.dailyRevenue.groupBy({
+    by: ["warehouseId", "date"],
+    where: { date: { gte: from } },
+    _sum: { amount: true },
+  });
+
+  const reportOf = (warehouseId: number, date: DateKey): DayReport => {
+    const session = sessions.find(
+      (row) => row.warehouseId === warehouseId && fromDbDate(row.date) === date,
+    );
+    const revenue = revenues.find(
+      (row) => row.warehouseId === warehouseId && fromDbDate(row.date) === date,
+    );
+    const holiday = session?.status === "holiday";
+    return {
+      count: holiday ? "holiday" : session ? "completed" : "open",
+      countAt: session && !holiday ? session.completedAt.toISOString() : null,
+      revenue: holiday ? "holiday" : revenue ? "submitted" : "open",
+      revenueTotal: revenue?._sum.amount?.toString() ?? null,
+    };
+  };
+
+  // Barang di bawah stok minimum per gudang (stok minimum 0 tidak dihitung).
+  const lowStock = [];
+  for (const warehouse of warehouses) {
+    const [registered, levels] = [
+      await tx.warehouseItem.findMany({
+        where: { warehouseId: warehouse.id, item: { status: "active" }, minStock: { gt: 0 } },
+        select: { itemId: true, minStock: true },
+      }),
+      await getStockLevels(tx, warehouse.id, today),
+    ];
+    const count = registered.filter((row) =>
+      new Prisma.Decimal(levels.get(row.itemId) ?? 0).lessThan(row.minStock),
+    ).length;
+    lowStock.push({ warehouseId: warehouse.id, name: warehouse.name, count });
+  }
+
+  // Reimburse belum dibayar: jumlah nominal nota per penalang.
+  const payers = await tx.user.findMany({
+    where: { role: "super_admin" },
+    orderBy: { id: "asc" },
+    select: { id: true, name: true },
+  });
+  const unpaid = [];
+  for (const payer of payers) {
+    const sum = await tx.purchaseReceipt.aggregate({
+      where: { purchase: { paidById: payer.id, reimbursementId: null } },
+      _sum: { amount: true },
+    });
+    unpaid.push({ name: payer.name, amount: sum._sum.amount?.toString() ?? "0" });
+  }
+
+  const needsReview = await tx.stockMovement.count({
+    where: { needsReview: true, reviewedAt: null },
+  });
+
+  return {
+    dates,
+    outlets: outlets.map((outlet) => ({
+      id: outlet.id,
+      name: outlet.name,
+      days: dates.map((date) => ({ date, ...reportOf(outlet.id, date) })),
+    })),
+    lowStock,
+    unpaid,
+    needsReview,
+  };
+}
+
+export type Dashboard = Awaited<ReturnType<typeof getDashboard>>;

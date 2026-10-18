@@ -57,13 +57,26 @@ function TaskCard({
   );
 }
 
+// Pengingat isian kemarin yang belum dikirim (masih bisa diisi sebagai isian terlambat).
+function LateReminder({ href, task }: { href: string; task: string }) {
+  return (
+    <Link
+      href={href}
+      className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800 transition-colors hover:bg-amber-100"
+    >
+      <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>{task} kemarin belum dikirim. Masih bisa diisi hari ini sebagai isian terlambat.</span>
+    </Link>
+  );
+}
+
 // Beranda admin outlet: dua tugas hari ini beserta statusnya.
 export async function OutletHome() {
   const user = await requirePageUser("outlet_admin");
   const today = todayKey();
   const date = toDbDate(today);
   const yesterday = previousDateKey(today);
-  const [session, yesterdaySession, revenueRows, incoming] = await Promise.all([
+  const [session, yesterdaySession, revenueRows, yesterdayRevenue, incoming] = await Promise.all([
     db.countSession.findUnique({
       where: { date_warehouseId_type: { date, warehouseId: user.warehouseId!, type: "daily" } },
       select: { status: true },
@@ -76,9 +89,12 @@ export async function OutletHome() {
           type: "daily",
         },
       },
-      select: { id: true },
+      select: { status: true },
     }),
     db.dailyRevenue.count({ where: { date, warehouseId: user.warehouseId! } }),
+    db.dailyRevenue.count({
+      where: { date: toDbDate(yesterday), warehouseId: user.warehouseId! },
+    }),
     // Jumlah saja; admin outlet tidak menerima harga.
     getIncomingToday(db, user.warehouseId!, today),
   ]);
@@ -94,15 +110,10 @@ export async function OutletHome() {
     <>
       <PageHeader title={`Halo, ${user.name}`} description={formatLongDate(new Date())} />
       {yesterdaySession ? null : (
-        <Link
-          href={`/outlet/count?date=${yesterday}`}
-          className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800 transition-colors hover:bg-amber-100"
-        >
-          <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>
-            Cek Stok kemarin belum dikirim. Masih bisa diisi hari ini sebagai isian terlambat.
-          </span>
-        </Link>
+        <LateReminder href={`/outlet/count?date=${yesterday}`} task="Cek Stok" />
+      )}
+      {yesterdaySession?.status === "holiday" || yesterdayRevenue > 0 ? null : (
+        <LateReminder href={`/outlet/revenue?date=${yesterday}`} task="Pemasukan" />
       )}
       <section aria-label="Tugas hari ini" className="grid gap-fib-2 md:grid-cols-2">
         <TaskCard

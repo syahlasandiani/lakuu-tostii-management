@@ -11,53 +11,12 @@ import { recalculateFrom } from "@/server/services/recalc";
 import { cancelShipment, createShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
 import { previousDateKey, todayKey, toDbDate } from "@/server/time";
-import { addPurchaseMovement, contextFor, inRollback, SUPER_EMAIL } from "../support/db";
+import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
 
 const today = todayKey();
 const yesterday = previousDateKey(today);
 
-// Outlet baru khusus tes ini, lengkap dengan admin dan dua barang, supaya tidak terpengaruh
-// data dari pengujian browser di database uji.
-async function setup(tx: Tx) {
-  const lakuu = await tx.business.findUniqueOrThrow({ where: { name: "Lakuu" } });
-  const outlet = await tx.warehouse.create({
-    data: { name: "Outlet uji", type: "outlet", businessId: lakuu.id },
-  });
-  const account = await tx.user.create({
-    data: {
-      name: "Admin uji",
-      email: "admin.uji@example.com",
-      passwordHash: "x",
-      role: "outlet_admin",
-    },
-  });
-  await tx.employee.create({
-    data: {
-      name: "Admin uji",
-      warehouseId: outlet.id,
-      position: "Barista",
-      startDate: toDbDate("2026-01-01"),
-      userId: account.id,
-    },
-  });
-  const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan" } });
-  const gula = await tx.item.create({
-    data: { code: "UJI-C-GULA", name: "Gula uji", categoryId: category.id, unit: "kg" },
-  });
-  const cup = await tx.item.create({
-    data: { code: "UJI-C-CUP", name: "Cup uji", categoryId: category.id, unit: "pcs" },
-  });
-  const pusat = await tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } });
-  await tx.warehouseItem.createMany({
-    data: [gula, cup].flatMap((item) => [
-      { itemId: item.id, warehouseId: outlet.id },
-      { itemId: item.id, warehouseId: pusat.id },
-    ]),
-  });
-  const admin = await contextFor(tx, account.email);
-  const boss = await contextFor(tx, SUPER_EMAIL);
-  return { admin, boss, outlet, pusat, gula, cup };
-}
+const setup = createTestOutlet;
 
 async function movementsOf(tx: Tx, warehouseId: number, itemId: number) {
   const rows = await tx.stockMovement.findMany({

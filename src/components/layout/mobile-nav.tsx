@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { outletMobileNav, superMobileNav } from "@/config/navigation";
-import { isActivePath } from "@/lib/navigation";
+import { activeHref } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 // Navigasi bawah untuk HP.
@@ -21,6 +21,10 @@ export function MobileNavList({
   pathname: string | null;
 }) {
   const items = area === "super" ? superMobileNav : outletMobileNav;
+  const current = activeHref(
+    pathname,
+    items.map((item) => item.href),
+  );
 
   return (
     <nav
@@ -29,7 +33,7 @@ export function MobileNavList({
     >
       <ul className="grid grid-cols-4 px-fib-1">
         {items.map((item) => {
-          const active = pathname !== null && isActivePath(pathname, item.href);
+          const active = item.href === current;
           return (
             <li key={item.href}>
               <Link

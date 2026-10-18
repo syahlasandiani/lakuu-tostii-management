@@ -54,6 +54,12 @@ Karyawan baru yang dibuat dari halaman Master data mendapat kata sandi sementara
 Gudang yang belum punya riwayat stok diisi lewat **Stok saat ini > Atur stok awal** (tombolnya
 hanya muncul selama masih ada gudang seperti itu). Semua barang terdaftar wajib diisi.
 
+### Zona waktu
+
+Tanggal bisnis memakai WIB (`APP_TIMEZONE`). Koneksi aplikasi ke PostgreSQL selalu memakai zona
+sesi UTC (`src/server/db-config.ts`) supaya waktu kejadian tersimpan benar; jangan menambah
+koneksi Prisma baru tanpa `pgConfig`.
+
 ### Database uji
 
 `npm test` dan `npm run test:e2e` memakai database terpisah (`TEST_DATABASE_URL`), jadi data

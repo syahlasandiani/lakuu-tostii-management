@@ -17,3 +17,14 @@ describe("format angka", () => {
     expect(formatThousands(1038400)).toBe("1.038.400");
   });
 });
+
+describe("menu aktif", () => {
+  it("memilih menu dengan alamat paling cocok", async () => {
+    const { activeHref } = await import("@/lib/navigation");
+    const hrefs = ["/super/stock", "/super/stock/review", "/super/purchases"];
+    expect(activeHref("/super/stock/review", hrefs)).toBe("/super/stock/review");
+    expect(activeHref("/super/stock/opening", hrefs)).toBe("/super/stock");
+    expect(activeHref("/super/dashboard", hrefs)).toBeNull();
+    expect(activeHref(null, hrefs)).toBeNull();
+  });
+});

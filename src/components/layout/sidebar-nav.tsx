@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { outletNav, superNav } from "@/config/navigation";
-import { isActivePath } from "@/lib/navigation";
+import { activeHref } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 // Menu aktif tampil sebagai kartu putih di atas latar abu.
@@ -25,6 +25,10 @@ export function SidebarNavList({
   pathname: string | null;
 }) {
   const groups = area === "super" ? superNav : outletNav;
+  const current = activeHref(
+    pathname,
+    groups.flatMap((group) => group.items.map((item) => item.href)),
+  );
 
   return (
     <nav aria-label="Menu utama" className="flex flex-col gap-fib-3">
@@ -33,7 +37,7 @@ export function SidebarNavList({
           <p className={groupLabel}>{group.label}</p>
           <div className="flex flex-col gap-1">
             {group.items.map((item) => {
-              const active = pathname !== null && isActivePath(pathname, item.href);
+              const active = item.href === current;
               return (
                 <Link
                   key={item.href}

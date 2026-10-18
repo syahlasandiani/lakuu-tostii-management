@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "@/server/db";
 
+import { inRollback } from "../support/db";
+
 describe("database uji", () => {
   it("sudah dimigrasi dan berisi data contoh", async () => {
     // Pengujian browser bisa menambah data, jadi yang diperiksa adalah isi seed-nya.
@@ -29,5 +31,19 @@ describe("database uji", () => {
     await expect(
       db.warehouse.create({ data: { name: "Pusat 2", type: "central" } }),
     ).rejects.toThrow();
+  });
+});
+
+describe("zona waktu koneksi", () => {
+  it("waktu yang ditulis aplikasi sama dengan jam database (tidak bergeser 7 jam)", async () => {
+    await inRollback(async (tx) => {
+      const row = await tx.loginAttempt.create({
+        data: { email: "zona.waktu@example.com", ip: "uji", succeeded: true },
+      });
+      const [check] = await tx.$queryRaw<{ seconds: number }[]>`
+        select abs(extract(epoch from (now() - created_at)))::float as seconds
+        from login_attempts where id = ${row.id}`;
+      expect(check.seconds).toBeLessThan(60);
+    });
   });
 });

@@ -1,6 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-import { expectNoHorizontalScroll, login, signIn, SUPER, TOSTII } from "./helpers";
+import {
+  expectNoHorizontalScroll,
+  freshOutlet,
+  login,
+  signIn,
+  SUPER,
+  TOSTII,
+  unique,
+} from "./helpers";
 
 test("Super Admin masuk ke dashboard dan bisa keluar", async ({ page }) => {
   await signIn(page, SUPER);
@@ -11,10 +19,23 @@ test("Super Admin masuk ke dashboard dan bisa keluar", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Master barang" })).toBeVisible();
 });
 
+// Memakai akun outlet uji yang baru tiap jalannya pengujian, supaya percobaan gagal tidak
+// menumpuk dan mengunci akun Super Admin (batas 5 kali gagal per 15 menit).
 test("kata sandi salah ditolak dengan pesan yang jelas", async ({ page }) => {
-  await login(page, { email: SUPER.email, password: "salah-sekali" });
+  await login(page, { email: freshOutlet().account.email, password: "salah-sekali" });
   await expect(page.getByText("Email atau kata sandi salah.")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("login dikunci setelah 5 kali gagal", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+  const account = { email: `kunci.${unique()}@example.com`, password: "salah-sekali" };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await login(page, account);
+    await expect(page.getByText("Email atau kata sandi salah.")).toBeVisible();
+  }
+  await login(page, account);
+  await expect(page.getByText(/Terlalu banyak percobaan masuk yang gagal/)).toBeVisible();
 });
 
 test("admin outlet masuk ke beranda outletnya dan tidak bisa membuka wilayah Super Admin", async ({

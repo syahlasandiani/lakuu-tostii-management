@@ -3,6 +3,7 @@ import "server-only";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
+import { assertSuperAdmin } from "@/server/permissions";
 import { allowedCountDates, expectedQuantities } from "@/server/services/counts";
 import { todayKey, toDbDate, type DateKey } from "@/server/time";
 
@@ -40,7 +41,26 @@ export async function getCountSheet(tx: Tx, user: UserContext, date: DateKey): P
   if (user.role !== "outlet_admin" || !warehouseId) throw new BusinessError("UNAUTHORIZED");
   const dates = allowedCountDates();
   if (!dates.includes(date)) throw new BusinessError("COUNT_DATE_NOT_ALLOWED");
+  return buildCountSheet(tx, warehouseId, date, dates);
+}
 
+// Halaman koreksi Super Admin: outlet dan tanggal mana pun sampai hari ini.
+export async function getCorrectionCountSheet(
+  tx: Tx,
+  user: UserContext,
+  warehouseId: number,
+  date: DateKey,
+) {
+  assertSuperAdmin(user);
+  return buildCountSheet(tx, warehouseId, date, [date]);
+}
+
+async function buildCountSheet(
+  tx: Tx,
+  warehouseId: number,
+  date: DateKey,
+  dates: DateKey[],
+): Promise<CountSheet> {
   const [registered, expected, counts, sessions] = await Promise.all([
     tx.warehouseItem.findMany({
       where: { warehouseId, item: { status: "active" } },

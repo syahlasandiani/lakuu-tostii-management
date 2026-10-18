@@ -2,14 +2,16 @@ import Link from "next/link";
 import { PackagePlus } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { pillTabClass } from "@/components/shared/pill-tab";
 import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
 import { Button } from "@/components/ui/button";
+import { StockComparison } from "@/features/stock/components/stock-comparison";
 import { StockSummary } from "@/features/stock/components/stock-summary";
 import { StockTable } from "@/features/stock/components/stock-table";
 import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { getOutletStock, getSuperStock } from "@/server/dto/stock";
+import { getOutletStock, getStockComparison, getSuperStock } from "@/server/dto/stock";
 import { warehousesWithoutHistory } from "@/server/services/counts";
 import { todayKey } from "@/server/time";
 
@@ -18,7 +20,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // Stok saat ini untuk Super Admin: semua gudang, dengan nilai rupiah.
 export async function SuperStockOverview({ searchParams }: { searchParams: SearchParams }) {
   const user = await requirePageUser("super_admin");
-  const { warehouse, q } = await searchParams;
+  const { warehouse, q, view } = await searchParams;
+  const compare = view === "compare";
   // Kata kunci dari pencarian di bilah atas.
   const initialQuery = typeof q === "string" ? q : "";
 
@@ -50,17 +53,40 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
           }))}
           active={String(active.id)}
           basePath="/super/stock"
+          query={compare ? { view: "compare" } : undefined}
         />
       </PageHeader>
-      <StockSummary rows={rows} showValue />
-      {/* key: pencarian, filter, dan halaman kembali ke awal saat gudang atau kata kunci diganti */}
-      <StockTable
-        key={`${active.id}:${initialQuery}`}
-        rows={rows}
-        initialQuery={initialQuery}
-        warehouseName={active.name}
-        showValue
-      />
+      <nav aria-label="Tampilan stok" className="flex flex-wrap gap-fib-1">
+        <Link
+          href={`/super/stock?warehouse=${active.id}`}
+          aria-current={compare ? undefined : "page"}
+          className={pillTabClass(!compare)}
+        >
+          Saat ini
+        </Link>
+        <Link
+          href={`/super/stock?warehouse=${active.id}&view=compare`}
+          aria-current={compare ? "page" : undefined}
+          className={pillTabClass(compare)}
+        >
+          Bandingkan 3 hari
+        </Link>
+      </nav>
+      {compare ? (
+        <StockComparison {...await getStockComparison(db, user, active.id, todayKey())} />
+      ) : (
+        <>
+          <StockSummary rows={rows} showValue />
+          {/* key: pencarian, filter, dan halaman kembali ke awal saat gudang atau kata kunci diganti */}
+          <StockTable
+            key={`${active.id}:${initialQuery}`}
+            rows={rows}
+            initialQuery={initialQuery}
+            warehouseName={active.name}
+            showValue
+          />
+        </>
+      )}
     </>
   );
 }

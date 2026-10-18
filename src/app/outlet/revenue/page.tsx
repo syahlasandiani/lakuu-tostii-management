@@ -1,20 +1,34 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Wallet } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { EmptyState } from "@/components/shared/empty-state";
+import { RevenueForm } from "@/features/revenue/components/revenue-form";
+import { formatDateKey } from "@/lib/format";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getRevenueSheet } from "@/server/dto/revenues";
+import { allowedCountDates } from "@/server/services/counts";
 
 export const metadata: Metadata = { title: "Pemasukan" };
 
-export default function OutletRevenuePage() {
+async function Revenue({ searchParams }: Pick<PageProps<"/outlet/revenue">, "searchParams">) {
+  const user = await requirePageUser("outlet_admin");
+  const { date: requested } = await searchParams;
+  const dates = allowedCountDates();
+  const date = typeof requested === "string" && dates.includes(requested) ? requested : dates[0];
+  const sheet = await getRevenueSheet(db, user, date);
   return (
     <>
-      <PageHeader title="Pemasukan harian" />
-      <EmptyState
-        icon={Wallet}
-        title="Segera hadir"
-        description="Form pemasukan harian (tunai, QRIS, transfer, online) dibuat di Milestone 6."
-      />
+      <PageHeader title={`Pemasukan ${user.warehouseName}`} description={formatDateKey(date)} />
+      <RevenueForm key={date} today={dates[0]} {...sheet} />
     </>
+  );
+}
+
+export default function OutletRevenuePage({ searchParams }: PageProps<"/outlet/revenue">) {
+  return (
+    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+      <Revenue searchParams={searchParams} />
+    </Suspense>
   );
 }

@@ -1,6 +1,8 @@
 import {
   Boxes,
+  CalendarCheck,
   ClipboardCheck,
+  FileWarning,
   History,
   House,
   LayoutDashboard,
@@ -33,6 +35,12 @@ export const superNav: NavGroup[] = [
         href: "/super/dashboard",
         icon: LayoutDashboard,
       },
+      {
+        title: "Laporan harian",
+        shortTitle: "Harian",
+        href: "/super/daily",
+        icon: CalendarCheck,
+      },
     ],
   },
   {
@@ -41,7 +49,17 @@ export const superNav: NavGroup[] = [
       { title: "Stok saat ini", shortTitle: "Stok", href: "/super/stock", icon: Package },
       { title: "Pembelian", shortTitle: "Pembelian", href: "/super/purchases", icon: ShoppingCart },
       { title: "Pengiriman", shortTitle: "Pengiriman", href: "/super/shipments", icon: Truck },
+      {
+        title: "Tinjau penyesuaian",
+        shortTitle: "Tinjau",
+        href: "/super/stock/review",
+        icon: FileWarning,
+      },
     ],
+  },
+  {
+    label: "Keuangan",
+    items: [{ title: "Pemasukan", shortTitle: "Pemasukan", href: "/super/revenue", icon: Wallet }],
   },
   {
     label: "Master data",
@@ -77,6 +95,6 @@ export const superMobileNav: NavItem[] = [
   superNav[0].items[0],
   superNav[1].items[0],
   superNav[1].items[1],
-  { ...superNav[2].items[0], shortTitle: "Master" },
+  { ...superNav[3].items[0], shortTitle: "Master" },
 ];
 export const outletMobileNav: NavItem[] = outletNav[0].items;

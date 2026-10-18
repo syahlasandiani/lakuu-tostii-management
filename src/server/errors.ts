@@ -36,6 +36,12 @@ export const errorMessages = {
   OPENING_INCOMPLETE: "Isi sisa semua barang sebelum menyimpan stok awal.",
   WAREHOUSE_HAS_HISTORY:
     "Gudang ini sudah punya riwayat stok, jadi stok awal tidak bisa diatur lagi.",
+  REVENUE_LOCKED:
+    "Pemasukan tanggal ini sudah dikirim dan terkunci. Hubungi Super Admin bila perlu koreksi.",
+  DAY_IS_HOLIDAY: "Tanggal ini ditandai libur, jadi tidak ada isian yang perlu dikirim.",
+  CONFIRM_ZERO_REVENUE: "Total pemasukan Rp0. Yakin?",
+  REASON_REQUIRED: "Tulis alasan koreksi.",
+  INVALID_AMOUNT: "Nominal harus berupa angka rupiah bulat, 0 atau lebih.",
   TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan masuk yang gagal. Coba lagi 15 menit lagi.",
   INVALID_INPUT: "Isian belum benar. Periksa kembali.",
 } as const;
