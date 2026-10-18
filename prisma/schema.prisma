@@ -94,6 +94,13 @@ enum RevenueSource {
   online
 }
 
+enum ExpenseCategory {
+  electricity // listrik
+  dues // iuran
+  internet
+  other // lainnya (keterangan wajib)
+}
+
 enum PeriodStatus {
   open // terbuka
   closed // ditutup
@@ -136,7 +143,7 @@ model Warehouse {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
-  business       Business?       @relation(fields: [businessId], references: [id])
+  business       Business?          @relation(fields: [businessId], references: [id])
   warehouseItems WarehouseItem[]
   purchaseItems  PurchaseItem[]
   shipments      Shipment[]
@@ -148,6 +155,7 @@ model Warehouse {
   stockMovements StockMovement[]
   employees      Employee[]
   dailyRevenues  DailyRevenue[]
+  expenses       OperatingExpense[]
 
   @@map("warehouses")
 }
@@ -168,21 +176,23 @@ model User {
   employee Employee?
   sessions Session[]
 
-  proposedItems          Item[]          @relation("ItemProposedBy")
-  paidPurchases          Purchase[]      @relation("PurchasePaidBy")
-  createdPurchases       Purchase[]      @relation("PurchaseCreatedBy")
+  proposedItems          Item[]             @relation("ItemProposedBy")
+  paidPurchases          Purchase[]         @relation("PurchasePaidBy")
+  createdPurchases       Purchase[]         @relation("PurchaseCreatedBy")
   reimbursements         Reimbursement[]
   createdShipments       Shipment[]
-  createdStockRequests   StockRequest[]  @relation("StockRequestCreatedBy")
-  processedStockRequests StockRequest[]  @relation("StockRequestProcessedBy")
-  createdStockReturns    StockReturn[]   @relation("StockReturnCreatedBy")
-  approvedStockReturns   StockReturn[]   @relation("StockReturnApprovedBy")
+  createdStockRequests   StockRequest[]     @relation("StockRequestCreatedBy")
+  processedStockRequests StockRequest[]     @relation("StockRequestProcessedBy")
+  createdStockReturns    StockReturn[]      @relation("StockReturnCreatedBy")
+  approvedStockReturns   StockReturn[]      @relation("StockReturnApprovedBy")
   damagedItems           DamagedItem[]
   completedCountSessions CountSession[]
   stockCounts            StockCount[]
   reviewedMovements      StockMovement[]
   dailyRevenues          DailyRevenue[]
   attendances            Attendance[]
+  paidExpenses           OperatingExpense[] @relation("ExpensePaidBy")
+  createdExpenses        OperatingExpense[] @relation("ExpenseCreatedBy")
   closedPeriods          Period[]
   notifications          Notification[]
   auditLogs              AuditLog[]
@@ -340,13 +350,17 @@ model PurchaseItem {
 
 // reimburse: satu pembayaran ke satu penalang. Total disimpan saat dibayar.
 model Reimbursement {
-  id        Int      @id @default(autoincrement())
-  payeeId   Int      @map("payee_id")
-  paidOn    DateTime @map("paid_on") @db.Date
-  total     Decimal  @db.Decimal(16, 0)
-  note      String?
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id          Int       @id @default(autoincrement())
+  payeeId     Int       @map("payee_id")
+  // Bulan pembelian yang dibayar (tanggal 1).
+  month       DateTime  @db.Date
+  paidOn      DateTime  @map("paid_on") @db.Date
+  total       Decimal   @db.Decimal(16, 0)
+  note        String?
+  // Pembayaran yang dibatalkan tetap disimpan; pembeliannya dibuka kembali.
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   payee     User       @relation(fields: [payeeId], references: [id])
   purchases Purchase[]
@@ -589,6 +603,28 @@ model DailyRevenue {
 
   @@unique([date, warehouseId, source])
   @@map("daily_revenues")
+}
+
+// operasional: biaya per outlet (listrik, iuran, internet, lainnya). Dicatat Super Admin tanpa nota,
+// tidak masuk reimburse.
+model OperatingExpense {
+  id          Int             @id @default(autoincrement())
+  date        DateTime        @db.Date
+  warehouseId Int             @map("warehouse_id")
+  category    ExpenseCategory
+  description String?
+  amount      Decimal         @db.Decimal(16, 0)
+  paidById    Int             @map("paid_by_id")
+  createdById Int             @map("created_by_id")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  paidBy    User      @relation("ExpensePaidBy", fields: [paidById], references: [id])
+  createdBy User      @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+
+  @@index([warehouseId, date])
+  @@map("operating_expenses")
 }
 
 // ───────────────────────── SDM ─────────────────────────

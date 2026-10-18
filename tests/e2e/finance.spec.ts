@@ -1,0 +1,108 @@
+import ExcelJS from "exceljs";
+import { expect, test } from "@playwright/test";
+
+import { expectNoHorizontalScroll, freshOutlet, signIn, SUPER, unique } from "./helpers";
+
+test.describe.configure({ mode: "serial" });
+
+test("Super Admin mencatat biaya operasional outlet", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
+  const outlet = freshOutlet();
+  await signIn(page, SUPER);
+  await page.goto(`/super/expenses?warehouse=${outlet.id}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Catat biaya" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Kategori").selectOption("other");
+  await dialog.getByLabel("Nominal").fill("150000");
+  await dialog.getByRole("button", { name: "Simpan" }).click();
+  await expect(dialog.getByText("Tulis keterangan untuk biaya lainnya.")).toBeVisible();
+  await dialog.getByLabel("Keterangan").fill("Sewa tempat");
+  await dialog.getByRole("button", { name: "Simpan" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Lainnya · Sewa tempat")).toBeVisible();
+});
+
+test("laba rugi tampil per outlet dan bisa diunduh ke Excel", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+  const outlet = freshOutlet();
+  await signIn(page, SUPER);
+  await page.goto("/super/profit-loss");
+  await expect(page.getByRole("columnheader", { name: outlet.name })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Laba bersih/ })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Unduh Excel" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^laba-rugi-\d{4}-\d{2}-draf\.xlsx$/);
+});
+
+test("ekspor hanya untuk Super Admin", async ({ page }) => {
+  await signIn(page, freshOutlet().account);
+  const response = await page.request.get("/api/export?type=profit-loss");
+  expect(response.status()).toBe(403);
+});
+
+test("Super Admin membayar dan membatalkan reimburse", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
+  await signIn(page, SUPER);
+  await page.goto("/super/reimbursements");
+  await page.waitForLoadState("networkidle");
+  const fasya = page.locator("section", { has: page.getByRole("heading", { name: "Fasya" }) });
+  const pay = fasya.getByRole("button", { name: "Tandai sudah dibayar" });
+  test.skip((await pay.count()) === 0, "Tidak ada pembelian Fasya yang belum dibayar bulan ini.");
+  await pay.click();
+  await page.getByLabel("Catatan (opsional)").fill("Transfer BCA");
+  await page.getByRole("button", { name: "Simpan pembayaran" }).click();
+  await expect(fasya.getByText(/Transfer BCA/)).toBeVisible();
+
+  await fasya.getByRole("button", { name: "Batalkan" }).last().click();
+  await page.getByLabel("Alasan").fill("Salah nominal");
+  await page.getByRole("button", { name: "Batalkan pembayaran" }).click();
+  await expect(fasya.getByText("Dibatalkan").last()).toBeVisible();
+});
+
+test("Super Admin mengimpor barang dari Excel dengan pratinjau", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
+  const code = `IMP-${unique()}`.slice(0, 20).toUpperCase();
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Barang");
+  sheet.addRow(["Kode", "Nama", "Kategori", "Satuan", "Harga", "Gudang", "Stok minimum"]);
+  sheet.addRow([code, `Barang impor ${code}`, "Bahan", "kg", 12000, "Pusat, Tostii", 2]);
+  const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+
+  await signIn(page, SUPER);
+  await page.goto("/super/master/items/import");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Berkas Excel barang").setInputFiles({
+    name: "barang.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer,
+  });
+  await expect(page.getByText("Semua baris benar.")).toBeVisible();
+  await page.getByRole("button", { name: "Simpan semua" }).click();
+  await expect(page.getByText("1 barang berhasil diimpor.")).toBeVisible();
+
+  await page.goto(`/super/master/items?q=${code}`);
+  await expect(page.getByText(`Barang impor ${code}`).first()).toBeVisible();
+});
+
+test("riwayat perubahan bisa disaring", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+  await signIn(page, SUPER);
+  await page.goto("/super/audit?table=operating_expenses");
+  await expect(page.getByText(/Tambah Operasional/).first()).toBeVisible();
+});
+
+test("halaman keuangan tidak bisa digeser ke samping", async ({ page }) => {
+  await signIn(page, SUPER);
+  for (const path of [
+    "/super/profit-loss",
+    "/super/expenses",
+    "/super/reimbursements",
+    "/super/audit",
+    "/super/master/items/import",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  }
+});

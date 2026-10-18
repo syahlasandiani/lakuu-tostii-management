@@ -52,6 +52,13 @@ export const errorMessages = {
   NOT_CLOCKED_IN: "Anda belum absen masuk hari ini.",
   NOT_EMPLOYEE: "Akun ini tidak terhubung ke data karyawan.",
   PAY_RATE_DATE_TAKEN: "Sudah ada tarif yang berlaku mulai tanggal itu.",
+  EXPENSE_DESCRIPTION_REQUIRED: "Tulis keterangan untuk biaya lainnya.",
+  NOTHING_TO_REIMBURSE: "Pilih minimal satu pembelian yang belum dibayar.",
+  REIMBURSEMENT_CANCELLED: "Pembayaran ini sudah dibatalkan.",
+  MONTH_NOT_ENDED: "Bulan ini baru bisa diakhiri mulai hari terakhirnya.",
+  MONTH_ORDER: "Akhiri bulan sebelumnya dulu.",
+  MONTH_CONFIRM_MISMATCH: "Ketik nama bulan persis seperti yang diminta untuk mengakhiri bulan.",
+  IMPORT_INVALID: "Berkas impor belum benar. Periksa baris yang ditandai.",
   TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan masuk yang gagal. Coba lagi 15 menit lagi.",
   INVALID_INPUT: "Isian belum benar. Periksa kembali.",
 } as const;

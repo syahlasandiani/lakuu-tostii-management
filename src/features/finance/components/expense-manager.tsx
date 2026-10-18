@@ -1,0 +1,348 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+
+import { Field } from "@/components/shared/field";
+import { FormError } from "@/components/shared/form-error";
+import { MoneyInput } from "@/components/shared/money-input";
+import { NativeSelect } from "@/components/shared/native-select";
+import { SectionCard } from "@/components/shared/section-card";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { deleteExpenseAction, saveExpenseAction } from "@/features/finance/actions";
+import { expenseCategoryLabel, type ExpenseCategoryKey } from "@/features/finance/labels";
+import { formatDateKey, formatRupiah } from "@/lib/format";
+
+type Expense = {
+  id: number;
+  date: string;
+  warehouseId: number;
+  outlet: string;
+  category: ExpenseCategoryKey;
+  description: string | null;
+  amount: string;
+  paidById: number;
+  paidBy: string;
+};
+
+type Draft = {
+  expenseId: number | null;
+  date: string;
+  warehouseId: number;
+  category: ExpenseCategoryKey;
+  description: string;
+  amount: number | null;
+  paidById: number;
+};
+
+type ExpenseManagerProps = {
+  expenses: Expense[];
+  outlets: { id: number; name: string }[];
+  payers: { id: number; name: string }[];
+  defaultOutletId: number;
+  defaultPayerId: number;
+  today: string;
+};
+
+// Biaya operasional: tambah, ubah (alasan wajib), dan hapus (alasan wajib).
+export function ExpenseManager({
+  expenses,
+  outlets,
+  payers,
+  defaultOutletId,
+  defaultPayerId,
+  today,
+}: ExpenseManagerProps) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [removing, setRemoving] = useState<Expense | null>(null);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const total = expenses.reduce((sum, row) => sum + Number(row.amount), 0);
+
+  function openDraft(next: Draft) {
+    setReason("");
+    setError(null);
+    setDraft(next);
+  }
+
+  function save() {
+    if (!draft) return;
+    startTransition(async () => {
+      const result = await saveExpenseAction({
+        expenseId: draft.expenseId ?? undefined,
+        reason,
+        date: draft.date,
+        warehouseId: draft.warehouseId,
+        category: draft.category,
+        description: draft.description.trim() || null,
+        amount: String(draft.amount ?? 0),
+        paidById: draft.paidById,
+      });
+      if (result.ok) setDraft(null);
+      else setError(result.message);
+    });
+  }
+
+  function remove() {
+    if (!removing) return;
+    startTransition(async () => {
+      const result = await deleteExpenseAction(removing.id, reason);
+      if (result.ok) setRemoving(null);
+      else setError(result.message);
+    });
+  }
+
+  const editing = draft?.expenseId !== null && draft !== null;
+
+  return (
+    <SectionCard
+      title="Biaya operasional"
+      action={
+        <div className="flex items-center gap-fib-2">
+          <p className="text-sm text-muted-foreground">Total {formatRupiah(total)}</p>
+          <Button
+            variant="outline"
+            className="h-11 px-fib-2"
+            onClick={() =>
+              openDraft({
+                expenseId: null,
+                date: today,
+                warehouseId: defaultOutletId,
+                category: "electricity",
+                description: "",
+                amount: null,
+                paidById: defaultPayerId,
+              })
+            }
+          >
+            <Plus aria-hidden />
+            Catat biaya
+          </Button>
+        </div>
+      }
+    >
+      {expenses.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Belum ada biaya operasional bulan ini.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {expenses.map((row) => (
+            <li
+              key={row.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-fib-1 border-b py-fib-1 text-sm last:border-0 sm:grid-cols-[8rem_minmax(0,1fr)_9rem_auto]"
+            >
+              <span className="text-muted-foreground">{formatDateKey(row.date)}</span>
+              <span className="min-w-0 max-sm:order-3">
+                <span className="font-medium">{expenseCategoryLabel[row.category]}</span>
+                {row.description ? ` · ${row.description}` : ""}
+                <span className="block text-xs text-muted-foreground">
+                  {row.outlet} · dibayar {row.paidBy}
+                </span>
+              </span>
+              <span className="font-medium max-sm:order-4 sm:text-right">
+                {formatRupiah(Number(row.amount))}
+              </span>
+              <span className="flex gap-1 max-sm:order-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11"
+                  aria-label={`Ubah biaya ${formatDateKey(row.date)}`}
+                  onClick={() =>
+                    openDraft({
+                      expenseId: row.id,
+                      date: row.date,
+                      warehouseId: row.warehouseId,
+                      category: row.category,
+                      description: row.description ?? "",
+                      amount: Number(row.amount),
+                      paidById: row.paidById,
+                    })
+                  }
+                >
+                  <Pencil aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11"
+                  aria-label={`Hapus biaya ${formatDateKey(row.date)}`}
+                  onClick={() => {
+                    setReason("");
+                    setError(null);
+                    setRemoving(row);
+                  }}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Dialog open={draft !== null} onOpenChange={(value) => !value && setDraft(null)}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto p-fib-3 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg">
+              {editing ? "Ubah biaya operasional" : "Catat biaya operasional"}
+            </DialogTitle>
+            <DialogDescription>Tanpa nota dan tidak masuk reimburse.</DialogDescription>
+          </DialogHeader>
+          {draft ? (
+            <div className="flex flex-col gap-fib-2">
+              <div className="grid grid-cols-2 gap-fib-2">
+                <Field label="Tanggal" htmlFor="expense-date">
+                  <Input
+                    id="expense-date"
+                    type="date"
+                    max={today}
+                    value={draft.date}
+                    onChange={(event) => setDraft({ ...draft, date: event.target.value })}
+                    className="h-11"
+                  />
+                </Field>
+                <Field label="Outlet" htmlFor="expense-outlet">
+                  <NativeSelect
+                    id="expense-outlet"
+                    value={draft.warehouseId}
+                    onChange={(event) =>
+                      setDraft({ ...draft, warehouseId: Number(event.target.value) })
+                    }
+                  >
+                    {outlets.map((outlet) => (
+                      <option key={outlet.id} value={outlet.id}>
+                        {outlet.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+              </div>
+              <div className="grid grid-cols-2 gap-fib-2">
+                <Field label="Kategori" htmlFor="expense-category">
+                  <NativeSelect
+                    id="expense-category"
+                    value={draft.category}
+                    onChange={(event) =>
+                      setDraft({ ...draft, category: event.target.value as ExpenseCategoryKey })
+                    }
+                  >
+                    {Object.entries(expenseCategoryLabel).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+                <Field label="Dibayar oleh" htmlFor="expense-payer">
+                  <NativeSelect
+                    id="expense-payer"
+                    value={draft.paidById}
+                    onChange={(event) =>
+                      setDraft({ ...draft, paidById: Number(event.target.value) })
+                    }
+                  >
+                    {payers.map((payer) => (
+                      <option key={payer.id} value={payer.id}>
+                        {payer.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+              </div>
+              <Field
+                label={draft.category === "other" ? "Keterangan" : "Keterangan (opsional)"}
+                htmlFor="expense-description"
+              >
+                <Input
+                  id="expense-description"
+                  value={draft.description}
+                  onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+                  placeholder={draft.category === "other" ? "Contoh: sewa tempat" : ""}
+                  autoComplete="off"
+                  className="h-11"
+                />
+              </Field>
+              <Field label="Nominal" htmlFor="expense-amount">
+                <MoneyInput
+                  id="expense-amount"
+                  value={draft.amount}
+                  onChange={(amount) => setDraft({ ...draft, amount })}
+                />
+              </Field>
+              {editing ? (
+                <Field label="Alasan perubahan" htmlFor="expense-reason">
+                  <Input
+                    id="expense-reason"
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                    autoComplete="off"
+                    className="h-11"
+                  />
+                </Field>
+              ) : null}
+              <FormError message={error} />
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" className="h-11 px-fib-2" onClick={() => setDraft(null)}>
+              Batal
+            </Button>
+            <Button
+              className="h-11 px-fib-3"
+              disabled={pending || !draft?.amount || (editing && reason.trim().length < 3)}
+              onClick={save}
+            >
+              {pending ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={removing !== null} onOpenChange={(value) => !value && setRemoving(null)}>
+        <DialogContent className="p-fib-3 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg">Hapus biaya ini?</DialogTitle>
+            <DialogDescription>
+              {removing
+                ? `${expenseCategoryLabel[removing.category]} ${formatRupiah(Number(removing.amount))}, ${removing.outlet}, ${formatDateKey(removing.date)}.`
+                : null}
+            </DialogDescription>
+          </DialogHeader>
+          <Field label="Alasan" htmlFor="expense-delete-reason">
+            <Input
+              id="expense-delete-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              autoComplete="off"
+              className="h-11"
+            />
+          </Field>
+          <FormError message={error} />
+          <DialogFooter>
+            <Button variant="outline" className="h-11 px-fib-2" onClick={() => setRemoving(null)}>
+              Batal
+            </Button>
+            <Button
+              variant="destructive"
+              className="h-11 px-fib-3"
+              disabled={pending || reason.trim().length < 3}
+              onClick={remove}
+            >
+              Hapus
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </SectionCard>
+  );
+}

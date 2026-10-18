@@ -190,7 +190,12 @@ describe("pembelian", () => {
       };
       const purchase = await createPurchase(tx, user, input);
       const reimbursement = await tx.reimbursement.create({
-        data: { payeeId: fasya.id, paidOn: new Date("2026-10-31T00:00:00.000Z"), total: "900000" },
+        data: {
+          payeeId: fasya.id,
+          month: new Date("2026-10-01T00:00:00.000Z"),
+          paidOn: new Date("2026-10-31T00:00:00.000Z"),
+          total: "900000",
+        },
       });
       await tx.purchase.update({
         where: { id: purchase.id },

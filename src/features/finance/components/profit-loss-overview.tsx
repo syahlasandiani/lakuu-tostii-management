@@ -1,0 +1,158 @@
+import { Download, Lock, TriangleAlert } from "lucide-react";
+
+import { PageHeader } from "@/components/layout/page-header";
+import { SectionCard } from "@/components/shared/section-card";
+import { Button } from "@/components/ui/button";
+import { CloseMonthButton } from "@/features/finance/components/close-month-button";
+import { MonthForm } from "@/features/finance/components/month-form";
+import { formatDateTime, formatRupiah } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getFinalReport } from "@/server/services/periods";
+import { computeProfitLossAll, type ProfitLoss } from "@/server/services/profit-loss";
+import { monthFromParam, todayKey } from "@/server/time";
+
+const lines: {
+  label: string;
+  pick: (report: ProfitLoss) => string;
+  strong?: boolean;
+  minus?: boolean;
+}[] = [
+  { label: "Omset tunai", pick: (r) => r.revenue.cash },
+  { label: "Omset QRIS", pick: (r) => r.revenue.qris },
+  { label: "Total omset", pick: (r) => r.revenue.total, strong: true },
+  { label: "Bahan terpakai", pick: (r) => r.materials, minus: true },
+  { label: "Laba kotor", pick: (r) => r.grossProfit, strong: true },
+  { label: "Gaji", pick: (r) => r.wages, minus: true },
+  { label: "Insentif", pick: (r) => r.incentives, minus: true },
+  { label: "Listrik", pick: (r) => r.operating.byCategory.electricity, minus: true },
+  { label: "Iuran", pick: (r) => r.operating.byCategory.dues, minus: true },
+  { label: "Internet", pick: (r) => r.operating.byCategory.internet, minus: true },
+  { label: "Operasional lainnya", pick: (r) => r.operating.byCategory.other, minus: true },
+  { label: "Laba bersih", pick: (r) => r.netProfit, strong: true },
+];
+
+// Laba rugi per outlet per bulan (KF-40), akhiri bulan (KF-41), dan ekspor Excel (KF-42).
+export async function ProfitLossOverview({
+  searchParams,
+}: {
+  searchParams: PageProps<"/super/profit-loss">["searchParams"];
+}) {
+  const user = await requirePageUser("super_admin");
+  const params = await searchParams;
+  const { month, to, label } = monthFromParam(params.month);
+  const final = await getFinalReport(db, user, month);
+  const data = final?.report ?? (await computeProfitLossAll(db, user, month));
+  const canClose = !final && todayKey() >= to;
+  const total = (pick: (report: ProfitLoss) => string) =>
+    data.reports.reduce((sum, report) => sum + Number(pick(report)), 0);
+  const missing = data.reports.flatMap((report) =>
+    report.missingPrices.map((name) => `${report.outlet}: ${name}`),
+  );
+
+  return (
+    <>
+      <PageHeader title={`Laba rugi ${label}`}>
+        <MonthForm action="/super/profit-loss" month={month} />
+      </PageHeader>
+
+      <SectionCard>
+        <div className="flex flex-col gap-fib-2 md:flex-row md:items-center md:justify-between">
+          {final ? (
+            <p className="flex items-start gap-fib-1 text-sm">
+              <Lock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+              <span>
+                <span className="font-medium">Laporan final.</span> Bulan ini sudah diakhiri
+                {final.closedBy ? ` oleh ${final.closedBy}` : ""}
+                {final.closedAt ? `, ${formatDateTime(new Date(final.closedAt))}` : ""}. Data bulan
+                ini terkunci.
+              </span>
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Draf: angka masih bisa berubah sampai bulan diakhiri.
+              {canClose ? "" : ` Akhiri bulan bisa mulai tanggal terakhir ${label}.`}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-fib-1">
+            <Button asChild variant="outline" className="h-11 px-fib-2">
+              <a href={`/api/export?type=profit-loss&month=${month}`}>
+                <Download aria-hidden />
+                Unduh Excel
+              </a>
+            </Button>
+            {canClose ? <CloseMonthButton month={month} label={label} /> : null}
+          </div>
+        </div>
+        {missing.length > 0 ? (
+          <p className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            Belum ada harga, jadi dinilai Rp0: {missing.join(", ")}.
+          </p>
+        ) : null}
+      </SectionCard>
+
+      <SectionCard title="Per outlet">
+        <div className="relative -mx-fib-2 overflow-x-auto px-fib-2 sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[40rem] border-collapse">
+            <thead>
+              <tr className="bg-surface">
+                <th
+                  scope="col"
+                  className="h-[3.4375rem] rounded-l-lg px-fib-2 text-left text-xs font-medium"
+                >
+                  <span className="sr-only">Pos</span>
+                </th>
+                {data.reports.map((report) => (
+                  <th
+                    key={report.warehouseId}
+                    scope="col"
+                    className="h-[3.4375rem] px-fib-2 text-right text-xs font-medium"
+                  >
+                    {report.outlet}
+                  </th>
+                ))}
+                <th
+                  scope="col"
+                  className="h-[3.4375rem] rounded-r-lg px-fib-2 text-right text-xs font-medium"
+                >
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => (
+                <tr
+                  key={line.label}
+                  className={cn(
+                    "border-b last:border-0",
+                    line.strong && "bg-cream/60 font-semibold",
+                  )}
+                >
+                  <th scope="row" className="h-11 px-fib-2 text-left text-sm font-[inherit]">
+                    {line.label}
+                  </th>
+                  {data.reports.map((report) => (
+                    <td key={report.warehouseId} className="h-11 px-fib-2 text-right text-sm">
+                      {line.minus && Number(line.pick(report)) > 0 ? "−" : ""}
+                      {formatRupiah(Number(line.pick(report)))}
+                    </td>
+                  ))}
+                  <td className="h-11 px-fib-2 text-right text-sm">
+                    {line.minus && total(line.pick) > 0 ? "−" : ""}
+                    {formatRupiah(total(line.pick))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Bahan terpakai = pemakaian dari Cek Stok × harga master pada tanggalnya. Gaji dan insentif
+          dibebankan ke outlet tempat karyawan terdaftar.
+        </p>
+      </SectionCard>
+    </>
+  );
+}

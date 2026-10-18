@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Plus, ReceiptText } from "lucide-react";
+import { ArrowRight, Download, Plus, ReceiptText } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
@@ -54,13 +54,22 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
     <>
       <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
         <h1 className="text-xl">Pembelian</h1>
-        <Link
-          href="/super/purchases/new"
-          className="inline-flex h-11 items-center gap-1.5 self-start rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          <Plus className="size-4" aria-hidden />
-          Catat pembelian
-        </Link>
+        <div className="flex flex-wrap gap-fib-1">
+          <a
+            href={`/api/export?type=purchases&month=${month}`}
+            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+          >
+            <Download className="size-4" aria-hidden />
+            Rekap Excel {monthLabel}
+          </a>
+          <Link
+            href="/super/purchases/new"
+            className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+          >
+            <Plus className="size-4" aria-hidden />
+            Catat pembelian
+          </Link>
+        </div>
       </div>
 
       <section aria-label="Ringkasan pembelian" className="grid gap-fib-2 sm:grid-cols-3">

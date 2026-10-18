@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MoreHorizontal, PackageSearch, Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { FileUp, MoreHorizontal, PackageSearch, Plus, Search } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -124,7 +125,13 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
     <>
       <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
         <h1 className="text-xl">Master barang</h1>
-        <div className="flex gap-fib-1">
+        <div className="flex flex-wrap gap-fib-1">
+          <Button asChild variant="outline" className="h-11 px-fib-2">
+            <Link href="/super/master/items/import">
+              <FileUp aria-hidden />
+              Impor Excel
+            </Link>
+          </Button>
           <Button
             variant="outline"
             className="h-11 px-fib-2"

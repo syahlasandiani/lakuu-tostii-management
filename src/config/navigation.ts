@@ -3,12 +3,15 @@ import {
   Boxes,
   Clock,
   CalendarCheck,
+  ChartLine,
   ClipboardCheck,
   FileWarning,
+  HandCoins,
   History,
   House,
   LayoutDashboard,
   Package,
+  Receipt,
   ShoppingCart,
   Store,
   Truck,
@@ -63,7 +66,15 @@ export const superNav: NavGroup[] = [
   {
     label: "Keuangan",
     items: [
+      { title: "Laba rugi", shortTitle: "Laba rugi", href: "/super/profit-loss", icon: ChartLine },
       { title: "Pemasukan", shortTitle: "Pemasukan", href: "/super/revenue", icon: Wallet },
+      { title: "Operasional", shortTitle: "Operasional", href: "/super/expenses", icon: Receipt },
+      {
+        title: "Reimburse",
+        shortTitle: "Reimburse",
+        href: "/super/reimbursements",
+        icon: HandCoins,
+      },
       { title: "Gaji", shortTitle: "Gaji", href: "/super/payroll", icon: BadgeDollarSign },
     ],
   },
@@ -78,7 +89,7 @@ export const superNav: NavGroup[] = [
   {
     label: "Sistem",
     items: [
-      { title: "Activities", shortTitle: "Activities", href: "/super/activities", icon: History },
+      { title: "Riwayat perubahan", shortTitle: "Riwayat", href: "/super/audit", icon: History },
     ],
   },
 ];
