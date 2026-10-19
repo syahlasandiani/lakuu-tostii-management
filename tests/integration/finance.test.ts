@@ -338,7 +338,7 @@ describe("impor master barang", () => {
         'Gudang "Gudang X" tidak dikenal.',
       ]);
       await expect(importItems(tx, boss, rows)).rejects.toMatchObject({ code: "IMPORT_INVALID" });
-      expect(await tx.item.count({ where: { code: { startsWith: "IMP-" } } })).toBe(0);
+      expect(await tx.item.count({ where: { code: { in: ["IMP-001", "IMP-002"] } } })).toBe(0);
     });
   });
 

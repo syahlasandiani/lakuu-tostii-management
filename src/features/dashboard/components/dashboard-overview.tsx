@@ -120,7 +120,12 @@ export async function DashboardOverview() {
             icon={PackageMinus}
             footer={
               <p className="text-xs text-muted-foreground">
-                {data.lowStock.map((row) => `${row.name} ${row.count}`).join(" · ")}
+                {lowTotal === 0
+                  ? "Semua gudang aman"
+                  : data.lowStock
+                      .filter((row) => row.count > 0)
+                      .map((row) => `${row.name} ${row.count}`)
+                      .join(" · ")}
               </p>
             }
           />

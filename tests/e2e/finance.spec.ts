@@ -49,10 +49,11 @@ test("Super Admin membayar dan membatalkan reimburse", async ({ page }, testInfo
   const fasya = page.locator("section", { has: page.getByRole("heading", { name: "Fasya" }) });
   const pay = fasya.getByRole("button", { name: "Tandai sudah dibayar" });
   test.skip((await pay.count()) === 0, "Tidak ada pembelian Fasya yang belum dibayar bulan ini.");
+  const note = `Transfer ${unique()}`;
   await pay.click();
-  await page.getByLabel("Catatan (opsional)").fill("Transfer BCA");
+  await page.getByLabel("Catatan (opsional)").fill(note);
   await page.getByRole("button", { name: "Simpan pembayaran" }).click();
-  await expect(fasya.getByText(/Transfer BCA/)).toBeVisible();
+  await expect(fasya.getByText(note)).toBeVisible();
 
   await fasya.getByRole("button", { name: "Batalkan" }).last().click();
   await page.getByLabel("Alasan").fill("Salah nominal");

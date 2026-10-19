@@ -30,10 +30,10 @@ export type NavItem = {
 
 export type NavGroup = { label: string; items: NavItem[] };
 
-// Menu Super Admin. Halaman fitur berikutnya ditambahkan ke grupnya saat dibuat.
+// Menu Super Admin, tiga modul sesuai spesifikasi: operasional harian, master data, laporan keuangan.
 export const superNav: NavGroup[] = [
   {
-    label: "Ringkasan",
+    label: "Operasional harian",
     items: [
       {
         title: "Dashboard",
@@ -47,11 +47,6 @@ export const superNav: NavGroup[] = [
         href: "/super/daily",
         icon: CalendarCheck,
       },
-    ],
-  },
-  {
-    label: "Stok",
-    items: [
       { title: "Stok saat ini", shortTitle: "Stok", href: "/super/stock", icon: Package },
       { title: "Pembelian", shortTitle: "Pembelian", href: "/super/purchases", icon: ShoppingCart },
       { title: "Pengiriman", shortTitle: "Pengiriman", href: "/super/shipments", icon: Truck },
@@ -64,7 +59,15 @@ export const superNav: NavGroup[] = [
     ],
   },
   {
-    label: "Keuangan",
+    label: "Master data",
+    items: [
+      { title: "Barang", shortTitle: "Barang", href: "/super/master/items", icon: Boxes },
+      { title: "Karyawan", shortTitle: "Karyawan", href: "/super/master/employees", icon: Users },
+      { title: "Outlet", shortTitle: "Outlet", href: "/super/master/outlets", icon: Store },
+    ],
+  },
+  {
+    label: "Laporan keuangan",
     items: [
       { title: "Laba rugi", shortTitle: "Laba rugi", href: "/super/profit-loss", icon: ChartLine },
       { title: "Pemasukan", shortTitle: "Pemasukan", href: "/super/revenue", icon: Wallet },
@@ -76,19 +79,6 @@ export const superNav: NavGroup[] = [
         icon: HandCoins,
       },
       { title: "Gaji", shortTitle: "Gaji", href: "/super/payroll", icon: BadgeDollarSign },
-    ],
-  },
-  {
-    label: "Master data",
-    items: [
-      { title: "Barang", shortTitle: "Barang", href: "/super/master/items", icon: Boxes },
-      { title: "Karyawan", shortTitle: "Karyawan", href: "/super/master/employees", icon: Users },
-      { title: "Outlet", shortTitle: "Outlet", href: "/super/master/outlets", icon: Store },
-    ],
-  },
-  {
-    label: "Sistem",
-    items: [
       { title: "Riwayat perubahan", shortTitle: "Riwayat", href: "/super/audit", icon: History },
     ],
   },
@@ -108,13 +98,13 @@ export const outletNav: NavGroup[] = [
   },
 ];
 
-// Navigasi bawah di HP: paling banyak empat menu.
-// Pembelian sering dicatat dari HP saat belanja, jadi masuk navigasi bawah.
+// Navigasi bawah di HP: tiga menu yang paling sering dipakai, lalu tombol Menu untuk semuanya.
+// Pembelian sering dicatat dari HP saat belanja.
+const superItem = (href: string) =>
+  superNav.flatMap((group) => group.items).find((item) => item.href === href)!;
 export const superMobileNav: NavItem[] = [
-  superNav[0].items[0],
-  superNav[1].items[0],
-  superNav[1].items[1],
-  { ...superNav[3].items[0], shortTitle: "Master" },
+  superItem("/super/dashboard"),
+  superItem("/super/daily"),
+  superItem("/super/purchases"),
 ];
-// HP: empat menu; halaman Stok dibuka dari beranda.
 export const outletMobileNav: NavItem[] = outletNav[0].items.slice(0, 4);

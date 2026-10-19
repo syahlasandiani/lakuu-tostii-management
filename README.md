@@ -1,10 +1,23 @@
 # Lakuu & Tostii Management
 
-Aplikasi web untuk mengelola stok, pembelian dan reimburse, serta pemasukan harian dua usaha FNB:
-Lakuu dan Tostii. Dibuat sebagai Tugas Akhir.
+Aplikasi web untuk mengelola stok, pembelian dan reimburse, pemasukan, absensi dan gaji, serta laba
+rugi dua usaha FNB: Lakuu (outlet FIB dan Soedarto) dan Tostii. Dibuat sebagai Tugas Akhir.
 
-Status: login, master barang, harga, karyawan, pembelian, dan pengiriman sudah memakai database. Dashboard dan Activities
-masih memakai data contoh dan disambungkan pada milestone berikutnya.
+## Fitur
+
+**Super Admin** (Fasya, Ninuk), tiga modul:
+
+- _Operasional harian_: dashboard, laporan harian per outlet (koreksi Cek Stok, pemasukan, libur),
+  stok per gudang dan perbandingan 3 hari, pembelian dengan foto nota, pengiriman Pusat ke outlet,
+  tinjau penyesuaian bertanda kuning.
+- _Master data_: barang dan harga bertanggal berlaku (termasuk impor Excel), karyawan dan akun,
+  lokasi outlet untuk absensi.
+- _Laporan keuangan_: laba rugi per outlet dan akhiri bulan, pemasukan, biaya operasional,
+  reimburse, gaji dan tarif, riwayat perubahan; ekspor Excel.
+
+**Admin outlet** (setiap karyawan punya akun): Cek Stok harian, pemasukan tunai dan QRIS, absen
+masuk/pulang dengan lokasi, dan stok outlet. Admin outlet tidak pernah menerima harga, nilai,
+nominal nota, atau gaji (dijaga di server dan dengan tes otomatis).
 
 ## Teknologi
 
@@ -47,12 +60,18 @@ Untuk mematikan database: `docker compose stop`. Datanya tetap tersimpan.
 Akun ini hanya untuk pengembangan. Email dan kata sandi Super Admin bisa diganti lewat `.env`.
 
 Karyawan baru yang dibuat dari halaman Master data mendapat kata sandi sementara dari sistem
-(tampil sekali setelah disimpan). Login dikunci 15 menit setelah 5 kali gagal berturut-turut.
+(tampil sekali setelah disimpan). Login ditolak 15 menit bila 5 kali gagal untuk email dan IP yang
+sama.
 
 ### Persiapan go-live
 
-Gudang yang belum punya riwayat stok diisi lewat **Stok saat ini > Atur stok awal** (tombolnya
-hanya muncul selama masih ada gudang seperti itu). Semua barang terdaftar wajib diisi.
+1. Isi master barang (bisa lewat **Barang > Impor Excel**), lalu daftarkan barang per gudang.
+2. Atur lokasi tiap outlet di **Outlet** (paling mudah sambil berdiri di outlet).
+3. Buat karyawan beserta akunnya di **Karyawan**.
+4. Isi stok awal tiap gudang lewat **Stok saat ini > Atur stok awal** (tombolnya hanya muncul
+   selama masih ada gudang tanpa riwayat stok).
+
+Absensi memakai lokasi HP, jadi aplikasi produksi wajib diakses lewat HTTPS.
 
 ### Zona waktu
 
@@ -93,8 +112,8 @@ Sekali saja sebelum `npm run test:e2e` pertama: `npx playwright install chromium
 src/
   app/          halaman (Next.js App Router)
   components/   komponen tampilan bersama
-  config/       daftar menu, gudang, kanal pemasukan
-  features/     kode per fitur (stok, keuangan, activities, ...)
+  config/       daftar menu dan aturan absensi (pembulatan, radius)
+  features/     kode per fitur (stok, pemasukan, absensi, gaji, keuangan, ...)
   lib/          fungsi bantu yang dipakai browser dan server (format dan baca angka)
   server/       khusus server: koneksi database, sesi login, izin, layanan, bentuk data per peran
 storage/        foto nota saat pengembangan (tidak masuk git)

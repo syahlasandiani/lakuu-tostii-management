@@ -20,9 +20,12 @@ export function SidebarNav({ area }: { area: "super" | "outlet" }) {
 export function SidebarNavList({
   area,
   pathname,
+  onNavigate,
 }: {
   area: "super" | "outlet";
   pathname: string | null;
+  // Dipanggil saat menu dipilih (misalnya untuk menutup laci menu di HP).
+  onNavigate?: () => void;
 }) {
   const groups = area === "super" ? superNav : outletNav;
   const current = activeHref(
@@ -31,7 +34,7 @@ export function SidebarNavList({
   );
 
   return (
-    <nav aria-label="Menu utama" className="flex flex-col gap-fib-3">
+    <nav aria-label="Menu utama" className="flex flex-col gap-fib-2">
       {groups.map((group) => (
         <div key={group.label} className="flex flex-col gap-fib-1">
           <p className={groupLabel}>{group.label}</p>
@@ -42,9 +45,10 @@ export function SidebarNavList({
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex h-11 items-center gap-fib-2 rounded-lg px-fib-2 text-sm transition-colors",
+                    "flex h-10 items-center gap-fib-2 rounded-lg px-fib-2 text-sm transition-colors",
                     active ? activeCard : "text-muted-foreground hover:text-foreground",
                   )}
                 >

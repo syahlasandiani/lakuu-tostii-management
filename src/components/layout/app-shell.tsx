@@ -39,9 +39,10 @@ export function AppShell({ role, children }: AppShellProps) {
   const isSuper = role === "super_admin";
   return (
     <div className="flex min-h-svh bg-canvas">
-      <aside className="sticky top-0 hidden h-svh w-[17rem] shrink-0 flex-col gap-fib-4 border-r px-fib-3 py-fib-3 lg:flex">
+      <aside className="sticky top-0 hidden h-svh w-[17rem] shrink-0 flex-col gap-fib-3 border-r px-fib-3 py-fib-3 lg:flex">
         <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
-        <div className="flex-1 overflow-y-auto">
+        {/* Bagian bawah memudar sebagai tanda menu masih bisa digulir di layar pendek. */}
+        <div className="-mx-fib-1 flex-1 overflow-y-auto px-fib-1 pb-fib-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]">
           {/* Alamat halaman dibaca di browser; halaman beralamat dinamis membutuhkan batas Suspense. */}
           <Suspense
             fallback={<SidebarNavList area={isSuper ? "super" : "outlet"} pathname={null} />}
@@ -49,9 +50,12 @@ export function AppShell({ role, children }: AppShellProps) {
             <SidebarNav area={isSuper ? "super" : "outlet"} />
           </Suspense>
         </div>
-        <Suspense fallback={cardSkeleton}>
-          <UserSlot role={role} variant="sidebar" />
-        </Suspense>
+        {/* Super Admin punya banyak menu, jadi akunnya pindah ke pojok kanan atas. */}
+        {isSuper ? null : (
+          <Suspense fallback={cardSkeleton}>
+            <UserSlot role={role} variant="sidebar" />
+          </Suspense>
+        )}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -82,7 +86,7 @@ export function AppShell({ role, children }: AppShellProps) {
               </Suspense>
             </div>
           )}
-          <div className="lg:hidden">
+          <div className={isSuper ? undefined : "lg:hidden"}>
             <Suspense fallback={avatarSkeleton}>
               <UserSlot role={role} variant="avatar" />
             </Suspense>

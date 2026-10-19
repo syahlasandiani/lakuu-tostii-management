@@ -192,7 +192,8 @@ export function ReimbursementBoard({
                     className="flex items-center justify-between gap-fib-2 text-sm"
                   >
                     <span className={payment.cancelled ? "text-muted-foreground line-through" : ""}>
-                      {formatDateKey(payment.paidOn)} · {payment.purchaseCount} pembelian ·{" "}
+                      {formatDateKey(payment.paidOn)} ·{" "}
+                      {payment.cancelled ? "" : `${payment.purchaseCount} pembelian · `}
                       {formatRupiah(Number(payment.total))}
                       {payment.note ? ` · ${payment.note}` : ""}
                     </span>

@@ -130,7 +130,10 @@ export async function ProfitLossOverview({
                     line.strong && "bg-cream/60 font-semibold",
                   )}
                 >
-                  <th scope="row" className="h-11 px-fib-2 text-left text-sm font-[inherit]">
+                  <th
+                    scope="row"
+                    className="h-11 px-fib-2 text-left text-sm font-[inherit] whitespace-nowrap"
+                  >
                     {line.label}
                   </th>
                   {data.reports.map((report) => (
