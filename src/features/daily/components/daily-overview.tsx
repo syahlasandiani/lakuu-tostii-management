@@ -1,13 +1,11 @@
-import { CalendarOff, CircleCheck, CircleDashed } from "lucide-react";
-
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { StatusBadge, type DailyStatus } from "@/components/shared/status-badge";
 import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
 import { CountCorrection } from "@/features/daily/components/count-correction";
 import { HolidayButton } from "@/features/daily/components/holiday-button";
 import { RevenueCorrection } from "@/features/daily/components/revenue-correction";
 import { formatClock, formatDateKey, formatRupiah, formatUnit } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCorrectionCountSheet } from "@/server/dto/counts";
@@ -17,26 +15,19 @@ import { isValidDateKey, todayKey } from "@/server/time";
 function StatusLine({
   label,
   status,
+  badge,
   detail,
 }: {
   label: string;
-  status: "done" | "holiday" | "open";
-  detail: string;
+  status: DailyStatus;
+  badge: string;
+  detail: string | null;
 }) {
-  const Icon = status === "done" ? CircleCheck : status === "holiday" ? CalendarOff : CircleDashed;
   return (
-    <div className="flex items-start gap-fib-1">
-      <Icon
-        className={cn(
-          "mt-0.5 size-5 shrink-0",
-          status === "done" ? "text-emerald-600" : "text-muted-foreground",
-        )}
-        aria-hidden
-      />
-      <div className="flex flex-col leading-tight">
-        <span className="font-medium">{label}</span>
-        <span className="text-sm text-muted-foreground">{detail}</span>
-      </div>
+    <div className="flex flex-col gap-1">
+      <span className="font-medium">{label}</span>
+      <StatusBadge status={status} label={badge} />
+      {detail ? <span className="text-sm text-muted-foreground">{detail}</span> : null}
     </div>
   );
 }
@@ -95,7 +86,7 @@ export async function DailyOverview({
               type="submit"
               className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
             >
-              Tampilkan
+              Terapkan
             </button>
           </form>
           {sheet.session || revenue.submitted ? null : (
@@ -106,23 +97,29 @@ export async function DailyOverview({
           <StatusLine
             label="Cek Stok"
             status={holiday ? "holiday" : sheet.session ? "done" : "open"}
-            detail={
+            badge={
               holiday
                 ? "Libur"
                 : sheet.session
-                  ? `${sheet.session.noChange ? "Tanpa perubahan" : "Terkirim"} oleh ${sheet.session.completedBy}, pukul ${formatClock(new Date(sheet.session.completedAt))}`
+                  ? sheet.session.noChange
+                    ? "Terkirim tanpa perubahan"
+                    : "Terkirim"
                   : "Belum dikirim"
+            }
+            detail={
+              sheet.session && !holiday
+                ? `Oleh ${sheet.session.completedBy}, pukul ${formatClock(new Date(sheet.session.completedAt))}`
+                : null
             }
           />
           <StatusLine
             label="Pemasukan"
             status={holiday ? "holiday" : revenue.submitted ? "done" : "open"}
+            badge={holiday ? "Libur" : revenue.submitted ? "Terkirim" : "Belum dikirim"}
             detail={
-              holiday
-                ? "Libur"
-                : revenue.submitted
-                  ? `${formatRupiah(Number(revenue.submitted.total))} oleh ${revenue.submitted.createdBy}`
-                  : "Belum dikirim"
+              revenue.submitted && !holiday
+                ? `${formatRupiah(Number(revenue.submitted.total))} oleh ${revenue.submitted.createdBy}`
+                : null
             }
           />
         </div>

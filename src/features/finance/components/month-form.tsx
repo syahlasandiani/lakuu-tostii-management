@@ -24,7 +24,7 @@ export function MonthForm({
         type="submit"
         className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
       >
-        Tampilkan
+        Terapkan
       </button>
     </form>
   );

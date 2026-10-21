@@ -11,6 +11,7 @@ import {
 
 import { PageHeader } from "@/components/layout/page-header";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { StatusBadge, type DailyStatus } from "@/components/shared/status-badge";
 import { formatLongDate, formatQuantity, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -18,26 +19,19 @@ import { db } from "@/server/db";
 import { getIncomingToday } from "@/server/services/shipment-queries";
 import { previousDateKey, todayKey, toDbDate } from "@/server/time";
 
-type TaskStatus = "done" | "holiday" | "pending";
-
-const statusStyle: Record<TaskStatus, { label: string; className: string }> = {
-  done: { label: "Selesai", className: "bg-emerald-50 text-emerald-700" },
-  holiday: { label: "Libur", className: "bg-zinc-100 text-zinc-700" },
-  pending: { label: "Belum diisi", className: "bg-zinc-100 text-zinc-700" },
-};
-
 function TaskCard({
   title,
   status,
+  label,
   href,
   icon: Icon,
 }: {
   title: string;
-  status: TaskStatus;
+  status: DailyStatus;
+  label: string;
   href: string;
   icon: LucideIcon;
 }) {
-  const style = statusStyle[status];
   return (
     <Link
       href={href}
@@ -51,19 +45,19 @@ function TaskCard({
       </span>
       <span className="flex flex-1 flex-col gap-1">
         <span className="font-semibold">{title}</span>
-        <span
-          className={cn(
-            "inline-flex h-7 w-fit items-center rounded-full px-fib-2 text-xs font-medium",
-            style.className,
-          )}
-        >
-          {style.label}
-        </span>
+        <StatusBadge status={status} label={label} />
       </span>
       <ArrowRight className="size-5 text-muted-foreground" aria-hidden />
     </Link>
   );
 }
+
+// Label yang sama dengan tab tanggal di halaman Cek Stok dan Pemasukan.
+const dailyLabel: Record<DailyStatus, string> = {
+  done: "Terkirim",
+  holiday: "Libur",
+  open: "Belum dikirim",
+};
 
 // Pengingat isian kemarin yang belum dikirim (masih bisa diisi sebagai isian terlambat).
 function LateReminder({ href, task }: { href: string; task: string }) {
@@ -90,8 +84,11 @@ export async function OutletHome() {
   });
   const attendanceOn = (key: string) =>
     employee
-      ? db.attendance.count({ where: { employeeId: employee.id, date: toDbDate(key) } })
-      : Promise.resolve(0);
+      ? db.attendance.findUnique({
+          where: { employeeId_date: { employeeId: employee.id, date: toDbDate(key) } },
+          select: { checkOutAt: true },
+        })
+      : Promise.resolve(null);
   const [session, yesterdaySession, revenueRows, yesterdayRevenue, attendanceToday, incoming] =
     await Promise.all([
       db.countSession.findUnique({
@@ -116,13 +113,18 @@ export async function OutletHome() {
       // Jumlah saja; admin outlet tidak menerima harga.
       getIncomingToday(db, user.warehouseId!, today),
     ]);
-  const countStatus: TaskStatus = session
+  const countStatus: DailyStatus = session
     ? session.status === "holiday"
       ? "holiday"
       : "done"
-    : "pending";
-  const revenueStatus: TaskStatus =
-    session?.status === "holiday" ? "holiday" : revenueRows > 0 ? "done" : "pending";
+    : "open";
+  const revenueStatus: DailyStatus =
+    session?.status === "holiday" ? "holiday" : revenueRows > 0 ? "done" : "open";
+  const attendance = !attendanceToday
+    ? { status: "open" as const, label: "Belum absen" }
+    : attendanceToday.checkOutAt
+      ? { status: "done" as const, label: "Selesai" }
+      : { status: "open" as const, label: "Belum absen pulang" };
 
   return (
     <>
@@ -137,13 +139,21 @@ export async function OutletHome() {
         <TaskCard
           title="Cek Stok"
           status={countStatus}
+          label={dailyLabel[countStatus]}
           href="/outlet/count"
           icon={ClipboardCheck}
         />
-        <TaskCard title="Pemasukan" status={revenueStatus} href="/outlet/revenue" icon={Wallet} />
+        <TaskCard
+          title="Pemasukan"
+          status={revenueStatus}
+          label={dailyLabel[revenueStatus]}
+          href="/outlet/revenue"
+          icon={Wallet}
+        />
         <TaskCard
           title="Absensi"
-          status={attendanceToday > 0 ? "done" : "pending"}
+          status={attendance.status}
+          label={attendance.label}
           href="/outlet/attendance"
           icon={UserCheck}
         />

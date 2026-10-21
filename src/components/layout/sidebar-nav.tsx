@@ -48,7 +48,8 @@ export function SidebarNavList({
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex h-10 items-center gap-fib-2 rounded-lg px-fib-2 text-sm transition-colors",
+                    // Fokus hanya terlihat saat memakai keyboard, supaya menu aktif selalu tampil sama.
+                    "flex h-9 items-center gap-fib-2 rounded-lg px-fib-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
                     active ? activeCard : "text-muted-foreground hover:text-foreground",
                   )}
                 >

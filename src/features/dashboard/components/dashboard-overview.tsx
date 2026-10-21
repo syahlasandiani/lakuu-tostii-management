@@ -1,19 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import {
-  ArrowRight,
-  CalendarOff,
-  CircleCheck,
-  CircleDashed,
-  PackageMinus,
-  ReceiptText,
-  TriangleAlert,
-  UserX,
-} from "lucide-react";
+import { ArrowRight, PackageMinus, ReceiptText, TriangleAlert, UserX } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
+import { StatusBadge, type DailyStatus } from "@/components/shared/status-badge";
 import { formatClock, formatDateKey, formatLongDate, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -21,32 +13,9 @@ import { db } from "@/server/db";
 import { getDashboard, type DayReport } from "@/server/services/dashboard-queries";
 import { todayKey } from "@/server/time";
 
-type Status = "done" | "holiday" | "open";
-
-const statusStyle: Record<Status, { className: string; icon: typeof CircleCheck }> = {
-  done: { className: "bg-emerald-50 text-emerald-700", icon: CircleCheck },
-  holiday: { className: "bg-zinc-100 text-zinc-700", icon: CalendarOff },
-  open: { className: "bg-amber-50 text-amber-800", icon: CircleDashed },
-};
-
-function StatusBadge({ status, label }: { status: Status; label: string }) {
-  const { className, icon: Icon } = statusStyle[status];
-  return (
-    <span
-      className={cn(
-        "inline-flex h-7 items-center gap-1 rounded-full px-fib-1 text-xs font-medium whitespace-nowrap",
-        className,
-      )}
-    >
-      <Icon className="size-3.5 shrink-0" aria-hidden />
-      {label}
-    </span>
-  );
-}
-
-const countStatus = (day: DayReport): Status =>
+const countStatus = (day: DayReport): DailyStatus =>
   day.count === "completed" ? "done" : day.count === "holiday" ? "holiday" : "open";
-const revenueStatus = (day: DayReport): Status =>
+const revenueStatus = (day: DayReport): DailyStatus =>
   day.revenue === "submitted" ? "done" : day.revenue === "holiday" ? "holiday" : "open";
 
 // Dashboard Super Admin (spesifikasi KF-10).
@@ -84,10 +53,10 @@ export async function DashboardOverview() {
                       status={countStatus(day)}
                       label={
                         day.count === "completed"
-                          ? `Cek Stok ${formatClock(new Date(day.countAt!))}`
+                          ? `Cek Stok terkirim ${formatClock(new Date(day.countAt!))}`
                           : day.count === "holiday"
                             ? "Libur"
-                            : "Cek Stok belum"
+                            : "Cek Stok belum dikirim"
                       }
                     />
                     {day.revenue === "holiday" ? null : (
@@ -95,8 +64,8 @@ export async function DashboardOverview() {
                         status={revenueStatus(day)}
                         label={
                           day.revenue === "submitted"
-                            ? formatRupiah(Number(day.revenueTotal))
-                            : "Pemasukan belum"
+                            ? `Pemasukan ${formatRupiah(Number(day.revenueTotal))}`
+                            : "Pemasukan belum dikirim"
                         }
                       />
                     )}
@@ -113,7 +82,10 @@ export async function DashboardOverview() {
         aria-label="Perlu perhatian"
         className="grid gap-fib-2 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <Link href="/super/stock" className="rounded-xl transition-shadow hover:shadow-md">
+        <Link
+          href="/super/stock"
+          className="flex rounded-xl transition-shadow hover:shadow-md [&>*]:flex-1"
+        >
           <StatCard
             label="Di bawah stok minimum"
             value={`${lowTotal} barang`}
@@ -130,7 +102,10 @@ export async function DashboardOverview() {
             }
           />
         </Link>
-        <Link href="/super/purchases" className="rounded-xl transition-shadow hover:shadow-md">
+        <Link
+          href="/super/purchases"
+          className="flex rounded-xl transition-shadow hover:shadow-md [&>*]:flex-1"
+        >
           <StatCard
             label="Reimburse belum dibayar"
             value={formatRupiah(unpaidTotal)}
@@ -144,7 +119,10 @@ export async function DashboardOverview() {
             }
           />
         </Link>
-        <Link href="/super/stock/review" className="rounded-xl transition-shadow hover:shadow-md">
+        <Link
+          href="/super/stock/review"
+          className="flex rounded-xl transition-shadow hover:shadow-md [&>*]:flex-1"
+        >
           <StatCard
             label="Penyesuaian perlu ditinjau"
             value={`${data.needsReview} catatan`}
@@ -156,7 +134,10 @@ export async function DashboardOverview() {
             }
           />
         </Link>
-        <Link href="/super/payroll" className="rounded-xl transition-shadow hover:shadow-md">
+        <Link
+          href="/super/payroll"
+          className="flex rounded-xl transition-shadow hover:shadow-md [&>*]:flex-1"
+        >
           <StatCard
             label="Lupa absen pulang"
             value={`${data.openAttendances} absen`}
@@ -209,7 +190,7 @@ export async function DashboardOverview() {
                           <>
                             <StatusBadge
                               status={countStatus(day)}
-                              label={day.count === "completed" ? "Stok" : "Stok belum"}
+                              label={day.count === "completed" ? "Cek Stok" : "Cek Stok belum"}
                             />
                             <StatusBadge
                               status={revenueStatus(day)}

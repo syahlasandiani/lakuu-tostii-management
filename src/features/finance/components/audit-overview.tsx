@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { History } from "lucide-react";
+import { ChevronRight, History } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import { NativeSelect } from "@/components/shared/native-select";
 import { SectionCard } from "@/components/shared/section-card";
 import { formatDateTime } from "@/lib/format";
 import type { AuditAction } from "@/generated/prisma/enums";
@@ -42,7 +43,7 @@ const actionLabel: Record<AuditAction, string> = {
   login: "Masuk",
 };
 
-const selectClass = "h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs";
+const dateInputClass = "h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs";
 
 // Nilai JSON ditampilkan apa adanya, diringkas bila terlalu panjang (misalnya potret laporan).
 function JsonBlock({ title, value }: { title: string; value: unknown }) {
@@ -96,44 +97,44 @@ export async function AuditOverview({
         >
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Data
-            <select name="table" defaultValue={filter.table ?? ""} className={selectClass}>
+            <NativeSelect name="table" defaultValue={filter.table ?? ""}>
               <option value="">Semua</option>
               {data.tables.map((table) => (
                 <option key={table} value={table}>
                   {tableLabel[table] ?? table}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Aksi
-            <select name="action" defaultValue={filter.action ?? ""} className={selectClass}>
+            <NativeSelect name="action" defaultValue={filter.action ?? ""}>
               <option value="">Semua</option>
               {Object.entries(actionLabel).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Pengubah
-            <select name="user" defaultValue={filter.userId ?? ""} className={selectClass}>
+            <NativeSelect name="user" defaultValue={filter.userId ?? ""}>
               <option value="">Semua</option>
               {data.users.map((person) => (
                 <option key={person.id} value={person.id}>
                   {person.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Dari tanggal
-            <input type="date" name="from" defaultValue={filter.from} className={selectClass} />
+            <input type="date" name="from" defaultValue={filter.from} className={dateInputClass} />
           </label>
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Sampai tanggal
-            <input type="date" name="to" defaultValue={filter.to} className={selectClass} />
+            <input type="date" name="to" defaultValue={filter.to} className={dateInputClass} />
           </label>
           <button
             type="submit"
@@ -157,29 +158,53 @@ export async function AuditOverview({
           />
         ) : (
           <ul className="flex flex-col">
-            {data.rows.map((row) => (
-              <li key={row.id} className="border-b py-fib-1 last:border-0">
-                <details className="group">
-                  <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-fib-2 gap-y-1 text-sm">
-                    <span className="w-36 shrink-0 text-muted-foreground">
-                      {formatDateTime(new Date(row.changedAt))}
-                    </span>
-                    <span className="font-medium">{row.changedBy}</span>
-                    <span>
-                      {actionLabel[row.action]} {tableLabel[row.tableName] ?? row.tableName}
-                      <span className="text-muted-foreground"> #{row.recordId}</span>
-                    </span>
-                    {row.reason ? (
-                      <span className="text-muted-foreground">Alasan: {row.reason}</span>
-                    ) : null}
-                  </summary>
-                  <div className="mt-fib-1 grid gap-fib-1 md:grid-cols-2">
-                    <JsonBlock title="Nilai lama" value={row.oldValues} />
-                    <JsonBlock title="Nilai baru" value={row.newValues} />
-                  </div>
-                </details>
-              </li>
-            ))}
+            {data.rows.map((row) => {
+              const summary = (
+                <>
+                  <span className="w-36 shrink-0 text-muted-foreground">
+                    {formatDateTime(new Date(row.changedAt))}
+                  </span>
+                  <span className="font-medium">{row.changedBy}</span>
+                  <span>
+                    {row.action === "login" ? (
+                      "Masuk ke aplikasi"
+                    ) : (
+                      <>
+                        {actionLabel[row.action]} {tableLabel[row.tableName] ?? row.tableName}
+                        <span className="text-muted-foreground"> #{row.recordId}</span>
+                      </>
+                    )}
+                  </span>
+                  {row.reason ? (
+                    <span className="text-muted-foreground">Alasan: {row.reason}</span>
+                  ) : null}
+                </>
+              );
+              const hasDetail = row.oldValues !== null || row.newValues !== null;
+              return (
+                <li key={row.id} className="border-b py-fib-1 last:border-0">
+                  {hasDetail ? (
+                    <details className="group">
+                      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-fib-2 gap-y-1 text-sm">
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+                          aria-hidden
+                        />
+                        {summary}
+                      </summary>
+                      <div className="mt-fib-1 grid gap-fib-1 md:grid-cols-2">
+                        <JsonBlock title="Nilai lama" value={row.oldValues} />
+                        <JsonBlock title="Nilai baru" value={row.newValues} />
+                      </div>
+                    </details>
+                  ) : (
+                    <div className="flex min-h-11 flex-wrap items-center gap-x-fib-2 gap-y-1 pl-6 text-sm">
+                      {summary}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
         {data.pages > 1 ? (

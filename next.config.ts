@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
     },
   },
   allowedDevOrigins: ["192.168.1.2"],
+  // Tombol indikator Next (hanya saat pengembangan) dipindah ke kanan supaya tidak menutupi
+  // profil di pojok kiri bawah sidebar.
+  devIndicators: { position: "bottom-right" },
   // Halaman pertama adalah login. Setelah login tersedia, pengguna yang sudah masuk
   // diarahkan ke Dashboard.
   async redirects() {

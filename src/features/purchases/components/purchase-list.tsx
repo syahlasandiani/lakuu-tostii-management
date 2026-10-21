@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Download, Plus, ReceiptText } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { NativeSelect } from "@/components/shared/native-select";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { formatDateKey, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -100,18 +101,14 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
           </label>
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Penalang
-            <select
-              name="payer"
-              defaultValue={payer}
-              className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-            >
+            <NativeSelect name="payer" defaultValue={payer}>
               <option value="">Semua</option>
               {payers.map((person) => (
                 <option key={person.id} value={person.id}>
                   {person.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <button
             type="submit"

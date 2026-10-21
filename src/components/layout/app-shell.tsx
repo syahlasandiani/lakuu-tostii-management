@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Search } from "lucide-react";
+import { Search, Store } from "lucide-react";
 
 import { Brand } from "@/components/layout/brand";
 import { MobileNav, MobileNavList } from "@/components/layout/mobile-nav";
@@ -8,7 +8,6 @@ import { UserMenu } from "@/components/layout/user-menu";
 import { Input } from "@/components/ui/input";
 import type { Role } from "@/generated/prisma/client";
 import { requirePageUser } from "@/server/auth/current-user";
-import { formatLongDate } from "@/lib/format";
 
 type AppShellProps = { role: Role; children: React.ReactNode };
 
@@ -16,17 +15,18 @@ type AppShellProps = { role: Role; children: React.ReactNode };
 // Pengguna yang belum login atau berbeda peran dialihkan dari sini.
 async function UserSlot({ role, variant }: { role: Role; variant: "sidebar" | "avatar" }) {
   const user = await requirePageUser(role);
-  const subtitle = role === "super_admin" ? "Super Admin" : (user.warehouseName ?? "Admin outlet");
+  const subtitle = role === "super_admin" ? "Super Admin" : "Admin outlet";
   return <UserMenu user={{ name: user.name, subtitle }} variant={variant} />;
 }
 
+// Nama outlet di header admin outlet, di posisi kotak cari milik Super Admin.
 async function OutletHeading() {
   const user = await requirePageUser("outlet_admin");
   return (
-    <div className="flex flex-col leading-tight">
-      <span className="font-semibold">{user.warehouseName}</span>
-      <span className="text-xs text-muted-foreground">{formatLongDate(new Date())}</span>
-    </div>
+    <span className="inline-flex h-11 items-center gap-fib-1 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs">
+      <Store className="size-4 text-primary" aria-hidden />
+      {user.warehouseName}
+    </span>
   );
 }
 
@@ -50,12 +50,10 @@ export function AppShell({ role, children }: AppShellProps) {
             <SidebarNav area={isSuper ? "super" : "outlet"} />
           </Suspense>
         </div>
-        {/* Super Admin punya banyak menu, jadi akunnya pindah ke pojok kanan atas. */}
-        {isSuper ? null : (
-          <Suspense fallback={cardSkeleton}>
-            <UserSlot role={role} variant="sidebar" />
-          </Suspense>
-        )}
+        {/* Profil di pojok kiri bawah sidebar (laptop), untuk kedua peran. */}
+        <Suspense fallback={cardSkeleton}>
+          <UserSlot role={role} variant="sidebar" />
+        </Suspense>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -86,7 +84,8 @@ export function AppShell({ role, children }: AppShellProps) {
               </Suspense>
             </div>
           )}
-          <div className={isSuper ? undefined : "lg:hidden"}>
+          {/* HP tidak punya sidebar, jadi profil tampil sebagai bulatan di header. */}
+          <div className="lg:hidden">
             <Suspense fallback={avatarSkeleton}>
               <UserSlot role={role} variant="avatar" />
             </Suspense>

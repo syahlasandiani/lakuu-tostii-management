@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Plus, Truck } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { NativeSelect } from "@/components/shared/native-select";
 import { SectionCard } from "@/components/shared/section-card";
 import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -74,18 +75,14 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
           </label>
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Outlet tujuan
-            <select
-              name="outlet"
-              defaultValue={outlet}
-              className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-            >
+            <NativeSelect name="outlet" defaultValue={outlet}>
               <option value="">Semua</option>
               {outlets.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <button
             type="submit"

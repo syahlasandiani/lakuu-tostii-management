@@ -18,7 +18,7 @@ export type UserMenuUser = { name: string; subtitle: string };
 
 type UserMenuProps = {
   user: UserMenuUser;
-  // "sidebar": di bawah sidebar (laptop). "avatar": bulatan di header (HP).
+  // "sidebar": kartu di pojok kiri bawah sidebar (laptop). "avatar": bulatan di header (HP).
   variant: "sidebar" | "avatar";
 };
 
@@ -46,7 +46,7 @@ export function UserMenu({ user, variant }: UserMenuProps) {
         {variant === "sidebar" ? (
           <button
             type="button"
-            className="flex w-full items-center gap-fib-2 rounded-lg p-fib-1 text-left transition-colors hover:bg-black/[0.03]"
+            className="flex w-full items-center gap-fib-2 rounded-lg p-fib-1 text-left transition-colors outline-none hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:ring-primary/30"
           >
             {avatar}
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -56,16 +56,16 @@ export function UserMenu({ user, variant }: UserMenuProps) {
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         ) : (
-          <button type="button" aria-label={`Menu pengguna: ${user.name}`} className="rounded-full">
+          <button
+            type="button"
+            aria-label={`Menu pengguna: ${user.name}`}
+            className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          >
             {avatar}
           </button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align={variant === "sidebar" ? "start" : "end"}
-        side={variant === "sidebar" ? "top" : "bottom"}
-        className="w-56"
-      >
+      <DropdownMenuContent align="end" side="bottom" className="w-56">
         <DropdownMenuLabel>
           <p className="text-sm font-medium text-foreground">{user.name}</p>
           <p className="text-xs font-normal text-muted-foreground">{user.subtitle}</p>
