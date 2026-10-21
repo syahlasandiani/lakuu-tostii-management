@@ -23,7 +23,7 @@ export async function OpeningStockOverview({
   if (!data.active) {
     return (
       <>
-        <PageHeader title="Atur stok awal" />
+        <PageHeader title="Atur Stok Awal" />
         <SectionCard>
           <EmptyState
             plain
@@ -38,7 +38,7 @@ export async function OpeningStockOverview({
 
   return (
     <>
-      <PageHeader title={`Atur stok awal ${data.active.name}`}>
+      <PageHeader title="Atur Stok Awal" description={data.active.name}>
         <WarehouseTabs
           warehouses={data.warehouses.map((item) => ({
             key: String(item.id),

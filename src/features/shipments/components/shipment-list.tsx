@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Plus, Truck } from "lucide-react";
 
+import { MonthSelect } from "@/components/shared/month-select";
 import { EmptyState } from "@/components/shared/empty-state";
 import { NativeSelect } from "@/components/shared/native-select";
 import { SectionCard } from "@/components/shared/section-card";
@@ -66,12 +67,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
         <form className="flex flex-wrap items-end gap-fib-1" action="/super/shipments">
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Bulan
-            <input
-              type="month"
-              name="month"
-              defaultValue={month}
-              className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-            />
+            <MonthSelect value={month} />
           </label>
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Outlet tujuan

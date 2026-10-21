@@ -23,7 +23,7 @@ export function DayTabs({ days, active, today, basePath, label }: DayTabsProps) 
           aria-current={day.date === active ? "page" : undefined}
           className={pillTabClass(day.date === active)}
         >
-          {day.date === today ? "Hari ini" : "Kemarin"}
+          {day.date === today ? "Hari Ini" : "Kemarin"}
           <span
             className={cn(
               "text-xs font-normal",

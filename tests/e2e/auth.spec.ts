@@ -16,7 +16,7 @@ test("Super Admin masuk ke dashboard dan bisa keluar", async ({ page }) => {
   await expectNoHorizontalScroll(page);
 
   await page.goto("/super/master/items");
-  await expect(page.getByRole("heading", { name: "Master barang" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Barang" })).toBeVisible();
 });
 
 // Memakai akun outlet uji yang baru tiap jalannya pengujian, supaya percobaan gagal tidak
@@ -55,7 +55,8 @@ test("admin outlet masuk ke beranda outletnya dan tidak bisa membuka wilayah Sup
 test("halaman stok admin outlet tanpa harga dan nilai", async ({ page }) => {
   await signIn(page, TOSTII);
   await page.goto("/outlet/stock");
-  await expect(page.getByRole("heading", { name: "Stok Tostii" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Stok" })).toBeVisible();
+  await expect(page.locator("main").getByText("Tostii", { exact: true })).toBeVisible();
   const html = await page.content();
   expect(html).not.toMatch(/Rp\s?\d|Nilai stok|price|pricePerUnit/i);
   await expectNoHorizontalScroll(page);

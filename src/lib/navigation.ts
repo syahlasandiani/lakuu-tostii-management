@@ -3,12 +3,20 @@ export function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+type Matchable = { href: string; match?: readonly string[] };
+
 // Dari beberapa menu yang cocok, hanya yang alamatnya paling panjang yang aktif
-// (di /super/stock/review, "Tinjau penyesuaian" aktif, bukan "Stok saat ini").
-export function activeHref(pathname: string | null, hrefs: string[]) {
+// (di /super/stock/review, "Penyesuaian Stok" aktif, bukan "Stok"). Mengembalikan href menu itu.
+export function activeHref(pathname: string | null, items: (string | Matchable)[]) {
   if (pathname === null) return null;
-  return (
-    hrefs.filter((href) => isActivePath(pathname, href)).sort((a, b) => b.length - a.length)[0] ??
-    null
-  );
+  let best: { href: string; length: number } | null = null;
+  for (const entry of items) {
+    const item = typeof entry === "string" ? { href: entry } : entry;
+    for (const path of [item.href, ...(item.match ?? [])]) {
+      if (isActivePath(pathname, path) && (!best || path.length > best.length)) {
+        best = { href: item.href, length: path.length };
+      }
+    }
+  }
+  return best?.href ?? null;
 }

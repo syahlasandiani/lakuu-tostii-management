@@ -14,7 +14,7 @@ async function Attendance() {
   const sheet = await getAttendanceSheet(db, user);
   return (
     <>
-      <PageHeader title={`Absensi ${user.name}`} />
+      <PageHeader title="Absensi" description={user.name} />
       <AttendancePanel {...sheet} />
     </>
   );

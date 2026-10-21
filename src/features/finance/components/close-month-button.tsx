@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Lock } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
@@ -67,8 +68,10 @@ export function CloseMonthButton({ month, label }: { month: string; label: strin
               onClick={() =>
                 startTransition(async () => {
                   const result = await closeMonthAction({ month, confirmation: text });
-                  if (result.ok) setOpen(false);
-                  else setError(result.message);
+                  if (result.ok) {
+                    toast.success(`${label} diakhiri. Laporan final disimpan.`);
+                    setOpen(false);
+                  } else setError(result.message);
                 })
               }
             >

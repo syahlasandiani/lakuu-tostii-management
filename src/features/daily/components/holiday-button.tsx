@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { CalendarOff } from "lucide-react";
 
 import { FormError } from "@/components/shared/form-error";
@@ -60,6 +61,7 @@ export function HolidayButton({
                 setOpen(false);
                 startTransition(async () => {
                   const result = await markHolidayAction(date, outletId);
+                  if (result.ok) toast.success(`${outletName} ditandai libur.`);
                   setError(result.ok ? null : result.message);
                 });
               }}

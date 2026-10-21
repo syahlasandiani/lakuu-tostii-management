@@ -30,7 +30,7 @@ export function SidebarNavList({
   const groups = area === "super" ? superNav : outletNav;
   const current = activeHref(
     pathname,
-    groups.flatMap((group) => group.items.map((item) => item.href)),
+    groups.flatMap((group) => group.items),
   );
 
   return (

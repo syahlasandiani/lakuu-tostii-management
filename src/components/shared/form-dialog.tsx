@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,8 @@ type FormDialogProps<T> = {
   children: React.ReactNode;
   // Dipanggil dengan data hasil action sebelum jendela tertutup.
   onSuccess?: (data: T) => void;
+  // Notifikasi singkat setelah berhasil, misalnya "Barang disimpan."
+  successMessage?: string;
 };
 
 // Jendela berisi form yang dikirim ke Server Action. Tertutup sendiri bila berhasil.
@@ -35,8 +38,12 @@ function DialogForm<T>({
   submitLabel,
   children,
   onSuccess,
+  successMessage,
   onDone,
-}: Pick<FormDialogProps<T>, "action" | "submitLabel" | "children" | "onSuccess"> & {
+}: Pick<
+  FormDialogProps<T>,
+  "action" | "submitLabel" | "children" | "onSuccess" | "successMessage"
+> & {
   onDone: () => void;
 }) {
   const [state, formAction, pending] = useActionState<ActionResult<T> | null, FormData>(
@@ -44,6 +51,7 @@ function DialogForm<T>({
       const result = await action(previous as never, form);
       if (result.ok) {
         onSuccess?.(result.data);
+        if (successMessage) toast.success(successMessage);
         onDone();
       }
       return result;

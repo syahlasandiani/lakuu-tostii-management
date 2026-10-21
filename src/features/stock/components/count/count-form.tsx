@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
   CalendarOff,
   ChevronDown,
@@ -151,7 +152,10 @@ export function CountForm({
         })),
         ...flags,
       });
-      if (result.ok) return;
+      if (result.ok) {
+        toast.success("Cek Stok berhasil dikirim.");
+        return;
+      }
       // Stok bisa berubah sejak halaman dibuka; server meminta konfirmasi ulang.
       if (result.code === "CONFIRM_SURPLUS" && Array.isArray(result.details?.surplus)) {
         const rows = (result.details.surplus as Record<string, string>[]).map((row) => ({
@@ -195,7 +199,8 @@ export function CountForm({
     setError(null);
     startTransition(async () => {
       const result = await markHolidayAction(date);
-      if (!result.ok) setError(result.message);
+      if (result.ok) toast.success("Ditandai libur.");
+      else setError(result.message);
     });
   }
 

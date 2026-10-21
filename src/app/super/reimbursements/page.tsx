@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { FinanceTabs } from "@/features/finance/components/finance-tabs";
 import { MonthForm } from "@/features/finance/components/month-form";
 import { ReimbursementBoard } from "@/features/finance/components/reimbursement-board";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -19,9 +20,9 @@ async function Reimbursements({
   const data = await getReimbursementMonth(db, user, month);
   return (
     <>
-      <PageHeader title={`Reimburse ${data.label}`}>
-        <MonthForm action="/super/reimbursements" month={month} />
-      </PageHeader>
+      <PageHeader title="Laporan Keuangan" description={`Reimburse · ${data.label}`} />
+      <FinanceTabs active="/super/reimbursements" month={month} />
+      <MonthForm action="/super/reimbursements" month={month} />
       <ReimbursementBoard key={month} {...data} today={todayKey()} />
     </>
   );

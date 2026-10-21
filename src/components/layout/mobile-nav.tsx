@@ -46,10 +46,7 @@ export function MobileNavList({
 }) {
   const [open, setOpen] = useState(false);
   const items = area === "super" ? superMobileNav : outletMobileNav;
-  const current = activeHref(
-    pathname,
-    items.map((item) => item.href),
-  );
+  const current = activeHref(pathname, items);
   // Halaman lain (bukan salah satu tab) membuat tab Menu tampak aktif.
   const menuActive = area === "super" && pathname !== null && current === null;
 

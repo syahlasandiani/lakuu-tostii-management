@@ -8,7 +8,7 @@ import { ChangePasswordForm } from "@/features/auth/components/change-password-f
 import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/server/auth/current-user";
 
-export const metadata: Metadata = { title: "Ganti kata sandi" };
+export const metadata: Metadata = { title: "Ganti Kata Sandi" };
 
 async function Intro() {
   const user = await getCurrentUser();
@@ -33,7 +33,7 @@ export default function ChangePasswordPage() {
       >
         <BrandLogo />
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl">Ganti kata sandi</h1>
+          <h1 className="text-xl">Ganti Kata Sandi</h1>
           <Suspense fallback={<p className="h-10 rounded bg-black/5" />}>
             <Intro />
           </Suspense>

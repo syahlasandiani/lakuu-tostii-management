@@ -7,7 +7,7 @@ import { db } from "@/server/db";
 import { getMasterItems } from "@/server/services/master-queries";
 import { todayKey } from "@/server/time";
 
-export const metadata: Metadata = { title: "Master barang" };
+export const metadata: Metadata = { title: "Barang" };
 
 async function MasterItems() {
   const user = await requirePageUser("super_admin");

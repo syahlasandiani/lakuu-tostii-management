@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 
@@ -43,7 +44,7 @@ export function ReviewList({ rows }: { rows: Row[] }) {
 
   return (
     <>
-      <PageHeader title="Tinjau penyesuaian" />
+      <PageHeader title="Penyesuaian Stok" />
       <SectionCard>
         {rows.length === 0 ? (
           <EmptyState
@@ -121,7 +122,8 @@ export function ReviewList({ rows }: { rows: Row[] }) {
                 setActive(null);
                 startTransition(async () => {
                   const result = await reviewAdjustmentAction(row.id, note);
-                  if (!result.ok) setError(result.message);
+                  if (result.ok) toast.success(`${row.name} ditandai sudah ditinjau.`);
+                  else setError(result.message);
                 });
               }}
             >

@@ -9,7 +9,7 @@ import { db } from "@/server/db";
 import { getShipmentDetail, getShipmentFormOptions } from "@/server/services/shipment-queries";
 import { todayKey } from "@/server/time";
 
-export const metadata: Metadata = { title: "Ubah pengiriman" };
+export const metadata: Metadata = { title: "Ubah Pengiriman" };
 
 async function EditShipment({ params }: Pick<PageProps<"/super/shipments/[id]/edit">, "params">) {
   const user = await requirePageUser("super_admin");
@@ -28,7 +28,7 @@ export default function EditShipmentPage({ params }: PageProps<"/super/shipments
   return (
     <>
       <PageHeader
-        title="Ubah pengiriman"
+        title="Ubah Pengiriman"
         description="Stok Pusat dan outlet dihitung ulang sesuai isian baru."
       />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>

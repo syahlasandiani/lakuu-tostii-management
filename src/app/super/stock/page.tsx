@@ -6,7 +6,7 @@ import {
   SuperStockOverview,
 } from "@/features/stock/components/stock-overview";
 
-export const metadata: Metadata = { title: "Stok saat ini" };
+export const metadata: Metadata = { title: "Stok" };
 
 export default function SuperStockPage({ searchParams }: PageProps<"/super/stock">) {
   return (

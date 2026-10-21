@@ -21,7 +21,7 @@ const bodyCell = "h-[3.4375rem] px-fib-2 text-sm";
 // Stok akhir hari H-3, H-2, H-1, dan hari ini (KF-12). Angka di bawah stok minimum ditandai.
 export function StockComparison({ dates, rows }: ComparisonProps) {
   return (
-    <SectionCard title="Bandingkan 3 hari terakhir">
+    <SectionCard title="Perbandingan 3 hari terakhir">
       <div className="relative -mx-fib-2 overflow-x-auto px-fib-2 sm:mx-0 sm:px-0">
         <table className="w-full min-w-[38rem] border-collapse">
           <thead>

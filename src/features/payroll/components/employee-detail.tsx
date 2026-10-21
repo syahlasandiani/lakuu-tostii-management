@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BadgeDollarSign, Clock, Gift } from "lucide-react";
 
+import { MonthSelect } from "@/components/shared/month-select";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
@@ -38,13 +39,7 @@ export async function EmployeeDetailOverview({
       </Link>
       <PageHeader title={employee.name} description={label}>
         <form className="flex items-end gap-fib-1">
-          <input
-            type="month"
-            name="month"
-            aria-label="Bulan"
-            defaultValue={month}
-            className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-          />
+          <MonthSelect value={month} />
           <button
             type="submit"
             className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"

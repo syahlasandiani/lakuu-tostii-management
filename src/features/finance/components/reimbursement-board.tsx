@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 
@@ -93,8 +94,12 @@ export function ReimbursementBoard({
               note: text.trim() || null,
             })
           : await cancelReimbursementAction(dialog.paymentId, text);
-      if (result.ok) setDialog(null);
-      else setError(result.message);
+      if (result.ok) {
+        toast.success(
+          dialog.kind === "pay" ? "Pembayaran reimburse disimpan." : "Pembayaran dibatalkan.",
+        );
+        setDialog(null);
+      } else setError(result.message);
     });
   }
 

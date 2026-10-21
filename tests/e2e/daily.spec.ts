@@ -32,9 +32,10 @@ test("Super Admin melihat rekap dan mengoreksi pemasukan serta Cek Stok", async 
   await expect(card).toContainText(/Rp\s1\.270\.000/);
 
   await page.goto(`/super/revenue?warehouse=${outlet.id}`);
-  await expect(page.getByRole("heading", { name: `Pemasukan ${outlet.name}` })).toBeVisible();
+  await expect(page.getByText(`Pemasukan · ${outlet.name}`)).toBeVisible();
   await page.getByRole("link", { name: "Koreksi" }).first().click();
-  await expect(page.getByRole("heading", { name: `Laporan harian ${outlet.name}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Laporan Harian" })).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${outlet.name} · `))).toBeVisible();
   await page.waitForLoadState("networkidle");
 
   await page.getByLabel("QRIS").fill("430000");
@@ -85,5 +86,5 @@ test("halaman M5 Super Admin tidak bisa digeser ke samping", async ({ page }) =>
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoHorizontalScroll(page);
   }
-  await expect(page.getByRole("heading", { name: "Tinjau penyesuaian" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Penyesuaian Stok" })).toBeVisible();
 });

@@ -8,7 +8,7 @@ import { db } from "@/server/db";
 import { getPurchaseFormOptions } from "@/server/services/purchase-queries";
 import { todayKey } from "@/server/time";
 
-export const metadata: Metadata = { title: "Catat pembelian" };
+export const metadata: Metadata = { title: "Catat Pembelian" };
 
 async function NewPurchase() {
   const user = await requirePageUser("super_admin");
@@ -23,7 +23,7 @@ export default function NewPurchasePage() {
   return (
     <>
       <PageHeader
-        title="Catat pembelian"
+        title="Catat Pembelian"
         description="Satu belanja boleh berisi barang untuk beberapa gudang."
       />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>

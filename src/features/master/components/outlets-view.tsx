@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { LocateFixed, MapPin, MapPinOff } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -73,8 +74,10 @@ export function OutletsView({ outlets }: { outlets: Outlet[] }) {
     }
     startTransition(async () => {
       const result = await setOutletLocationAction(input);
-      if (result.ok) setEditing(null);
-      else setError(result.message);
+      if (result.ok) {
+        toast.success(`Lokasi ${editing.outlet.name} disimpan.`);
+        setEditing(null);
+      } else setError(result.message);
     });
   }
 

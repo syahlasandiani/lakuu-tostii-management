@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Download, Plus, ReceiptText } from "lucide-react";
 
+import { MonthSelect } from "@/components/shared/month-select";
 import { EmptyState } from "@/components/shared/empty-state";
 import { NativeSelect } from "@/components/shared/native-select";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
@@ -92,12 +93,7 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
         <form className="flex flex-wrap items-end gap-fib-1" action="/super/purchases">
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Bulan
-            <input
-              type="month"
-              name="month"
-              defaultValue={month}
-              className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-            />
+            <MonthSelect value={month} />
           </label>
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Penalang

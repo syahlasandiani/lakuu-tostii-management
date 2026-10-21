@@ -7,7 +7,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getPurchaseDetail } from "@/server/services/purchase-queries";
 
-export const metadata: Metadata = { title: "Detail pembelian" };
+export const metadata: Metadata = { title: "Detail Pembelian" };
 
 async function Detail({ params, searchParams }: PageProps<"/super/purchases/[id]">) {
   const user = await requirePageUser("super_admin");

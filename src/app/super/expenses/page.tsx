@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { ExpensesOverview } from "@/features/finance/components/expenses-overview";
 
-export const metadata: Metadata = { title: "Operasional" };
+export const metadata: Metadata = { title: "Biaya Operasional" };
 
 export default function ExpensesPage({ searchParams }: PageProps<"/super/expenses">) {
   return (

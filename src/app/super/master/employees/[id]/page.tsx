@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { EmployeeDetailOverview } from "@/features/payroll/components/employee-detail";
 
-export const metadata: Metadata = { title: "Detail karyawan" };
+export const metadata: Metadata = { title: "Detail Karyawan" };
 
 export default function EmployeeDetailPage(props: PageProps<"/super/master/employees/[id]">) {
   return (

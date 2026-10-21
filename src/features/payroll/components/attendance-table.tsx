@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
@@ -65,8 +66,10 @@ export function AttendanceTable({
               checkOut: editing.checkOut === "" ? null : editing.checkOut,
               reason,
             });
-      if (result.ok) setEditing(null);
-      else setError(result.message);
+      if (result.ok) {
+        toast.success(editing.kind === "delete" ? "Absensi dihapus." : "Absensi disimpan.");
+        setEditing(null);
+      } else setError(result.message);
     });
   }
 

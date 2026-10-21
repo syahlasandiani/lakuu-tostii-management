@@ -89,7 +89,7 @@ export async function AuditOverview({
 
   return (
     <>
-      <PageHeader title="Riwayat perubahan" />
+      <PageHeader title="Riwayat Aktivitas" />
       <SectionCard>
         <form
           className="grid gap-fib-1 sm:grid-cols-3 lg:grid-cols-6 lg:items-end"

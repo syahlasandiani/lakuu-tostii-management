@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
@@ -23,12 +24,12 @@ export function RevenueCorrection({ warehouseId, date, ...initial }: RevenueCorr
   const [cash, setCash] = useState(initial.cash);
   const [qris, setQris] = useState(initial.qris);
   const [reason, setReason] = useState("");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const changed = cash !== initial.cash || qris !== initial.qris;
 
   function save() {
-    setMessage(null);
+    setError(null);
     startTransition(async () => {
       const result = await correctRevenueAction({
         warehouseId,
@@ -37,13 +38,10 @@ export function RevenueCorrection({ warehouseId, date, ...initial }: RevenueCorr
         qris: String(qris ?? 0),
         reason,
       });
-      if (!result.ok) setMessage({ ok: false, text: result.message });
+      if (!result.ok) setError(result.message);
       else {
         setReason("");
-        setMessage({
-          ok: true,
-          text: result.data.changed ? "Pemasukan dikoreksi." : "Tidak ada perubahan.",
-        });
+        toast.success(result.data.changed ? "Pemasukan dikoreksi." : "Tidak ada perubahan.");
       }
     });
   }
@@ -84,13 +82,7 @@ export function RevenueCorrection({ warehouseId, date, ...initial }: RevenueCorr
           {pending ? "Menyimpan..." : "Simpan koreksi pemasukan"}
         </Button>
       </div>
-      {message?.ok ? (
-        <p role="status" className="text-sm text-emerald-700">
-          {message.text}
-        </p>
-      ) : (
-        <FormError message={message?.text} />
-      )}
+      <FormError message={error} />
     </SectionCard>
   );
 }

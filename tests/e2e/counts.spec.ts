@@ -10,11 +10,12 @@ test("Super Admin mengatur stok awal outlet baru", async ({ page }, testInfo) =>
   const outlet = freshOutlet();
   await signIn(page, SUPER);
   await page.goto("/super/stock");
-  await expect(page.getByRole("link", { name: "Atur stok awal" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Atur Stok Awal" })).toBeVisible();
 
   await page.goto(`/super/stock/opening?warehouse=${outlet.id}`);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { name: `Atur stok awal ${outlet.name}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Atur Stok Awal" })).toBeVisible();
+  await expect(page.getByText(outlet.name).first()).toBeVisible();
   await page.getByLabel("Sisa UHT").fill("5");
   await page.getByLabel("Sisa Gula pasir").fill("3");
   // Belum semua diisi: ditolak dengan nama barangnya.
@@ -26,7 +27,7 @@ test("Super Admin mengatur stok awal outlet baru", async ({ page }, testInfo) =>
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, simpan" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/super/stock\\?warehouse=${outlet.id}$`));
-  await expect(page.getByRole("heading", { name: `Stok ${outlet.name}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Stok" })).toBeVisible();
 });
 
 test("admin outlet mengirim Cek Stok: pemakaian, selisih, lalu terkunci", async ({
@@ -89,6 +90,6 @@ test("halaman stok dan stok awal Super Admin tidak bisa digeser ke samping", asy
   await expect(page.getByRole("heading", { name: /stok awal/i })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.goto("/super/stock");
-  await expect(page.getByRole("heading", { name: /^Stok / })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Stok" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

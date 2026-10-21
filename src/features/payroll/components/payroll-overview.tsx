@@ -2,7 +2,8 @@ import Link from "next/link";
 import { BadgeDollarSign, Clock, Gift } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { pillTabClass } from "@/components/shared/pill-tab";
+import { FinanceTabs } from "@/features/finance/components/finance-tabs";
+import { MonthForm } from "@/features/finance/components/month-form";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
 import { PayRateSection } from "@/features/payroll/components/pay-rate-section";
@@ -40,46 +41,20 @@ export async function PayrollOverview({
   const sum = (key: "wage" | "incentive" | "total") =>
     rows.reduce((total, row) => total + Number(row[key]), 0);
   const hours = rows.reduce((total, row) => total + row.hours, 0);
-  const linkFor = (warehouse: string | null) =>
-    `/super/payroll?${new URLSearchParams({ month, ...(warehouse ? { warehouse } : {}) })}`;
 
   return (
     <>
-      <PageHeader title={`Gaji ${outlet?.name ?? "semua outlet"}`} description={label} />
+      <PageHeader
+        title="Laporan Keuangan"
+        description={`Gaji · ${outlet?.name ?? "Semua Outlet"} · ${label}`}
+      />
+      <FinanceTabs active="/super/payroll" month={month} />
 
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-end lg:justify-between">
-        <nav aria-label="Pilih outlet" className="flex flex-wrap gap-fib-1">
-          <Link href={linkFor(null)} className={pillTabClass(outlet === null)}>
-            Semua outlet
-          </Link>
-          {outlets.map((item) => (
-            <Link
-              key={item.id}
-              href={linkFor(String(item.id))}
-              aria-current={outlet?.id === item.id ? "page" : undefined}
-              className={pillTabClass(outlet?.id === item.id)}
-            >
-              {item.name}
-            </Link>
-          ))}
-        </nav>
-        <form className="flex items-end gap-fib-1" action="/super/payroll">
-          {outlet ? <input type="hidden" name="warehouse" value={outlet.id} /> : null}
-          <input
-            type="month"
-            name="month"
-            aria-label="Bulan"
-            defaultValue={month}
-            className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-          />
-          <button
-            type="submit"
-            className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-          >
-            Terapkan
-          </button>
-        </form>
-      </div>
+      <MonthForm
+        action="/super/payroll"
+        month={month}
+        outlet={{ options: outlets, value: outlet ? String(outlet.id) : "", allowAll: true }}
+      />
 
       <section aria-label="Total gaji" className="grid gap-fib-2 sm:grid-cols-3">
         <StatCard

@@ -8,7 +8,7 @@ import { db } from "@/server/db";
 import { getShipmentFormOptions } from "@/server/services/shipment-queries";
 import { todayKey } from "@/server/time";
 
-export const metadata: Metadata = { title: "Kirim barang" };
+export const metadata: Metadata = { title: "Kirim Barang" };
 
 async function NewShipment() {
   const user = await requirePageUser("super_admin");
@@ -21,7 +21,7 @@ export default function NewShipmentPage() {
   return (
     <>
       <PageHeader
-        title="Kirim barang"
+        title="Kirim Barang"
         description="Dari Pusat ke outlet. Stok langsung berpindah setelah disimpan."
       />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>

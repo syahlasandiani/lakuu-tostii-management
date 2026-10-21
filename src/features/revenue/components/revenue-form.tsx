@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { CalendarOff, CircleCheck, Clock, Lock } from "lucide-react";
 
 import { DayTabs } from "@/components/shared/day-tabs";
@@ -56,7 +57,8 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
         qris: String(qris ?? 0),
         confirmZero: total === 0,
       });
-      if (!result.ok) setError(result.message);
+      if (result.ok) toast.success("Pemasukan berhasil dikirim.");
+      else setError(result.message);
     });
   }
 

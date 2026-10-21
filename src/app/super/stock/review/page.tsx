@@ -7,7 +7,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { listPendingAdjustments } from "@/server/services/counts";
 
-export const metadata: Metadata = { title: "Tinjau penyesuaian" };
+export const metadata: Metadata = { title: "Penyesuaian Stok" };
 
 async function Review() {
   const user = await requirePageUser("super_admin");

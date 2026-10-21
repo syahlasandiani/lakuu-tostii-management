@@ -88,6 +88,7 @@ export function PayRateSection({ rates, today }: { rates: Rate[]; today: string 
         description="Berlaku untuk absensi mulai tanggal ini. Tarif lama tetap dipakai untuk tanggal sebelumnya."
         action={addPayRateAction}
         submitLabel="Simpan tarif"
+        successMessage="Tarif baru disimpan."
       >
         <Field label="Berlaku mulai" htmlFor="rate-from">
           <Input

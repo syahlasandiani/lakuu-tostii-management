@@ -25,7 +25,7 @@ export async function CountOverview({ date: requested }: { date: string | undefi
 
   return (
     <>
-      <PageHeader title={`Cek Stok ${user.warehouseName}`} description={formatDateKey(date)} />
+      <PageHeader title="Cek Stok" description={`${user.warehouseName} · ${formatDateKey(date)}`} />
       <CountForm
         key={date}
         date={date}

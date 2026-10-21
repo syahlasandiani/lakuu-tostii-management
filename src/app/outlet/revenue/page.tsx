@@ -19,7 +19,10 @@ async function Revenue({ searchParams }: Pick<PageProps<"/outlet/revenue">, "sea
   const sheet = await getRevenueSheet(db, user, date);
   return (
     <>
-      <PageHeader title={`Pemasukan ${user.warehouseName}`} description={formatDateKey(date)} />
+      <PageHeader
+        title="Pemasukan"
+        description={`${user.warehouseName} · ${formatDateKey(date)}`}
+      />
       <RevenueForm key={date} today={dates[0]} {...sheet} />
     </>
   );

@@ -1,10 +1,13 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Search } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { SectionCard } from "@/components/shared/section-card";
+import { SwitchField } from "@/components/shared/switch-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { correctCountAction } from "@/features/stock/actions";
@@ -37,8 +40,19 @@ export function CountCorrection({
     ),
   );
   const [reason, setReason] = useState("");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [query, setQuery] = useState("");
+  const [onlyFilled, setOnlyFilled] = useState(false);
+  const keyword = query.trim().toLowerCase();
+  // Penyaring hanya untuk tampilan; perubahan pada barang yang tersembunyi tetap ikut disimpan.
+  const visible = items.filter(
+    (item) =>
+      (keyword === "" ||
+        item.name.toLowerCase().includes(keyword) ||
+        item.code.toLowerCase().includes(keyword)) &&
+      (!onlyFilled || (entries[item.code]?.text ?? "").trim() !== ""),
+  );
 
   const changes = useMemo(
     () =>
@@ -59,7 +73,7 @@ export function CountCorrection({
   });
 
   function save() {
-    setMessage(null);
+    setError(null);
     startTransition(async () => {
       const result = await correctCountAction({
         warehouseId,
@@ -70,15 +84,14 @@ export function CountCorrection({
           physicalQuantity: physical === null ? null : String(physical),
         })),
       });
-      if (!result.ok) setMessage({ ok: false, text: result.message });
+      if (!result.ok) setError(result.message);
       else {
         setReason("");
-        setMessage({
-          ok: true,
-          text: result.data.changed
+        toast.success(
+          result.data.changed
             ? "Cek Stok dikoreksi dan pemakaian dihitung ulang."
             : "Tidak ada perubahan.",
-        });
+        );
       }
     });
   }
@@ -88,6 +101,23 @@ export function CountCorrection({
       title="Cek Stok"
       action={<p className="text-sm text-muted-foreground">{changes.length} barang diubah</p>}
     >
+      <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center">
+        <div className="relative sm:w-80">
+          <Input
+            type="search"
+            aria-label="Cari barang"
+            placeholder="Cari nama atau kode barang"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-11 pr-10"
+          />
+          <Search
+            className="pointer-events-none absolute top-1/2 right-fib-2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+        </div>
+        <SwitchField label="Hanya yang sudah diisi" checked={onlyFilled} onChange={setOnlyFilled} />
+      </div>
       <div
         className={cn("hidden h-[3.4375rem] rounded-lg bg-surface text-xs font-medium", countGrid)}
         aria-hidden
@@ -98,7 +128,7 @@ export function CountCorrection({
         <span>Hasil</span>
       </div>
       <ul className="flex flex-col">
-        {items.map((item) => (
+        {visible.map((item) => (
           <CountRow
             key={item.code}
             item={item}
@@ -108,6 +138,9 @@ export function CountCorrection({
           />
         ))}
       </ul>
+      {visible.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Tidak ada barang yang cocok.</p>
+      ) : null}
       <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-end">
         <Field label="Alasan koreksi" htmlFor="correct-count-reason">
           <Input
@@ -127,13 +160,7 @@ export function CountCorrection({
           {pending ? "Menyimpan..." : "Simpan koreksi Cek Stok"}
         </Button>
       </div>
-      {message?.ok ? (
-        <p role="status" className="text-sm text-emerald-700">
-          {message.text}
-        </p>
-      ) : (
-        <FormError message={message?.text} />
-      )}
+      <FormError message={error} />
     </SectionCard>
   );
 }

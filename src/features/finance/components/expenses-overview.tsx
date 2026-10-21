@@ -1,7 +1,5 @@
-import Link from "next/link";
-
 import { PageHeader } from "@/components/layout/page-header";
-import { pillTabClass } from "@/components/shared/pill-tab";
+import { FinanceTabs } from "@/features/finance/components/finance-tabs";
 import { SectionCard } from "@/components/shared/section-card";
 import { ExpenseManager } from "@/features/finance/components/expense-manager";
 import { MonthForm } from "@/features/finance/components/month-form";
@@ -58,33 +56,19 @@ export async function ExpensesOverview({
     }
   }
   const incentiveRows = [...incentives.values()].sort((a, b) => b.date.localeCompare(a.date));
-  const linkFor = (warehouse: string | null) =>
-    `/super/expenses?${new URLSearchParams({ month, ...(warehouse ? { warehouse } : {}) })}`;
 
   return (
     <>
-      <PageHeader title={`Operasional ${outlet?.name ?? "semua outlet"}`} description={label}>
-        <MonthForm
-          action="/super/expenses"
-          month={month}
-          hidden={outlet ? { warehouse: String(outlet.id) } : undefined}
-        />
-      </PageHeader>
-      <nav aria-label="Pilih outlet" className="flex flex-wrap gap-fib-1">
-        <Link href={linkFor(null)} className={pillTabClass(outlet === null)}>
-          Semua outlet
-        </Link>
-        {outlets.map((item) => (
-          <Link
-            key={item.id}
-            href={linkFor(String(item.id))}
-            aria-current={outlet?.id === item.id ? "page" : undefined}
-            className={pillTabClass(outlet?.id === item.id)}
-          >
-            {item.name}
-          </Link>
-        ))}
-      </nav>
+      <PageHeader
+        title="Laporan Keuangan"
+        description={`Biaya Operasional · ${outlet?.name ?? "Semua Outlet"} · ${label}`}
+      />
+      <FinanceTabs active="/super/expenses" month={month} />
+      <MonthForm
+        action="/super/expenses"
+        month={month}
+        outlet={{ options: outlets, value: outlet ? String(outlet.id) : "", allowAll: true }}
+      />
 
       <ExpenseManager
         expenses={expenses}

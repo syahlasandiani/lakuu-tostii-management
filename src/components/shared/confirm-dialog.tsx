@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
 import {
@@ -23,6 +24,8 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => Promise<ActionResult>;
+  // Notifikasi singkat setelah berhasil.
+  successMessage?: string;
 };
 
 // Konfirmasi untuk tindakan satu klik (misalnya menonaktifkan). Tetap terbuka bila gagal.
@@ -34,6 +37,7 @@ export function ConfirmDialog({
   confirmLabel,
   destructive,
   onConfirm,
+  successMessage,
 }: ConfirmDialogProps) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +64,10 @@ export function ConfirmDialog({
             onClick={() =>
               startTransition(async () => {
                 const result = await onConfirm();
-                if (result.ok) onOpenChange(false);
-                else setError(result.message);
+                if (result.ok) {
+                  if (successMessage) toast.success(successMessage);
+                  onOpenChange(false);
+                } else setError(result.message);
               })
             }
           >

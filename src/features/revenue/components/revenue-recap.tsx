@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Banknote, QrCode, Wallet } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { FinanceTabs } from "@/features/finance/components/finance-tabs";
+import { MonthForm } from "@/features/finance/components/month-form";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
-import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
 import { RevenueChart } from "@/features/revenue/components/revenue-chart";
 import { formatDateKey, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -40,14 +41,13 @@ export async function RevenueRecap({
 
   return (
     <>
-      <PageHeader title={`Pemasukan ${outlet.name}`} description={label}>
-        <WarehouseTabs
-          warehouses={outlets.map((item) => ({ key: String(item.id), name: item.name }))}
-          active={String(outlet.id)}
-          basePath="/super/revenue"
-          query={{ month }}
-        />
-      </PageHeader>
+      <PageHeader title="Laporan Keuangan" description={`Pemasukan · ${outlet.name} · ${label}`} />
+      <FinanceTabs active="/super/revenue" month={month} />
+      <MonthForm
+        action="/super/revenue"
+        month={month}
+        outlet={{ options: outlets, value: String(outlet.id) }}
+      />
 
       <section aria-label="Total bulan ini" className="grid gap-fib-2 sm:grid-cols-3">
         <StatCard
@@ -70,27 +70,7 @@ export async function RevenueRecap({
         />
       </section>
 
-      <SectionCard
-        title="Pemasukan per hari"
-        action={
-          <form className="flex items-end gap-fib-1" action="/super/revenue">
-            <input type="hidden" name="warehouse" value={outlet.id} />
-            <input
-              type="month"
-              name="month"
-              aria-label="Bulan"
-              defaultValue={month}
-              className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-            />
-            <button
-              type="submit"
-              className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-            >
-              Terapkan
-            </button>
-          </form>
-        }
-      >
+      <SectionCard title="Pemasukan per hari">
         {chart.length > 1 ? <RevenueChart data={chart} /> : null}
         <div className="relative -mx-fib-2 overflow-x-auto px-fib-2 sm:mx-0 sm:px-0">
           <table className="w-full min-w-[34rem] table-fixed border-collapse">

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { ProfitLossOverview } from "@/features/finance/components/profit-loss-overview";
 
-export const metadata: Metadata = { title: "Laba rugi" };
+export const metadata: Metadata = { title: "Laba Rugi" };
 
 export default function ProfitLossPage({ searchParams }: PageProps<"/super/profit-loss">) {
   return (

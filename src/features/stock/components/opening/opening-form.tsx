@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
 import { Field } from "@/components/shared/field";
@@ -89,6 +90,7 @@ export function OpeningStockForm({
         setError(result.message);
         return;
       }
+      toast.success(`Stok awal ${warehouseName} disimpan.`);
       router.push(`/super/stock?warehouse=${warehouseId}`);
     });
   }

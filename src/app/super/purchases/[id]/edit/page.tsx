@@ -9,7 +9,7 @@ import { db } from "@/server/db";
 import { getPurchaseDetail, getPurchaseFormOptions } from "@/server/services/purchase-queries";
 import { todayKey } from "@/server/time";
 
-export const metadata: Metadata = { title: "Ubah pembelian" };
+export const metadata: Metadata = { title: "Ubah Pembelian" };
 
 async function EditPurchase({ params }: Pick<PageProps<"/super/purchases/[id]/edit">, "params">) {
   const user = await requirePageUser("super_admin");
@@ -30,7 +30,7 @@ async function EditPurchase({ params }: Pick<PageProps<"/super/purchases/[id]/ed
 export default function EditPurchasePage({ params }: PageProps<"/super/purchases/[id]/edit">) {
   return (
     <>
-      <PageHeader title="Ubah pembelian" description="Stok dihitung ulang sesuai isian baru." />
+      <PageHeader title="Ubah Pembelian" description="Stok dihitung ulang sesuai isian baru." />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
         <EditPurchase params={params} />
       </Suspense>

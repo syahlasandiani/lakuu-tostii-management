@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { Check, Copy, KeyRound, MoreHorizontal, Plus, UserSearch } from "lucide-react";
 
@@ -126,7 +127,6 @@ function RowMenu({
 export function EmployeesView({ employees, outlets, today }: EmployeesViewProps) {
   const [outletFilter, setOutletFilter] = useState("all");
   const [showInactive, setShowInactive] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [issued, setIssued] = useState<(IssuedPassword & { title: string }) | null>(null);
   const close = () => setDialog(null);
@@ -144,7 +144,7 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
   return (
     <>
       <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-xl">Karyawan dan akun</h1>
+        <h1 className="text-xl">Karyawan</h1>
         <Button className="h-11 self-start px-fib-2" onClick={() => setDialog({ kind: "create" })}>
           <Plus aria-hidden />
           Tambah karyawan
@@ -166,7 +166,7 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
               onChange={(event) => setOutletFilter(event.target.value)}
               wrapperClassName="w-40"
             >
-              <option value="all">Semua outlet</option>
+              <option value="all">Semua Outlet</option>
               {outlets.map((outlet) => (
                 <option key={outlet.id} value={outlet.id}>
                   {outlet.name}
@@ -179,11 +179,6 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
         <p className="-mt-fib-1 text-sm text-muted-foreground">
           Setiap karyawan punya akun sendiri untuk mengisi Cek Stok, pemasukan, dan absensinya.
         </p>
-        {notice ? (
-          <p role="status" className="rounded-lg bg-emerald-50 p-fib-2 text-sm text-emerald-800">
-            {notice}
-          </p>
-        ) : null}
         {filtered.length === 0 ? (
           <EmptyState
             plain
@@ -324,7 +319,7 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
           const name = dialog.employee.name;
           const result = await deleteEmployeeAction(dialog.employee.id);
           if (!result.ok) return result;
-          setNotice(
+          toast.success(
             result.data.outcome === "deleted"
               ? `${name} dihapus permanen.`
               : `${name} sudah punya riwayat, jadi dinonaktifkan dan disembunyikan.`,
@@ -351,6 +346,7 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
             : "Aktifkan"
         }
         destructive={dialog?.kind === "status" && dialog.employee.status === "active"}
+        successMessage="Status karyawan diperbarui."
         onConfirm={() =>
           dialog?.kind === "status"
             ? setEmployeeActiveAction(dialog.employee.id, dialog.employee.status !== "active")
@@ -393,6 +389,7 @@ function EmployeeFormDialog({
         if (data) onIssued({ ...data, title: "Akun karyawan dibuat" });
       }}
       submitLabel={employee ? "Simpan perubahan" : "Simpan karyawan"}
+      successMessage={employee ? "Data karyawan disimpan." : undefined}
     >
       {employee ? <input type="hidden" name="employeeId" value={employee.id} /> : null}
       <Field label="Nama" htmlFor="employee-name">

@@ -1,6 +1,7 @@
 import { Download, Lock, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { FinanceTabs } from "@/features/finance/components/finance-tabs";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { CloseMonthButton } from "@/features/finance/components/close-month-button";
@@ -53,9 +54,9 @@ export async function ProfitLossOverview({
 
   return (
     <>
-      <PageHeader title={`Laba rugi ${label}`}>
-        <MonthForm action="/super/profit-loss" month={month} />
-      </PageHeader>
+      <PageHeader title="Laporan Keuangan" description={`Laba Rugi · ${label}`} />
+      <FinanceTabs active="/super/profit-loss" month={month} />
+      <MonthForm action="/super/profit-loss" month={month} />
 
       <SectionCard>
         <div className="flex flex-col gap-fib-2 md:flex-row md:items-center md:justify-between">

@@ -59,7 +59,7 @@ export async function DailyOverview({
 
   return (
     <>
-      <PageHeader title={`Laporan harian ${outlet.name}`} description={formatDateKey(date)}>
+      <PageHeader title="Laporan Harian" description={`${outlet.name} · ${formatDateKey(date)}`}>
         <WarehouseTabs
           warehouses={outlets.map((item) => ({ key: String(item.id), name: item.name }))}
           active={String(outlet.id)}

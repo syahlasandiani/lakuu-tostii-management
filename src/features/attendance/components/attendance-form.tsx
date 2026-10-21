@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { CircleCheck, LogIn, LogOut, MapPin, MapPinOff } from "lucide-react";
 
 import { FormError } from "@/components/shared/form-error";
@@ -95,7 +96,9 @@ export function AttendancePanel({
         longitude: position.coords.longitude,
         accuracy: position.coords.accuracy,
       });
-      if (!result.ok) setError(result.message);
+      if (result.ok)
+        toast.success(kind === "in" ? "Absen masuk tercatat." : "Absen pulang tercatat.");
+      else setError(result.message);
     });
   }
 

@@ -124,7 +124,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
   return (
     <>
       <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-xl">Master barang</h1>
+        <h1 className="text-xl">Barang</h1>
         <div className="flex flex-wrap gap-fib-1">
           <Button asChild variant="outline" className="h-11 px-fib-2">
             <Link href="/super/master/items/import">
@@ -298,6 +298,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
         onClose={close}
       />
       <ConfirmDialog
+        successMessage="Status barang diperbarui."
         open={dialog?.kind === "status"}
         onOpenChange={(open) => !open && close()}
         title={
@@ -326,6 +327,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
         title="Tambah kategori"
         action={createCategoryAction}
         submitLabel="Simpan kategori"
+        successMessage="Kategori ditambahkan."
       >
         <Field label="Nama kategori" htmlFor="category-name">
           <Input id="category-name" name="name" required autoComplete="off" className="h-11" />
@@ -362,6 +364,7 @@ function ItemFormDialog({
       title={item ? `Ubah ${item.name}` : "Tambah barang"}
       action={item ? updateItemAction : createItemAction}
       submitLabel={item ? "Simpan perubahan" : "Simpan barang"}
+      successMessage={item ? "Perubahan barang disimpan." : "Barang ditambahkan."}
     >
       {item ? <input type="hidden" name="itemId" value={item.id} /> : null}
       <div className="grid gap-fib-2 sm:grid-cols-[38.2fr_61.8fr]">
@@ -482,6 +485,7 @@ function PriceDialog({
       description="Harga baru ditambahkan dengan tanggal berlaku. Harga lama tidak diubah, jadi laporan bulan lalu tetap memakai harga lamanya."
       action={addPriceAction}
       submitLabel="Tambah harga"
+      successMessage="Harga baru disimpan."
     >
       {item ? (
         <>
@@ -541,6 +545,7 @@ function WarehousesDialog({
       description="Gudang yang dicentang menampilkan barang ini di daftar stok dan Cek Stok-nya. Stok di bawah minimum ditandai."
       action={setWarehouseItemsAction}
       submitLabel="Simpan"
+      successMessage="Gudang barang disimpan."
     >
       {item ? (
         <>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
@@ -88,8 +89,10 @@ export function ExpenseManager({
         amount: String(draft.amount ?? 0),
         paidById: draft.paidById,
       });
-      if (result.ok) setDraft(null);
-      else setError(result.message);
+      if (result.ok) {
+        toast.success(draft.expenseId ? "Perubahan biaya disimpan." : "Biaya dicatat.");
+        setDraft(null);
+      } else setError(result.message);
     });
   }
 
@@ -97,8 +100,10 @@ export function ExpenseManager({
     if (!removing) return;
     startTransition(async () => {
       const result = await deleteExpenseAction(removing.id, reason);
-      if (result.ok) setRemoving(null);
-      else setError(result.message);
+      if (result.ok) {
+        toast.success("Biaya dihapus.");
+        setRemoving(null);
+      } else setError(result.message);
     });
   }
 

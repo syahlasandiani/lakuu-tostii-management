@@ -35,13 +35,13 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
 
   return (
     <>
-      <PageHeader title={`Stok ${active.name}`}>
+      <PageHeader title="Stok" description={active.name}>
         {/* Hanya muncul selama masih ada gudang tanpa riwayat stok (persiapan go-live). */}
         {withoutHistory.length > 0 ? (
           <Button asChild variant="outline" className="h-11 px-fib-2">
             <Link href="/super/stock/opening">
               <PackagePlus aria-hidden />
-              Atur stok awal
+              Atur Stok Awal
             </Link>
           </Button>
         ) : null}
@@ -62,14 +62,14 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
           aria-current={compare ? undefined : "page"}
           className={pillTabClass(!compare)}
         >
-          Saat ini
+          Stok Terkini
         </Link>
         <Link
           href={`/super/stock?warehouse=${active.id}&view=compare`}
           aria-current={compare ? "page" : undefined}
           className={pillTabClass(compare)}
         >
-          Bandingkan 3 hari
+          Perbandingan 3 Hari
         </Link>
       </nav>
       {compare ? (
@@ -98,7 +98,7 @@ export async function OutletStockOverview() {
 
   return (
     <>
-      <PageHeader title={`Stok ${user.warehouseName}`} />
+      <PageHeader title="Stok" description={user.warehouseName ?? undefined} />
       <StockSummary rows={rows} showValue={false} />
       <StockTable rows={rows} warehouseName={user.warehouseName ?? "outlet"} showValue={false} />
     </>

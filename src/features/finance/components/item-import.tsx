@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
-import { ArrowLeft, CircleCheck, Download, FileUp, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Download, FileUp, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { FormError } from "@/components/shared/form-error";
@@ -20,13 +21,11 @@ export function ItemImport() {
     newCategories: string[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
 
   function upload(file: File | undefined) {
     if (!file) return;
     setError(null);
-    setDone(null);
     setPreview(null);
     const form = new FormData();
     form.set("file", file);
@@ -53,7 +52,7 @@ export function ItemImport() {
         })),
       );
       if (result.ok) {
-        setDone(result.data.count);
+        toast.success(`${result.data.count} barang berhasil diimpor.`);
         setPreview(null);
       } else setError(result.message);
     });
@@ -68,7 +67,7 @@ export function ItemImport() {
         className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden />
-        Master barang
+        Barang
       </Link>
       <PageHeader title="Impor barang dari Excel" />
 
@@ -111,15 +110,6 @@ export function ItemImport() {
           </label>
         </div>
         <FormError message={error} />
-        {done !== null ? (
-          <p
-            role="status"
-            className="flex items-center gap-fib-1 rounded-lg bg-emerald-50 p-fib-2 text-sm text-emerald-800"
-          >
-            <CircleCheck className="size-4" aria-hidden />
-            {done} barang berhasil diimpor.
-          </p>
-        ) : null}
       </SectionCard>
 
       {preview ? (
