@@ -32,16 +32,10 @@ function invalid(error: z.ZodError): Extract<ActionResult, { ok: false }> {
 }
 
 function refreshFinance() {
-  for (const path of [
-    "/super/expenses",
-    "/super/reimbursements",
-    "/super/profit-loss",
-    "/super/purchases",
-    "/super/dashboard",
-    "/super/audit",
-  ]) {
-    revalidatePath(path);
-  }
+  revalidatePath("/super/expenses");
+  revalidatePath("/super/dashboard");
+  revalidatePath("/super/finance", "layout");
+  revalidatePath("/super/stock", "layout");
 }
 
 async function superRun<T>(
@@ -64,14 +58,14 @@ const expenseSchema = z.object({
 });
 
 export async function saveExpenseAction(
-  input: z.input<typeof expenseSchema> & { expenseId?: number; reason?: string },
+  input: z.input<typeof expenseSchema> & { expenseId?: number },
 ): Promise<ActionResult> {
   const parsed = expenseSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   return superRun(async (user) => {
     await db.$transaction(async (tx) => {
       if (input.expenseId) {
-        await updateExpense(tx, user, input.expenseId, parsed.data, input.reason ?? "");
+        await updateExpense(tx, user, input.expenseId, parsed.data);
       } else {
         await createExpense(tx, user, parsed.data);
       }
@@ -180,6 +174,6 @@ export async function importItemsAction(
     });
     return { count };
   });
-  if (result.ok) revalidatePath("/super/master/items");
+  if (result.ok) revalidatePath("/super/items", "layout");
   return result;
 }

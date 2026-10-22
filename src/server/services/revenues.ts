@@ -6,7 +6,13 @@ import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
-import { allowedCountDates, assertOutletAdmin, dayLock } from "@/server/services/counts";
+import {
+  allowedCountDates,
+  assertOutletAdmin,
+  cancelHolidayForReport,
+  dayLock,
+} from "@/server/services/counts";
+import { formatClock } from "@/lib/format";
 import { isMonthClosed } from "@/server/services/periods";
 import { lockPairs } from "@/server/services/stock-guard";
 import { todayKey, toDbDate, type DateKey } from "@/server/time";
@@ -42,7 +48,12 @@ async function currentAmounts(tx: Tx, warehouseId: number, date: DateKey) {
 export async function submitDailyRevenue(
   tx: Tx,
   user: UserContext,
-  input: { date: DateKey; amounts: RevenueAmounts; confirmZero?: boolean },
+  input: {
+    date: DateKey;
+    amounts: RevenueAmounts;
+    confirmZero?: boolean;
+    confirmCancelHoliday?: boolean;
+  },
 ) {
   const warehouseId = assertOutletAdmin(user);
   for (const source of ACTIVE_SOURCES) assertAmount(input.amounts[source]);
@@ -50,14 +61,27 @@ export async function submitDailyRevenue(
   if (!allowedCountDates().includes(input.date)) {
     throw new BusinessError(
       "COUNT_DATE_NOT_ALLOWED",
-      "Pemasukan hanya bisa dikirim untuk hari ini atau kemarin.",
+      "Laporan hanya bisa dikirim untuk hari ini atau kemarin. Hubungi Super Admin.",
     );
   }
   if (await isMonthClosed(tx, input.date)) throw new BusinessError("MONTH_CLOSED");
-  if ((await currentAmounts(tx, warehouseId, input.date)).length > 0) {
-    throw new BusinessError("REVENUE_LOCKED");
+  const first = await tx.dailyRevenue.findFirst({
+    where: { warehouseId, date: toDbDate(input.date) },
+    orderBy: { createdAt: "asc" },
+    select: { createdAt: true, createdBy: { select: { name: true } } },
+  });
+  if (first) {
+    throw new BusinessError(
+      "REVENUE_LOCKED",
+      `Laporan omset tanggal ini sudah dikirim oleh ${first.createdBy.name} pukul ${formatClock(first.createdAt)}. Hubungi Super Admin untuk mengoreksi.`,
+    );
   }
-  if (await isHoliday(tx, warehouseId, input.date)) throw new BusinessError("DAY_IS_HOLIDAY");
+  await cancelHolidayForReport(tx, user, {
+    warehouseId,
+    date: input.date,
+    report: "omset",
+    confirm: input.confirmCancelHoliday,
+  });
   const total = ACTIVE_SOURCES.reduce(
     (sum, source) => sum.add(input.amounts[source]),
     new Prisma.Decimal(0),

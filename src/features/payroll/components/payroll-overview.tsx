@@ -5,24 +5,25 @@ import { PageHeader } from "@/components/layout/page-header";
 import { pillTabClass } from "@/components/shared/pill-tab";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
-import { PayRateSection } from "@/features/payroll/components/pay-rate-section";
+import { MonthForm } from "@/features/finance/components/month-form";
 import { employeeTypeLabel } from "@/features/payroll/labels";
-import { formatRupiah } from "@/lib/format";
+import { formatDateKey, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { computePayroll, listPayRates } from "@/server/services/payroll";
-import { monthFromParam, todayKey } from "@/server/time";
+import { computePayroll, listIncentiveDays, listPayRates } from "@/server/services/payroll";
+import { monthFromParam } from "@/server/time";
 
 const headCell =
   "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
 const bodyCell = "h-[3.4375rem] px-fib-2 text-sm";
 
-// Rekap gaji bulanan per karyawan (spesifikasi KF-46). Dihitung, tidak disimpan.
+// Rekap gaji bulanan per karyawan (spesifikasi 3.12 dan 5.3 tab Gaji). Dihitung, tidak disimpan.
+// Tarif gaji diatur di halaman Karyawan.
 export async function PayrollOverview({
   searchParams,
 }: {
-  searchParams: PageProps<"/super/payroll">["searchParams"];
+  searchParams: PageProps<"/super/finance/payroll">["searchParams"];
 }) {
   const user = await requirePageUser("super_admin");
   const params = await searchParams;
@@ -33,19 +34,29 @@ export async function PayrollOverview({
     select: { id: true, name: true },
   });
   const outlet = outlets.find((item) => String(item.id) === params.warehouse) ?? null;
-  const [rows, rates] = await Promise.all([
+  const [rows, rates, incentiveDays] = await Promise.all([
     computePayroll(db, user, { from, to, warehouseId: outlet?.id }),
     listPayRates(db, user),
+    listIncentiveDays(db, user, { from, to, warehouseId: outlet?.id }),
   ]);
   const sum = (key: "wage" | "incentive" | "total") =>
     rows.reduce((total, row) => total + Number(row[key]), 0);
   const hours = rows.reduce((total, row) => total + row.hours, 0);
   const linkFor = (warehouse: string | null) =>
-    `/super/payroll?${new URLSearchParams({ month, ...(warehouse ? { warehouse } : {}) })}`;
+    `/super/finance/payroll?${new URLSearchParams({ month, ...(warehouse ? { warehouse } : {}) })}`;
+  // Tarif yang berlaku di akhir bulan yang dilihat.
+  const rate = rates.find((row) => row.effectiveFrom <= to) ?? null;
 
   return (
     <>
-      <PageHeader title={`Gaji ${outlet?.name ?? "semua outlet"}`} description={label} />
+      <PageHeader
+        title={`Gaji ${label}`}
+        description={
+          rate
+            ? `Tarif berlaku: tetap ${formatRupiah(Number(rate.permanentRate))}/jam, magang ${formatRupiah(Number(rate.internRate))}/jam, insentif ${formatRupiah(Number(rate.incentive))} bila omset ≥ ${formatRupiah(Number(rate.incentiveThreshold))}. Ubah tarif di halaman Karyawan.`
+            : "Belum ada tarif gaji. Tambahkan di halaman Karyawan."
+        }
+      />
 
       <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-end lg:justify-between">
         <nav aria-label="Pilih outlet" className="flex flex-wrap gap-fib-1">
@@ -63,22 +74,11 @@ export async function PayrollOverview({
             </Link>
           ))}
         </nav>
-        <form className="flex items-end gap-fib-1" action="/super/payroll">
-          {outlet ? <input type="hidden" name="warehouse" value={outlet.id} /> : null}
-          <input
-            type="month"
-            name="month"
-            aria-label="Bulan"
-            defaultValue={month}
-            className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-          />
-          <button
-            type="submit"
-            className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-          >
-            Tampilkan
-          </button>
-        </form>
+        <MonthForm
+          action="/super/finance/payroll"
+          month={month}
+          hidden={outlet ? { warehouse: String(outlet.id) } : undefined}
+        />
       </div>
 
       <section aria-label="Total gaji" className="grid gap-fib-2 sm:grid-cols-3">
@@ -138,7 +138,7 @@ export async function PayrollOverview({
                   <tr key={row.employeeId} className="border-b last:border-0">
                     <td className={bodyCell}>
                       <Link
-                        href={`/super/master/employees/${row.employeeId}?month=${month}`}
+                        href={`/super/employees/${row.employeeId}?month=${month}`}
                         className="font-medium text-primary hover:underline"
                       >
                         {row.name}
@@ -174,7 +174,29 @@ export async function PayrollOverview({
         )}
       </SectionCard>
 
-      <PayRateSection rates={rates} today={todayKey()} />
+      <SectionCard title="Hari dengan insentif">
+        {incentiveDays.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Belum ada insentif {label}. Insentif muncul untuk karyawan tetap yang masuk pada hari
+            omset outletnya mencapai batas.
+          </p>
+        ) : (
+          <ul className="flex flex-col">
+            {incentiveDays.map((day) => (
+              <li
+                key={`${day.outlet}:${day.date}`}
+                className="flex flex-wrap justify-between gap-x-fib-2 gap-y-1 border-b py-fib-1 text-sm last:border-0"
+              >
+                <span>
+                  {formatDateKey(day.date)} · {day.outlet} · omset{" "}
+                  {formatRupiah(Number(day.revenue))} · {day.people} karyawan tetap
+                </span>
+                <span className="font-medium tabular-nums">{formatRupiah(Number(day.amount))}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
     </>
   );
 }

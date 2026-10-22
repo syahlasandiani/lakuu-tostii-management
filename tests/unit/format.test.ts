@@ -19,10 +19,10 @@ describe("format angka", () => {
 });
 
 describe("menu aktif", () => {
-  it("memilih menu dengan alamat paling cocok", async () => {
+  it("memilih menu atau tab dengan alamat paling cocok", async () => {
     const { activeHref } = await import("@/lib/navigation");
-    const hrefs = ["/super/stock", "/super/stock/review", "/super/purchases"];
-    expect(activeHref("/super/stock/review", hrefs)).toBe("/super/stock/review");
+    const hrefs = ["/super/stock", "/super/stock/purchases", "/super/stock/shipments"];
+    expect(activeHref("/super/stock/purchases/12/edit", hrefs)).toBe("/super/stock/purchases");
     expect(activeHref("/super/stock/opening", hrefs)).toBe("/super/stock");
     expect(activeHref("/super/dashboard", hrefs)).toBeNull();
     expect(activeHref(null, hrefs)).toBeNull();

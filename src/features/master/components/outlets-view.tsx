@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { LocateFixed, MapPin, MapPinOff } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { SectionCard } from "@/components/shared/section-card";
@@ -80,8 +79,7 @@ export function OutletsView({ outlets }: { outlets: Outlet[] }) {
 
   return (
     <>
-      <PageHeader title="Outlet" />
-      <SectionCard title="Lokasi untuk absensi">
+      <SectionCard title="Lokasi outlet untuk absensi">
         <ul className="flex flex-col">
           {outlets.map((outlet) => {
             const ready = outlet.latitude !== null;

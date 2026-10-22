@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { Search } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
@@ -20,7 +21,7 @@ import { cn } from "@/lib/utils";
 const initialText = (item: CountItem) =>
   item.submitted === null ? "" : String(item.submitted).replace(".", ",");
 
-// Koreksi Cek Stok oleh Super Admin. Kolom yang dikosongkan menghapus hitungan barang itu.
+// Koreksi rekap stok oleh Super Admin. Kolom yang dikosongkan menghapus isian barang itu.
 // Hanya baris yang berubah yang dikirim; alasan wajib.
 export function CountCorrection({
   warehouseId,
@@ -36,6 +37,7 @@ export function CountCorrection({
       items.map((item) => [item.code, { text: initialText(item), reading: null }]),
     ),
   );
+  const [query, setQuery] = useState("");
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -57,6 +59,14 @@ export function CountCorrection({
     const kind = resolveEntry(item, entries[item.code] ?? emptyEntry).kind;
     return kind === "invalid" || kind === "ambiguous" || kind === "fractional";
   });
+  // Pencarian hanya menyaring tampilan; isian barang yang tersembunyi tetap ikut disimpan.
+  const keyword = query.trim().toLowerCase();
+  const shown = keyword
+    ? items.filter(
+        (item) =>
+          item.name.toLowerCase().includes(keyword) || item.code.toLowerCase().includes(keyword),
+      )
+    : items;
 
   function save() {
     setMessage(null);
@@ -76,7 +86,7 @@ export function CountCorrection({
         setMessage({
           ok: true,
           text: result.data.changed
-            ? "Cek Stok dikoreksi dan pemakaian dihitung ulang."
+            ? "Rekap stok dikoreksi dan barang terpakai dihitung ulang."
             : "Tidak ada perubahan.",
         });
       }
@@ -85,20 +95,37 @@ export function CountCorrection({
 
   return (
     <SectionCard
-      title="Cek Stok"
+      title="Rekap stok"
       action={<p className="text-sm text-muted-foreground">{changes.length} barang diubah</p>}
     >
+      <div className="relative min-w-0 lg:max-w-80">
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Cari barang"
+          aria-label="Cari barang"
+          className="h-11 pr-10"
+        />
+        <Search
+          className="pointer-events-none absolute top-1/2 right-fib-2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+      </div>
       <div
         className={cn("hidden h-[3.4375rem] rounded-lg bg-surface text-xs font-medium", countGrid)}
         aria-hidden
       >
         <span>Barang</span>
-        <span>Seharusnya ada</span>
-        <span>Sisa fisik</span>
+        <span>Tercatat</span>
+        <span>Sisa di gudang</span>
         <span>Hasil</span>
       </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Tidak ada barang yang cocok.</p>
+      ) : null}
       <ul className="flex flex-col">
-        {items.map((item) => (
+        {shown.map((item) => (
           <CountRow
             key={item.code}
             item={item}
@@ -124,7 +151,7 @@ export function CountCorrection({
           disabled={pending || blocked || changes.length === 0 || reason.trim().length < 3}
           onClick={save}
         >
-          {pending ? "Menyimpan..." : "Simpan koreksi Cek Stok"}
+          {pending ? "Menyimpan..." : "Simpan koreksi"}
         </Button>
       </div>
       {message?.ok ? (

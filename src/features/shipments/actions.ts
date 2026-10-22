@@ -51,12 +51,12 @@ export async function saveShipmentAction(
       await db.$transaction((tx) => updateShipment(tx, user, shipmentId.data, input), {
         timeout: 20_000,
       });
-      destination = `/super/shipments/${shipmentId.data}`;
+      destination = `/super/stock/shipments/${shipmentId.data}`;
     } else {
       const shipment = await db.$transaction((tx) => createShipment(tx, user, input), {
         timeout: 20_000,
       });
-      destination = `/super/shipments/${shipment.id}?saved=1`;
+      destination = `/super/stock/shipments/${shipment.id}?saved=1`;
     }
   } catch (error) {
     if (error instanceof BusinessError)
@@ -79,6 +79,6 @@ export async function cancelShipmentAction(
     });
     return undefined;
   });
-  if (result.ok) revalidatePath(`/super/shipments/${shipmentId}`);
+  if (result.ok) revalidatePath(`/super/stock/shipments/${shipmentId}`);
   return result;
 }

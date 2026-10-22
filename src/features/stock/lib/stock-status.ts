@@ -6,8 +6,9 @@ export function getStockStatus(quantity: number, minStock: number): StockStatus 
   return "in_stock";
 }
 
+// Label sesuai spesifikasi 5.3: Aman dan Menipis (di bawah stok minimum), ditambah Habis.
 export const stockStatusLabel: Record<StockStatus, string> = {
-  in_stock: "Tersedia",
-  low_stock: "Stok rendah",
+  in_stock: "Aman",
+  low_stock: "Menipis",
   out_of_stock: "Habis",
 };

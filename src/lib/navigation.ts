@@ -4,7 +4,7 @@ export function isActivePath(pathname: string, href: string) {
 }
 
 // Dari beberapa menu yang cocok, hanya yang alamatnya paling panjang yang aktif
-// (di /super/stock/review, "Tinjau penyesuaian" aktif, bukan "Stok saat ini").
+// (di /super/stock/purchases/12, tab "Pembelian" aktif, bukan tab "Stok").
 export function activeHref(pathname: string | null, hrefs: string[]) {
   if (pathname === null) return null;
   return (

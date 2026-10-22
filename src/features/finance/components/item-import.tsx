@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { ArrowLeft, CircleCheck, Download, FileUp, TriangleAlert } from "lucide-react";
+import { CircleCheck, Download, FileUp, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { FormError } from "@/components/shared/form-error";
@@ -63,14 +62,10 @@ export function ItemImport() {
 
   return (
     <>
-      <Link
-        href="/super/master/items"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Master barang
-      </Link>
-      <PageHeader title="Impor barang dari Excel" />
+      <PageHeader
+        title="Impor Excel"
+        description="Periksa berkas lebih dulu. Tidak ada yang disimpan sampai Anda menekan Simpan impor, dan satu baris salah membatalkan seluruh impor."
+      />
 
       <SectionCard>
         <ol className="flex list-decimal flex-col gap-1 pl-fib-3 text-sm">

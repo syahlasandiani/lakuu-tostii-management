@@ -2,6 +2,7 @@ import Link from "next/link";
 import { History } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SectionCard } from "@/components/shared/section-card";
 import { formatDateTime } from "@/lib/format";
@@ -13,10 +14,10 @@ import { isValidDateKey } from "@/server/time";
 
 const tableLabel: Record<string, string> = {
   attendances: "Absensi",
-  count_sessions: "Cek Stok",
-  stock_counts: "Koreksi Cek Stok",
+  count_sessions: "Rekap stok",
+  stock_counts: "Isian rekap stok",
   stock_movements: "Mutasi stok",
-  daily_revenues: "Pemasukan",
+  daily_revenues: "Omset",
   employees: "Karyawan",
   items: "Barang",
   item_prices: "Harga",
@@ -62,7 +63,7 @@ function JsonBlock({ title, value }: { title: string; value: unknown }) {
 export async function AuditOverview({
   searchParams,
 }: {
-  searchParams: PageProps<"/super/audit">["searchParams"];
+  searchParams: PageProps<"/super/finance/audit">["searchParams"];
 }) {
   const user = await requirePageUser("super_admin");
   const params = await searchParams;
@@ -83,16 +84,19 @@ export async function AuditOverview({
         page: String(page),
       }).filter(([, value]) => value !== ""),
     );
-    return `/super/audit?${query}`;
+    return `/super/finance/audit?${query}`;
   };
 
   return (
     <>
-      <PageHeader title="Riwayat perubahan" />
+      <PageHeader
+        title="Log perubahan"
+        description="Siapa mengubah apa, kapan, beserta nilai lama dan nilai baru."
+      />
       <SectionCard>
-        <form
-          className="grid gap-fib-1 sm:grid-cols-3 lg:grid-cols-6 lg:items-end"
-          action="/super/audit"
+        <AutoSubmitForm
+          action="/super/finance/audit"
+          className="grid gap-fib-1 sm:grid-cols-3 lg:grid-cols-5 lg:items-end"
         >
           <label className="flex flex-col gap-fib-1 text-sm font-medium">
             Data
@@ -135,13 +139,7 @@ export async function AuditOverview({
             Sampai tanggal
             <input type="date" name="to" defaultValue={filter.to} className={selectClass} />
           </label>
-          <button
-            type="submit"
-            className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-          >
-            Terapkan
-          </button>
-        </form>
+        </AutoSubmitForm>
       </SectionCard>
 
       <SectionCard

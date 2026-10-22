@@ -2,8 +2,21 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, KeyRound, MoreHorizontal, Plus, UserSearch } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Check,
+  ChevronRight,
+  Copy,
+  KeyRound,
+  Pencil,
+  Plus,
+  Trash2,
+  UserCheck,
+  UserSearch,
+  UserX,
+} from "lucide-react";
 
+import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
@@ -12,12 +25,6 @@ import { NativeSelect } from "@/components/shared/native-select";
 import { SwitchField } from "@/components/shared/switch-field";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -40,19 +47,146 @@ import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { MasterEmployee } from "@/server/services/master-queries";
 
+type SuperAdminAccount = {
+  userId: number;
+  name: string;
+  email: string;
+  mustChangePassword: boolean;
+};
+
 type EmployeesViewProps = {
   employees: MasterEmployee[];
   outlets: { id: number; name: string }[];
+  superAdmins: SuperAdminAccount[];
+  currentUserId: number;
   today: string;
 };
+
+// Akun yang kata sandinya direset: karyawan atau super admin lain.
+type ResetTarget = { userId: number; name: string };
 
 type DialogState =
   | { kind: "create" }
   | { kind: "edit"; employee: MasterEmployee }
-  | { kind: "reset"; employee: MasterEmployee }
+  | { kind: "reset"; target: ResetTarget }
   | { kind: "status"; employee: MasterEmployee }
   | { kind: "delete"; employee: MasterEmployee }
   | null;
+
+// Tombol tindakan di halaman rincian karyawan (spesifikasi 5.3): Ubah, Reset kata sandi,
+// Nonaktifkan atau Aktifkan, dan Hapus. Semua terlihat sebagai tombol, tidak disembunyikan di menu.
+export function EmployeeActions({
+  employee,
+  outlets,
+  today,
+}: {
+  employee: MasterEmployee;
+  outlets: { id: number; name: string }[];
+  today: string;
+}) {
+  const router = useRouter();
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [issued, setIssued] = useState<(IssuedPassword & { title: string }) | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const close = () => setDialog(null);
+  const active = employee.status === "active";
+
+  return (
+    <>
+      <Button
+        variant="outline"
+        className="h-11 px-fib-2"
+        onClick={() => setDialog({ kind: "edit", employee })}
+      >
+        <Pencil aria-hidden />
+        Ubah data
+      </Button>
+      {active ? (
+        <Button
+          variant="outline"
+          className="h-11 px-fib-2"
+          onClick={() => setDialog({ kind: "reset", target: employee })}
+        >
+          <KeyRound aria-hidden />
+          Reset kata sandi
+        </Button>
+      ) : null}
+      <Button
+        variant="outline"
+        className="h-11 px-fib-2"
+        onClick={() => setDialog({ kind: "status", employee })}
+      >
+        {active ? <UserX aria-hidden /> : <UserCheck aria-hidden />}
+        {active ? "Nonaktifkan" : "Aktifkan kembali"}
+      </Button>
+      <Button
+        variant="outline"
+        className="h-11 px-fib-2 text-destructive hover:text-destructive"
+        onClick={() => setDialog({ kind: "delete", employee })}
+      >
+        <Trash2 aria-hidden />
+        Hapus
+      </Button>
+      {notice ? (
+        <p
+          role="status"
+          className="basis-full rounded-lg bg-emerald-50 p-fib-2 text-sm text-emerald-800"
+        >
+          {notice}
+        </p>
+      ) : null}
+
+      <EmployeeFormDialog
+        state={dialog?.kind === "edit" ? dialog : null}
+        outlets={outlets}
+        today={today}
+        onClose={close}
+        onIssued={setIssued}
+      />
+      <ResetPasswordDialog
+        target={dialog?.kind === "reset" ? dialog.target : null}
+        onClose={close}
+        onIssued={setIssued}
+      />
+      <IssuedPasswordDialog issued={issued} onClose={() => setIssued(null)} />
+      <ConfirmDialog
+        open={dialog?.kind === "delete"}
+        onOpenChange={(open) => !open && close()}
+        title={`Hapus ${employee.name}?`}
+        description="Bila akunnya belum pernah dipakai, karyawan dan akunnya dihapus permanen. Bila sudah punya riwayat (login, absensi, isian), karyawan dinonaktifkan dan disembunyikan supaya riwayatnya tetap utuh."
+        confirmLabel="Hapus"
+        destructive
+        onConfirm={async () => {
+          const result = await deleteEmployeeAction(employee.id);
+          if (!result.ok) return result;
+          if (result.data.outcome === "deleted") router.push("/super/employees");
+          else
+            setNotice(
+              `${employee.name} sudah punya riwayat, jadi dinonaktifkan dan disembunyikan dari daftar.`,
+            );
+          return { ok: true, data: undefined };
+        }}
+      />
+      <ConfirmDialog
+        open={dialog?.kind === "status"}
+        onOpenChange={(open) => !open && close()}
+        title={active ? "Nonaktifkan karyawan?" : "Aktifkan kembali karyawan?"}
+        description={
+          active
+            ? `Akun ${employee.name} langsung tidak bisa dipakai, termasuk yang sedang login. Riwayat isiannya tetap tersimpan.`
+            : "Akunnya bisa dipakai login lagi dengan kata sandi terakhir."
+        }
+        confirmLabel={active ? "Nonaktifkan" : "Aktifkan"}
+        destructive={active}
+        onConfirm={async () => {
+          const result = await setEmployeeActiveAction(employee.id, !active);
+          if (result.ok) setNotice(null);
+          return result;
+        }}
+      />
+    </>
+  );
+}
 
 const headCell =
   "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
@@ -86,47 +220,16 @@ function StatusBadge({ employee }: { employee: MasterEmployee }) {
   );
 }
 
-function RowMenu({
-  employee,
-  onOpen,
-}: {
-  employee: MasterEmployee;
-  onOpen: (state: DialogState) => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-lg" aria-label={`Tindakan untuk ${employee.name}`}>
-          <MoreHorizontal aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onSelect={() => onOpen({ kind: "edit", employee })}>
-          Ubah data karyawan
-        </DropdownMenuItem>
-        {employee.status === "active" ? (
-          <DropdownMenuItem onSelect={() => onOpen({ kind: "reset", employee })}>
-            Reset kata sandi
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onSelect={() => onOpen({ kind: "status", employee })}>
-          {employee.status === "active" ? "Nonaktifkan" : "Aktifkan kembali"}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="text-destructive"
-          onSelect={() => onOpen({ kind: "delete", employee })}
-        >
-          Hapus karyawan
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-export function EmployeesView({ employees, outlets, today }: EmployeesViewProps) {
+export function EmployeesView({
+  employees,
+  outlets,
+  superAdmins,
+  currentUserId,
+  today,
+}: EmployeesViewProps) {
   const [outletFilter, setOutletFilter] = useState("all");
   const [showInactive, setShowInactive] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const router = useRouter();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [issued, setIssued] = useState<(IssuedPassword & { title: string }) | null>(null);
   const close = () => setDialog(null);
@@ -143,13 +246,15 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
 
   return (
     <>
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-xl">Karyawan dan akun</h1>
-        <Button className="h-11 self-start px-fib-2" onClick={() => setDialog({ kind: "create" })}>
+      <PageHeader
+        title="Karyawan"
+        description="Setiap karyawan outlet punya akun sendiri. Gudangnya mengikuti outlet tempat karyawan bekerja."
+      >
+        <Button className="h-11 px-fib-2" onClick={() => setDialog({ kind: "create" })}>
           <Plus aria-hidden />
           Tambah karyawan
         </Button>
-      </div>
+      </PageHeader>
 
       <SectionCard
         title="Daftar karyawan"
@@ -177,13 +282,9 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
         }
       >
         <p className="-mt-fib-1 text-sm text-muted-foreground">
-          Setiap karyawan punya akun sendiri untuk mengisi Cek Stok, pemasukan, dan absensinya.
+          Setiap karyawan punya akun sendiri untuk mengisi rekap stok, laporan omset, dan
+          absensinya. Klik karyawan untuk melihat absensi, mengubah data, atau mereset kata sandi.
         </p>
-        {notice ? (
-          <p role="status" className="rounded-lg bg-emerald-50 p-fib-2 text-sm text-emerald-800">
-            {notice}
-          </p>
-        ) : null}
         {filtered.length === 0 ? (
           <EmptyState
             plain
@@ -195,7 +296,7 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[27, 12, 14, 14, 20, 10, 3].map((width, index) => (
+                {[26, 11, 14, 13, 20, 9, 7].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -220,13 +321,17 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
                     Status
                   </th>
                   <th scope="col" className={headCell}>
-                    <span className="sr-only">Tindakan</span>
+                    <span className="sr-only">Rincian</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((employee) => (
-                  <tr key={employee.id} className="border-b transition-colors hover:bg-surface/60">
+                  <tr
+                    key={employee.id}
+                    className="cursor-pointer border-b transition-colors hover:bg-surface/60"
+                    onClick={() => router.push(`/super/employees/${employee.id}`)}
+                  >
                     <td className={bodyCell}>
                       <div className="flex items-center gap-fib-2">
                         <span
@@ -237,7 +342,7 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
                         </span>
                         <div className="min-w-0">
                           <Link
-                            href={`/super/master/employees/${employee.id}`}
+                            href={`/super/employees/${employee.id}`}
                             className="block truncate font-medium hover:text-primary hover:underline"
                           >
                             {employee.name}
@@ -263,7 +368,10 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
                       <StatusBadge employee={employee} />
                     </td>
                     <td className={cn(bodyCell, "text-right")}>
-                      <RowMenu employee={employee} onOpen={setDialog} />
+                      <span className="inline-flex items-center gap-0.5 text-sm font-medium text-primary">
+                        Rincian
+                        <ChevronRight className="size-4" aria-hidden />
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -272,26 +380,23 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
 
             <ul className="flex flex-col lg:hidden">
               {filtered.map((employee) => (
-                <li
-                  key={employee.id}
-                  className="flex items-start justify-between gap-fib-2 border-b py-fib-2 first:pt-0"
-                >
-                  <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                    <Link
-                      href={`/super/master/employees/${employee.id}`}
-                      className="truncate font-medium hover:text-primary hover:underline"
-                    >
-                      {employee.name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {employee.outlet} · {employee.position} · {employeeTypeLabel[employee.type]}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">{employee.email}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <StatusBadge employee={employee} />
-                    <RowMenu employee={employee} onOpen={setDialog} />
-                  </div>
+                <li key={employee.id} className="border-b last:border-0">
+                  <Link
+                    href={`/super/employees/${employee.id}`}
+                    className="flex items-center justify-between gap-fib-2 py-fib-2"
+                  >
+                    <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
+                      <span className="truncate font-medium">{employee.name}</span>
+                      <p className="text-xs text-muted-foreground">
+                        {employee.outlet} · {employee.position} · {employeeTypeLabel[employee.type]}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{employee.email}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <StatusBadge employee={employee} />
+                      <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+                    </div>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -299,64 +404,54 @@ export function EmployeesView({ employees, outlets, today }: EmployeesViewProps)
         )}
       </SectionCard>
 
+      <SectionCard title="Akun super admin">
+        <p className="-mt-fib-1 text-sm text-muted-foreground">
+          Akun pemilik dibuat saat pemasangan. Kata sandi akun sendiri diganti lewat menu akun di
+          pojok kanan atas.
+        </p>
+        <ul className="flex flex-col">
+          {superAdmins.map((admin) => (
+            <li
+              key={admin.userId}
+              className="flex flex-wrap items-center justify-between gap-fib-2 border-b py-fib-2 last:border-0"
+            >
+              <div className="flex min-w-0 flex-col leading-tight">
+                <span className="font-medium">{admin.name}</span>
+                <span className="truncate text-xs text-muted-foreground">{admin.email}</span>
+                {admin.mustChangePassword ? (
+                  <span className="text-xs text-amber-700">Sandi sementara</span>
+                ) : null}
+              </div>
+              {admin.userId === currentUserId ? (
+                <span className="text-sm text-muted-foreground">Akun Anda</span>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="h-11 px-fib-2"
+                  onClick={() => setDialog({ kind: "reset", target: admin })}
+                >
+                  <KeyRound aria-hidden />
+                  Reset kata sandi
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+
       <EmployeeFormDialog
-        state={dialog?.kind === "create" || dialog?.kind === "edit" ? dialog : null}
+        state={dialog?.kind === "create" ? dialog : null}
         outlets={outlets}
         today={today}
         onClose={close}
         onIssued={setIssued}
       />
       <ResetPasswordDialog
-        employee={dialog?.kind === "reset" ? dialog.employee : null}
+        target={dialog?.kind === "reset" ? dialog.target : null}
         onClose={close}
         onIssued={setIssued}
       />
       <IssuedPasswordDialog issued={issued} onClose={() => setIssued(null)} />
-      <ConfirmDialog
-        open={dialog?.kind === "delete"}
-        onOpenChange={(open) => !open && close()}
-        title={dialog?.kind === "delete" ? `Hapus ${dialog.employee.name}?` : "Hapus karyawan?"}
-        description="Bila akunnya belum pernah dipakai, karyawan dan akunnya dihapus permanen. Bila sudah punya riwayat (login, absensi, isian), karyawan dinonaktifkan dan disembunyikan supaya riwayatnya tetap utuh."
-        confirmLabel="Hapus"
-        destructive
-        onConfirm={async () => {
-          if (dialog?.kind !== "delete") return { ok: true, data: undefined };
-          const name = dialog.employee.name;
-          const result = await deleteEmployeeAction(dialog.employee.id);
-          if (!result.ok) return result;
-          setNotice(
-            result.data.outcome === "deleted"
-              ? `${name} dihapus permanen.`
-              : `${name} sudah punya riwayat, jadi dinonaktifkan dan disembunyikan.`,
-          );
-          return { ok: true, data: undefined };
-        }}
-      />
-      <ConfirmDialog
-        open={dialog?.kind === "status"}
-        onOpenChange={(open) => !open && close()}
-        title={
-          dialog?.kind === "status" && dialog.employee.status === "active"
-            ? "Nonaktifkan karyawan?"
-            : "Aktifkan kembali karyawan?"
-        }
-        description={
-          dialog?.kind === "status" && dialog.employee.status === "active"
-            ? `Akun ${dialog.employee.name} langsung tidak bisa dipakai, termasuk yang sedang login. Riwayat isiannya tetap tersimpan.`
-            : "Akunnya bisa dipakai login lagi dengan kata sandi terakhir."
-        }
-        confirmLabel={
-          dialog?.kind === "status" && dialog.employee.status === "active"
-            ? "Nonaktifkan"
-            : "Aktifkan"
-        }
-        destructive={dialog?.kind === "status" && dialog.employee.status === "active"}
-        onConfirm={() =>
-          dialog?.kind === "status"
-            ? setEmployeeActiveAction(dialog.employee.id, dialog.employee.status !== "active")
-            : Promise.resolve({ ok: true, data: undefined })
-        }
-      />
     </>
   );
 }
@@ -476,27 +571,27 @@ function EmployeeFormDialog({
 }
 
 function ResetPasswordDialog({
-  employee,
+  target,
   onClose,
   onIssued,
 }: {
-  employee: MasterEmployee | null;
+  target: ResetTarget | null;
   onClose: () => void;
   onIssued: (issued: IssuedPassword & { title: string }) => void;
 }) {
   return (
     <FormDialog<IssuedPassword>
-      open={employee !== null}
+      open={target !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={employee ? `Reset kata sandi ${employee.name}` : "Reset kata sandi"}
+      title={target ? `Reset kata sandi ${target.name}` : "Reset kata sandi"}
       description="Sistem membuat kata sandi sementara baru dan sesi login yang sedang aktif langsung berakhir."
       action={resetPasswordAction}
       onSuccess={(data) => onIssued({ ...data, title: "Kata sandi direset" })}
       submitLabel="Reset kata sandi"
     >
-      {employee ? <input type="hidden" name="userId" value={employee.userId} /> : null}
+      {target ? <input type="hidden" name="userId" value={target.userId} /> : null}
     </FormDialog>
   );
 }
@@ -519,14 +614,20 @@ function IssuedPasswordDialog({
         onClose();
       }}
     >
-      <DialogContent className="p-fib-3 sm:max-w-md">
+      {/* Hanya tertutup lewat tombol, supaya kata sandi tidak hilang sebelum dicatat. */}
+      <DialogContent
+        className="p-fib-3 sm:max-w-md"
+        showCloseButton={false}
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-fib-1 text-lg">
             <KeyRound className="size-5 text-primary" aria-hidden />
             {issued?.title}
           </DialogTitle>
           <DialogDescription>
-            Berikan ke karyawan. Kata sandi ini hanya tampil sekali dan wajib diganti saat login
+            Berikan ke pemilik akun. Kata sandi ini hanya tampil sekali dan wajib diganti saat login
             pertama.
           </DialogDescription>
         </DialogHeader>

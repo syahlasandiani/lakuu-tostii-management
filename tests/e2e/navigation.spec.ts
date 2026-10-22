@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { outletNav, superNav } from "../../src/config/navigation";
+import { financeTabs, itemTabs, outletNav, stockTabs, superNav } from "../../src/config/navigation";
 import { expectNoHorizontalScroll, freshOutlet, signIn, SUPER } from "./helpers";
 
 // Setiap menu terbuka tanpa galat, punya judul halaman, dan tidak bisa digeser ke samping.
@@ -12,6 +12,46 @@ test("semua menu Super Admin terbuka dengan rapi", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 }), item.href).toBeVisible();
     await expectNoHorizontalScroll(page);
   }
+});
+
+// Menu Super Admin sesuai spesifikasi: enam menu, halaman lain lewat tab di dalamnya.
+test("menu Super Admin ringkas dan setiap tab terbuka dengan rapi", async ({ page }) => {
+  expect(superNav.flatMap((group) => group.items).map((item) => item.title)).toEqual([
+    "Dashboard",
+    "Stok",
+    "Operasional",
+    "Karyawan",
+    "Barang",
+    "Laporan Keuangan",
+  ]);
+  await signIn(page, SUPER);
+  for (const [label, tabs] of [
+    ["Bagian stok", stockTabs],
+    ["Bagian barang", itemTabs],
+    ["Bagian laporan keuangan", financeTabs],
+  ] as const) {
+    for (const tab of tabs) {
+      const response = await page.goto(tab.href);
+      expect(response?.status(), tab.href).toBeLessThan(400);
+      const link = page
+        .getByRole("navigation", { name: label })
+        .getByRole("link", { name: tab.title, exact: true });
+      await expect(link, tab.href).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("heading", { level: 1 }), tab.href).toBeVisible();
+      await expectNoHorizontalScroll(page);
+    }
+  }
+});
+
+test("Laporan Keuangan dibuka di tab Laba rugi", async ({ page }) => {
+  await signIn(page, SUPER);
+  await page.goto("/super/finance");
+  await expect(page).toHaveURL(/\/super\/finance\/profit-loss$/);
+  await page
+    .getByRole("navigation", { name: "Bagian laporan keuangan" })
+    .getByRole("link", { name: "Gaji", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/super\/finance\/payroll$/);
 });
 
 test("semua menu admin outlet terbuka dengan rapi", async ({ page }) => {
@@ -26,9 +66,12 @@ test("semua menu admin outlet terbuka dengan rapi", async ({ page }) => {
 
 test("admin outlet tidak bisa membuka halaman Super Admin mana pun", async ({ page }) => {
   await signIn(page, freshOutlet().account);
-  for (const item of superNav.flatMap((group) => group.items)) {
-    await page.goto(item.href);
-    await expect(page, item.href).toHaveURL(/\/outlet\/home$/);
+  for (const href of [
+    ...superNav.flatMap((group) => group.items.map((item) => item.href)),
+    ...[...stockTabs, ...itemTabs, ...financeTabs].map((tab) => tab.href),
+  ]) {
+    await page.goto(href);
+    await expect(page, href).toHaveURL(/\/outlet\/home$/);
   }
 });
 
@@ -37,9 +80,9 @@ test("Super Admin di HP membuka semua menu lewat tombol Menu", async ({ page }, 
   await signIn(page, SUPER);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Menu" });
-  await expect(sheet.getByRole("link", { name: "Riwayat perubahan" })).toBeVisible();
-  await sheet.getByRole("link", { name: "Laba rugi" }).click();
-  await expect(page).toHaveURL(/\/super\/profit-loss$/);
+  await expect(sheet.getByRole("link", { name: "Karyawan" })).toBeVisible();
+  await sheet.getByRole("link", { name: "Barang" }).click();
+  await expect(page).toHaveURL(/\/super\/items$/);
   await expect(sheet).toBeHidden();
   await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveClass(/text-primary/);
 });

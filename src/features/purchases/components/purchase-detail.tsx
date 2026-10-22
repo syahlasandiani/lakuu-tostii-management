@@ -17,7 +17,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
   return (
     <>
       <Link
-        href="/super/purchases"
+        href="/super/stock/purchases"
         className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden />
@@ -48,7 +48,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
           </p>
         ) : (
           <Link
-            href={`/super/purchases/${purchase.id}/edit`}
+            href={`/super/stock/purchases/${purchase.id}/edit`}
             className="inline-flex h-11 items-center gap-1.5 self-start rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
           >
             <Pencil className="size-4" aria-hidden />

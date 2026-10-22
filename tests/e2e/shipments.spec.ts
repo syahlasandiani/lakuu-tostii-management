@@ -5,7 +5,7 @@ import { expectNoHorizontalScroll, signIn, SUPER } from "./helpers";
 test.describe.configure({ mode: "serial" });
 
 async function fillShipment(page: Page, outlet: string, quantity: string) {
-  await page.goto("/super/shipments/new");
+  await page.goto("/super/stock/shipments/new");
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Outlet tujuan").selectOption({ label: outlet });
   await page
@@ -16,15 +16,15 @@ async function fillShipment(page: Page, outlet: string, quantity: string) {
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
 }
 
-test("Super Admin mengirim gula ke Lakuu FIB dan admin Lakuu FIB melihatnya sebagai barang masuk", async ({
+test("Super Admin mengirim gula ke Lakuu dan admin Lakuu melihatnya sebagai barang masuk", async ({
   browser,
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
-  await fillShipment(page, "Lakuu FIB", "2");
+  await fillShipment(page, "Lakuu", "2");
   await expect(
-    page.getByText("Pengiriman tersimpan. Stok sudah berpindah dari Pusat ke Lakuu FIB."),
+    page.getByText("Pengiriman tersimpan. Stok sudah berpindah dari Pusat ke Lakuu."),
   ).toBeVisible();
   await expect(page.getByRole("cell", { name: "2 kg" })).toBeVisible();
 
@@ -41,7 +41,7 @@ test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({
   await signIn(page, SUPER);
   await fillShipment(page, "Tostii", "999999");
   await expect(page.getByText(/Stok Pusat tidak cukup\. Gula pasir: kurang/)).toBeVisible();
-  await expect(page).toHaveURL(/\/super\/shipments\/new$/);
+  await expect(page).toHaveURL(/\/super\/stock\/shipments\/new$/);
 });
 
 test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }, testInfo) => {
@@ -58,7 +58,7 @@ test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }, testIn
 
 test("halaman pengiriman tidak bisa digeser ke samping", async ({ page }) => {
   await signIn(page, SUPER);
-  for (const target of ["/super/shipments", "/super/shipments/new"]) {
+  for (const target of ["/super/stock/shipments", "/super/stock/shipments/new"]) {
     await page.goto(target);
     await expectNoHorizontalScroll(page);
   }

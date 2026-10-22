@@ -6,6 +6,7 @@ import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin, isSuperAdmin } from "@/server/permissions";
+import { formatClock } from "@/lib/format";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom } from "@/server/services/recalc";
@@ -28,14 +29,52 @@ export function assertOutletAdmin(user: UserContext) {
   return user.warehouseId;
 }
 
+// Tanggal boleh diisi admin outlet: hari ini atau kemarin, bulan terbuka, laporan stok belum
+// dikirim. Mengembalikan sesi libur bila tanggal itu ditandai libur.
 async function assertDateOpen(tx: Tx, warehouseId: number, date: DateKey) {
   if (!allowedCountDates().includes(date)) throw new BusinessError("COUNT_DATE_NOT_ALLOWED");
   if (await isMonthClosed(tx, date)) throw new BusinessError("MONTH_CLOSED");
   const session = await tx.countSession.findUnique({
     where: { date_warehouseId_type: { date: toDbDate(date), warehouseId, type: "daily" } },
-    select: { id: true },
+    select: { id: true, status: true, completedAt: true, completedBy: { select: { name: true } } },
   });
-  if (session) throw new BusinessError("COUNT_LOCKED");
+  if (session && session.status !== "holiday") {
+    throw new BusinessError(
+      "COUNT_LOCKED",
+      `Laporan stok tanggal ini sudah dikirim oleh ${session.completedBy.name} pukul ${formatClock(session.completedAt)}. Hubungi Super Admin untuk mengoreksi.`,
+    );
+  }
+  return session;
+}
+
+// Mengirim laporan stok atau omset pada tanggal libur (spesifikasi 3.8): minta konfirmasi dulu;
+// bila disetujui, status libur dihapus (tercatat di log beserta alasannya) lalu laporan disimpan.
+export async function cancelHolidayForReport(
+  tx: Tx,
+  user: UserContext,
+  input: { warehouseId: number; date: DateKey; report: "stok" | "omset"; confirm?: boolean },
+) {
+  const holiday = await tx.countSession.findUnique({
+    where: {
+      date_warehouseId_type: {
+        date: toDbDate(input.date),
+        warehouseId: input.warehouseId,
+        type: "daily",
+      },
+    },
+    select: { id: true, status: true },
+  });
+  if (holiday?.status !== "holiday") return;
+  if (!input.confirm) throw new BusinessError("CONFIRM_CANCEL_HOLIDAY");
+  await tx.countSession.delete({ where: { id: holiday.id } });
+  await writeAudit(tx, {
+    tableName: "count_sessions",
+    recordId: holiday.id,
+    action: "delete",
+    oldValues: { date: input.date, warehouseId: input.warehouseId, status: "holiday" },
+    reason: `Libur dibatalkan karena laporan ${input.report} dikirim`,
+    userId: user.userId,
+  });
 }
 
 // "Seharusnya ada" per barang pada akhir tanggal itu, sebelum hitung fisik tanggal itu sendiri.
@@ -91,12 +130,19 @@ export async function submitDailyCount(
     entries: CountEntryInput[];
     confirmNoChange?: boolean;
     confirmSurplus?: boolean;
+    confirmCancelHoliday?: boolean;
   },
 ) {
   const warehouseId = assertOutletAdmin(user);
   const pairs = input.entries.map((entry) => ({ warehouseId, itemId: entry.itemId }));
   await lockPairs(tx, [dayLock(warehouseId), ...pairs]);
   await assertDateOpen(tx, warehouseId, input.date);
+  await cancelHolidayForReport(tx, user, {
+    warehouseId,
+    date: input.date,
+    report: "stok",
+    confirm: input.confirmCancelHoliday,
+  });
   const items = await validateEntries(tx, warehouseId, input.entries);
 
   if (input.entries.length === 0 && !input.confirmNoChange) {
@@ -163,9 +209,10 @@ export async function submitDailyCount(
   return session;
 }
 
-// "Hari ini libur" berlaku untuk Cek Stok dan pemasukan sekaligus; ditolak bila sudah ada data.
+// "Hari ini libur" berlaku untuk rekap stok dan omset sekaligus; ditolak bila sudah ada data.
 // Admin outlet: outletnya sendiri, hari ini atau kemarin. Super Admin: outlet mana pun, tanggal
-// berapa pun sampai hari ini selama bulannya belum ditutup.
+// berapa pun sampai hari ini selama bulannya belum ditutup. Menandai libur dua kali tidak
+// mengubah apa pun.
 export async function markHoliday(tx: Tx, user: UserContext, date: DateKey, outletId?: number) {
   const warehouseId = isSuperAdmin(user) ? (outletId ?? 0) : assertOutletAdmin(user);
   if (isSuperAdmin(user)) {
@@ -178,11 +225,12 @@ export async function markHoliday(tx: Tx, user: UserContext, date: DateKey, outl
     if (await isMonthClosed(tx, date)) throw new BusinessError("MONTH_CLOSED");
     const session = await tx.countSession.findUnique({
       where: { date_warehouseId_type: { date: toDbDate(date), warehouseId, type: "daily" } },
-      select: { id: true },
     });
+    if (session?.status === "holiday") return session;
     if (session) throw new BusinessError("HOLIDAY_REJECTED");
   } else {
-    await assertDateOpen(tx, warehouseId, date);
+    const holiday = await assertDateOpen(tx, warehouseId, date);
+    if (holiday) return tx.countSession.findUniqueOrThrow({ where: { id: holiday.id } });
   }
   const revenue = await tx.dailyRevenue.count({ where: { date: toDbDate(date), warehouseId } });
   if (revenue > 0) throw new BusinessError("HOLIDAY_REJECTED");

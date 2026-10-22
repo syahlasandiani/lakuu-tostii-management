@@ -36,7 +36,7 @@ export function CountRow(props: CountRowProps) {
             {item.name}
           </label>
           <p className="text-xs text-muted-foreground">{item.code}</p>
-          <p className="text-xs text-muted-foreground md:hidden">Seharusnya ada {expected}</p>
+          <p className="text-xs text-muted-foreground md:hidden">Tercatat {expected}</p>
         </div>
       </div>
       <p className="hidden text-sm md:block">{expected}</p>

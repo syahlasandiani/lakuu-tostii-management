@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Operasional" };
 export default function ExpensesPage({ searchParams }: PageProps<"/super/expenses">) {
   return (
     <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
-      <ExpensesOverview searchParams={searchParams} />
+      <ExpensesOverview searchParams={searchParams} mode="manage" />
     </Suspense>
   );
 }

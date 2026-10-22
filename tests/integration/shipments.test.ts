@@ -18,7 +18,7 @@ async function setup(tx: Tx) {
   const [pusat, tostii, lakuu, category] = await Promise.all([
     tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } }),
     tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } }),
-    tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu FIB" } }),
+    tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu" } }),
     tx.category.findUniqueOrThrow({ where: { name: "Bahan" } }),
   ]);
   const gula = await tx.item.create({

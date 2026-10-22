@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ArrowRight, Download, Plus, ReceiptText } from "lucide-react";
 
+import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { MonthForm } from "@/features/finance/components/month-form";
 import { formatDateKey, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PurchaseListRow } from "@/server/services/purchase-queries";
@@ -60,10 +62,10 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
             className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
           >
             <Download className="size-4" aria-hidden />
-            Rekap Excel {monthLabel}
+            Unduh rekap {monthLabel}
           </a>
           <Link
-            href="/super/purchases/new"
+            href="/super/stock/purchases/new"
             className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
           >
             <Plus className="size-4" aria-hidden />
@@ -88,38 +90,34 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
       </section>
 
       <SectionCard>
-        <form className="flex flex-wrap items-end gap-fib-1" action="/super/purchases">
-          <label className="flex flex-col gap-fib-1 text-sm font-medium">
-            Bulan
-            <input
-              type="month"
-              name="month"
-              defaultValue={month}
-              className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-            />
-          </label>
-          <label className="flex flex-col gap-fib-1 text-sm font-medium">
-            Penalang
-            <select
-              name="payer"
-              defaultValue={payer}
-              className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-            >
-              <option value="">Semua</option>
-              {payers.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="submit"
-            className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+        <div className="flex flex-wrap items-end gap-fib-2">
+          <MonthForm
+            action="/super/stock/purchases"
+            month={month}
+            hidden={payer ? { payer: payer } : undefined}
+          />
+          <AutoSubmitForm
+            action="/super/stock/purchases"
+            className="flex flex-wrap items-end gap-fib-1"
           >
-            Terapkan
-          </button>
-        </form>
+            <input type="hidden" name="month" value={month} />
+            <label className="flex flex-col gap-fib-1 text-sm font-medium">
+              Dibayar oleh
+              <select
+                name="payer"
+                defaultValue={payer}
+                className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
+              >
+                <option value="">Semua</option>
+                {payers.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </AutoSubmitForm>
+        </div>
 
         {rows.length === 0 ? (
           <EmptyState
@@ -148,7 +146,7 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
                     Gudang tujuan
                   </th>
                   <th scope="col" className={headCell}>
-                    Penalang
+                    Dibayar oleh
                   </th>
                   <th scope="col" className={headCell}>
                     Total nota
@@ -183,7 +181,7 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
                     <td className={bodyCell}>
                       {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
                       <Link
-                        href={`/super/purchases/${row.id}`}
+                        href={`/super/stock/purchases/${row.id}`}
                         aria-label={`Detail pembelian ${formatDateKey(row.date)}`}
                         className="after:absolute after:inset-0"
                       >
@@ -199,7 +197,7 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
               {rows.map((row) => (
                 <li key={row.id} className="border-b first:pt-0">
                   <Link
-                    href={`/super/purchases/${row.id}`}
+                    href={`/super/stock/purchases/${row.id}`}
                     className="flex items-start justify-between gap-fib-2 py-fib-2"
                   >
                     <span className="flex min-w-0 flex-col gap-0.5 leading-tight">

@@ -1,17 +1,11 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  ClipboardCheck,
-  Clock,
-  Package,
-  UserCheck,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { CalendarOff, Check, Clock } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
-import { formatLongDate, formatQuantity, formatUnit } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { HolidayButton } from "@/features/daily/components/holiday-button";
+import { formatClock, formatQuantity, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -20,67 +14,80 @@ import { previousDateKey, todayKey, toDbDate } from "@/server/time";
 
 type TaskStatus = "done" | "holiday" | "pending";
 
-const statusStyle: Record<TaskStatus, { label: string; className: string }> = {
-  done: { label: "Selesai", className: "bg-emerald-50 text-emerald-700" },
-  holiday: { label: "Libur", className: "bg-zinc-100 text-zinc-700" },
-  pending: { label: "Belum diisi", className: "bg-zinc-100 text-zinc-700" },
-};
-
-function TaskCard({
-  title,
-  status,
-  href,
-  icon: Icon,
-}: {
+type Task = {
   title: string;
+  description: string;
   status: TaskStatus;
   href: string;
-  icon: LucideIcon;
-}) {
-  const style = statusStyle[status];
+};
+
+// Satu tugas: lingkaran nomor (belum), centang (selesai), atau ikon libur.
+function TaskCard({ task, number }: { task: Task; number: number }) {
+  const finished = task.status !== "pending";
   return (
-    <Link
-      href={href}
+    <li
       className={cn(
         cardClass,
-        "flex items-center gap-fib-2 p-fib-3 transition-shadow hover:shadow-md",
+        "flex items-center gap-fib-2 p-fib-2 sm:p-fib-3",
+        finished && "bg-primary-soft/40",
       )}
     >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-        <Icon className="size-5" aria-hidden />
+      <span
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+          task.status === "done" && "bg-emerald-100 text-emerald-700",
+          task.status === "holiday" && "bg-zinc-100 text-zinc-700",
+          task.status === "pending" && "bg-primary text-primary-foreground",
+        )}
+        aria-hidden
+      >
+        {task.status === "done" ? (
+          <Check className="size-5" />
+        ) : task.status === "holiday" ? (
+          <CalendarOff className="size-5" />
+        ) : (
+          number
+        )}
       </span>
-      <span className="flex flex-1 flex-col gap-1">
-        <span className="font-semibold">{title}</span>
-        <span
-          className={cn(
-            "inline-flex h-7 w-fit items-center rounded-full px-fib-2 text-xs font-medium",
-            style.className,
-          )}
-        >
-          {style.label}
-        </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-semibold">{task.title}</span>
+        <span className="text-sm text-muted-foreground">{task.description}</span>
       </span>
-      <ArrowRight className="size-5 text-muted-foreground" aria-hidden />
-    </Link>
+      <Button asChild variant={finished ? "outline" : "default"} className="h-11 shrink-0 px-fib-3">
+        <Link href={task.href} aria-label={`${finished ? "Lihat" : "Isi"} ${task.title}`}>
+          {finished ? "Lihat" : "Isi"}
+        </Link>
+      </Button>
+    </li>
   );
 }
 
-// Pengingat isian kemarin yang belum dikirim (masih bisa diisi sebagai isian terlambat).
-function LateReminder({ href, task }: { href: string; task: string }) {
+// Satu pengingat untuk semua laporan kemarin yang belum dikirim (masih bisa diisi hari ini).
+function LateReminder({ tasks }: { tasks: { href: string; title: string }[] }) {
+  if (tasks.length === 0) return null;
   return (
-    <Link
-      href={href}
-      className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800 transition-colors hover:bg-amber-100"
-    >
+    <div className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
       <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span>{task} kemarin belum dikirim. Masih bisa diisi hari ini sebagai isian terlambat.</span>
-    </Link>
+      <p>
+        Laporan kemarin belum dikirim:{" "}
+        {tasks.map((task, index) => (
+          <span key={task.href}>
+            {index > 0 ? " dan " : ""}
+            <Link href={task.href} className="font-medium underline underline-offset-2">
+              {task.title}
+            </Link>
+          </span>
+        ))}
+        . Masih bisa diisi hari ini.
+      </p>
+    </div>
   );
 }
 
-// Beranda admin outlet: tiga tugas hari ini beserta statusnya.
+// Dashboard karyawan (spesifikasi 5.4): tiga tugas hari ini dan barang yang masuk hari ini.
 export async function OutletHome() {
   const user = await requirePageUser("outlet_admin");
+  const warehouseId = user.warehouseId!;
   const today = todayKey();
   const date = toDbDate(today);
   const yesterday = previousDateKey(today);
@@ -88,80 +95,138 @@ export async function OutletHome() {
     where: { userId: user.userId },
     select: { id: true },
   });
-  const attendanceOn = (key: string) =>
+  const [
+    session,
+    filledItems,
+    yesterdaySession,
+    revenueRows,
+    yesterdayRevenue,
+    attendance,
+    incoming,
+  ] = await Promise.all([
+    db.countSession.findUnique({
+      where: { date_warehouseId_type: { date, warehouseId, type: "daily" } },
+      select: { status: true, noChange: true },
+    }),
+    db.stockCount.count({ where: { date, warehouseId, type: "daily" } }),
+    db.countSession.findUnique({
+      where: {
+        date_warehouseId_type: { date: toDbDate(yesterday), warehouseId, type: "daily" },
+      },
+      select: { status: true },
+    }),
+    db.dailyRevenue.count({ where: { date, warehouseId } }),
+    db.dailyRevenue.count({ where: { date: toDbDate(yesterday), warehouseId } }),
     employee
-      ? db.attendance.count({ where: { employeeId: employee.id, date: toDbDate(key) } })
-      : Promise.resolve(0);
-  const [session, yesterdaySession, revenueRows, yesterdayRevenue, attendanceToday, incoming] =
-    await Promise.all([
-      db.countSession.findUnique({
-        where: { date_warehouseId_type: { date, warehouseId: user.warehouseId!, type: "daily" } },
-        select: { status: true },
-      }),
-      db.countSession.findUnique({
-        where: {
-          date_warehouseId_type: {
-            date: toDbDate(yesterday),
-            warehouseId: user.warehouseId!,
-            type: "daily",
-          },
-        },
-        select: { status: true },
-      }),
-      db.dailyRevenue.count({ where: { date, warehouseId: user.warehouseId! } }),
-      db.dailyRevenue.count({
-        where: { date: toDbDate(yesterday), warehouseId: user.warehouseId! },
-      }),
-      attendanceOn(today),
-      // Jumlah saja; admin outlet tidak menerima harga.
-      getIncomingToday(db, user.warehouseId!, today),
-    ]);
-  const countStatus: TaskStatus = session
-    ? session.status === "holiday"
-      ? "holiday"
-      : "done"
-    : "pending";
-  const revenueStatus: TaskStatus =
-    session?.status === "holiday" ? "holiday" : revenueRows > 0 ? "done" : "pending";
+      ? db.attendance.findUnique({
+          where: { employeeId_date: { employeeId: employee.id, date } },
+          select: { checkInAt: true, checkOutAt: true },
+        })
+      : null,
+    // Jumlah saja; admin outlet tidak menerima harga.
+    getIncomingToday(db, warehouseId, today),
+  ]);
+  const holiday = session?.status === "holiday";
+
+  const tasks: Task[] = [
+    {
+      title: "Absensi saya",
+      href: "/outlet/attendance",
+      status: attendance?.checkOutAt ? "done" : "pending",
+      description: attendance?.checkOutAt
+        ? `Masuk ${formatClock(attendance.checkInAt)}, pulang ${formatClock(attendance.checkOutAt)}.`
+        : attendance
+          ? `Sudah absen masuk pukul ${formatClock(attendance.checkInAt)}. Jangan lupa absen pulang.`
+          : "Tekan Absen masuk saat datang dan Absen pulang saat selesai.",
+    },
+    {
+      title: "Rekap stok",
+      href: "/outlet/count",
+      status: holiday ? "holiday" : session ? "done" : "pending",
+      description: holiday
+        ? "Hari ini libur."
+        : session
+          ? session.noChange
+            ? "Sudah dikirim, tanpa perubahan."
+            : `Sudah dikirim, ${filledItems} barang diisi.`
+          : "Isi sisa barang yang terpakai hari ini. Cukup satu orang per cabang.",
+    },
+    {
+      title: "Laporan omset",
+      href: "/outlet/revenue",
+      status: holiday ? "holiday" : revenueRows > 0 ? "done" : "pending",
+      description: holiday
+        ? "Hari ini libur."
+        : revenueRows > 0
+          ? "Sudah dikirim."
+          : "Salin total tunai dan QRIS dari laporan kasir. Cukup satu orang per cabang.",
+    },
+  ];
+  const doneCount = tasks.filter((task) => task.status !== "pending").length;
 
   return (
     <>
-      <PageHeader title={`Halo, ${user.name}`} description={formatLongDate(new Date())} />
-      {yesterdaySession ? null : (
-        <LateReminder href={`/outlet/count?date=${yesterday}`} task="Cek Stok" />
-      )}
-      {yesterdaySession?.status === "holiday" || yesterdayRevenue > 0 ? null : (
-        <LateReminder href={`/outlet/revenue?date=${yesterday}`} task="Pemasukan" />
-      )}
-      <section aria-label="Tugas hari ini" className="grid gap-fib-2 md:grid-cols-3">
-        <TaskCard
-          title="Cek Stok"
-          status={countStatus}
-          href="/outlet/count"
-          icon={ClipboardCheck}
-        />
-        <TaskCard title="Pemasukan" status={revenueStatus} href="/outlet/revenue" icon={Wallet} />
-        <TaskCard
-          title="Absensi"
-          status={attendanceToday > 0 ? "done" : "pending"}
-          href="/outlet/attendance"
-          icon={UserCheck}
-        />
-      </section>
-      <SectionCard
-        title="Barang masuk hari ini"
-        action={
-          <Link
-            href="/outlet/stock"
-            className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-          >
-            <Package className="size-4" aria-hidden />
-            Lihat stok outlet
-          </Link>
+      <PageHeader
+        title={`Halo, ${user.name}`}
+        description={
+          doneCount === tasks.length
+            ? "Semua tugas hari ini sudah selesai. Terima kasih!"
+            : `Ada ${tasks.length} tugas hari ini, ${doneCount} sudah selesai.`
         }
+      />
+      <div
+        className="h-2 overflow-hidden rounded-full bg-primary-soft"
+        role="progressbar"
+        aria-label="Kemajuan tugas hari ini"
+        aria-valuemin={0}
+        aria-valuemax={tasks.length}
+        aria-valuenow={doneCount}
       >
+        <div
+          className="h-full rounded-full bg-primary transition-[width]"
+          style={{ width: `${(doneCount / tasks.length) * 100}%` }}
+        />
+      </div>
+
+      <LateReminder
+        tasks={[
+          ...(yesterdaySession
+            ? []
+            : [{ href: `/outlet/count?date=${yesterday}`, title: "Rekap stok" }]),
+          ...(yesterdaySession?.status === "holiday" || yesterdayRevenue > 0
+            ? []
+            : [{ href: `/outlet/revenue?date=${yesterday}`, title: "Laporan omset" }]),
+        ]}
+      />
+
+      <section aria-label="Tugas hari ini" className="flex flex-col gap-fib-2">
+        <h2 className="text-lg">Tugas hari ini</h2>
+        <ol className="flex flex-col gap-fib-2">
+          {tasks.map((task, index) => (
+            <TaskCard key={task.href} task={task} number={index + 1} />
+          ))}
+        </ol>
+      </section>
+
+      {session || revenueRows > 0 ? null : (
+        <SectionCard>
+          <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm">
+              Cabang tidak buka hari ini? Tandai libur supaya rekap stok dan omset tidak perlu
+              diisi.
+            </p>
+            <HolidayButton
+              outletName={user.warehouseName ?? "Outlet"}
+              date={today}
+              label="Hari ini libur"
+            />
+          </div>
+        </SectionCard>
+      )}
+
+      <SectionCard title="Barang masuk hari ini">
         {incoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Belum ada kiriman dari Pusat hari ini.</p>
+          <p className="text-sm text-muted-foreground">Belum ada barang masuk hari ini.</p>
         ) : (
           <ul className="flex flex-col">
             {incoming.map((line) => (
@@ -170,7 +235,7 @@ export async function OutletHome() {
                 className="flex justify-between gap-fib-2 border-b py-fib-1 text-sm last:border-0"
               >
                 <span>{line.name}</span>
-                <span className="font-medium">
+                <span className="font-medium tabular-nums">
                   {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
                 </span>
               </li>

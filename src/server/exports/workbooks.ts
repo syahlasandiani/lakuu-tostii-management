@@ -3,9 +3,12 @@ import "server-only";
 import ExcelJS from "exceljs";
 
 import { Prisma } from "@/generated/prisma/client";
+import { formatDateKey, formatRupiah } from "@/lib/format";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
+import { listExpenses } from "@/server/services/expenses";
+import { listIncentiveDays } from "@/server/services/payroll";
 import type { ProfitLossMonth } from "@/server/services/profit-loss";
 import { fromDbDate, monthFromParam, toDbDate } from "@/server/time";
 
@@ -28,7 +31,7 @@ const categoryLabel = {
   electricity: "Listrik",
   dues: "Iuran",
   internet: "Internet",
-  other: "Lainnya",
+  other: "Lain-lain",
 } as const;
 
 // Laba rugi per outlet dan total untuk satu bulan (KF-42), draf atau final.
@@ -178,5 +181,75 @@ export async function purchaseRecapWorkbook(
   for (let column = 4; column <= days + 3; column++) sheet.getColumn(column).width = 6;
   sheet.getColumn(days + 5).width = 20;
   sheet.views = [{ state: "frozen", xSplit: 3, ySplit: 3 }];
+  return workbook;
+}
+
+// Biaya operasional satu bulan (spesifikasi 6.3): semua outlet, termasuk insentif otomatis,
+// urut tanggal naik, lalu total semua dan total per outlet.
+export async function expensesWorkbook(tx: Tx, user: UserContext, month: string) {
+  assertSuperAdmin(user);
+  const { from, to, label } = monthFromParam(month);
+  const [expenses, incentives] = await Promise.all([
+    listExpenses(tx, user, { from, to }),
+    listIncentiveDays(tx, user, { from, to }),
+  ]);
+  const rows = [
+    ...expenses.map((row) => ({
+      date: row.date,
+      outlet: row.outlet,
+      category: categoryLabel[row.category],
+      description: row.description ?? "",
+      paidBy: row.paidBy,
+      amount: new Prisma.Decimal(row.amount),
+      automatic: false,
+    })),
+    ...incentives.map((row) => ({
+      date: row.date,
+      outlet: row.outlet,
+      category: "Insentif karyawan",
+      description: `${row.people} karyawan tetap, omset ${formatRupiah(Number(row.revenue))}`,
+      paidBy: "Otomatis",
+      amount: new Prisma.Decimal(row.amount),
+      automatic: true,
+    })),
+  ].sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      Number(a.automatic) - Number(b.automatic) ||
+      a.outlet.localeCompare(b.outlet),
+  );
+
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Operasional");
+  sheet.addRow([`Biaya operasional ${label}`]).font = { bold: true, size: 14 };
+  sheet.addRow(["Insentif dihitung otomatis dari absensi dan omset."]);
+  styleHeader(
+    sheet.addRow(["Tanggal", "Outlet", "Kategori", "Keterangan", "Dibayar oleh", "Nominal"]),
+  );
+  const perOutlet = new Map<string, Prisma.Decimal>();
+  let total = new Prisma.Decimal(0);
+  for (const row of rows) {
+    total = total.add(row.amount);
+    perOutlet.set(row.outlet, (perOutlet.get(row.outlet) ?? new Prisma.Decimal(0)).add(row.amount));
+    const added = sheet.addRow([
+      formatDateKey(row.date),
+      row.outlet,
+      row.category,
+      row.description,
+      row.paidBy,
+      row.amount.toNumber(),
+    ]);
+    added.getCell(6).numFmt = RUPIAH;
+  }
+  const footer = sheet.addRow(["Total", "", "", "", "", total.toNumber()]);
+  footer.font = { bold: true };
+  footer.getCell(6).numFmt = RUPIAH;
+  sheet.addRow([]);
+  for (const [outlet, amount] of perOutlet) {
+    sheet.addRow([`Total ${outlet}`, "", "", "", "", amount.toNumber()]).getCell(6).numFmt = RUPIAH;
+  }
+  [14, 12, 20, 36, 14, 16].forEach((width, index) => {
+    sheet.getColumn(index + 1).width = width;
+  });
   return workbook;
 }

@@ -44,9 +44,8 @@ export function CloseMonthButton({ month, label }: { month: string; label: strin
           <AlertDialogHeader>
             <AlertDialogTitle>Akhiri {label}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Semua data {label} (stok, pembelian, pengiriman, pemasukan, absensi, operasional)
-              dikunci untuk semua orang, dan laporan final disimpan. Tindakan ini tidak bisa
-              dibatalkan.
+              Semua data {label} (stok, pembelian, pengiriman, omset, absensi, operasional) dikunci
+              untuk semua orang, dan laporan final disimpan. Tindakan ini tidak bisa dibatalkan.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field label={`Ketik "${label}" untuk melanjutkan`} htmlFor="close-month-confirm">

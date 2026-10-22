@@ -44,30 +44,53 @@ type Draft = {
   paidById: number;
 };
 
+// Insentif otomatis satu outlet satu hari; tidak bisa diubah atau dihapus.
+type Incentive = { date: string; outlet: string; people: number; revenue: string; amount: string };
+
 type ExpenseManagerProps = {
   expenses: Expense[];
+  incentives: Incentive[];
   outlets: { id: number; name: string }[];
   payers: { id: number; name: string }[];
   defaultOutletId: number;
   defaultPayerId: number;
   today: string;
+  // Laporan Keuangan › Operasional hanya menampilkan; mencatat dan mengubah di menu Operasional.
+  readOnly?: boolean;
 };
 
-// Biaya operasional: tambah, ubah (alasan wajib), dan hapus (alasan wajib).
+type Line =
+  | { kind: "expense"; date: string; row: Expense }
+  | { kind: "incentive"; date: string; row: Incentive };
+
+// Biaya operasional: tambah, ubah, dan hapus (alasan wajib). Daftar urut tanggal
+// terbaru; dalam satu tanggal, biaya tercatat lebih dulu lalu insentif otomatis (spesifikasi 3.13).
 export function ExpenseManager({
   expenses,
+  incentives,
   outlets,
   payers,
   defaultOutletId,
   defaultPayerId,
   today,
+  readOnly,
 }: ExpenseManagerProps) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<Expense | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const total = expenses.reduce((sum, row) => sum + Number(row.amount), 0);
+  const total =
+    expenses.reduce((sum, row) => sum + Number(row.amount), 0) +
+    incentives.reduce((sum, row) => sum + Number(row.amount), 0);
+  const lines: Line[] = [
+    ...expenses.map((row): Line => ({ kind: "expense", date: row.date, row })),
+    ...incentives.map((row): Line => ({ kind: "incentive", date: row.date, row })),
+  ].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      Number(a.kind === "incentive") - Number(b.kind === "incentive"),
+  );
 
   function openDraft(next: Draft) {
     setReason("");
@@ -80,7 +103,6 @@ export function ExpenseManager({
     startTransition(async () => {
       const result = await saveExpenseAction({
         expenseId: draft.expenseId ?? undefined,
-        reason,
         date: draft.date,
         warehouseId: draft.warehouseId,
         category: draft.category,
@@ -106,87 +128,83 @@ export function ExpenseManager({
 
   return (
     <SectionCard
-      title="Biaya operasional"
+      title="Daftar biaya"
       action={
         <div className="flex items-center gap-fib-2">
           <p className="text-sm text-muted-foreground">Total {formatRupiah(total)}</p>
-          <Button
-            variant="outline"
-            className="h-11 px-fib-2"
-            onClick={() =>
-              openDraft({
-                expenseId: null,
-                date: today,
-                warehouseId: defaultOutletId,
-                category: "electricity",
-                description: "",
-                amount: null,
-                paidById: defaultPayerId,
-              })
-            }
-          >
-            <Plus aria-hidden />
-            Catat biaya
-          </Button>
+          {readOnly ? null : (
+            <Button
+              className="h-11 px-fib-2"
+              onClick={() =>
+                openDraft({
+                  expenseId: null,
+                  date: today,
+                  warehouseId: defaultOutletId,
+                  category: "electricity",
+                  description: "",
+                  amount: null,
+                  paidById: defaultPayerId,
+                })
+              }
+            >
+              <Plus aria-hidden />
+              Catat biaya
+            </Button>
+          )}
         </div>
       }
     >
-      {expenses.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Belum ada biaya operasional bulan ini.</p>
+      {lines.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
+          Belum ada biaya operasional bulan ini.
+        </p>
       ) : (
         <ul className="flex flex-col">
-          {expenses.map((row) => (
-            <li
-              key={row.id}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-fib-1 border-b py-fib-1 text-sm last:border-0 sm:grid-cols-[8rem_minmax(0,1fr)_9rem_auto]"
-            >
-              <span className="text-muted-foreground">{formatDateKey(row.date)}</span>
-              <span className="min-w-0 max-sm:order-3">
-                <span className="font-medium">{expenseCategoryLabel[row.category]}</span>
-                {row.description ? ` · ${row.description}` : ""}
-                <span className="block text-xs text-muted-foreground">
-                  {row.outlet} · dibayar {row.paidBy}
+          {lines.map((line) =>
+            line.kind === "incentive" ? (
+              <li
+                key={`incentive:${line.row.outlet}:${line.date}`}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-fib-1 border-b py-fib-1 text-sm last:border-0 sm:grid-cols-[minmax(0,1fr)_9rem_6rem]"
+              >
+                <span className="min-w-0">
+                  <span className="font-medium">Insentif karyawan</span>{" "}
+                  <span className="ml-1 inline-flex h-6 items-center rounded-full bg-primary-soft px-fib-1 text-xs font-medium text-primary">
+                    Otomatis
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {formatDateKey(line.date)} · {line.row.outlet} · {line.row.people} karyawan
+                    tetap, omset {formatRupiah(Number(line.row.revenue))}
+                  </span>
                 </span>
-              </span>
-              <span className="font-medium max-sm:order-4 sm:text-right">
-                {formatRupiah(Number(row.amount))}
-              </span>
-              <span className="flex gap-1 max-sm:order-2">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-11"
-                  aria-label={`Ubah biaya ${formatDateKey(row.date)}`}
-                  onClick={() =>
-                    openDraft({
-                      expenseId: row.id,
-                      date: row.date,
-                      warehouseId: row.warehouseId,
-                      category: row.category,
-                      description: row.description ?? "",
-                      amount: Number(row.amount),
-                      paidById: row.paidById,
-                    })
-                  }
-                >
-                  <Pencil aria-hidden />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-11"
-                  aria-label={`Hapus biaya ${formatDateKey(row.date)}`}
-                  onClick={() => {
-                    setReason("");
-                    setError(null);
-                    setRemoving(row);
-                  }}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
-              </span>
-            </li>
-          ))}
+                <span className="font-medium tabular-nums sm:text-right">
+                  {formatRupiah(Number(line.row.amount))}
+                </span>
+                <span className="hidden sm:block" aria-hidden />
+              </li>
+            ) : (
+              <ExpenseLine
+                key={line.row.id}
+                row={line.row}
+                readOnly={readOnly}
+                onEdit={() =>
+                  openDraft({
+                    expenseId: line.row.id,
+                    date: line.row.date,
+                    warehouseId: line.row.warehouseId,
+                    category: line.row.category,
+                    description: line.row.description ?? "",
+                    amount: Number(line.row.amount),
+                    paidById: line.row.paidById,
+                  })
+                }
+                onRemove={() => {
+                  setReason("");
+                  setError(null);
+                  setRemoving(line.row);
+                }}
+              />
+            ),
+          )}
         </ul>
       )}
 
@@ -196,7 +214,7 @@ export function ExpenseManager({
             <DialogTitle className="text-lg">
               {editing ? "Ubah biaya operasional" : "Catat biaya operasional"}
             </DialogTitle>
-            <DialogDescription>Tanpa nota dan tidak masuk reimburse.</DialogDescription>
+            <DialogDescription>Tanpa nota. Tidak masuk reimburse.</DialogDescription>
           </DialogHeader>
           {draft ? (
             <div className="flex flex-col gap-fib-2">
@@ -279,17 +297,6 @@ export function ExpenseManager({
                   onChange={(amount) => setDraft({ ...draft, amount })}
                 />
               </Field>
-              {editing ? (
-                <Field label="Alasan perubahan" htmlFor="expense-reason">
-                  <Input
-                    id="expense-reason"
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                    autoComplete="off"
-                    className="h-11"
-                  />
-                </Field>
-              ) : null}
               <FormError message={error} />
             </div>
           ) : null}
@@ -297,11 +304,7 @@ export function ExpenseManager({
             <Button variant="outline" className="h-11 px-fib-2" onClick={() => setDraft(null)}>
               Batal
             </Button>
-            <Button
-              className="h-11 px-fib-3"
-              disabled={pending || !draft?.amount || (editing && reason.trim().length < 3)}
-              onClick={save}
-            >
+            <Button className="h-11 px-fib-3" disabled={pending || !draft?.amount} onClick={save}>
               {pending ? "Menyimpan..." : "Simpan"}
             </Button>
           </DialogFooter>
@@ -344,5 +347,56 @@ export function ExpenseManager({
         </DialogContent>
       </Dialog>
     </SectionCard>
+  );
+}
+
+function ExpenseLine({
+  row,
+  readOnly,
+  onEdit,
+  onRemove,
+}: {
+  row: Expense;
+  readOnly?: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-fib-1 border-b py-fib-1 text-sm last:border-0 sm:grid-cols-[minmax(0,1fr)_9rem_6rem]">
+      <span className="min-w-0">
+        <span className="font-medium">{expenseCategoryLabel[row.category]}</span>
+        {row.description ? ` · ${row.description}` : ""}
+        <span className="block text-xs text-muted-foreground">
+          {formatDateKey(row.date)} · {row.outlet} · dibayar {row.paidBy}
+        </span>
+      </span>
+      <span className="font-medium tabular-nums sm:text-right">
+        {formatRupiah(Number(row.amount))}
+      </span>
+      {readOnly ? (
+        <span className="hidden sm:block" aria-hidden />
+      ) : (
+        <span className="flex justify-end gap-1 max-sm:col-span-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label={`Ubah biaya ${formatDateKey(row.date)}`}
+            onClick={onEdit}
+          >
+            <Pencil aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label={`Hapus biaya ${formatDateKey(row.date)}`}
+            onClick={onRemove}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        </span>
+      )}
+    </li>
   );
 }

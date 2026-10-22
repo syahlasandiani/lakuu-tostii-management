@@ -5,19 +5,20 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { pgConfig } from "../../src/server/db-config";
 
-// Cek Stok hanya bisa dikirim sekali per outlet per hari, jadi setiap jalannya pengujian memakai
-// outlet baru (usaha Lakuu) dengan semua barang contoh terdaftar dan satu admin outlet.
+// Rekap stok hanya bisa dikirim sekali per outlet per hari, jadi setiap jalannya pengujian memakai
+// outlet baru dengan semua barang contoh terdaftar dan satu admin outlet. Satu usaha hanya punya
+// satu outlet, jadi usahanya juga baru.
 async function main(url: string) {
   const db = new PrismaClient({ adapter: new PrismaPg(pgConfig(url)) });
   try {
     const id = Date.now().toString(36);
-    const lakuu = await db.business.findUniqueOrThrow({ where: { name: "Lakuu" } });
+    const business = await db.business.create({ data: { name: `Usaha E2E ${id}` } });
     const outlet = await db.warehouse.create({
       // Titik outlet untuk tes absensi (payroll.spec.ts memalsukan lokasi browser di sekitarnya).
       data: {
         name: `Outlet E2E ${id}`,
         type: "outlet",
-        businessId: lakuu.id,
+        businessId: business.id,
         latitude: "-7.050000",
         longitude: "110.440000",
         geofenceRadius: 150,

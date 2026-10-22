@@ -9,7 +9,6 @@ import { runAction, type ActionResult } from "@/server/errors";
 import {
   correctDailyCount,
   markHoliday,
-  reviewAdjustment,
   setOpeningStock,
   submitDailyCount,
 } from "@/server/services/counts";
@@ -27,6 +26,7 @@ const countSchema = z.object({
   entries,
   confirmNoChange: z.boolean().optional(),
   confirmSurplus: z.boolean().optional(),
+  confirmCancelHoliday: z.boolean().optional(),
 });
 
 function invalid(error: z.ZodError): Extract<ActionResult, { ok: false }> {
@@ -40,12 +40,11 @@ function invalid(error: z.ZodError): Extract<ActionResult, { ok: false }> {
 function refreshOutlet() {
   revalidatePath("/outlet/count");
   revalidatePath("/outlet/home");
-  revalidatePath("/outlet/stock");
   revalidatePath("/outlet/revenue");
-  revalidatePath("/super/stock");
+  // Stok, koreksi rekap stok, dan stok awal.
+  revalidatePath("/super/stock", "layout");
   revalidatePath("/super/dashboard");
-  revalidatePath("/super/daily");
-  revalidatePath("/super/revenue");
+  revalidatePath("/super/finance", "layout");
 }
 
 export async function submitCountAction(input: z.input<typeof countSchema>): Promise<ActionResult> {
@@ -91,10 +90,7 @@ export async function setOpeningStockAction(
     await db.$transaction((tx) => setOpeningStock(tx, user, parsed.data), { timeout: 30_000 });
     return undefined;
   });
-  if (result.ok) {
-    refreshOutlet();
-    revalidatePath("/super/stock/opening");
-  }
+  if (result.ok) refreshOutlet();
   return result;
 }
 
@@ -120,27 +116,5 @@ export async function correctCountAction(
     return { changed };
   });
   if (result.ok) refreshOutlet();
-  return result;
-}
-
-export async function reviewAdjustmentAction(
-  movementId: number,
-  note: string,
-): Promise<ActionResult> {
-  const parsed = z
-    .object({ movementId: z.number().int().positive(), note: z.string().trim().max(300) })
-    .safeParse({ movementId, note });
-  if (!parsed.success) return invalid(parsed.error);
-  const result = await runAction(async () => {
-    const user = await requireActionUser("super_admin");
-    await db.$transaction((tx) =>
-      reviewAdjustment(tx, user, parsed.data.movementId, parsed.data.note || null),
-    );
-    return undefined;
-  });
-  if (result.ok) {
-    revalidatePath("/super/stock/review");
-    revalidatePath("/super/dashboard");
-  }
   return result;
 }

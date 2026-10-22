@@ -10,7 +10,7 @@ test("halaman pertama mengarah ke login", async ({ page }) => {
 });
 
 test("halaman yang butuh login mengalihkan ke /login", async ({ page }) => {
-  for (const path of ["/super/dashboard", "/super/master/items", "/outlet/home"]) {
+  for (const path of ["/super/dashboard", "/super/items", "/outlet/home"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);
   }

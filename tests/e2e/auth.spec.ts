@@ -15,8 +15,8 @@ test("Super Admin masuk ke dashboard dan bisa keluar", async ({ page }) => {
   await expect(page).toHaveURL(/\/super\/dashboard$/);
   await expectNoHorizontalScroll(page);
 
-  await page.goto("/super/master/items");
-  await expect(page.getByRole("heading", { name: "Master barang" })).toBeVisible();
+  await page.goto("/super/items");
+  await expect(page.getByRole("heading", { name: "Barang", exact: true })).toBeVisible();
 });
 
 // Memakai akun outlet uji yang baru tiap jalannya pengujian, supaya percobaan gagal tidak
@@ -38,25 +38,27 @@ test("login dikunci setelah 5 kali gagal", async ({ page }, testInfo) => {
   await expect(page.getByText(/Terlalu banyak percobaan masuk yang gagal/)).toBeVisible();
 });
 
-test("admin outlet masuk ke beranda outletnya dan tidak bisa membuka wilayah Super Admin", async ({
+test("admin outlet masuk ke dashboard outletnya dan tidak bisa membuka wilayah Super Admin", async ({
   page,
 }) => {
   await signIn(page, TOSTII);
   await expect(page).toHaveURL(/\/outlet\/home$/);
-  await expect(page.getByRole("link", { name: /Cek Stok/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Rekap stok/ }).first()).toBeVisible();
 
-  for (const target of ["/super/master/items", "/super/shipments", "/super/purchases"]) {
+  for (const target of ["/super/items", "/super/stock/shipments", "/super/stock/purchases"]) {
     await page.goto(target);
     await expect(page).toHaveURL(/\/outlet\/home$/);
   }
 });
 
-// Kasus uji wajib 7 (bagian layar): halaman stok admin outlet tidak menampilkan rupiah sama sekali.
+// Kasus uji wajib 7 (bagian layar): dashboard dan rekap stok admin outlet tanpa rupiah sama sekali.
 test("halaman stok admin outlet tanpa harga dan nilai", async ({ page }) => {
   await signIn(page, TOSTII);
-  await page.goto("/outlet/stock");
-  await expect(page.getByRole("heading", { name: "Stok Tostii" })).toBeVisible();
-  const html = await page.content();
-  expect(html).not.toMatch(/Rp\s?\d|Nilai stok|price|pricePerUnit/i);
-  await expectNoHorizontalScroll(page);
+  for (const target of ["/outlet/home", "/outlet/count"]) {
+    await page.goto(target);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const html = await page.content();
+    expect(html, target).not.toMatch(/Rp\s?\d|Nilai stok|price|pricePerUnit/i);
+    await expectNoHorizontalScroll(page);
+  }
 });

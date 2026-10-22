@@ -37,7 +37,7 @@ type RevenueFormProps = {
   days: { date: string; status: RevenueDayStatus }[];
 };
 
-// Pemasukan harian: tunai dan QRIS dari laporan kasir, dikirim sekali lalu terkunci.
+// Laporan omset harian: tunai dan QRIS dari laporan kasir, dikirim sekali lalu terkunci.
 export function RevenueForm({ date, today, late, status, submitted, days }: RevenueFormProps) {
   const [cash, setCash] = useState<number | null>(null);
   const [qris, setQris] = useState<number | null>(null);
@@ -45,6 +45,7 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const total = (cash ?? 0) + (qris ?? 0);
+  const holiday = status === "holiday";
 
   function send() {
     setConfirming(false);
@@ -55,6 +56,8 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
         cash: String(cash ?? 0),
         qris: String(qris ?? 0),
         confirmZero: total === 0,
+        // Dialog konfirmasi sudah menyebut bahwa libur akan dibatalkan.
+        confirmCancelHoliday: holiday,
       });
       if (!result.ok) setError(result.message);
     });
@@ -67,19 +70,11 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
         active={date}
         today={today}
         basePath="/outlet/revenue"
-        label="Tanggal pemasukan"
+        label="Tanggal laporan omset"
       />
 
-      {status === "holiday" ? (
-        <p
-          role="status"
-          className="flex items-start gap-fib-1 rounded-lg bg-zinc-100 p-fib-2 text-sm text-zinc-800"
-        >
-          <CalendarOff className="mt-0.5 size-5 shrink-0" aria-hidden />
-          {formatDateKey(date)} ditandai libur, jadi tidak ada pemasukan yang perlu dikirim.
-        </p>
-      ) : submitted ? (
-        <SectionCard title={`Pemasukan ${formatDateKey(date)}`}>
+      {submitted ? (
+        <SectionCard title={`Omset ${formatDateKey(date)}`}>
           <p
             role="status"
             className="flex items-start gap-fib-1 rounded-lg bg-emerald-50 p-fib-2 text-sm text-emerald-800"
@@ -107,13 +102,23 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
         </SectionCard>
       ) : (
         <>
+          {holiday ? (
+            <p
+              role="status"
+              className="flex items-start gap-fib-1 rounded-lg bg-zinc-100 p-fib-2 text-sm text-zinc-800"
+            >
+              <CalendarOff className="mt-0.5 size-5 shrink-0" aria-hidden />
+              {formatDateKey(date)} ditandai libur. Bila cabang ternyata buka, isi dan kirim laporan
+              seperti biasa; status libur akan dibatalkan.
+            </p>
+          ) : null}
           {late ? (
             <p className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
               <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
               Anda mengisi untuk kemarin. Isian ini dicatat sebagai isian terlambat.
             </p>
           ) : null}
-          <SectionCard title={`Pemasukan ${formatDateKey(date)}`}>
+          <SectionCard title={`Omset ${formatDateKey(date)}`}>
             <div className="grid gap-fib-2 sm:grid-cols-2">
               <Field label="Tunai" htmlFor="revenue-cash">
                 <MoneyInput id="revenue-cash" value={cash} onChange={setCash} disabled={pending} />
@@ -132,14 +137,15 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
           <FormError message={error} />
           <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-1 rounded-xl bg-card p-fib-1 shadow-lg ring-1 ring-black/10 sm:flex-row sm:items-center sm:justify-between lg:bottom-fib-2">
             <p className="px-fib-1 text-xs text-muted-foreground">
-              Isi dari laporan kasir. Setelah dikirim, pemasukan terkunci.
+              Salin total tunai dan total QRIS dari laporan kasir. Isi angka saja, misalnya 850.000.
+              Laporan hanya dikirim sekali sehari untuk satu cabang.
             </p>
             <Button
               className="h-11 px-fib-3"
               disabled={pending}
               onClick={() => setConfirming(true)}
             >
-              {pending ? "Mengirim..." : "Kirim pemasukan"}
+              {pending ? "Mengirim..." : "Kirim laporan"}
             </Button>
           </div>
         </>
@@ -149,12 +155,13 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {total === 0 ? "Total pemasukan Rp0. Yakin?" : "Kirim pemasukan?"}
+              {total === 0 ? "Total pemasukan hari ini Rp0. Yakin?" : "Kirim laporan omset?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               Tunai {formatRupiah(cash ?? 0)}, QRIS {formatRupiah(qris ?? 0)}, total{" "}
-              {formatRupiah(total)} untuk {formatDateKey(date)}. Setelah dikirim tidak bisa diubah
-              dari outlet.
+              {formatRupiah(total)} untuk {formatDateKey(date)}. Setelah dikirim, laporan tidak bisa
+              diubah lagi.
+              {holiday ? " Status libur tanggal ini akan dibatalkan." : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

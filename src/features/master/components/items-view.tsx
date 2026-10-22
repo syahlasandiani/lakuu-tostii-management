@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FileUp, MoreHorizontal, PackageSearch, Plus, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronRight, PackageSearch, Plus, Search } from "lucide-react";
 
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
@@ -13,18 +14,10 @@ import { MoneyInput } from "@/components/shared/money-input";
 import { NativeSelect } from "@/components/shared/native-select";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   addPriceAction,
-  createCategoryAction,
   createItemAction,
-  setItemActiveAction,
   setWarehouseItemsAction,
   updateItemAction,
 } from "@/features/master/actions";
@@ -44,20 +37,11 @@ type ItemsViewProps = {
 
 const UNITS = ["liter", "kg", "gram", "pcs", "pack"] as const;
 
-type DialogState =
-  | { kind: "create" }
-  | { kind: "edit"; item: MasterItem }
-  | { kind: "price"; item: MasterItem }
-  | { kind: "warehouses"; item: MasterItem }
-  | { kind: "status"; item: MasterItem }
-  | { kind: "category" }
-  | null;
-
 const headCell =
   "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
 const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
 
-function StatusBadge({ status }: { status: string }) {
+export function ItemStatusBadge({ status }: { status: string }) {
   const active = status === "active";
   return (
     <span
@@ -80,74 +64,41 @@ function priceLabel(item: MasterItem) {
   return `${formatRupiah(Number(item.currentPrice.pricePerUnit))} / ${formatUnit(item.unit)}`;
 }
 
-function RowMenu({ item, onOpen }: { item: MasterItem; onOpen: (state: DialogState) => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-lg" aria-label={`Tindakan untuk ${item.name}`}>
-          <MoreHorizontal aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onSelect={() => onOpen({ kind: "edit", item })}>
-          Ubah data barang
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onOpen({ kind: "price", item })}>Harga</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onOpen({ kind: "warehouses", item })}>
-          Gudang dan stok minimum
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onOpen({ kind: "status", item })}>
-          {item.status === "active" ? "Nonaktifkan" : "Aktifkan kembali"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
+// Daftar barang (spesifikasi 5.3). Setiap baris membuka rincian barang, tempat mengubah data,
+// harga, gudang, dan menghapus barang.
 export function ItemsView({ items, categories, warehouses, today }: ItemsViewProps) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("active");
-  const [dialog, setDialog] = useState<DialogState>(null);
-  const close = () => setDialog(null);
+  const [creating, setCreating] = useState(false);
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     return items.filter(
       (item) =>
         (statusFilter === "all" || item.status === statusFilter) &&
+        (categoryFilter === "all" || String(item.categoryId) === categoryFilter) &&
         (keyword === "" ||
           item.name.toLowerCase().includes(keyword) ||
           item.code.toLowerCase().includes(keyword)),
     );
-  }, [items, query, statusFilter]);
+  }, [items, query, categoryFilter, statusFilter]);
 
   return (
     <>
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-xl">Master barang</h1>
-        <div className="flex flex-wrap gap-fib-1">
-          <Button asChild variant="outline" className="h-11 px-fib-2">
-            <Link href="/super/master/items/import">
-              <FileUp aria-hidden />
-              Impor Excel
-            </Link>
-          </Button>
-          <Button
-            variant="outline"
-            className="h-11 px-fib-2"
-            onClick={() => setDialog({ kind: "category" })}
-          >
-            Tambah kategori
-          </Button>
-          <Button className="h-11 px-fib-2" onClick={() => setDialog({ kind: "create" })}>
-            <Plus aria-hidden />
-            Tambah barang
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Barang"
+        description="Nama seragam, satu satuan per barang, harga per satuan dengan tanggal berlaku. Klik barang untuk melihat rinciannya."
+      >
+        <Button className="h-11 px-fib-2" onClick={() => setCreating(true)}>
+          <Plus aria-hidden />
+          Tambah barang
+        </Button>
+      </PageHeader>
 
       <SectionCard>
-        <div className="flex gap-fib-1">
+        <div className="flex flex-wrap gap-fib-1">
           <div className="relative min-w-0 flex-1 lg:max-w-80">
             <Input
               type="search"
@@ -162,6 +113,19 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
               aria-hidden
             />
           </div>
+          <NativeSelect
+            aria-label="Filter kategori"
+            value={categoryFilter}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+            wrapperClassName="w-40 shrink-0"
+          >
+            <option value="all">Semua kategori</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </NativeSelect>
           <NativeSelect
             aria-label="Filter status barang"
             value={statusFilter}
@@ -185,7 +149,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[30, 13, 9, 18, 18, 9, 3].map((width, index) => (
+                {[28, 12, 9, 18, 17, 9, 7].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -201,27 +165,36 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
                     Satuan
                   </th>
                   <th scope="col" className={headCell}>
-                    Harga berlaku
+                    Harga sekarang
                   </th>
                   <th scope="col" className={headCell}>
-                    Gudang
+                    Gudang terdaftar
                   </th>
                   <th scope="col" className={headCell}>
                     Status
                   </th>
                   <th scope="col" className={headCell}>
-                    <span className="sr-only">Tindakan</span>
+                    <span className="sr-only">Rincian</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((item) => (
-                  <tr key={item.id} className="border-b transition-colors hover:bg-surface/60">
+                  <tr
+                    key={item.id}
+                    className="cursor-pointer border-b transition-colors hover:bg-surface/60"
+                    onClick={() => router.push(`/super/items/${item.id}`)}
+                  >
                     <td className={bodyCell}>
                       <div className="flex items-center gap-fib-2">
                         <ItemIcon category={item.category} />
                         <div className="min-w-0">
-                          <p className="truncate font-medium">{item.name}</p>
+                          <Link
+                            href={`/super/items/${item.id}`}
+                            className="block truncate font-medium hover:text-primary hover:underline"
+                          >
+                            {item.name}
+                          </Link>
                           <p className="text-xs text-muted-foreground">{item.code}</p>
                         </div>
                       </div>
@@ -238,16 +211,19 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
                     </td>
                     <td className={cn(bodyCell, "truncate")}>
                       {item.warehouses.length === 0 ? (
-                        <span className="text-muted-foreground">Belum terdaftar</span>
+                        <span className="text-amber-700">Belum terdaftar</span>
                       ) : (
                         item.warehouses.map((entry) => entry.name).join(", ")
                       )}
                     </td>
                     <td className={bodyCell}>
-                      <StatusBadge status={item.status} />
+                      <ItemStatusBadge status={item.status} />
                     </td>
                     <td className={cn(bodyCell, "text-right")}>
-                      <RowMenu item={item} onOpen={setDialog} />
+                      <span className="inline-flex items-center gap-0.5 text-sm font-medium text-primary">
+                        Rincian
+                        <ChevronRight className="size-4" aria-hidden />
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -256,24 +232,26 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
 
             <ul className="flex flex-col lg:hidden">
               {filtered.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-start justify-between gap-fib-2 border-b py-fib-2 first:pt-0"
-                >
-                  <div className="flex min-w-0 items-center gap-fib-2">
-                    <ItemIcon category={item.category} />
-                    <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                      <p className="truncate font-medium">{item.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.code} · {item.category} · {formatUnit(item.unit)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{priceLabel(item)}</p>
+                <li key={item.id} className="border-b last:border-0">
+                  <Link
+                    href={`/super/items/${item.id}`}
+                    className="flex items-center justify-between gap-fib-2 py-fib-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-fib-2">
+                      <ItemIcon category={item.category} />
+                      <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
+                        <p className="truncate font-medium">{item.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.code} · {item.category} · {formatUnit(item.unit)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{priceLabel(item)}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <StatusBadge status={item.status} />
-                    <RowMenu item={item} onOpen={setDialog} />
-                  </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <ItemStatusBadge status={item.status} />
+                      <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+                    </div>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -282,85 +260,54 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
       </SectionCard>
 
       <ItemFormDialog
-        state={dialog?.kind === "create" || dialog?.kind === "edit" ? dialog : null}
+        open={creating}
+        item={null}
         categories={categories}
-        today={today}
-        onClose={close}
-      />
-      <PriceDialog
-        item={dialog?.kind === "price" ? dialog.item : null}
-        today={today}
-        onClose={close}
-      />
-      <WarehousesDialog
-        item={dialog?.kind === "warehouses" ? dialog.item : null}
         warehouses={warehouses}
-        onClose={close}
+        today={today}
+        onClose={() => setCreating(false)}
+        onCreated={(itemId) => router.push(`/super/items/${itemId}`)}
       />
-      <ConfirmDialog
-        open={dialog?.kind === "status"}
-        onOpenChange={(open) => !open && close()}
-        title={
-          dialog?.kind === "status" && dialog.item.status === "active"
-            ? "Nonaktifkan barang?"
-            : "Aktifkan kembali barang?"
-        }
-        description={
-          dialog?.kind === "status" && dialog.item.status === "active"
-            ? `${dialog.item.name} tidak bisa dipakai di transaksi baru. Riwayatnya tetap tersimpan.`
-            : "Barang bisa dipakai lagi di transaksi baru."
-        }
-        confirmLabel={
-          dialog?.kind === "status" && dialog.item.status === "active" ? "Nonaktifkan" : "Aktifkan"
-        }
-        destructive={dialog?.kind === "status" && dialog.item.status === "active"}
-        onConfirm={() =>
-          dialog?.kind === "status"
-            ? setItemActiveAction(dialog.item.id, dialog.item.status !== "active")
-            : Promise.resolve({ ok: true, data: undefined })
-        }
-      />
-      <FormDialog
-        open={dialog?.kind === "category"}
-        onOpenChange={(open) => !open && close()}
-        title="Tambah kategori"
-        action={createCategoryAction}
-        submitLabel="Simpan kategori"
-      >
-        <Field label="Nama kategori" htmlFor="category-name">
-          <Input id="category-name" name="name" required autoComplete="off" className="h-11" />
-        </Field>
-      </FormDialog>
     </>
   );
 }
 
-function ItemFormDialog({
-  state,
+// Tambah atau ubah data barang. Barang baru langsung diberi harga awal dan bisa didaftarkan ke
+// beberapa gudang sekaligus (spesifikasi 3.3).
+export function ItemFormDialog({
+  open,
+  item,
   categories,
+  warehouses,
   today,
   onClose,
+  onCreated,
 }: {
-  state: { kind: "create" } | { kind: "edit"; item: MasterItem } | null;
+  open: boolean;
+  item: MasterItem | null;
   categories: Option[];
+  warehouses: Option[];
   today: string;
   onClose: () => void;
+  onCreated?: (itemId: number) => void;
 }) {
   const [price, setPrice] = useState<number | null>(null);
-  const item = state?.kind === "edit" ? state.item : null;
   const unitLocked = Boolean(item?.hasMovements);
 
   return (
-    <FormDialog
-      open={state !== null}
-      onOpenChange={(open) => {
-        if (!open) {
+    <FormDialog<{ itemId: number } | undefined>
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
           setPrice(null);
           onClose();
         }
       }}
       title={item ? `Ubah ${item.name}` : "Tambah barang"}
       action={item ? updateItemAction : createItemAction}
+      onSuccess={(data) => {
+        if (data) onCreated?.(data.itemId);
+      }}
       submitLabel={item ? "Simpan perubahan" : "Simpan barang"}
     >
       {item ? <input type="hidden" name="itemId" value={item.id} /> : null}
@@ -434,6 +381,29 @@ function ItemFormDialog({
         </Field>
       </div>
       {item ? null : (
+        <fieldset className="flex flex-col gap-fib-1">
+          <legend className="mb-fib-1 text-sm font-medium">Daftarkan ke gudang</legend>
+          <div className="flex flex-wrap gap-x-fib-3 gap-y-fib-1">
+            {warehouses.map((warehouse) => (
+              <label key={warehouse.id} className="flex items-center gap-fib-1 text-sm">
+                <input
+                  type="checkbox"
+                  name="warehouse"
+                  value={warehouse.id}
+                  defaultChecked
+                  className="size-5 accent-primary"
+                />
+                {warehouse.name}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Barang muncul di stok dan rekap stok gudang yang dicentang. Stok minimum bisa diatur di
+            rincian barang.
+          </p>
+        </fieldset>
+      )}
+      {item ? null : (
         <div className="grid gap-fib-2 sm:grid-cols-2">
           <Field
             label="Harga per satuan"
@@ -458,7 +428,7 @@ function ItemFormDialog({
   );
 }
 
-function PriceDialog({
+export function PriceDialog({
   item,
   today,
   onClose,
@@ -524,7 +494,7 @@ function PriceDialog({
   );
 }
 
-function WarehousesDialog({
+export function WarehousesDialog({
   item,
   warehouses,
   onClose,
@@ -538,7 +508,7 @@ function WarehousesDialog({
       open={item !== null}
       onOpenChange={(open) => !open && onClose()}
       title={item ? `Gudang untuk ${item.name}` : "Gudang"}
-      description="Gudang yang dicentang menampilkan barang ini di daftar stok dan Cek Stok-nya. Stok di bawah minimum ditandai."
+      description="Barang yang terdaftar muncul di daftar stok dan rekap stok gudang itu. Stok di bawah minimum akan ditandai."
       action={setWarehouseItemsAction}
       submitLabel="Simpan"
     >

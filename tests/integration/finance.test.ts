@@ -118,21 +118,20 @@ describe("biaya operasional", () => {
         createExpense(tx, admin, { ...input, description: "Sewa" }),
       ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
       const row = await createExpense(tx, boss, { ...input, description: "Sewa" });
-      await expect(
-        updateExpense(tx, boss, row.id, { ...input, description: "Sewa", amount: "60000" }, ""),
-      ).rejects.toMatchObject({ code: "REASON_REQUIRED" });
+      // Ubah tanpa alasan boleh (spesifikasi 3.13) dan tetap tercatat di log.
+      expect(await updateExpense(tx, boss, row.id, { ...input, description: "Sewa" })).toBe(false);
       expect(
-        await updateExpense(tx, boss, row.id, { ...input, description: "Sewa" }, "Tidak berubah"),
-      ).toBe(false);
-      expect(
-        await updateExpense(
-          tx,
-          boss,
-          row.id,
-          { ...input, description: "Sewa", amount: "60000" },
-          "Salah ketik",
-        ),
+        await updateExpense(tx, boss, row.id, { ...input, description: "Sewa", amount: "60000" }),
       ).toBe(true);
+      expect(
+        await tx.auditLog.count({
+          where: { tableName: "operating_expenses", recordId: String(row.id), action: "update" },
+        }),
+      ).toBe(1);
+      // Hapus tetap wajib alasan.
+      await expect(deleteExpense(tx, boss, row.id, "")).rejects.toMatchObject({
+        code: "REASON_REQUIRED",
+      });
       await deleteExpense(tx, boss, row.id, "Dobel");
       expect(await tx.operatingExpense.count({ where: { warehouseId: outlet.id } })).toBe(0);
     });

@@ -36,7 +36,7 @@ export async function savePurchaseAction(
   const date = String(form.get("date") ?? "");
   if (!isValidDateKey(date)) return fail("Tanggal belum benar.");
   const paidById = id.safeParse(form.get("paidById"));
-  if (!paidById.success) return fail("Pilih penalang.");
+  if (!paidById.success) return fail("Pilih siapa yang membayar.");
   const note = String(form.get("note") ?? "").trim() || null;
 
   const itemIds = form.getAll("itemId");
@@ -93,12 +93,12 @@ export async function savePurchaseAction(
       await db.$transaction((tx) => updatePurchase(tx, user, purchaseId.data, input), {
         timeout: 20_000,
       });
-      destination = `/super/purchases/${purchaseId.data}`;
+      destination = `/super/stock/purchases/${purchaseId.data}`;
     } else {
       const purchase = await db.$transaction((tx) => createPurchase(tx, user, input), {
         timeout: 20_000,
       });
-      destination = `/super/purchases/${purchase.id}?saved=1`;
+      destination = `/super/stock/purchases/${purchase.id}?saved=1`;
     }
   } catch (error) {
     if (error instanceof BusinessError)

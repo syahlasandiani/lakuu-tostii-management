@@ -118,7 +118,7 @@ enum AuditAction {
 
 // ───────────────────────── Master dan akses ─────────────────────────
 
-// usaha: Tostii, Lakuu. Satu usaha boleh punya beberapa outlet (Lakuu: FIB dan Soedarto).
+// usaha: Tostii, Lakuu. Satu usaha punya tepat satu outlet (indeks unik parsial di migrasi).
 model Business {
   id        Int      @id @default(autoincrement())
   name      String   @unique

@@ -1,4 +1,5 @@
-import { PackageCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, PackageCheck } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -23,13 +24,20 @@ export async function OpeningStockOverview({
   if (!data.active) {
     return (
       <>
+        <Link
+          href="/super/stock"
+          className="flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Stok
+        </Link>
         <PageHeader title="Atur stok awal" />
         <SectionCard>
           <EmptyState
             plain
             icon={PackageCheck}
             title="Semua gudang sudah punya stok awal"
-            description="Perubahan stok berikutnya dicatat lewat pembelian, pengiriman, dan Cek Stok."
+            description="Perubahan stok berikutnya dicatat lewat pembelian, pengiriman, dan rekap stok."
           />
         </SectionCard>
       </>
@@ -38,7 +46,17 @@ export async function OpeningStockOverview({
 
   return (
     <>
-      <PageHeader title={`Atur stok awal ${data.active.name}`}>
+      <Link
+        href="/super/stock"
+        className="flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline"
+      >
+        <ArrowLeft className="size-4" aria-hidden />
+        Stok
+      </Link>
+      <PageHeader
+        title={`Atur stok awal ${data.active.name}`}
+        description="Hanya untuk gudang yang belum punya riwayat stok. Barang yang dikosongkan dianggap 0."
+      >
         <WarehouseTabs
           warehouses={data.warehouses.map((item) => ({
             key: String(item.id),

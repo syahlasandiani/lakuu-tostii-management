@@ -56,11 +56,10 @@ async function upsertUser(input: {
   });
 }
 
-// Outlet per usaha. Lakuu punya dua outlet (FIB dan Soedarto), sesuai spreadsheet lama.
+// Satu outlet per usaha, bernama sama dengan usahanya.
 const outletList = [
   { name: "Tostii", business: "Tostii", admin: "admin.tostii@example.com" },
-  { name: "Lakuu FIB", business: "Lakuu", admin: "admin.lakuu@example.com" },
-  { name: "Lakuu Soedarto", business: "Lakuu", admin: "admin.soedarto@example.com" },
+  { name: "Lakuu", business: "Lakuu", admin: "admin.lakuu@example.com" },
 ];
 
 async function main() {
@@ -68,12 +67,6 @@ async function main() {
   for (const name of ["Tostii", "Lakuu"]) {
     const business = await db.business.upsert({ where: { name }, update: {}, create: { name } });
     businesses.set(name, business.id);
-  }
-
-  // Database lama punya gudang "Lakuu"; namanya diganti, isinya tetap.
-  const oldLakuu = await db.warehouse.findUnique({ where: { name: "Lakuu" } });
-  if (oldLakuu && !(await db.warehouse.findUnique({ where: { name: "Lakuu FIB" } }))) {
-    await db.warehouse.update({ where: { id: oldLakuu.id }, data: { name: "Lakuu FIB" } });
   }
 
   const central = await db.warehouse.upsert({
@@ -158,7 +151,7 @@ async function main() {
   }
 
   console.log(
-    "Seed selesai: 2 usaha, 4 gudang, 4 kategori, 10 barang, 2 Super Admin, 3 admin outlet.",
+    "Seed selesai: 2 usaha, 3 gudang, 4 kategori, 10 barang, 2 Super Admin, 2 admin outlet.",
   );
 }
 
