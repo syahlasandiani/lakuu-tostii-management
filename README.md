@@ -1,19 +1,21 @@
 # Lakuu & Tostii Management
 
 Aplikasi web untuk mengelola stok, pembelian dan reimburse, pemasukan, absensi dan gaji, serta laba
-rugi dua usaha FNB: Lakuu (outlet FIB dan Soedarto) dan Tostii. Dibuat sebagai Tugas Akhir.
+rugi dua usaha FNB: Tostii (outlet Soedarto) dan Lakuu (outlet FIB), dengan satu gudang Pusat.
+Dibuat sebagai Tugas Akhir. Spesifikasi lengkapnya ada di dokumen "Spesifikasi Sistem Lakuu & Tostii".
 
 ## Fitur
 
-**Super Admin** (Fasya, Ninuk), tiga modul:
+**Super Admin** (Fasya, Ninuk):
 
-- _Operasional harian_: dashboard, laporan harian per outlet (koreksi Cek Stok, pemasukan, libur),
-  stok per gudang dan perbandingan 3 hari, pembelian dengan foto nota, pengiriman Pusat ke outlet,
-  tinjau penyesuaian bertanda kuning.
-- _Master data_: barang dan harga bertanggal berlaku (termasuk impor Excel), karyawan dan akun,
-  lokasi outlet untuk absensi.
-- _Laporan keuangan_: laba rugi per outlet dan akhiri bulan, pemasukan, biaya operasional,
-  reimburse, gaji dan tarif, riwayat perubahan; ekspor Excel.
+- _Operasional_: Dashboard (daftar Perlu Tindakan), Laporan Harian per outlet (koreksi Cek Stok,
+  pemasukan, libur), Stok per gudang dan perbandingan 3 hari, Pembelian dengan foto nota,
+  Pengiriman Pusat ke outlet, Penyesuaian Stok bertanda kuning.
+- _Data Master_: Barang dan harga bertanggal berlaku (termasuk impor Excel), Karyawan dan akun,
+  Outlet beserta lokasi absensi.
+- _Keuangan_: Laporan Keuangan dengan tab Laba Rugi (dan akhiri bulan), Pemasukan, Biaya
+  Operasional, Reimburse, dan Gaji; ekspor Excel.
+- _Sistem_: Riwayat Aktivitas.
 
 **Admin outlet** (setiap karyawan punya akun): Cek Stok harian, pemasukan tunai dan QRIS, absen
 masuk/pulang dengan lokasi, dan stok outlet. Admin outlet tidak pernah menerima harga, nilai,
@@ -38,7 +40,7 @@ cp .env.example .env
 # 3. Nyalakan database PostgreSQL
 docker compose up -d
 
-# 4. Buat tabel dan isi data contoh
+# 4. Buat tabel, lalu isi gudang, barang asli, dan akun contoh
 npx prisma migrate dev
 npx prisma db seed
 
@@ -50,25 +52,28 @@ Untuk mematikan database: `docker compose stop`. Datanya tetap tersimpan.
 
 ### Akun contoh dari seed
 
-| Peran                       | Email                                | Kata sandi  |
-| --------------------------- | ------------------------------------ | ----------- |
-| Super Admin                 | fasya@example.com, ninuk@example.com | password123 |
-| Admin outlet Tostii         | admin.tostii@example.com             | password123 |
-| Admin outlet Lakuu FIB      | admin.lakuu@example.com              | password123 |
-| Admin outlet Lakuu Soedarto | admin.soedarto@example.com           | password123 |
+| Peran                        | Email                                | Kata sandi  |
+| ---------------------------- | ------------------------------------ | ----------- |
+| Super Admin                  | fasya@example.com, ninuk@example.com | password123 |
+| Admin outlet Tostii Soedarto | admin.tostii@example.com             | password123 |
+| Admin outlet Lakuu FIB       | admin.lakuu@example.com              | password123 |
 
 Akun ini hanya untuk pengembangan. Email dan kata sandi Super Admin bisa diganti lewat `.env`.
 
-Karyawan baru yang dibuat dari halaman Master data mendapat kata sandi sementara dari sistem
+Seed juga mengisi 128 barang asli dari `prisma/data/items.ts`: barang Lakuu dari spreadsheet lama
+(sudah berharga) dan barang Tostii dari form stok manual (harga belum ada). Pengujian memakai
+barang contoh yang kecil (`SEED_DEMO_ITEMS=true`).
+
+Karyawan baru yang dibuat dari menu Karyawan mendapat kata sandi sementara dari sistem
 (tampil sekali setelah disimpan). Login ditolak 15 menit bila 5 kali gagal untuk email dan IP yang
 sama.
 
 ### Persiapan go-live
 
-1. Isi master barang (bisa lewat **Barang > Impor Excel**), lalu daftarkan barang per gudang.
+1. Lengkapi harga dan stok minimum di **Barang** (barang baru bisa lewat **Barang > Impor Excel**).
 2. Atur lokasi tiap outlet di **Outlet** (paling mudah sambil berdiri di outlet).
 3. Buat karyawan beserta akunnya di **Karyawan**.
-4. Isi stok awal tiap gudang lewat **Stok saat ini > Atur stok awal** (tombolnya hanya muncul
+4. Isi stok awal tiap gudang lewat **Stok > Atur Stok Awal** (tombolnya hanya muncul
    selama masih ada gudang tanpa riwayat stok).
 
 Absensi memakai lokasi HP, jadi aplikasi produksi wajib diakses lewat HTTPS.
@@ -117,7 +122,7 @@ src/
   lib/          fungsi bantu yang dipakai browser dan server (format dan baca angka)
   server/       khusus server: koneksi database, sesi login, izin, layanan, bentuk data per peran
 storage/        foto nota saat pengembangan (tidak masuk git)
-prisma/         skema database, migrasi, dan seed
+prisma/         skema database, migrasi, seed, dan data barang asli (data/)
 tests/
   unit/         pengujian fungsi dan aturan
   integration/  pengujian yang memakai database

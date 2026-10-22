@@ -323,7 +323,7 @@ describe("impor master barang", () => {
       const { boss } = await createTestOutlet(tx);
       const rows = await parseItemWorkbook(
         await itemFile([
-          ["IMP-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii", 20],
+          ["IMP-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii Soedarto", 20],
           ["IMP-002", "Sirup baru", "Sirup", "botol", 25000, "Semua", ""],
           ["BHN-001", "UHT dobel", "Bahan", "liter", 17000, "Gudang X", ""],
         ]),
@@ -331,7 +331,7 @@ describe("impor master barang", () => {
       const checked = await checkImport(tx, boss, rows);
       expect(checked.valid).toBe(false);
       expect(checked.rows[0].errors).toEqual([]);
-      expect(checked.rows[1].errors).toEqual(["Satuan harus liter, kg, gram, pcs, atau pack."]);
+      expect(checked.rows[1].errors).toEqual(["Satuan harus liter, ml, kg, gram, pcs, atau pack."]);
       expect(checked.rows[1].newCategory).toBe(true);
       expect(checked.rows[2].errors).toEqual([
         "Kode sudah dipakai barang lain.",
@@ -347,7 +347,7 @@ describe("impor master barang", () => {
       const { boss } = await createTestOutlet(tx);
       const rows = await parseItemWorkbook(
         await itemFile([
-          ["imp-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii", 20],
+          ["imp-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii Soedarto", 20],
           ["IMP-002", "Sirup baru", "Sirup uji", "liter", 25000, "Pusat", ""],
         ]),
       );
@@ -362,7 +362,7 @@ describe("impor master barang", () => {
       ).toEqual(
         expect.arrayContaining([
           ["Pusat", "20"],
-          ["Tostii", "20"],
+          ["Tostii Soedarto", "20"],
         ]),
       );
       expect(await tx.category.count({ where: { name: "Sirup uji" } })).toBe(1);

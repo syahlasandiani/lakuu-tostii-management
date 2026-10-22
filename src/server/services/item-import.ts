@@ -48,6 +48,8 @@ const UNITS: Record<string, Unit> = {
   liter: "liter",
   l: "liter",
   lt: "liter",
+  ml: "ml",
+  mililiter: "ml",
   kg: "kg",
   kilogram: "kg",
   gram: "gram",
@@ -142,7 +144,7 @@ export async function checkImport(tx: Tx, user: UserContext, rows: ImportRow[]) 
     if (!row.name || row.name.length > 100) errors.push("Nama wajib, maks. 100 karakter.");
     if (!row.category) errors.push("Kategori wajib.");
     const unitValue = UNITS[row.unit.toLowerCase()] ?? null;
-    if (!unitValue) errors.push("Satuan harus liter, kg, gram, pcs, atau pack.");
+    if (!unitValue) errors.push("Satuan harus liter, ml, kg, gram, pcs, atau pack.");
     const money = parseMoney(row.price.replace(/\.0+$/, ""), { allowDecimals: true });
     const priceValue = money.kind === "valid" ? money.value : null;
     if (!priceValue) errors.push("Harga harus angka rupiah, misalnya 17.000.");

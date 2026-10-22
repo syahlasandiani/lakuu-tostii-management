@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { SectionCard } from "@/components/shared/section-card";
@@ -90,7 +91,7 @@ export function AttendanceTable({
       }
     >
       {days.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Belum ada absensi di bulan ini.</p>
+        <EmptyState plain icon={CalendarClock} title="Belum ada absensi di bulan ini" />
       ) : (
         <ul className="flex flex-col">
           {days.map((day) => (

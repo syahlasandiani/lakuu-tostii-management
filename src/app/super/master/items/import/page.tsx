@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 
 import { ItemImport } from "@/features/finance/components/item-import";
 import { requirePageUser } from "@/server/auth/current-user";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Impor Barang" };
 
@@ -13,7 +14,7 @@ async function Guarded() {
 
 export default function ItemImportPage() {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Guarded />
     </Suspense>
   );

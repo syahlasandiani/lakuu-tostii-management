@@ -7,6 +7,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getShipmentFormOptions } from "@/server/services/shipment-queries";
 import { todayKey } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Kirim Barang" };
 
@@ -24,7 +25,7 @@ export default function NewShipmentPage() {
         title="Kirim Barang"
         description="Dari Pusat ke outlet. Stok langsung berpindah setelah disimpan."
       />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+      <Suspense fallback={<PageSkeleton />}>
         <NewShipment />
       </Suspense>
     </>

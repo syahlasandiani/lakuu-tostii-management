@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { MoneyInput } from "@/components/shared/money-input";
@@ -137,7 +138,12 @@ export function ExpenseManager({
       }
     >
       {expenses.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Belum ada biaya operasional bulan ini.</p>
+        <EmptyState
+          plain
+          icon={Wallet}
+          title="Belum ada biaya operasional bulan ini"
+          description="Catat listrik, gas, air, atau biaya lain tanpa nota."
+        />
       ) : (
         <ul className="flex flex-col">
           {expenses.map((row) => (

@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CircleCheck, LogIn, LogOut, MapPin, MapPinOff } from "lucide-react";
+import { CalendarClock, CircleCheck, LogIn, LogOut, MapPin, MapPinOff } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { FormError } from "@/components/shared/form-error";
 import { SectionCard } from "@/components/shared/section-card";
 import {
@@ -47,14 +48,14 @@ function readPosition() {
   });
 }
 
+const DENIED = "denied";
+
 function locationErrorMessage(error: unknown) {
   if (
     typeof GeolocationPositionError !== "undefined" &&
     error instanceof GeolocationPositionError
   ) {
-    if (error.code === error.PERMISSION_DENIED) {
-      return "Izinkan akses lokasi untuk halaman ini di pengaturan browser, lalu coba lagi.";
-    }
+    if (error.code === error.PERMISSION_DENIED) return DENIED;
     if (error.code === error.TIMEOUT) return "Lokasi terlalu lama terbaca. Pastikan GPS menyala.";
     return "Lokasi HP tidak terbaca. Pastikan GPS menyala, lalu coba lagi.";
   }
@@ -74,18 +75,22 @@ export function AttendancePanel({
   const [confirmOut, setConfirmOut] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
   const [pending, startTransition] = useTransition();
   const busy = locating || pending;
 
   async function clock(kind: "in" | "out") {
     setConfirmOut(false);
     setError(null);
+    setDenied(false);
     setLocating(true);
     let position: GeolocationPosition;
     try {
       position = await readPosition();
     } catch (problem) {
-      setError(locationErrorMessage(problem));
+      const message = locationErrorMessage(problem);
+      setDenied(message === DENIED);
+      setError(message === DENIED ? null : message);
       setLocating(false);
       return;
     }
@@ -157,6 +162,7 @@ export function AttendancePanel({
             </p>
           </div>
         )}
+        {denied ? <LocationDeniedHelp /> : null}
         <FormError message={error} />
       </SectionCard>
 
@@ -165,7 +171,12 @@ export function AttendancePanel({
         action={<p className="text-sm text-muted-foreground">Total {formatHours(monthHours)}</p>}
       >
         {history.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Belum ada absensi bulan ini.</p>
+          <EmptyState
+            plain
+            icon={CalendarClock}
+            title="Belum ada absensi bulan ini"
+            description="Riwayat muncul setelah absen masuk pertama."
+          />
         ) : (
           <ul className="flex flex-col">
             {history.map((row) => (
@@ -199,5 +210,34 @@ export function AttendancePanel({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+// Panduan saat izin lokasi ditolak: langkah membuka izin di browser yang umum dipakai di HP.
+function LocationDeniedHelp() {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-900"
+    >
+      <p className="flex items-center gap-fib-1 font-medium">
+        <MapPinOff className="size-5 shrink-0" aria-hidden />
+        Akses lokasi ditolak, jadi absen belum bisa dicatat.
+      </p>
+      <ul className="flex list-disc flex-col gap-1 pl-fib-3">
+        <li>
+          <span className="font-medium">Chrome (Android):</span> ketuk ikon di kiri alamat situs,
+          pilih Izin, lalu izinkan Lokasi.
+        </li>
+        <li>
+          <span className="font-medium">Safari (iPhone):</span> buka Pengaturan, Privasi &amp;
+          Keamanan, Layanan Lokasi, Situs Web Safari, lalu pilih Saat Digunakan.
+        </li>
+        <li>Pastikan GPS atau Lokasi di HP menyala.</li>
+      </ul>
+      <p>
+        Setelah itu tekan tombol absen lagi. Bila tetap gagal, minta Super Admin mencatat absensi.
+      </p>
+    </div>
   );
 }

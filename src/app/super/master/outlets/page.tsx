@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { OutletsView } from "@/features/master/components/outlets-view";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Outlet" };
 
@@ -37,7 +38,7 @@ async function Outlets() {
 
 export default function OutletsPage() {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Outlets />
     </Suspense>
   );

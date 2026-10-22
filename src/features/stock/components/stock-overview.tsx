@@ -20,7 +20,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // Stok saat ini untuk Super Admin: semua gudang, dengan nilai rupiah.
 export async function SuperStockOverview({ searchParams }: { searchParams: SearchParams }) {
   const user = await requirePageUser("super_admin");
-  const { warehouse, q, view } = await searchParams;
+  const { warehouse, q, view, status } = await searchParams;
   const compare = view === "compare";
   // Kata kunci dari pencarian di bilah atas.
   const initialQuery = typeof q === "string" ? q : "";
@@ -79,9 +79,10 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
           <StockSummary rows={rows} showValue />
           {/* key: pencarian, filter, dan halaman kembali ke awal saat gudang atau kata kunci diganti */}
           <StockTable
-            key={`${active.id}:${initialQuery}`}
+            key={`${active.id}:${initialQuery}:${status}`}
             rows={rows}
             initialQuery={initialQuery}
+            initialStatus={status === "restock" ? "restock" : "all"}
             warehouseName={active.name}
             showValue
           />

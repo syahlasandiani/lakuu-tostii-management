@@ -17,7 +17,7 @@ type EmployeeFields = {
   startDate: DateKey;
 };
 
-// Karyawan hanya bekerja di outlet (Tostii, Lakuu FIB, Lakuu Soedarto), tidak di Pusat.
+// Karyawan hanya bekerja di outlet (Tostii Soedarto, Lakuu FIB, dan outlet lain yang ditambahkan), tidak di Pusat.
 async function assertOutlet(tx: Tx, warehouseId: number) {
   const warehouse = await tx.warehouse.findUnique({ where: { id: warehouseId } });
   if (!warehouse) throw new BusinessError("NOT_FOUND");

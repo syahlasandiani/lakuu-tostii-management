@@ -6,6 +6,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { listShipments } from "@/server/services/shipment-queries";
 import { monthFromParam } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Pengiriman" };
 
@@ -29,7 +30,7 @@ async function Shipments({ searchParams }: Pick<PageProps<"/super/shipments">, "
 
 export default function ShipmentsPage({ searchParams }: PageProps<"/super/shipments">) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Shipments searchParams={searchParams} />
     </Suspense>
   );

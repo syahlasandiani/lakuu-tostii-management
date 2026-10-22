@@ -7,6 +7,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getPurchaseFormOptions } from "@/server/services/purchase-queries";
 import { todayKey } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Catat Pembelian" };
 
@@ -26,7 +27,7 @@ export default function NewPurchasePage() {
         title="Catat Pembelian"
         description="Satu belanja boleh berisi barang untuk beberapa gudang."
       />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+      <Suspense fallback={<PageSkeleton />}>
         <NewPurchase />
       </Suspense>
     </>

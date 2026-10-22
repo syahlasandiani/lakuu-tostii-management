@@ -6,6 +6,7 @@ import { ShipmentDetail } from "@/features/shipments/components/shipment-detail"
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getShipmentDetail } from "@/server/services/shipment-queries";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Detail Pengiriman" };
 
@@ -21,7 +22,7 @@ async function Detail({ params, searchParams }: PageProps<"/super/shipments/[id]
 
 export default function ShipmentDetailPage(props: PageProps<"/super/shipments/[id]">) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Detail {...props} />
     </Suspense>
   );

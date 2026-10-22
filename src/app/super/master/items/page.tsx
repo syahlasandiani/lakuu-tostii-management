@@ -6,6 +6,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getMasterItems } from "@/server/services/master-queries";
 import { todayKey } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Barang" };
 
@@ -18,7 +19,7 @@ async function MasterItems() {
 
 export default function MasterItemsPage() {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <MasterItems />
     </Suspense>
   );

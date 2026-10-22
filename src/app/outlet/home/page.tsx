@@ -2,12 +2,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { OutletHome } from "@/features/outlet/components/outlet-home";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Beranda" };
 
 export default function OutletHomePage() {
   return (
-    <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton variant="card" />}>
       <OutletHome />
     </Suspense>
   );

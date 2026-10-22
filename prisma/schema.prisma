@@ -26,6 +26,7 @@ enum WarehouseType {
 
 enum Unit {
   liter
+  ml
   kg
   gram
   pcs
@@ -118,7 +119,7 @@ enum AuditAction {
 
 // ───────────────────────── Master dan akses ─────────────────────────
 
-// usaha: Tostii, Lakuu. Satu usaha boleh punya beberapa outlet (Lakuu: FIB dan Soedarto).
+// usaha: Tostii, Lakuu. Satu usaha boleh punya beberapa outlet; saat ini Tostii Soedarto dan Lakuu FIB.
 model Business {
   id        Int      @id @default(autoincrement())
   name      String   @unique

@@ -30,7 +30,7 @@ describe("akun dan karyawan", () => {
   it("karyawan baru dibuat bersama akun yang wajib ganti kata sandi", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } });
+      const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii Soedarto" } });
       const employee = await createEmployeeWithAccount(tx, user, {
         name: "Salma",
         warehouseId: tostii.id,

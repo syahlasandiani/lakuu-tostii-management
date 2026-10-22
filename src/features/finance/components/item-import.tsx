@@ -75,7 +75,7 @@ export function ItemImport() {
         <ol className="flex list-decimal flex-col gap-1 pl-fib-3 text-sm">
           <li>Unduh templat, isi satu barang per baris.</li>
           <li>
-            Satuan: liter, kg, gram, pcs, atau pack. Gudang: nama gudang dipisah koma, atau
+            Satuan: liter, ml, kg, gram, pcs, atau pack. Gudang: nama gudang dipisah koma, atau
             &ldquo;Semua&rdquo;. Kategori baru dibuat otomatis.
           </li>
           <li>

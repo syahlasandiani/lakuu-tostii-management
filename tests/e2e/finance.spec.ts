@@ -67,7 +67,7 @@ test("Super Admin mengimpor barang dari Excel dengan pratinjau", async ({ page }
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Barang");
   sheet.addRow(["Kode", "Nama", "Kategori", "Satuan", "Harga", "Gudang", "Stok minimum"]);
-  sheet.addRow([code, `Barang impor ${code}`, "Bahan", "kg", 12000, "Pusat, Tostii", 2]);
+  sheet.addRow([code, `Barang impor ${code}`, "Bahan", "kg", 12000, "Pusat, Tostii Soedarto", 2]);
   const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
 
   await signIn(page, SUPER);

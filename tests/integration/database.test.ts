@@ -10,9 +10,9 @@ describe("database uji", () => {
     // Gudang dari seed; pengujian browser menambah "Outlet E2E ..." di luar daftar ini.
     expect(
       await db.warehouse.count({
-        where: { name: { in: ["Pusat", "Tostii", "Lakuu FIB", "Lakuu Soedarto"] } },
+        where: { name: { in: ["Pusat", "Tostii Soedarto", "Lakuu FIB"] } },
       }),
-    ).toBe(4);
+    ).toBe(3);
     expect(
       await db.item.count({ where: { code: { in: ["BHN-001", "BHN-008", "KMS-002"] } } }),
     ).toBe(3);

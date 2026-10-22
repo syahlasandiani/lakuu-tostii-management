@@ -8,6 +8,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getPurchaseDetail, getPurchaseFormOptions } from "@/server/services/purchase-queries";
 import { todayKey } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Ubah Pembelian" };
 
@@ -31,7 +32,7 @@ export default function EditPurchasePage({ params }: PageProps<"/super/purchases
   return (
     <>
       <PageHeader title="Ubah Pembelian" description="Stok dihitung ulang sesuai isian baru." />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+      <Suspense fallback={<PageSkeleton />}>
         <EditPurchase params={params} />
       </Suspense>
     </>

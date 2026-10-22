@@ -93,6 +93,7 @@ export function formatClock(date: Date) {
 
 const unitLabels: Record<string, string> = {
   liter: "liter",
+  ml: "ml",
   kg: "kg",
   gram: "gram",
   pcs: "pcs",

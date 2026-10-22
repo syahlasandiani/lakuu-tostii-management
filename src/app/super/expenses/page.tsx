@@ -2,12 +2,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { ExpensesOverview } from "@/features/finance/components/expenses-overview";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Biaya Operasional" };
 
 export default function ExpensesPage({ searchParams }: PageProps<"/super/expenses">) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <ExpensesOverview searchParams={searchParams} />
     </Suspense>
   );

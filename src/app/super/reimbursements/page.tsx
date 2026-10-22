@@ -9,6 +9,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getReimbursementMonth } from "@/server/services/reimbursements";
 import { monthFromParam, todayKey } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Reimburse" };
 
@@ -30,7 +31,7 @@ async function Reimbursements({
 
 export default function ReimbursementsPage({ searchParams }: PageProps<"/super/reimbursements">) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Reimbursements searchParams={searchParams} />
     </Suspense>
   );

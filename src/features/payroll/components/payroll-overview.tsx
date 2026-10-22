@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { BadgeDollarSign, Clock, Gift } from "lucide-react";
+import { BadgeDollarSign, Clock, Gift, Users } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { FinanceTabs } from "@/features/finance/components/finance-tabs";
 import { MonthForm } from "@/features/finance/components/month-form";
@@ -79,7 +80,12 @@ export async function PayrollOverview({
 
       <SectionCard title="Rincian per karyawan">
         {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Belum ada karyawan.</p>
+          <EmptyState
+            plain
+            icon={Users}
+            title="Belum ada karyawan"
+            description="Tambahkan karyawan di Data Master, Karyawan."
+          />
         ) : (
           <div className="relative -mx-fib-2 overflow-x-auto px-fib-2 sm:mx-0 sm:px-0">
             <table className="w-full min-w-[46rem] border-collapse">

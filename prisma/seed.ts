@@ -1,4 +1,6 @@
-// Data awal untuk pengembangan dan pengujian. HANYA data contoh, bukan data produksi.
+// Data awal: usaha, gudang, kategori, barang, dan akun awal.
+// Barang default adalah daftar asli Lakuu dan Tostii (prisma/data/items.ts).
+// Pengujian memakai barang contoh yang kecil dan tetap, dengan SEED_DEMO_ITEMS=true.
 // Aman dijalankan berulang: semua baris dibuat dengan upsert pada kunci uniknya.
 import "dotenv/config";
 
@@ -7,6 +9,14 @@ import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient, type Unit } from "../src/generated/prisma/client";
 import { pgConfig } from "../src/server/db-config";
+import {
+  CENTRAL,
+  ITEM_CATEGORIES,
+  LAKUU_OUTLET,
+  realItems,
+  TOSTII_OUTLET,
+  type SeedItem,
+} from "./data/items";
 
 const db = new PrismaClient({
   adapter: new PrismaPg(pgConfig(process.env.DATABASE_URL)),
@@ -16,26 +26,37 @@ function env(name: string, fallback: string) {
   return process.env[name]?.trim() || fallback;
 }
 
-// Tanggal mulai berlaku harga contoh.
-const PRICE_DATE = new Date("2026-10-01T00:00:00.000Z");
+const demo = process.env.SEED_DEMO_ITEMS === "true";
 
-const items: { code: string; name: string; category: string; unit: Unit; price: string }[] = [
-  { code: "BHN-001", name: "UHT", category: "Bahan", unit: "liter", price: "17000" },
-  { code: "BHN-002", name: "Gula pasir", category: "Bahan", unit: "kg", price: "17000" },
-  { code: "BHN-003", name: "Telur", category: "Bahan", unit: "pcs", price: "2000" },
-  { code: "BHN-004", name: "Espresso", category: "Bahan", unit: "liter", price: "37000" },
-  { code: "BHN-005", name: "Minyak goreng", category: "Bahan", unit: "liter", price: "19500" },
-  { code: "BHN-006", name: "SKM", category: "Bahan", unit: "kg", price: "24000" },
-  { code: "BHN-007", name: "Milo sachet", category: "Bahan", unit: "pcs", price: "3500" },
+// Tanggal mulai berlaku harga. Harga barang asli berlaku sejak awal 2026 (ASUMSI), supaya data
+// lama yang dimasukkan belakangan tetap punya harga.
+const PRICE_DATE = new Date(demo ? "2026-10-01T00:00:00.000Z" : "2026-01-01T00:00:00.000Z");
+
+// Barang contoh untuk pengujian; semua gudang memakainya.
+const demoItems: Omit<SeedItem, "warehouses">[] = [
+  { code: "BHN-001", name: "UHT", category: "Bahan", unit: "liter", price: 17000 },
+  { code: "BHN-002", name: "Gula pasir", category: "Bahan", unit: "kg", price: 17000 },
+  { code: "BHN-003", name: "Telur", category: "Bahan", unit: "pcs", price: 2000 },
+  { code: "BHN-004", name: "Espresso", category: "Bahan", unit: "liter", price: 37000 },
+  { code: "BHN-005", name: "Minyak goreng", category: "Bahan", unit: "liter", price: 19500 },
+  { code: "BHN-006", name: "SKM", category: "Bahan", unit: "kg", price: 24000 },
+  { code: "BHN-007", name: "Milo sachet", category: "Bahan", unit: "pcs", price: 3500 },
   // Perlu diverifikasi ke client: Rp2.200 per gram terlihat terlalu mahal.
-  { code: "BHN-008", name: "Matcha powder", category: "Bahan", unit: "gram", price: "2200" },
+  { code: "BHN-008", name: "Matcha powder", category: "Bahan", unit: "gram", price: 2200 },
   // Asumsi 1 slop = 50 pcs.
-  { code: "KMS-001", name: "Cup 12", category: "Kemasan", unit: "pcs", price: "530" },
-  { code: "KMS-002", name: "Tutup cup", category: "Kemasan", unit: "pcs", price: "200" },
+  { code: "KMS-001", name: "Cup 12", category: "Kemasan", unit: "pcs", price: 530 },
+  { code: "KMS-002", name: "Tutup cup", category: "Kemasan", unit: "pcs", price: 200 },
 ];
 
-// Stok minimum contoh per satuan.
-const minStock: Record<Unit, string> = { liter: "3", kg: "2", gram: "200", pcs: "50", pack: "2" };
+// Stok minimum contoh per satuan. Barang asli mulai dari 0 sampai Super Admin mengisinya.
+const minStock: Record<Unit, string> = {
+  liter: "3",
+  ml: "500",
+  kg: "2",
+  gram: "200",
+  pcs: "50",
+  pack: "2",
+};
 
 async function upsertUser(input: {
   name: string;
@@ -56,11 +77,10 @@ async function upsertUser(input: {
   });
 }
 
-// Outlet per usaha. Lakuu punya dua outlet (FIB dan Soedarto), sesuai spreadsheet lama.
+// Satu outlet per usaha saat ini. Outlet lain bisa ditambah dari menu Outlet.
 const outletList = [
-  { name: "Tostii", business: "Tostii", admin: "admin.tostii@example.com" },
-  { name: "Lakuu FIB", business: "Lakuu", admin: "admin.lakuu@example.com" },
-  { name: "Lakuu Soedarto", business: "Lakuu", admin: "admin.soedarto@example.com" },
+  { name: TOSTII_OUTLET, business: "Tostii", admin: "admin.tostii@example.com" },
+  { name: LAKUU_OUTLET, business: "Lakuu", admin: "admin.lakuu@example.com" },
 ];
 
 async function main() {
@@ -70,16 +90,21 @@ async function main() {
     businesses.set(name, business.id);
   }
 
-  // Database lama punya gudang "Lakuu"; namanya diganti, isinya tetap.
-  const oldLakuu = await db.warehouse.findUnique({ where: { name: "Lakuu" } });
-  if (oldLakuu && !(await db.warehouse.findUnique({ where: { name: "Lakuu FIB" } }))) {
-    await db.warehouse.update({ where: { id: oldLakuu.id }, data: { name: "Lakuu FIB" } });
+  // Database lama memakai nama gudang "Lakuu" dan "Tostii"; namanya diganti, isinya tetap.
+  for (const [before, after] of [
+    ["Lakuu", LAKUU_OUTLET],
+    ["Tostii", TOSTII_OUTLET],
+  ]) {
+    const old = await db.warehouse.findUnique({ where: { name: before } });
+    if (old && !(await db.warehouse.findUnique({ where: { name: after } }))) {
+      await db.warehouse.update({ where: { id: old.id }, data: { name: after } });
+    }
   }
 
   const central = await db.warehouse.upsert({
-    where: { name: "Pusat" },
+    where: { name: CENTRAL },
     update: {},
-    create: { name: "Pusat", type: "central" },
+    create: { name: CENTRAL, type: "central" },
   });
   const outlets = [];
   for (const outlet of outletList) {
@@ -93,11 +118,15 @@ async function main() {
   }
 
   const categories = new Map<string, number>();
-  for (const name of ["Bahan", "Kemasan", "Kebersihan", "Alat tulis"]) {
+  for (const name of demo ? ITEM_CATEGORIES.slice(0, 4) : ITEM_CATEGORIES) {
     const category = await db.category.upsert({ where: { name }, update: {}, create: { name } });
     categories.set(name, category.id);
   }
 
+  const warehouses = [central, ...outlets];
+  const items: SeedItem[] = demo
+    ? demoItems.map((entry) => ({ ...entry, warehouses: warehouses.map((w) => w.name) }))
+    : realItems;
   for (const entry of items) {
     const item = await db.item.upsert({
       where: { code: entry.code },
@@ -109,16 +138,22 @@ async function main() {
         unit: entry.unit,
       },
     });
-    await db.itemPrice.upsert({
-      where: { itemId_effectiveFrom: { itemId: item.id, effectiveFrom: PRICE_DATE } },
-      update: {},
-      create: { itemId: item.id, pricePerUnit: entry.price, effectiveFrom: PRICE_DATE },
-    });
-    for (const warehouse of [central, ...outlets]) {
+    if (entry.price !== null) {
+      await db.itemPrice.upsert({
+        where: { itemId_effectiveFrom: { itemId: item.id, effectiveFrom: PRICE_DATE } },
+        update: {},
+        create: { itemId: item.id, pricePerUnit: String(entry.price), effectiveFrom: PRICE_DATE },
+      });
+    }
+    for (const warehouse of warehouses.filter((w) => entry.warehouses.includes(w.name))) {
       await db.warehouseItem.upsert({
         where: { itemId_warehouseId: { itemId: item.id, warehouseId: warehouse.id } },
         update: {},
-        create: { itemId: item.id, warehouseId: warehouse.id, minStock: minStock[entry.unit] },
+        create: {
+          itemId: item.id,
+          warehouseId: warehouse.id,
+          minStock: demo ? minStock[entry.unit] : "0",
+        },
       });
     }
   }
@@ -158,7 +193,7 @@ async function main() {
   }
 
   console.log(
-    "Seed selesai: 2 usaha, 4 gudang, 4 kategori, 10 barang, 2 Super Admin, 3 admin outlet.",
+    `Seed selesai: 2 usaha, ${warehouses.length} gudang, ${items.length} barang ${demo ? "contoh" : "asli"}, 2 Super Admin, ${outletList.length} admin outlet.`,
   );
 }
 

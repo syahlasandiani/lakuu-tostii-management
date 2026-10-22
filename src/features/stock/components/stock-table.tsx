@@ -16,10 +16,12 @@ import { downloadCsv } from "@/lib/csv";
 import { formatQuantity, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type StatusFilter = StockStatus | "all";
+// "restock": stok rendah atau habis (di bawah stok minimum), dipakai tautan dari dashboard.
+export type StatusFilter = StockStatus | "all" | "restock";
 
 const statusFilters: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "Semua" },
+  { value: "restock", label: "Perlu diisi ulang" },
   { value: "in_stock", label: stockStatusLabel.in_stock },
   { value: "low_stock", label: stockStatusLabel.low_stock },
   { value: "out_of_stock", label: stockStatusLabel.out_of_stock },
@@ -34,21 +36,30 @@ const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
 type StockTableProps = {
   rows: StockRow[];
   initialQuery?: string;
+  initialStatus?: StatusFilter;
   warehouseName: string;
   // Kolom Nilai hanya untuk Super Admin.
   showValue: boolean;
 };
 
-export function StockTable({ rows, initialQuery = "", warehouseName, showValue }: StockTableProps) {
+export function StockTable({
+  rows,
+  initialQuery = "",
+  initialStatus = "all",
+  warehouseName,
+  showValue,
+}: StockTableProps) {
   const [query, setQuery] = useState(initialQuery);
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [status, setStatus] = useState<StatusFilter>(initialStatus);
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     return rows.filter(
       (row) =>
-        (status === "all" || row.status === status) &&
+        (status === "all" ||
+          row.status === status ||
+          (status === "restock" && row.status !== "in_stock")) &&
         (keyword === "" ||
           row.name.toLowerCase().includes(keyword) ||
           row.code.toLowerCase().includes(keyword)),

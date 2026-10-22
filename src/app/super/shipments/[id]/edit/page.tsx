@@ -8,6 +8,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getShipmentDetail, getShipmentFormOptions } from "@/server/services/shipment-queries";
 import { todayKey } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Ubah Pengiriman" };
 
@@ -31,7 +32,7 @@ export default function EditShipmentPage({ params }: PageProps<"/super/shipments
         title="Ubah Pengiriman"
         description="Stok Pusat dan outlet dihitung ulang sesuai isian baru."
       />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+      <Suspense fallback={<PageSkeleton />}>
         <EditShipment params={params} />
       </Suspense>
     </>

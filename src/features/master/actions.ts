@@ -28,7 +28,7 @@ import { isValidDateKey, todayKey } from "@/server/time";
 const ITEMS_PATH = "/super/master/items";
 const EMPLOYEES_PATH = "/super/master/employees";
 
-const units = ["liter", "kg", "gram", "pcs", "pack"] as const;
+const units = ["liter", "ml", "kg", "gram", "pcs", "pack"] as const;
 
 const text = (label: string, max = 120) =>
   z.string().trim().min(1, `${label} wajib diisi.`).max(max, `${label} terlalu panjang.`);

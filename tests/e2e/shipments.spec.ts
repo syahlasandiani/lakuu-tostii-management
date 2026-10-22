@@ -39,7 +39,7 @@ test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({
 }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
-  await fillShipment(page, "Tostii", "999999");
+  await fillShipment(page, "Tostii Soedarto", "999999");
   await expect(page.getByText(/Stok Pusat tidak cukup\. Gula pasir: kurang/)).toBeVisible();
   await expect(page).toHaveURL(/\/super\/shipments\/new$/);
 });
@@ -47,7 +47,7 @@ test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({
 test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
-  await fillShipment(page, "Tostii", "1");
+  await fillShipment(page, "Tostii Soedarto", "1");
   await expect(page.getByText(/Pengiriman tersimpan/)).toBeVisible();
   await page.getByRole("button", { name: "Batalkan" }).click();
   await page.getByLabel("Alasan pembatalan").fill("Salah outlet tujuan");

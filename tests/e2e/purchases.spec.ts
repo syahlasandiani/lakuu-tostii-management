@@ -28,7 +28,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await page.getByLabel("Jumlah baris 1").fill("50");
   await page.getByRole("button", { name: "Tambah barang" }).click();
   await page.getByLabel("Barang baris 2", { exact: true }).selectOption({ label: "UHT (liter)" });
-  await page.getByLabel("Gudang tujuan baris 2").selectOption({ label: "Tostii" });
+  await page.getByLabel("Gudang tujuan baris 2").selectOption({ label: "Tostii Soedarto" });
   await page.getByLabel("Jumlah baris 2").fill("12");
 
   await page.getByRole("button", { name: "Simpan pembelian" }).click();

@@ -42,7 +42,7 @@ type ItemsViewProps = {
   today: string;
 };
 
-const UNITS = ["liter", "kg", "gram", "pcs", "pack"] as const;
+const UNITS = ["liter", "ml", "kg", "gram", "pcs", "pack"] as const;
 
 type DialogState =
   | { kind: "create" }

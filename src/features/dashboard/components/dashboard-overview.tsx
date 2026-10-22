@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, PackageMinus, ReceiptText, TriangleAlert, UserX } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarX,
+  PackageMinus,
+  ReceiptText,
+  TriangleAlert,
+  UserX,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
-import { StatCard } from "@/components/shared/stat-card";
+import { ActionList, type ActionItem } from "@/features/dashboard/components/action-list";
 import { StatusBadge, type DailyStatus } from "@/components/shared/status-badge";
 import { formatClock, formatDateKey, formatLongDate, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -25,12 +32,72 @@ export async function DashboardOverview() {
   await connection();
   const today = todayKey();
   const data = await getDashboard(db, user, today);
-  const lowTotal = data.lowStock.reduce((sum, row) => sum + row.count, 0);
-  const unpaidTotal = data.unpaid.reduce((sum, row) => sum + Number(row.amount), 0);
+  const yesterday = data.dates[1];
+  const actions: ActionItem[] = [
+    ...data.outlets.flatMap((outlet): ActionItem[] => {
+      const day = outlet.days[1];
+      const missing = [
+        day.count === "open" ? "Cek Stok" : null,
+        day.revenue === "open" ? "pemasukan" : null,
+      ].filter(Boolean);
+      if (missing.length === 0) return [];
+      return [
+        {
+          key: `late-${outlet.id}`,
+          icon: CalendarX,
+          title: `${outlet.name}: ${missing.join(" dan ")} kemarin belum dikirim`,
+          detail: `${formatDateKey(yesterday)} · isi lewat Laporan Harian atau tandai libur`,
+          href: `/super/daily?warehouse=${outlet.id}&date=${yesterday}`,
+          tone: "urgent",
+        },
+      ];
+    }),
+    ...data.openAttendances.map((row): ActionItem => ({
+      key: `open-${row.employeeId}-${row.date}`,
+      icon: UserX,
+      title: `${row.name} belum absen pulang`,
+      detail: `${formatDateKey(row.date)} · tutup absensinya di detail karyawan`,
+      href: `/super/master/employees/${row.employeeId}?month=${row.date.slice(0, 7)}`,
+      tone: "urgent",
+    })),
+    ...(data.needsReview > 0
+      ? [
+          {
+            key: "review",
+            icon: TriangleAlert,
+            title: `${data.needsReview} penyesuaian stok perlu ditinjau`,
+            detail: "Sisa fisik lebih banyak dari catatan sistem",
+            href: "/super/stock/review",
+            tone: "normal" as const,
+          },
+        ]
+      : []),
+    ...data.lowStock
+      .filter((row) => row.count > 0)
+      .map((row): ActionItem => ({
+        key: `low-${row.warehouseId}`,
+        icon: PackageMinus,
+        title: `${row.count} barang di bawah stok minimum di ${row.name}`,
+        detail: "Catat pembelian atau kirim dari Pusat",
+        href: `/super/stock?warehouse=${row.warehouseId}&status=restock`,
+        tone: "normal",
+      })),
+    ...data.unpaid
+      .filter((row) => Number(row.amount) > 0)
+      .map((row): ActionItem => ({
+        key: `unpaid-${row.name}`,
+        icon: ReceiptText,
+        title: `Reimburse ${row.name} belum dibayar ${formatRupiah(Number(row.amount))}`,
+        href: "/super/reimbursements",
+        tone: "normal",
+      })),
+  ];
 
   return (
     <>
       <PageHeader title="Dashboard" description={formatLongDate(new Date())} />
+
+      <ActionList items={actions} />
 
       <section aria-label="Laporan outlet hari ini" className="flex flex-col gap-fib-2">
         <h2 className="text-lg">Laporan outlet hari ini</h2>
@@ -78,79 +145,45 @@ export async function DashboardOverview() {
         </div>
       </section>
 
-      <section
-        aria-label="Perlu perhatian"
-        className="grid gap-fib-2 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <Link
-          href="/super/stock"
-          className="flex rounded-xl transition-shadow hover:shadow-md [&>*]:flex-1"
-        >
-          <StatCard
-            label="Di bawah stok minimum"
-            value={`${lowTotal} barang`}
-            icon={PackageMinus}
-            footer={
-              <p className="text-xs text-muted-foreground">
-                {lowTotal === 0
-                  ? "Semua gudang aman"
-                  : data.lowStock
-                      .filter((row) => row.count > 0)
-                      .map((row) => `${row.name} ${row.count}`)
-                      .join(" · ")}
-              </p>
-            }
-          />
-        </Link>
-        <Link
-          href="/super/purchases"
-          className="flex rounded-xl transition-shadow hover:shadow-md [&>*]:flex-1"
-        >
-          <StatCard
-            label="Reimburse belum dibayar"
-            value={formatRupiah(unpaidTotal)}
-            icon={ReceiptText}
-            footer={
-              <p className="text-xs text-muted-foreground">
-                {data.unpaid
-                  .map((row) => `${row.name} ${formatRupiah(Number(row.amount))}`)
-                  .join(" · ")}
-              </p>
-            }
-          />
-        </Link>
-        <Link
-          href="/super/stock/review"
-          className="flex rounded-xl transition-shadow hover:shadow-md [&>*]:flex-1"
-        >
-          <StatCard
-            label="Penyesuaian perlu ditinjau"
-            value={`${data.needsReview} catatan`}
-            icon={TriangleAlert}
-            footer={
-              <p className="text-xs text-muted-foreground">
-                Sisa fisik lebih banyak dari catatan sistem
-              </p>
-            }
-          />
-        </Link>
-        <Link
-          href="/super/payroll"
-          className="flex rounded-xl transition-shadow hover:shadow-md [&>*]:flex-1"
-        >
-          <StatCard
-            label="Lupa absen pulang"
-            value={`${data.openAttendances} absen`}
-            icon={UserX}
-            footer={
-              <p className="text-xs text-muted-foreground">Koreksi di halaman detail karyawan</p>
-            }
-          />
-        </Link>
-      </section>
-
       <SectionCard title="Riwayat 7 hari">
-        <div className="relative -mx-fib-2 overflow-x-auto px-fib-2 sm:mx-0 sm:px-0">
+        {/* Di HP: per outlet, hanya hari yang belum lengkap agar daftar tetap pendek. */}
+        <div className="flex flex-col gap-fib-2 sm:hidden">
+          {data.outlets.map((outlet) => {
+            const missing = outlet.days.filter(
+              (day) => day.count === "open" || day.revenue === "open",
+            );
+            return (
+              <div key={outlet.id} className="flex flex-col gap-fib-1">
+                <p className="text-sm font-semibold">{outlet.name}</p>
+                {missing.length === 0 ? (
+                  <StatusBadge status="done" label="7 hari lengkap" />
+                ) : (
+                  <ul className="flex flex-col">
+                    {missing.map((day) => (
+                      <li key={day.date} className="border-b last:border-0">
+                        <Link
+                          href={`/super/daily?warehouse=${outlet.id}&date=${day.date}`}
+                          className="flex min-h-11 flex-wrap items-center gap-fib-1 py-1 text-sm"
+                        >
+                          <span className="w-24 shrink-0 text-muted-foreground">
+                            {day.date === today ? "Hari ini" : formatDateKey(day.date)}
+                          </span>
+                          {day.count === "open" ? (
+                            <StatusBadge status="open" label="Cek Stok belum" />
+                          ) : null}
+                          {day.revenue === "open" ? (
+                            <StatusBadge status="open" label="Pemasukan belum" />
+                          ) : null}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="relative overflow-x-auto max-sm:hidden">
           <table className="w-full min-w-[46rem] border-collapse">
             <thead>
               <tr className="bg-surface">
@@ -215,9 +248,10 @@ export function DashboardSkeleton() {
   return (
     <div className="flex animate-pulse flex-col gap-fib-3" aria-hidden>
       <div className="h-11 w-64 rounded-lg bg-black/5" />
-      <div className="grid gap-fib-2 md:grid-cols-3">
-        {[1, 2, 3].map((key) => (
-          <div key={key} className="h-28 rounded-xl bg-black/5" />
+      <div className="h-48 rounded-xl bg-black/5" />
+      <div className="grid gap-fib-2 md:grid-cols-2">
+        {[1, 2].map((key) => (
+          <div key={key} className="h-24 rounded-xl bg-black/5" />
         ))}
       </div>
       <div className="h-80 rounded-xl bg-black/5" />

@@ -56,7 +56,7 @@ test("halaman stok admin outlet tanpa harga dan nilai", async ({ page }) => {
   await signIn(page, TOSTII);
   await page.goto("/outlet/stock");
   await expect(page.getByRole("heading", { level: 1, name: "Stok" })).toBeVisible();
-  await expect(page.locator("main").getByText("Tostii", { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText("Tostii Soedarto", { exact: true })).toBeVisible();
   const html = await page.content();
   expect(html).not.toMatch(/Rp\s?\d|Nilai stok|price|pricePerUnit/i);
   await expectNoHorizontalScroll(page);

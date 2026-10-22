@@ -6,6 +6,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getMasterEmployees } from "@/server/services/master-queries";
 import { todayKey } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Karyawan" };
 
@@ -17,7 +18,7 @@ async function MasterEmployees() {
 
 export default function MasterEmployeesPage() {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <MasterEmployees />
     </Suspense>
   );

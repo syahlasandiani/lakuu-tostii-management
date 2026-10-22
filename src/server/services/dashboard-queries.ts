@@ -89,9 +89,18 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
     where: { needsReview: true, reviewedAt: null },
   });
   // Absen yang belum ditutup sebelum hari ini (lupa absen pulang); perlu dikoreksi Super Admin.
-  const openAttendances = await tx.attendance.count({
-    where: { checkOutAt: null, date: { lt: toDbDate(today) } },
-  });
+  const openAttendances = (
+    await tx.attendance.findMany({
+      where: { checkOutAt: null, date: { lt: toDbDate(today) } },
+      orderBy: { date: "desc" },
+      take: 20,
+      select: { date: true, employee: { select: { id: true, name: true } } },
+    })
+  ).map((row) => ({
+    employeeId: row.employee.id,
+    name: row.employee.name,
+    date: fromDbDate(row.date),
+  }));
 
   return {
     dates,

@@ -17,7 +17,7 @@ async function setup(tx: Tx) {
   const user = await contextFor(tx, SUPER_EMAIL);
   const [pusat, tostii, lakuu, category] = await Promise.all([
     tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } }),
-    tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } }),
+    tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii Soedarto" } }),
     tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu FIB" } }),
     tx.category.findUniqueOrThrow({ where: { name: "Bahan" } }),
   ]);
@@ -74,7 +74,7 @@ describe("pengiriman Pusat ke outlet", () => {
       const { user, pusat, tostii, category } = await (async () => {
         const [pusat, tostii, category] = await Promise.all([
           tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } }),
-          tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } }),
+          tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii Soedarto" } }),
           tx.category.findUniqueOrThrow({ where: { name: "Bahan" } }),
         ]);
         return { user: await contextFor(tx, SUPER_EMAIL), pusat, tostii, category };

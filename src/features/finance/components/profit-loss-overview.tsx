@@ -95,7 +95,47 @@ export async function ProfitLossOverview({
       </SectionCard>
 
       <SectionCard title="Per outlet">
-        <div className="relative -mx-fib-2 overflow-x-auto px-fib-2 sm:mx-0 sm:px-0">
+        {/* Di HP: satu kartu per outlet agar tidak perlu menggeser tabel ke samping. */}
+        <div className="flex flex-col gap-fib-2 sm:hidden">
+          {[
+            ...data.reports.map((report) => ({
+              key: String(report.warehouseId),
+              name: report.outlet,
+              value: (line: (typeof lines)[number]) => Number(line.pick(report)),
+            })),
+            ...(data.reports.length > 1
+              ? [
+                  {
+                    key: "total",
+                    name: "Total",
+                    value: (line: (typeof lines)[number]) => total(line.pick),
+                  },
+                ]
+              : []),
+          ].map((column) => (
+            <dl key={column.key} className="flex flex-col rounded-lg border">
+              <dt className="border-b bg-surface px-fib-2 py-fib-1 text-sm font-semibold">
+                {column.name}
+              </dt>
+              {lines.map((line) => (
+                <dd
+                  key={line.label}
+                  className={cn(
+                    "flex justify-between gap-fib-2 border-b px-fib-2 py-fib-1 text-sm last:border-0",
+                    line.strong && "bg-cream/60 font-semibold",
+                  )}
+                >
+                  <span>{line.label}</span>
+                  <span>
+                    {line.minus && column.value(line) > 0 ? "−" : ""}
+                    {formatRupiah(column.value(line))}
+                  </span>
+                </dd>
+              ))}
+            </dl>
+          ))}
+        </div>
+        <div className="relative overflow-x-auto max-sm:hidden">
           <table className="w-full min-w-[40rem] border-collapse">
             <thead>
               <tr className="bg-surface">

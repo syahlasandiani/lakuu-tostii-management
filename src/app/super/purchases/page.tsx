@@ -6,6 +6,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { listPurchases } from "@/server/services/purchase-queries";
 import { monthFromParam } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Pembelian" };
 
@@ -35,7 +36,7 @@ async function Purchases({ searchParams }: Pick<PageProps<"/super/purchases">, "
 
 export default function PurchasesPage({ searchParams }: PageProps<"/super/purchases">) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Purchases searchParams={searchParams} />
     </Suspense>
   );

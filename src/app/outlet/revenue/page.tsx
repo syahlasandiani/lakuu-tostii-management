@@ -8,6 +8,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getRevenueSheet } from "@/server/dto/revenues";
 import { allowedCountDates } from "@/server/services/counts";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Pemasukan" };
 
@@ -30,7 +31,7 @@ async function Revenue({ searchParams }: Pick<PageProps<"/outlet/revenue">, "sea
 
 export default function OutletRevenuePage({ searchParams }: PageProps<"/outlet/revenue">) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Revenue searchParams={searchParams} />
     </Suspense>
   );
