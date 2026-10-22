@@ -59,9 +59,8 @@ export async function createExpense(tx: Tx, user: UserContext, input: ExpenseInp
   return row;
 }
 
-async function loadEditable(tx: Tx, user: UserContext, expenseId: number, reason: string) {
+async function loadEditable(tx: Tx, user: UserContext, expenseId: number) {
   assertSuperAdmin(user);
-  if (reason.trim().length < 3) throw new BusinessError("REASON_REQUIRED");
   const before = await tx.operatingExpense.findUnique({ where: { id: expenseId } });
   if (!before) throw new BusinessError("NOT_FOUND");
   if (await isMonthClosed(tx, fromDbDate(before.date))) throw new BusinessError("MONTH_CLOSED");
@@ -84,15 +83,16 @@ const snapshot = (row: {
   paidById: row.paidById,
 });
 
-// Ubah dan hapus wajib alasan. Simpan tanpa perubahan tidak menulis log.
+// Ubah tanpa alasan (spesifikasi 3.13), tetap tercatat di log; alasan yang diisi ikut disimpan.
+// Simpan tanpa perubahan tidak menulis log.
 export async function updateExpense(
   tx: Tx,
   user: UserContext,
   expenseId: number,
   input: ExpenseInput,
-  reason: string,
+  reason = "",
 ) {
-  const before = await loadEditable(tx, user, expenseId, reason);
+  const before = await loadEditable(tx, user, expenseId);
   await validate(tx, input);
   const old = snapshot(before);
   const next = {
@@ -108,14 +108,16 @@ export async function updateExpense(
     action: "update",
     oldValues: old,
     newValues: next,
-    reason: reason.trim(),
+    reason: reason.trim() || null,
     userId: user.userId,
   });
   return true;
 }
 
+// Hapus wajib alasan.
 export async function deleteExpense(tx: Tx, user: UserContext, expenseId: number, reason: string) {
-  const before = await loadEditable(tx, user, expenseId, reason);
+  if (reason.trim().length < 3) throw new BusinessError("REASON_REQUIRED");
+  const before = await loadEditable(tx, user, expenseId);
   await tx.operatingExpense.delete({ where: { id: expenseId } });
   await writeAudit(tx, {
     tableName: "operating_expenses",

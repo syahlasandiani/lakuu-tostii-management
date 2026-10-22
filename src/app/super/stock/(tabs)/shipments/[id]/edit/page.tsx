@@ -1,0 +1,44 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+
+import { PageHeader } from "@/components/layout/page-header";
+import { ShipmentForm } from "@/features/shipments/components/shipment-form";
+import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getShipmentDetail, getShipmentFormOptions } from "@/server/services/shipment-queries";
+import { todayKey } from "@/server/time";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
+
+export const metadata: Metadata = { title: "Ubah Pengiriman" };
+
+async function EditShipment({
+  params,
+}: Pick<PageProps<"/super/stock/shipments/[id]/edit">, "params">) {
+  const user = await requirePageUser("super_admin");
+  const { id } = await params;
+  const shipment = Number.isInteger(Number(id))
+    ? await getShipmentDetail(db, user, Number(id))
+    : null;
+  if (!shipment) notFound();
+  if (shipment.cancelled) redirect(`/super/stock/shipments/${shipment.id}`);
+  const today = todayKey();
+  const options = await getShipmentFormOptions(db, user, today);
+  return <ShipmentForm options={options} initial={shipment} today={today} />;
+}
+
+export default function EditShipmentPage({
+  params,
+}: PageProps<"/super/stock/shipments/[id]/edit">) {
+  return (
+    <>
+      <PageHeader
+        title="Ubah Pengiriman"
+        description="Stok Pusat dan outlet dihitung ulang sesuai isian baru."
+      />
+      <Suspense fallback={<PageSkeleton />}>
+        <EditShipment params={params} />
+      </Suspense>
+    </>
+  );
+}

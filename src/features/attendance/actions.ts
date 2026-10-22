@@ -31,8 +31,8 @@ function invalid(error: z.ZodError): Extract<ActionResult, { ok: false }> {
 function refresh() {
   revalidatePath("/outlet/attendance");
   revalidatePath("/outlet/home");
-  revalidatePath("/super/payroll");
-  revalidatePath("/super/master/employees", "layout");
+  revalidatePath("/super/finance", "layout");
+  revalidatePath("/super/employees", "layout");
 }
 
 const positionSchema = z.object({
@@ -151,7 +151,7 @@ export async function setOutletLocationAction(
     return undefined;
   });
   if (result.ok) {
-    revalidatePath("/super/master/outlets");
+    revalidatePath("/super/employees");
     revalidatePath("/outlet/attendance");
   }
   return result;

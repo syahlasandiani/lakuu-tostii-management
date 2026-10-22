@@ -1,17 +1,12 @@
 import {
   Boxes,
-  CalendarCheck,
-  ChartLine,
   ClipboardCheck,
   Clock,
-  FileWarning,
-  History,
   House,
+  Landmark,
   LayoutDashboard,
   Package,
-  ShoppingCart,
-  Store,
-  Truck,
+  Receipt,
   Users,
   Wallet,
   type LucideIcon,
@@ -23,25 +18,18 @@ export type NavItem = {
   shortTitle: string;
   href: string;
   icon: LucideIcon;
-  // Alamat lain yang juga membuat menu ini aktif (misalnya tab di dalamnya).
-  match?: string[];
 };
 
 export type NavGroup = { label: string; items: NavItem[] };
 
-// Tab Laporan Keuangan: satu menu, lima tab (spesifikasi: modul Laporan Keuangan).
-export const financeTabs = [
-  { title: "Laba Rugi", href: "/super/profit-loss" },
-  { title: "Pemasukan", href: "/super/revenue" },
-  { title: "Biaya Operasional", href: "/super/expenses" },
-  { title: "Reimburse", href: "/super/reimbursements" },
-  { title: "Gaji", href: "/super/payroll" },
-] as const;
+// Tab di dalam satu menu (misalnya Stok: Stok, Pembelian, Pengiriman).
+export type TabItem = { title: string; href: string };
 
-// Menu Super Admin. Nama memakai istilah umum dan formal.
+// Menu Super Admin sesuai spesifikasi 5.1: enam menu dalam tiga kelompok. Halaman lain dibuka
+// lewat tab di dalam menunya, supaya daftar menu tetap pendek.
 export const superNav: NavGroup[] = [
   {
-    label: "Operasional",
+    label: "Operasional Harian",
     items: [
       {
         title: "Dashboard",
@@ -49,29 +37,15 @@ export const superNav: NavGroup[] = [
         href: "/super/dashboard",
         icon: LayoutDashboard,
       },
-      {
-        title: "Laporan Harian",
-        shortTitle: "Harian",
-        href: "/super/daily",
-        icon: CalendarCheck,
-      },
       { title: "Stok", shortTitle: "Stok", href: "/super/stock", icon: Package },
-      { title: "Pembelian", shortTitle: "Pembelian", href: "/super/purchases", icon: ShoppingCart },
-      { title: "Pengiriman", shortTitle: "Pengiriman", href: "/super/shipments", icon: Truck },
-      {
-        title: "Penyesuaian Stok",
-        shortTitle: "Penyesuaian",
-        href: "/super/stock/review",
-        icon: FileWarning,
-      },
+      { title: "Operasional", shortTitle: "Operasional", href: "/super/expenses", icon: Receipt },
     ],
   },
   {
     label: "Data Master",
     items: [
-      { title: "Barang", shortTitle: "Barang", href: "/super/master/items", icon: Boxes },
-      { title: "Karyawan", shortTitle: "Karyawan", href: "/super/master/employees", icon: Users },
-      { title: "Outlet", shortTitle: "Outlet", href: "/super/master/outlets", icon: Store },
+      { title: "Karyawan", shortTitle: "Karyawan", href: "/super/employees", icon: Users },
+      { title: "Barang", shortTitle: "Barang", href: "/super/items", icon: Boxes },
     ],
   },
   {
@@ -80,47 +54,64 @@ export const superNav: NavGroup[] = [
       {
         title: "Laporan Keuangan",
         shortTitle: "Keuangan",
-        href: financeTabs[0].href,
-        icon: ChartLine,
-        match: financeTabs.map((tab) => tab.href),
-      },
-    ],
-  },
-  {
-    label: "Sistem",
-    items: [
-      {
-        title: "Riwayat Aktivitas",
-        shortTitle: "Riwayat",
-        href: "/super/audit",
-        icon: History,
+        href: "/super/finance",
+        icon: Landmark,
       },
     ],
   },
 ];
 
-// Menu admin outlet: beranda, tiga tugas harian, dan stok outlet.
+export const stockTabs: TabItem[] = [
+  { title: "Stok", href: "/super/stock" },
+  { title: "Pembelian", href: "/super/stock/purchases" },
+  { title: "Pengiriman", href: "/super/stock/shipments" },
+];
+
+export const itemTabs: TabItem[] = [
+  { title: "Barang", href: "/super/items" },
+  { title: "Kategori", href: "/super/items/categories" },
+  { title: "Impor Excel", href: "/super/items/import" },
+];
+
+export const financeTabs: TabItem[] = [
+  { title: "Laba Rugi", href: "/super/finance/profit-loss" },
+  { title: "Pemasukan", href: "/super/finance/revenue" },
+  { title: "Pembelian dan Reimburse", href: "/super/finance/reimbursements" },
+  { title: "Operasional", href: "/super/finance/expenses" },
+  { title: "Gaji", href: "/super/finance/payroll" },
+  { title: "Riwayat Aktivitas", href: "/super/finance/audit" },
+];
+
+// Menu karyawan (admin outlet): dashboard dan tiga laporan harian.
 export const outletNav: NavGroup[] = [
   {
     label: "Menu",
     items: [
-      { title: "Beranda", shortTitle: "Beranda", href: "/outlet/home", icon: House },
-      { title: "Cek Stok", shortTitle: "Cek Stok", href: "/outlet/count", icon: ClipboardCheck },
-      { title: "Pemasukan", shortTitle: "Pemasukan", href: "/outlet/revenue", icon: Wallet },
+      { title: "Dashboard", shortTitle: "Dashboard", href: "/outlet/home", icon: House },
+      {
+        title: "Laporan Pemasukan",
+        shortTitle: "Pemasukan",
+        href: "/outlet/revenue",
+        icon: Wallet,
+      },
+      {
+        title: "Rekap Stok",
+        shortTitle: "Rekap Stok",
+        href: "/outlet/count",
+        icon: ClipboardCheck,
+      },
       { title: "Absensi", shortTitle: "Absensi", href: "/outlet/attendance", icon: Clock },
-      { title: "Stok", shortTitle: "Stok", href: "/outlet/stock", icon: Package },
     ],
   },
 ];
 
-// Navigasi bawah di HP: tiga menu yang paling sering dipakai, lalu tombol Menu untuk semuanya.
-// Pembelian sering dicatat dari HP saat belanja.
+// Navigasi bawah di HP. Super Admin: tiga menu yang paling sering dipakai, lalu tombol Menu
+// untuk semuanya. Pembelian (tab di Stok) sering dicatat dari HP saat belanja.
 const superItem = (href: string) =>
   superNav.flatMap((group) => group.items).find((item) => item.href === href)!;
 export const superMobileNav: NavItem[] = [
   superItem("/super/dashboard"),
-  superItem("/super/daily"),
-  superItem("/super/purchases"),
+  superItem("/super/stock"),
+  superItem("/super/finance"),
 ];
-// HP: empat menu; halaman Stok dibuka dari beranda.
-export const outletMobileNav: NavItem[] = outletNav[0].items.slice(0, 4);
+export const outletMobileNav: NavItem[] = outletNav[0].items;

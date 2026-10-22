@@ -9,9 +9,7 @@ describe("database uji", () => {
     // Pengujian browser bisa menambah data, jadi yang diperiksa adalah isi seed-nya.
     // Gudang dari seed; pengujian browser menambah "Outlet E2E ..." di luar daftar ini.
     expect(
-      await db.warehouse.count({
-        where: { name: { in: ["Pusat", "Tostii Soedarto", "Lakuu FIB"] } },
-      }),
+      await db.warehouse.count({ where: { name: { in: ["Pusat", "Tostii", "Lakuu"] } } }),
     ).toBe(3);
     expect(
       await db.item.count({ where: { code: { in: ["BHN-001", "BHN-008", "KMS-002"] } } }),
@@ -30,6 +28,13 @@ describe("database uji", () => {
   it("menolak gudang Pusat kedua (indeks unik parsial)", async () => {
     await expect(
       db.warehouse.create({ data: { name: "Pusat 2", type: "central" } }),
+    ).rejects.toThrow();
+  });
+
+  it("menolak outlet kedua untuk satu usaha (indeks unik parsial)", async () => {
+    const lakuu = await db.business.findUniqueOrThrow({ where: { name: "Lakuu" } });
+    await expect(
+      db.warehouse.create({ data: { name: "Lakuu 2", type: "outlet", businessId: lakuu.id } }),
     ).rejects.toThrow();
   });
 });

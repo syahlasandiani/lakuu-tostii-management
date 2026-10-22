@@ -23,7 +23,7 @@ export type PayRateRow = {
 
 // Upah dan insentif satu hari. Tanpa tarif yang berlaku: semuanya 0.
 //   upah harian = (jam keluar − jam masuk) × tarif per jam sesuai tipe karyawan
-//   insentif    = untuk karyawan tetap yang masuk, bila omset outletnya hari itu ≥ batas
+//   insentif    = untuk karyawan tetap yang masuk, bila pemasukan outletnya hari itu ≥ batas
 export function dailyPay(input: {
   hours: number;
   type: EmployeeType;
@@ -199,4 +199,63 @@ export async function computePayroll(
       days,
     };
   });
+}
+
+export type IncentiveDay = {
+  date: DateKey;
+  outlet: string;
+  // Jumlah karyawan tetap yang mendapat insentif hari itu.
+  people: number;
+  revenue: string;
+  amount: string;
+};
+
+// Insentif otomatis per outlet per hari (spesifikasi 3.13). Tidak disimpan sebagai biaya; dihitung
+// dari absensi dan pemasukan sehingga selalu sesuai koreksi terbaru. Urut tanggal terbaru di atas.
+export async function listIncentiveDays(
+  tx: Tx,
+  user: UserContext,
+  range: { from: DateKey; to: DateKey; warehouseId?: number },
+): Promise<IncentiveDay[]> {
+  const payroll = await computePayroll(tx, user, range);
+  const revenues = await tx.dailyRevenue.groupBy({
+    by: ["warehouseId", "date"],
+    where: {
+      date: { gte: toDbDate(range.from), lte: toDbDate(range.to) },
+      ...(range.warehouseId ? { warehouseId: range.warehouseId } : {}),
+    },
+    _sum: { amount: true },
+  });
+  const outlets = await tx.warehouse.findMany({
+    where: { type: "outlet" },
+    select: { id: true, name: true },
+  });
+  const revenueOf = (outlet: string, date: DateKey) => {
+    const warehouseId = outlets.find((row) => row.name === outlet)?.id;
+    return (
+      revenues.find((row) => row.warehouseId === warehouseId && fromDbDate(row.date) === date)?._sum
+        .amount ?? new Prisma.Decimal(0)
+    );
+  };
+
+  const days = new Map<string, IncentiveDay>();
+  for (const row of payroll) {
+    for (const day of row.days) {
+      if (Number(day.incentive) === 0) continue;
+      const key = `${row.outlet}:${day.date}`;
+      const entry = days.get(key) ?? {
+        date: day.date,
+        outlet: row.outlet,
+        people: 0,
+        revenue: revenueOf(row.outlet, day.date).toFixed(0),
+        amount: "0",
+      };
+      entry.people += 1;
+      entry.amount = new Prisma.Decimal(entry.amount).add(day.incentive).toFixed(0);
+      days.set(key, entry);
+    }
+  }
+  return [...days.values()].sort(
+    (a, b) => b.date.localeCompare(a.date) || a.outlet.localeCompare(b.outlet),
+  );
 }

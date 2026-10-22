@@ -36,7 +36,7 @@ test("Super Admin mengoreksi absensi dan gaji ikut dihitung ulang", async ({ pag
   test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
   const outlet = freshOutlet();
   await signIn(page, SUPER);
-  await page.goto(`/super/payroll?warehouse=${outlet.id}`);
+  await page.goto(`/super/finance/payroll?warehouse=${outlet.id}`);
   const row = page.getByRole("row", { name: /Admin E2E/ });
   await expect(row).toBeVisible();
 
@@ -66,13 +66,13 @@ test("halaman absensi dan gaji tidak bisa digeser ke samping", async ({ page }) 
 
 test("halaman gaji Super Admin tidak bisa digeser ke samping", async ({ page }) => {
   await signIn(page, SUPER);
-  await page.goto("/super/payroll");
+  await page.goto("/super/finance/payroll");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.getByRole("link", { name: /Admin/ }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await page.goto("/super/master/outlets");
-  await expect(page.getByRole("heading", { level: 1, name: "Outlet" })).toBeVisible();
+  await page.goto("/super/employees");
+  await expect(page.getByRole("heading", { name: "Lokasi outlet untuk absensi" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

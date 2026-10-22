@@ -1,7 +1,6 @@
 import { Download, Lock, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { FinanceTabs } from "@/features/finance/components/finance-tabs";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { CloseMonthButton } from "@/features/finance/components/close-month-button";
@@ -14,15 +13,19 @@ import { getFinalReport } from "@/server/services/periods";
 import { computeProfitLossAll, type ProfitLoss } from "@/server/services/profit-loss";
 import { monthFromParam, todayKey } from "@/server/time";
 
+// Total biaya = gaji + insentif + operasional (spesifikasi 3.15).
+const totalCosts = (report: ProfitLoss) =>
+  String(Number(report.wages) + Number(report.incentives) + Number(report.operating.total));
+
 const lines: {
   label: string;
   pick: (report: ProfitLoss) => string;
   strong?: boolean;
   minus?: boolean;
 }[] = [
-  { label: "Omset tunai", pick: (r) => r.revenue.cash },
-  { label: "Omset QRIS", pick: (r) => r.revenue.qris },
-  { label: "Total omset", pick: (r) => r.revenue.total, strong: true },
+  { label: "Tunai", pick: (r) => r.revenue.cash },
+  { label: "QRIS", pick: (r) => r.revenue.qris },
+  { label: "Pemasukan", pick: (r) => r.revenue.total, strong: true },
   { label: "Bahan terpakai", pick: (r) => r.materials, minus: true },
   { label: "Laba kotor", pick: (r) => r.grossProfit, strong: true },
   { label: "Gaji", pick: (r) => r.wages, minus: true },
@@ -30,7 +33,8 @@ const lines: {
   { label: "Listrik", pick: (r) => r.operating.byCategory.electricity, minus: true },
   { label: "Iuran", pick: (r) => r.operating.byCategory.dues, minus: true },
   { label: "Internet", pick: (r) => r.operating.byCategory.internet, minus: true },
-  { label: "Operasional lainnya", pick: (r) => r.operating.byCategory.other, minus: true },
+  { label: "Lain-lain", pick: (r) => r.operating.byCategory.other, minus: true },
+  { label: "Total biaya", pick: totalCosts, strong: true, minus: true },
   { label: "Laba bersih", pick: (r) => r.netProfit, strong: true },
 ];
 
@@ -38,7 +42,7 @@ const lines: {
 export async function ProfitLossOverview({
   searchParams,
 }: {
-  searchParams: PageProps<"/super/profit-loss">["searchParams"];
+  searchParams: PageProps<"/super/finance/profit-loss">["searchParams"];
 }) {
   const user = await requirePageUser("super_admin");
   const params = await searchParams;
@@ -54,9 +58,9 @@ export async function ProfitLossOverview({
 
   return (
     <>
-      <PageHeader title="Laporan Keuangan" description={`Laba Rugi · ${label}`} />
-      <FinanceTabs active="/super/profit-loss" month={month} />
-      <MonthForm action="/super/profit-loss" month={month} />
+      <PageHeader title={`Laba Rugi ${label}`}>
+        <MonthForm action="/super/finance/profit-loss" month={month} />
+      </PageHeader>
 
       <SectionCard>
         <div className="flex flex-col gap-fib-2 md:flex-row md:items-center md:justify-between">
@@ -73,7 +77,7 @@ export async function ProfitLossOverview({
           ) : (
             <p className="text-sm text-muted-foreground">
               Draf: angka masih bisa berubah sampai bulan diakhiri.
-              {canClose ? "" : ` Akhiri bulan bisa mulai tanggal terakhir ${label}.`}
+              {canClose ? "" : ` Tombol Akhiri bulan muncul mulai tanggal terakhir ${label}.`}
             </p>
           )}
           <div className="flex flex-wrap gap-fib-1">
@@ -193,8 +197,10 @@ export async function ProfitLossOverview({
           </table>
         </div>
         <p className="text-xs text-muted-foreground">
-          Bahan terpakai = pemakaian dari Cek Stok × harga master pada tanggalnya. Gaji dan insentif
-          dibebankan ke outlet tempat karyawan terdaftar.
+          Cara membaca: laba kotor = pemasukan − bahan terpakai; laba bersih = laba kotor − total
+          biaya. Angka bertanda minus adalah pengurang. Bahan terpakai = barang terpakai dari rekap
+          stok × harga master pada tanggalnya. Gaji dan insentif dibebankan ke outlet tempat
+          karyawan terdaftar.
         </p>
       </SectionCard>
     </>

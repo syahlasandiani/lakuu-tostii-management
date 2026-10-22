@@ -196,8 +196,8 @@ describe("koreksi absensi oleh Super Admin", () => {
 });
 
 describe("gaji dan insentif", () => {
-  // Contoh di spesifikasi 7.5: masuk 13, keluar 21, omset Rp1.270.000.
-  it("karyawan tetap 8 jam × Rp7.000 + insentif Rp10.000 saat omset melewati batas", async () => {
+  // Contoh di spesifikasi 7.5: masuk 13, keluar 21, pemasukan Rp1.270.000.
+  it("karyawan tetap 8 jam × Rp7.000 + insentif Rp10.000 saat pemasukan melewati batas", async () => {
     await inRollback(async (tx) => {
       const { admin, boss, outlet, employee } = await setup(tx);
       await clockIn(tx, admin, NEAR, at("13:00"));

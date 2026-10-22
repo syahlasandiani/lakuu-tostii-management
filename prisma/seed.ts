@@ -77,7 +77,7 @@ async function upsertUser(input: {
   });
 }
 
-// Satu outlet per usaha saat ini. Outlet lain bisa ditambah dari menu Outlet.
+// Satu outlet per usaha, bernama sama dengan usahanya.
 const outletList = [
   { name: TOSTII_OUTLET, business: "Tostii", admin: "admin.tostii@example.com" },
   { name: LAKUU_OUTLET, business: "Lakuu", admin: "admin.lakuu@example.com" },
@@ -90,10 +90,11 @@ async function main() {
     businesses.set(name, business.id);
   }
 
-  // Database lama memakai nama gudang "Lakuu" dan "Tostii"; namanya diganti, isinya tetap.
+  // Database yang sempat memakai nama "Lakuu FIB" dan "Tostii Soedarto"; namanya dikembalikan,
+  // isinya tetap.
   for (const [before, after] of [
-    ["Lakuu", LAKUU_OUTLET],
-    ["Tostii", TOSTII_OUTLET],
+    ["Lakuu FIB", LAKUU_OUTLET],
+    ["Tostii Soedarto", TOSTII_OUTLET],
   ]) {
     const old = await db.warehouse.findUnique({ where: { name: before } });
     if (old && !(await db.warehouse.findUnique({ where: { name: after } }))) {

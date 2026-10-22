@@ -6,7 +6,7 @@ export function isActivePath(pathname: string, href: string) {
 type Matchable = { href: string; match?: readonly string[] };
 
 // Dari beberapa menu yang cocok, hanya yang alamatnya paling panjang yang aktif
-// (di /super/stock/review, "Penyesuaian Stok" aktif, bukan "Stok"). Mengembalikan href menu itu.
+// (di /super/stock/purchases/12, tab "Pembelian" aktif, bukan tab "Stok"). Mengembalikan href menu itu.
 export function activeHref(pathname: string | null, items: (string | Matchable)[]) {
   if (pathname === null) return null;
   let best: { href: string; length: number } | null = null;

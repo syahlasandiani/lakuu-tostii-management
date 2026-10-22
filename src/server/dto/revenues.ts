@@ -9,7 +9,7 @@ import { allowedCountDates } from "@/server/services/counts";
 import { ACTIVE_SOURCES } from "@/server/services/revenues";
 import { fromDbDate, nextDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
 
-// Pemasukan adalah satu-satunya angka rupiah yang boleh diterima admin outlet (omset outletnya).
+// Pemasukan adalah satu-satunya angka rupiah yang boleh diterima admin outlet (pemasukan outletnya).
 
 export type RevenueDayStatus = "open" | "submitted" | "holiday";
 

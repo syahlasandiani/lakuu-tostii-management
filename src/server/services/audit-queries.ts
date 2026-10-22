@@ -17,7 +17,7 @@ export type AuditFilter = {
   page?: number;
 };
 
-// Riwayat perubahan (spesifikasi KF-47): semua log, terbaru dulu, dengan saringan.
+// Riwayat Aktivitas (spesifikasi KF-47): semua log, terbaru dulu, dengan saringan.
 export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilter) {
   assertSuperAdmin(user);
   const page = Math.max(1, filter.page ?? 1);

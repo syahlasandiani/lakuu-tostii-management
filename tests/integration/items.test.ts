@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { createItem, updateItem } from "@/server/services/items";
+import {
+  createCategory,
+  createItem,
+  deleteItem,
+  renameCategory,
+  updateItem,
+} from "@/server/services/items";
 import {
   addPurchaseMovement,
   contextFor,
@@ -112,6 +118,65 @@ describe("master barang", () => {
           unit: item.unit,
         }),
       ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    });
+  });
+
+  // Kasus uji 19: barang tanpa riwayat dihapus permanen, barang yang sudah dibeli dinonaktifkan.
+  it("hapus barang: permanen bila belum punya riwayat, nonaktif bila sudah", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan" } });
+      const pusat = await tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } });
+      const fields = { categoryId: category.id, unit: "kg" as const };
+      const fresh = await createItem(tx, user, {
+        ...fields,
+        code: "UJI-HAPUS-1",
+        name: "Barang belum dipakai",
+        pricePerUnit: "1000",
+        priceEffectiveFrom: "2026-10-01",
+      });
+      const used = await createItem(tx, user, {
+        ...fields,
+        code: "UJI-HAPUS-2",
+        name: "Barang sudah dibeli",
+        pricePerUnit: "1000",
+        priceEffectiveFrom: "2026-10-01",
+      });
+      await addPurchaseMovement(tx, {
+        userId: user.userId,
+        itemId: used.id,
+        warehouseId: pusat.id,
+        quantity: "2",
+        date: "2026-10-10",
+      });
+
+      expect(await deleteItem(tx, user, fresh.id)).toBe("deleted");
+      expect(await tx.item.count({ where: { id: fresh.id } })).toBe(0);
+      expect(await tx.itemPrice.count({ where: { itemId: fresh.id } })).toBe(0);
+
+      expect(await deleteItem(tx, user, used.id)).toBe("deactivated");
+      expect(await tx.item.findUniqueOrThrow({ where: { id: used.id } })).toMatchObject({
+        status: "inactive",
+      });
+      expect(await tx.stockMovement.count({ where: { itemId: used.id } })).toBe(1);
+    });
+  });
+
+  it("nama kategori unik tanpa membedakan huruf besar-kecil dan bisa diganti", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      await expect(createCategory(tx, user, "bahan")).rejects.toMatchObject({
+        code: "NAME_TAKEN",
+        message: "Kategori bahan sudah ada.",
+      });
+      const category = await createCategory(tx, user, "Minuman uji");
+      await renameCategory(tx, user, category.id, "Minuman");
+      expect(await tx.category.findUniqueOrThrow({ where: { id: category.id } })).toMatchObject({
+        name: "Minuman",
+      });
+      await expect(renameCategory(tx, user, category.id, "KEMASAN")).rejects.toMatchObject({
+        code: "NAME_TAKEN",
+      });
     });
   });
 });

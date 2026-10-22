@@ -91,7 +91,48 @@ export async function setItemStatus(tx: Tx, user: UserContext, itemId: number, s
   });
 }
 
-// Mendaftarkan barang ke gudang (atau mengubah stok minimumnya); daftar gudang menentukan isi form Cek Stok.
+// Hapus barang (spesifikasi 3.17): permanen beserta harga dan pendaftaran gudangnya bila belum
+// punya riwayat (mutasi stok atau dokumen yang merujuk); selain itu dinonaktifkan supaya riwayat
+// stoknya tetap utuh.
+export async function deleteItem(tx: Tx, user: UserContext, itemId: number) {
+  assertSuperAdmin(user);
+  const item = await tx.item.findUnique({
+    where: { id: itemId },
+    include: {
+      _count: {
+        select: {
+          stockMovements: true,
+          purchaseItems: true,
+          shipmentItems: true,
+          stockCounts: true,
+          damagedItems: true,
+          stockReturnItems: true,
+          stockRequestItems: true,
+        },
+      },
+    },
+  });
+  if (!item) throw new BusinessError("NOT_FOUND");
+  const history = Object.values(item._count).reduce((sum, count) => sum + count, 0);
+
+  if (history > 0) {
+    if (item.status !== "inactive") await setItemStatus(tx, user, itemId, "inactive");
+    return "deactivated" as const;
+  }
+  await tx.itemPrice.deleteMany({ where: { itemId } });
+  await tx.warehouseItem.deleteMany({ where: { itemId } });
+  await tx.item.delete({ where: { id: itemId } });
+  await writeAudit(tx, {
+    tableName: "items",
+    recordId: itemId,
+    action: "delete",
+    oldValues: { code: item.code, name: item.name, unit: item.unit },
+    userId: user.userId,
+  });
+  return "deleted" as const;
+}
+
+// Mendaftarkan barang ke gudang (atau mengubah stok minimumnya); daftar gudang menentukan isi form rekap stok.
 export async function setWarehouseItems(
   tx: Tx,
   user: UserContext,
@@ -138,10 +179,21 @@ export async function setWarehouseItems(
   });
 }
 
+// Nama kategori unik tanpa membedakan huruf besar-kecil (spesifikasi 3.3).
+async function assertCategoryNameFree(tx: Tx, name: string, exceptId?: number) {
+  const other = await tx.category.findFirst({
+    where: {
+      name: { equals: name, mode: "insensitive" },
+      ...(exceptId ? { NOT: { id: exceptId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (other) throw new BusinessError("NAME_TAKEN", `Kategori ${name} sudah ada.`);
+}
+
 export async function createCategory(tx: Tx, user: UserContext, name: string) {
   assertSuperAdmin(user);
-  const exists = await tx.category.findUnique({ where: { name }, select: { id: true } });
-  if (exists) throw new BusinessError("NAME_TAKEN");
+  await assertCategoryNameFree(tx, name);
   const category = await tx.category.create({ data: { name } });
   await writeAudit(tx, {
     tableName: "categories",
@@ -151,4 +203,23 @@ export async function createCategory(tx: Tx, user: UserContext, name: string) {
     userId: user.userId,
   });
   return category;
+}
+
+// Ubah nama kategori. Tidak ada hapus kategori (spesifikasi 5.3).
+export async function renameCategory(tx: Tx, user: UserContext, categoryId: number, name: string) {
+  assertSuperAdmin(user);
+  const before = await tx.category.findUnique({ where: { id: categoryId } });
+  if (!before) throw new BusinessError("NOT_FOUND");
+  // Simpan tanpa perubahan tidak menulis log.
+  if (before.name === name) return;
+  await assertCategoryNameFree(tx, name, categoryId);
+  await tx.category.update({ where: { id: categoryId }, data: { name } });
+  await writeAudit(tx, {
+    tableName: "categories",
+    recordId: categoryId,
+    action: "update",
+    oldValues: { name: before.name },
+    newValues: { name },
+    userId: user.userId,
+  });
 }

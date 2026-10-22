@@ -1,114 +1,146 @@
+import Link from "next/link";
+import { Download } from "lucide-react";
+
 import { PageHeader } from "@/components/layout/page-header";
-import { FinanceTabs } from "@/features/finance/components/finance-tabs";
-import { SectionCard } from "@/components/shared/section-card";
+import { pillTabClass } from "@/components/shared/pill-tab";
+import { cardClass } from "@/components/shared/section-card";
+import { Button } from "@/components/ui/button";
 import { ExpenseManager } from "@/features/finance/components/expense-manager";
 import { MonthForm } from "@/features/finance/components/month-form";
-import { formatDateKey, formatRupiah } from "@/lib/format";
+import { expenseCategoryLabel, type ExpenseCategoryKey } from "@/features/finance/labels";
+import { formatRupiah } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { listExpenses } from "@/server/services/expenses";
-import { computePayroll } from "@/server/services/payroll";
+import { listIncentiveDays } from "@/server/services/payroll";
 import { monthFromParam, todayKey } from "@/server/time";
 
-// Biaya operasional per outlet (KF-20, KF-45) dan baris insentif otomatis per outlet per hari.
-export async function ExpensesOverview({
-  searchParams,
-}: {
-  searchParams: PageProps<"/super/expenses">["searchParams"];
-}) {
+type ExpensesOverviewProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  // "manage": menu Operasional (catat, ubah, hapus). "log": tab di Laporan Keuangan, hanya baca.
+  mode: "manage" | "log";
+};
+
+// Biaya operasional per outlet (spesifikasi 3.13 dan 5.3) beserta baris insentif otomatis.
+export async function ExpensesOverview({ searchParams, mode }: ExpensesOverviewProps) {
   const user = await requirePageUser("super_admin");
   const params = await searchParams;
   const { month, from, to, label } = monthFromParam(params.month);
+  const basePath = mode === "manage" ? "/super/expenses" : "/super/finance/expenses";
   const outlets = await db.warehouse.findMany({
     where: { type: "outlet" },
     orderBy: { id: "asc" },
     select: { id: true, name: true },
   });
   const outlet = outlets.find((item) => String(item.id) === params.warehouse) ?? null;
-  const [expenses, payroll, payers] = await Promise.all([
+  const [expenses, incentives, payers] = await Promise.all([
     listExpenses(db, user, { from, to, warehouseId: outlet?.id }),
-    computePayroll(db, user, { from, to, warehouseId: outlet?.id }),
+    listIncentiveDays(db, user, { from, to, warehouseId: outlet?.id }),
     db.user.findMany({
       where: { role: "super_admin" },
       orderBy: { id: "asc" },
       select: { id: true, name: true },
     }),
   ]);
+  const linkFor = (warehouse: string | null) =>
+    `${basePath}?${new URLSearchParams({ month, ...(warehouse ? { warehouse } : {}) })}`;
 
-  // Insentif otomatis: dijumlah per outlet per tanggal dari absensi dan omset.
-  const incentives = new Map<
-    string,
-    { outlet: string; date: string; amount: number; people: number }
-  >();
-  for (const row of payroll) {
-    for (const day of row.days) {
-      if (Number(day.incentive) === 0) continue;
-      const key = `${row.outlet}:${day.date}`;
-      const entry = incentives.get(key) ?? {
-        outlet: row.outlet,
-        date: day.date,
-        amount: 0,
-        people: 0,
-      };
-      entry.amount += Number(day.incentive);
-      entry.people += 1;
-      incentives.set(key, entry);
-    }
-  }
-  const incentiveRows = [...incentives.values()].sort((a, b) => b.date.localeCompare(a.date));
+  // Total per outlet: kategori biaya ditambah insentif otomatis.
+  const totals = (outlet ? [outlet] : outlets).map((item) => {
+    const byCategory = Object.fromEntries(
+      Object.keys(expenseCategoryLabel).map((key) => [
+        key,
+        expenses
+          .filter((row) => row.warehouseId === item.id && row.category === key)
+          .reduce((sum, row) => sum + Number(row.amount), 0),
+      ]),
+    ) as Record<ExpenseCategoryKey, number>;
+    const incentive = incentives
+      .filter((row) => row.outlet === item.name)
+      .reduce((sum, row) => sum + Number(row.amount), 0);
+    const total = Object.values(byCategory).reduce((sum, value) => sum + value, 0) + incentive;
+    return { ...item, byCategory, incentive, total };
+  });
+  const grandTotal = totals.reduce((sum, row) => sum + row.total, 0);
 
   return (
     <>
       <PageHeader
-        title="Laporan Keuangan"
-        description={`Biaya Operasional · ${outlet?.name ?? "Semua Outlet"} · ${label}`}
-      />
-      <FinanceTabs active="/super/expenses" month={month} />
-      <MonthForm
-        action="/super/expenses"
-        month={month}
-        outlet={{ options: outlets, value: outlet ? String(outlet.id) : "", allowAll: true }}
-      />
+        title={mode === "manage" ? "Operasional" : `Operasional ${label}`}
+        description={
+          mode === "manage"
+            ? `Biaya ${label} per outlet. Insentif karyawan dihitung otomatis.`
+            : `Total ${formatRupiah(grandTotal)}, termasuk insentif otomatis. Catat atau ubah biaya di menu Operasional.`
+        }
+      >
+        {mode === "log" ? (
+          <Button asChild variant="outline" className="h-11 px-fib-2">
+            <Link href={`/super/expenses?month=${month}`}>Buka Operasional</Link>
+          </Button>
+        ) : null}
+        <Button asChild variant="outline" className="h-11 px-fib-2">
+          <a href={`/api/export?type=expenses&month=${month}`}>
+            <Download aria-hidden />
+            Unduh Excel
+          </a>
+        </Button>
+      </PageHeader>
+
+      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-end lg:justify-between">
+        <nav aria-label="Pilih outlet" className="flex flex-wrap gap-fib-1">
+          <Link href={linkFor(null)} className={pillTabClass(outlet === null)}>
+            Semua outlet
+          </Link>
+          {outlets.map((item) => (
+            <Link
+              key={item.id}
+              href={linkFor(String(item.id))}
+              aria-current={outlet?.id === item.id ? "page" : undefined}
+              className={pillTabClass(outlet?.id === item.id)}
+            >
+              {item.name}
+            </Link>
+          ))}
+        </nav>
+        <MonthForm
+          action={basePath}
+          month={month}
+          hidden={outlet ? { warehouse: String(outlet.id) } : undefined}
+        />
+      </div>
+
+      <section aria-label="Total per outlet" className="grid gap-fib-2 md:grid-cols-2">
+        {totals.map((row) => (
+          <div key={row.id} className={cn(cardClass, "flex flex-col gap-fib-2 p-fib-2 sm:p-fib-3")}>
+            <div className="flex items-baseline justify-between gap-fib-2">
+              <h2 className="text-lg">{row.name}</h2>
+              <p className="text-xl font-semibold tabular-nums">{formatRupiah(row.total)}</p>
+            </div>
+            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-fib-2 gap-y-1 text-sm">
+              {(Object.keys(expenseCategoryLabel) as ExpenseCategoryKey[]).map((key) => (
+                <div key={key} className="contents">
+                  <dt className="text-muted-foreground">{expenseCategoryLabel[key]}</dt>
+                  <dd className="text-right tabular-nums">{formatRupiah(row.byCategory[key])}</dd>
+                </div>
+              ))}
+              <dt className="text-muted-foreground">Insentif karyawan</dt>
+              <dd className="text-right tabular-nums">{formatRupiah(row.incentive)}</dd>
+            </dl>
+          </div>
+        ))}
+      </section>
 
       <ExpenseManager
         expenses={expenses}
+        incentives={incentives}
         outlets={outlets}
         payers={payers}
         defaultOutletId={outlet?.id ?? outlets[0]?.id ?? 0}
         defaultPayerId={user.userId}
         today={todayKey() < to ? todayKey() : to}
+        readOnly={mode === "log"}
       />
-
-      <SectionCard
-        title="Insentif otomatis"
-        action={
-          <p className="text-sm text-muted-foreground">
-            Total {formatRupiah(incentiveRows.reduce((sum, row) => sum + row.amount, 0))}
-          </p>
-        }
-      >
-        {incentiveRows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Belum ada insentif {label}. Insentif muncul untuk karyawan tetap yang masuk pada hari
-            omset outletnya mencapai batas.
-          </p>
-        ) : (
-          <ul className="flex flex-col">
-            {incentiveRows.map((row) => (
-              <li
-                key={`${row.outlet}:${row.date}`}
-                className="flex justify-between gap-fib-2 border-b py-fib-1 text-sm last:border-0"
-              >
-                <span>
-                  {formatDateKey(row.date)} · {row.outlet}
-                </span>
-                <span className="text-muted-foreground">{row.people} karyawan</span>
-                <span className="font-medium">{formatRupiah(row.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionCard>
     </>
   );
 }

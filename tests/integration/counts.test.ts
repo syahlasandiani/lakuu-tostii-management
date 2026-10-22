@@ -101,7 +101,10 @@ describe("Cek Stok harian", () => {
       });
       await expect(
         submitDailyCount(tx, admin, { date: today, entries: [], confirmNoChange: true }),
-      ).rejects.toMatchObject({ code: "COUNT_LOCKED" });
+      ).rejects.toMatchObject({
+        code: "COUNT_LOCKED",
+        message: expect.stringMatching(/^Laporan stok tanggal ini sudah dikirim oleh .+ pukul /),
+      });
     });
   });
 
@@ -273,14 +276,33 @@ describe("hitung ulang mutasi dari hitung fisik", () => {
 });
 
 describe("hari libur", () => {
-  it("menandai libur mengunci Cek Stok tanggal itu dan ditolak bila sudah ada data", async () => {
+  it("mengirim rekap stok pada tanggal libur meminta konfirmasi lalu membatalkan libur", async () => {
     await inRollback(async (tx) => {
-      const { admin, outlet } = await setup(tx);
+      const { admin } = await setup(tx);
       const session = await markHoliday(tx, admin, today);
       expect(session.status).toBe("holiday");
+      // Menandai libur dua kali tidak mengubah apa pun.
+      expect((await markHoliday(tx, admin, today)).id).toBe(session.id);
       await expect(
         submitDailyCount(tx, admin, { date: today, entries: [], confirmNoChange: true }),
-      ).rejects.toMatchObject({ code: "COUNT_LOCKED" });
+      ).rejects.toMatchObject({ code: "CONFIRM_CANCEL_HOLIDAY" });
+      const sent = await submitDailyCount(tx, admin, {
+        date: today,
+        entries: [],
+        confirmNoChange: true,
+        confirmCancelHoliday: true,
+      });
+      expect(sent).toMatchObject({ status: "completed", noChange: true });
+      const log = await tx.auditLog.findFirstOrThrow({
+        where: { tableName: "count_sessions", recordId: String(session.id), action: "delete" },
+      });
+      expect(log.reason).toBe("Libur dibatalkan karena laporan stok dikirim");
+    });
+  });
+
+  it("libur ditolak bila tanggal itu sudah ada data", async () => {
+    await inRollback(async (tx) => {
+      const { admin, outlet } = await setup(tx);
 
       await tx.dailyRevenue.create({
         data: {
@@ -305,9 +327,8 @@ describe("hari libur oleh Super Admin", () => {
       const lastWeek = "2026-09-10";
       const session = await markHoliday(tx, boss, lastWeek, outlet.id);
       expect(session).toMatchObject({ warehouseId: outlet.id, status: "holiday" });
-      await expect(markHoliday(tx, boss, lastWeek, outlet.id)).rejects.toMatchObject({
-        code: "HOLIDAY_REJECTED",
-      });
+      // Menandai libur dua kali tidak mengubah apa pun (spesifikasi 3.8).
+      expect((await markHoliday(tx, boss, lastWeek, outlet.id)).id).toBe(session.id);
       await expect(markHoliday(tx, boss, today, pusat.id)).rejects.toMatchObject({
         code: "NOT_FOUND",
       });

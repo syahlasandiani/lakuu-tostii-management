@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 const initialText = (item: CountItem) =>
   item.submitted === null ? "" : String(item.submitted).replace(".", ",");
 
-// Koreksi Cek Stok oleh Super Admin. Kolom yang dikosongkan menghapus hitungan barang itu.
+// Koreksi rekap stok oleh Super Admin. Kolom yang dikosongkan menghapus isian barang itu.
 // Hanya baris yang berubah yang dikirim; alasan wajib.
 export function CountCorrection({
   warehouseId,
@@ -39,20 +39,11 @@ export function CountCorrection({
       items.map((item) => [item.code, { text: initialText(item), reading: null }]),
     ),
   );
+  const [query, setQuery] = useState("");
+  const [onlyFilled, setOnlyFilled] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [query, setQuery] = useState("");
-  const [onlyFilled, setOnlyFilled] = useState(false);
-  const keyword = query.trim().toLowerCase();
-  // Penyaring hanya untuk tampilan; perubahan pada barang yang tersembunyi tetap ikut disimpan.
-  const visible = items.filter(
-    (item) =>
-      (keyword === "" ||
-        item.name.toLowerCase().includes(keyword) ||
-        item.code.toLowerCase().includes(keyword)) &&
-      (!onlyFilled || (entries[item.code]?.text ?? "").trim() !== ""),
-  );
 
   const changes = useMemo(
     () =>
@@ -71,6 +62,15 @@ export function CountCorrection({
     const kind = resolveEntry(item, entries[item.code] ?? emptyEntry).kind;
     return kind === "invalid" || kind === "ambiguous" || kind === "fractional";
   });
+  // Pencarian dan saringan hanya untuk tampilan; isian barang yang tersembunyi tetap ikut disimpan.
+  const keyword = query.trim().toLowerCase();
+  const shown = items.filter(
+    (item) =>
+      (keyword === "" ||
+        item.name.toLowerCase().includes(keyword) ||
+        item.code.toLowerCase().includes(keyword)) &&
+      (!onlyFilled || (entries[item.code]?.text ?? "").trim() !== ""),
+  );
 
   function save() {
     setError(null);
@@ -89,7 +89,7 @@ export function CountCorrection({
         setReason("");
         toast.success(
           result.data.changed
-            ? "Cek Stok dikoreksi dan pemakaian dihitung ulang."
+            ? "Rekap stok dikoreksi dan barang terpakai dihitung ulang."
             : "Tidak ada perubahan.",
         );
       }
@@ -98,17 +98,17 @@ export function CountCorrection({
 
   return (
     <SectionCard
-      title="Cek Stok"
+      title="Rekap Stok"
       action={<p className="text-sm text-muted-foreground">{changes.length} barang diubah</p>}
     >
       <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center">
-        <div className="relative sm:w-80">
+        <div className="relative min-w-0 sm:w-80">
           <Input
             type="search"
-            aria-label="Cari barang"
-            placeholder="Cari nama atau kode barang"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            placeholder="Cari barang"
+            aria-label="Cari barang"
             className="h-11 pr-10"
           />
           <Search
@@ -123,12 +123,15 @@ export function CountCorrection({
         aria-hidden
       >
         <span>Barang</span>
-        <span>Seharusnya ada</span>
-        <span>Sisa fisik</span>
+        <span>Tercatat</span>
+        <span>Sisa di gudang</span>
         <span>Hasil</span>
       </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Tidak ada barang yang cocok.</p>
+      ) : null}
       <ul className="flex flex-col">
-        {visible.map((item) => (
+        {shown.map((item) => (
           <CountRow
             key={item.code}
             item={item}
@@ -138,9 +141,6 @@ export function CountCorrection({
           />
         ))}
       </ul>
-      {visible.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Tidak ada barang yang cocok.</p>
-      ) : null}
       <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-end">
         <Field label="Alasan koreksi" htmlFor="correct-count-reason">
           <Input
@@ -157,7 +157,7 @@ export function CountCorrection({
           disabled={pending || blocked || changes.length === 0 || reason.trim().length < 3}
           onClick={save}
         >
-          {pending ? "Menyimpan..." : "Simpan koreksi Cek Stok"}
+          {pending ? "Menyimpan..." : "Simpan koreksi"}
         </Button>
       </div>
       <FormError message={error} />

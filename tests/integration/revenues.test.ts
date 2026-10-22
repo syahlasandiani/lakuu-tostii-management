@@ -12,7 +12,7 @@ import {
 import { getDashboard } from "@/server/services/dashboard-queries";
 import { correctDailyRevenue, submitDailyRevenue } from "@/server/services/revenues";
 import { getStockLevels } from "@/server/services/stock";
-import { previousDateKey, todayKey } from "@/server/time";
+import { previousDateKey, todayKey, toDbDate } from "@/server/time";
 import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
 
 const today = todayKey();
@@ -39,7 +39,12 @@ describe("pemasukan harian", () => {
       expect(sheet.submitted).toMatchObject({ cash: "850000", qris: "420000", total: "1270000" });
       await expect(
         submitDailyRevenue(tx, admin, { date: today, amounts: { cash: "1", qris: "0" } }),
-      ).rejects.toMatchObject({ code: "REVENUE_LOCKED" });
+      ).rejects.toMatchObject({
+        code: "REVENUE_LOCKED",
+        message: expect.stringMatching(
+          /^Laporan pemasukan tanggal ini sudah dikirim oleh .+ pukul /,
+        ),
+      });
     });
   });
 
@@ -62,13 +67,23 @@ describe("pemasukan harian", () => {
     });
   });
 
-  it("tanggal libur menolak pemasukan; tanggal lama hanya lewat Super Admin", async () => {
+  it("pemasukan pada tanggal libur butuh konfirmasi batal libur; tanggal lama hanya lewat Super Admin", async () => {
     await inRollback(async (tx) => {
-      const { admin } = await createTestOutlet(tx);
+      const { admin, outlet } = await createTestOutlet(tx);
       await markHoliday(tx, admin, today);
       await expect(
         submitDailyRevenue(tx, admin, { date: today, amounts: { cash: "1000", qris: "0" } }),
-      ).rejects.toMatchObject({ code: "DAY_IS_HOLIDAY" });
+      ).rejects.toMatchObject({ code: "CONFIRM_CANCEL_HOLIDAY" });
+      await submitDailyRevenue(tx, admin, {
+        date: today,
+        amounts: { cash: "1000", qris: "0" },
+        confirmCancelHoliday: true,
+      });
+      expect(
+        await tx.countSession.count({
+          where: { warehouseId: outlet.id, date: toDbDate(today), status: "holiday" },
+        }),
+      ).toBe(0);
       await expect(
         submitDailyRevenue(tx, admin, {
           date: previousDateKey(yesterday),

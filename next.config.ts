@@ -24,7 +24,31 @@ const nextConfig: NextConfig = {
   // Halaman pertama adalah login. Setelah login tersedia, pengguna yang sudah masuk
   // diarahkan ke Dashboard.
   async redirects() {
-    return [{ source: "/", destination: "/login", permanent: false }];
+    return [
+      { source: "/", destination: "/login", permanent: false },
+      // Alamat lama sebelum menu disusun ulang sesuai spesifikasi 21 Okt 2026.
+      ...[
+        ["/super/purchases/:path*", "/super/stock/purchases/:path*"],
+        ["/super/shipments/:path*", "/super/stock/shipments/:path*"],
+        ["/super/master/employees/:path*", "/super/employees/:path*"],
+        ["/super/master/items/:path*", "/super/items/:path*"],
+        ["/super/master/outlets", "/super/employees"],
+        ["/super/profit-loss", "/super/finance/profit-loss"],
+        ["/super/revenue", "/super/finance/revenue"],
+        ["/super/reimbursements", "/super/finance/reimbursements"],
+        ["/super/payroll", "/super/finance/payroll"],
+        ["/super/audit", "/super/finance/audit"],
+        ["/super/stock/review", "/super/dashboard"],
+        ["/outlet/stock", "/outlet/home"],
+      ].map(([source, destination]) => ({ source, destination, permanent: false })),
+      {
+        source: "/super/daily",
+        has: [{ type: "query", key: "warehouse", value: "(?<warehouse>\\d+)" }],
+        destination: "/super/stock/correction/:warehouse",
+        permanent: false,
+      },
+      { source: "/super/daily", destination: "/super/dashboard", permanent: false },
+    ];
   },
 };
 

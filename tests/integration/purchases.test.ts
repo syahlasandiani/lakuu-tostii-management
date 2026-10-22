@@ -10,7 +10,7 @@ async function ids(tx: Tx) {
     tx.item.findUniqueOrThrow({ where: { code: "BHN-002" } }),
     tx.item.findUniqueOrThrow({ where: { code: "BHN-001" } }),
     tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } }),
-    tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii Soedarto" } }),
+    tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } }),
     tx.user.findUniqueOrThrow({ where: { email: "fasya@example.com" } }),
     tx.user.findUniqueOrThrow({ where: { email: "ninuk@example.com" } }),
   ]);

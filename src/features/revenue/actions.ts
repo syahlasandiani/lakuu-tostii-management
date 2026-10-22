@@ -24,8 +24,9 @@ function refresh() {
   revalidatePath("/outlet/revenue");
   revalidatePath("/outlet/home");
   revalidatePath("/super/dashboard");
-  revalidatePath("/super/revenue");
-  revalidatePath("/super/daily");
+  // Pemasukan ikut menentukan insentif, gaji, dan laba rugi.
+  revalidatePath("/super/finance", "layout");
+  revalidatePath("/super/stock", "layout");
 }
 
 const submitSchema = z.object({
@@ -33,6 +34,7 @@ const submitSchema = z.object({
   cash: amount,
   qris: amount,
   confirmZero: z.boolean().optional(),
+  confirmCancelHoliday: z.boolean().optional(),
 });
 
 export async function submitRevenueAction(
@@ -40,11 +42,16 @@ export async function submitRevenueAction(
 ): Promise<ActionResult> {
   const parsed = submitSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { date, cash, qris, confirmZero } = parsed.data;
+  const { date, cash, qris, confirmZero, confirmCancelHoliday } = parsed.data;
   const result = await runAction(async () => {
     const user = await requireActionUser("outlet_admin");
     await db.$transaction((tx) =>
-      submitDailyRevenue(tx, user, { date, amounts: { cash, qris }, confirmZero }),
+      submitDailyRevenue(tx, user, {
+        date,
+        amounts: { cash, qris },
+        confirmZero,
+        confirmCancelHoliday,
+      }),
     );
     return undefined;
   });

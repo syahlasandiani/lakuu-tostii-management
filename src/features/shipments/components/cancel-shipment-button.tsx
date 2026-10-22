@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Ban } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
@@ -74,8 +75,10 @@ export function CancelShipmentButton({
               onClick={() =>
                 startTransition(async () => {
                   const result = await cancelShipmentAction(shipmentId, reason);
-                  if (result.ok) setOpen(false);
-                  else setError(result.message);
+                  if (result.ok) {
+                    toast.success("Pengiriman dibatalkan.");
+                    setOpen(false);
+                  } else setError(result.message);
                 })
               }
             >

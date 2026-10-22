@@ -1,52 +1,71 @@
-import { MonthSelect } from "@/components/shared/month-select";
-import { NativeSelect } from "@/components/shared/native-select";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
-type OutletFilter = {
-  options: { id: number; name: string }[];
-  // id outlet terpilih; kosong berarti semua outlet (bila diizinkan).
-  value: string;
-  allowAll?: boolean;
-};
+import { monthFromParam, todayKey } from "@/server/time";
 
-// Baris filter laporan (form GET): outlet (opsional) dan bulan, lalu Terapkan.
-// Bentuknya sama di semua tab Laporan Keuangan.
+// Bulan sebelum atau sesudahnya, misalnya ("2026-01", -1) menjadi "2025-12".
+function shiftMonth(month: string, delta: number) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, monthNumber - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+const arrowClass =
+  "flex size-11 shrink-0 items-center justify-center text-foreground transition-colors hover:bg-surface";
+
+// Pemilih bulan: panah bulan sebelumnya dan sesudahnya, dengan nama bulan berbahasa Indonesia.
+// Berupa tautan biasa, jadi bekerja di semua browser dan langsung berlaku saat ditekan.
+// Parameter lain (misalnya outlet) ikut dibawa lewat `hidden`.
 export function MonthForm({
   action,
   month,
-  outlet,
+  hidden,
 }: {
   action: string;
   month: string;
-  outlet?: OutletFilter;
+  hidden?: Record<string, string>;
 }) {
+  const current = todayKey().slice(0, 7);
+  const href = (target: string) => `${action}?${new URLSearchParams({ ...hidden, month: target })}`;
+  const previous = shiftMonth(month, -1);
+  const next = shiftMonth(month, 1);
+
   return (
-    <form
-      className="flex flex-wrap items-end gap-fib-1"
-      action={action}
-      aria-label="Filter laporan"
-    >
-      {outlet ? (
-        <NativeSelect
-          name="warehouse"
-          aria-label="Outlet"
-          defaultValue={outlet.value}
-          wrapperClassName="w-full sm:w-52"
-        >
-          {outlet.allowAll ? <option value="">Semua Outlet</option> : null}
-          {outlet.options.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
-        </NativeSelect>
-      ) : null}
-      <MonthSelect value={month} className="w-[calc(100%-7rem)] sm:w-44" />
-      <button
-        type="submit"
-        className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+    <div className="flex items-center gap-fib-1">
+      <nav
+        aria-label="Pilih bulan"
+        className="inline-flex h-11 items-center overflow-hidden rounded-lg border bg-card shadow-xs"
       >
-        Terapkan
-      </button>
-    </form>
+        <Link
+          href={href(previous)}
+          aria-label={`Bulan sebelumnya (${monthFromParam(previous).label})`}
+          className={arrowClass}
+        >
+          <ChevronLeft className="size-5" aria-hidden />
+        </Link>
+        <span className="min-w-36 border-x px-fib-2 text-center text-sm leading-11 font-medium">
+          {monthFromParam(month).label}
+        </span>
+        {next <= current ? (
+          <Link
+            href={href(next)}
+            aria-label={`Bulan berikutnya (${monthFromParam(next).label})`}
+            className={arrowClass}
+          >
+            <ChevronRight className="size-5" aria-hidden />
+          </Link>
+        ) : (
+          // Bulan yang belum datang tidak bisa dipilih.
+          <span className={`${arrowClass} text-muted-foreground/40`} aria-hidden>
+            <ChevronRight className="size-5" />
+          </span>
+        )}
+      </nav>
+      {month === current ? null : (
+        <Link href={href(current)} className="text-sm font-medium text-primary hover:underline">
+          Bulan ini
+        </Link>
+      )}
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { db } from "@/server/db";
 import { getCountSheet } from "@/server/dto/counts";
 import { allowedCountDates } from "@/server/services/counts";
 
-// Cek Stok harian untuk gudang outlet milik admin yang login: hari ini, atau kemarin bila belum dikirim.
+// Rekap stok harian untuk gudang outlet milik admin yang login: hari ini, atau kemarin bila belum dikirim.
 export async function CountOverview({ date: requested }: { date: string | undefined }) {
   const user = await requirePageUser("outlet_admin");
   const [today] = allowedCountDates();
@@ -25,7 +25,7 @@ export async function CountOverview({ date: requested }: { date: string | undefi
 
   return (
     <>
-      <PageHeader title="Cek Stok" description={`${user.warehouseName} · ${formatDateKey(date)}`} />
+      <PageHeader title={`Rekap Stok · ${formatDateKey(date)}`} />
       <CountForm
         key={date}
         date={date}

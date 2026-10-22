@@ -118,21 +118,20 @@ describe("biaya operasional", () => {
         createExpense(tx, admin, { ...input, description: "Sewa" }),
       ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
       const row = await createExpense(tx, boss, { ...input, description: "Sewa" });
-      await expect(
-        updateExpense(tx, boss, row.id, { ...input, description: "Sewa", amount: "60000" }, ""),
-      ).rejects.toMatchObject({ code: "REASON_REQUIRED" });
+      // Ubah tanpa alasan boleh (spesifikasi 3.13) dan tetap tercatat di log.
+      expect(await updateExpense(tx, boss, row.id, { ...input, description: "Sewa" })).toBe(false);
       expect(
-        await updateExpense(tx, boss, row.id, { ...input, description: "Sewa" }, "Tidak berubah"),
-      ).toBe(false);
-      expect(
-        await updateExpense(
-          tx,
-          boss,
-          row.id,
-          { ...input, description: "Sewa", amount: "60000" },
-          "Salah ketik",
-        ),
+        await updateExpense(tx, boss, row.id, { ...input, description: "Sewa", amount: "60000" }),
       ).toBe(true);
+      expect(
+        await tx.auditLog.count({
+          where: { tableName: "operating_expenses", recordId: String(row.id), action: "update" },
+        }),
+      ).toBe(1);
+      // Hapus tetap wajib alasan.
+      await expect(deleteExpense(tx, boss, row.id, "")).rejects.toMatchObject({
+        code: "REASON_REQUIRED",
+      });
       await deleteExpense(tx, boss, row.id, "Dobel");
       expect(await tx.operatingExpense.count({ where: { warehouseId: outlet.id } })).toBe(0);
     });
@@ -140,7 +139,7 @@ describe("biaya operasional", () => {
 });
 
 describe("laba rugi", () => {
-  it("omset − bahan terpakai − gaji − insentif − operasional", async () => {
+  it("pemasukan − bahan terpakai − gaji − insentif − operasional", async () => {
     await inRollback(async (tx) => {
       const { boss, outlet } = await septemberData(tx);
       const report = await computeProfitLoss(tx, boss, { warehouseId: outlet.id, month: MONTH });
@@ -150,7 +149,7 @@ describe("laba rugi", () => {
         materials: "85000",
         missingPrices: ["Cup uji"],
         grossProfit: "715000",
-        // 8 jam × Rp7.000; omset di bawah Rp1.000.000 jadi tanpa insentif.
+        // 8 jam × Rp7.000; pemasukan di bawah Rp1.000.000 jadi tanpa insentif.
         wages: "56000",
         incentives: "0",
         operating: { total: "150000", byCategory: { electricity: "100000", other: "50000" } },
@@ -323,7 +322,7 @@ describe("impor master barang", () => {
       const { boss } = await createTestOutlet(tx);
       const rows = await parseItemWorkbook(
         await itemFile([
-          ["IMP-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii Soedarto", 20],
+          ["IMP-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii", 20],
           ["IMP-002", "Sirup baru", "Sirup", "botol", 25000, "Semua", ""],
           ["BHN-001", "UHT dobel", "Bahan", "liter", 17000, "Gudang X", ""],
         ]),
@@ -347,7 +346,7 @@ describe("impor master barang", () => {
       const { boss } = await createTestOutlet(tx);
       const rows = await parseItemWorkbook(
         await itemFile([
-          ["imp-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii Soedarto", 20],
+          ["imp-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii", 20],
           ["IMP-002", "Sirup baru", "Sirup uji", "liter", 25000, "Pusat", ""],
         ]),
       );
@@ -362,7 +361,7 @@ describe("impor master barang", () => {
       ).toEqual(
         expect.arrayContaining([
           ["Pusat", "20"],
-          ["Tostii Soedarto", "20"],
+          ["Tostii", "20"],
         ]),
       );
       expect(await tx.category.count({ where: { name: "Sirup uji" } })).toBe(1);

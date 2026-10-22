@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
-import Link from "next/link";
-import { ArrowLeft, Download, FileUp, TriangleAlert } from "lucide-react";
+import { CircleCheck, Download, FileUp, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { FormError } from "@/components/shared/form-error";
@@ -21,11 +19,13 @@ export function ItemImport() {
     newCategories: string[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
 
   function upload(file: File | undefined) {
     if (!file) return;
     setError(null);
+    setDone(null);
     setPreview(null);
     const form = new FormData();
     form.set("file", file);
@@ -52,7 +52,7 @@ export function ItemImport() {
         })),
       );
       if (result.ok) {
-        toast.success(`${result.data.count} barang berhasil diimpor.`);
+        setDone(result.data.count);
         setPreview(null);
       } else setError(result.message);
     });
@@ -62,20 +62,16 @@ export function ItemImport() {
 
   return (
     <>
-      <Link
-        href="/super/master/items"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Barang
-      </Link>
-      <PageHeader title="Impor barang dari Excel" />
+      <PageHeader
+        title="Impor Excel"
+        description="Periksa berkas lebih dulu. Tidak ada yang disimpan sampai Anda menekan Simpan impor, dan satu baris salah membatalkan seluruh impor."
+      />
 
       <SectionCard>
         <ol className="flex list-decimal flex-col gap-1 pl-fib-3 text-sm">
           <li>Unduh templat, isi satu barang per baris.</li>
           <li>
-            Satuan: liter, ml, kg, gram, pcs, atau pack. Gudang: nama gudang dipisah koma, atau
+            Satuan: liter, kg, gram, pcs, atau pack. Gudang: nama gudang dipisah koma, atau
             &ldquo;Semua&rdquo;. Kategori baru dibuat otomatis.
           </li>
           <li>
@@ -110,6 +106,15 @@ export function ItemImport() {
           </label>
         </div>
         <FormError message={error} />
+        {done !== null ? (
+          <p
+            role="status"
+            className="flex items-center gap-fib-1 rounded-lg bg-emerald-50 p-fib-2 text-sm text-emerald-800"
+          >
+            <CircleCheck className="size-4" aria-hidden />
+            {done} barang berhasil diimpor.
+          </p>
+        ) : null}
       </SectionCard>
 
       {preview ? (

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BadgeDollarSign, Clock, Gift } from "lucide-react";
 
-import { MonthSelect } from "@/components/shared/month-select";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
+import { MonthForm } from "@/features/finance/components/month-form";
+import { EmployeeActions } from "@/features/master/components/employees-view";
 import { AttendanceTable } from "@/features/payroll/components/attendance-table";
 import { employeeTypeLabel } from "@/features/payroll/labels";
 import { formatDateKey, formatRupiah } from "@/lib/format";
@@ -14,11 +15,12 @@ import { db } from "@/server/db";
 import { getEmployeeDetail } from "@/server/dto/attendance";
 import { monthFromParam, todayKey } from "@/server/time";
 
-// Detail karyawan: absensi sebulan beserta upah dan insentif, dan koreksi absensi (KF-34).
+// Rincian karyawan: data dan tombol tindakannya, lalu absensi sebulan beserta upah dan insentif,
+// termasuk koreksi absensi oleh Super Admin.
 export async function EmployeeDetailOverview({
   params,
   searchParams,
-}: PageProps<"/super/master/employees/[id]">) {
+}: PageProps<"/super/employees/[id]">) {
   const user = await requirePageUser("super_admin");
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const { month, from, to, label } = monthFromParam(query.month);
@@ -27,26 +29,43 @@ export async function EmployeeDetailOverview({
     : null;
   if (!employee) notFound();
   const payroll = employee.payroll;
+  const outlets = await db.warehouse.findMany({
+    where: { type: "outlet" },
+    orderBy: { id: "asc" },
+    select: { id: true, name: true },
+  });
+  const today = todayKey();
 
   return (
     <>
       <Link
-        href="/super/master/employees"
+        href="/super/employees"
         className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden />
         Karyawan
       </Link>
-      <PageHeader title={employee.name} description={label}>
-        <form className="flex items-end gap-fib-1">
-          <MonthSelect value={month} />
-          <button
-            type="submit"
-            className="h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-          >
-            Terapkan
-          </button>
-        </form>
+      <PageHeader
+        title={employee.name}
+        description={`${employee.outlet} · ${employeeTypeLabel[employee.type]}`}
+      >
+        <EmployeeActions
+          employee={{
+            id: employee.id,
+            userId: employee.userId,
+            name: employee.name,
+            email: employee.email,
+            warehouseId: employee.warehouseId,
+            outlet: employee.outlet,
+            position: employee.position,
+            type: employee.type,
+            startDate: employee.startDate,
+            status: employee.status,
+            mustChangePassword: employee.mustChangePassword,
+          }}
+          outlets={outlets}
+          today={today}
+        />
       </PageHeader>
 
       <SectionCard>
@@ -66,6 +85,11 @@ export async function EmployeeDetailOverview({
           ))}
         </dl>
       </SectionCard>
+
+      <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-lg">Absensi dan gaji {label}</h2>
+        <MonthForm action={`/super/employees/${employee.id}`} month={month} />
+      </div>
 
       <section aria-label="Gaji bulan ini" className="grid gap-fib-2 sm:grid-cols-3">
         <StatCard
@@ -94,7 +118,7 @@ export async function EmployeeDetailOverview({
         />
       </section>
 
-      <AttendanceTable employeeId={employee.id} days={payroll?.days ?? []} today={todayKey()} />
+      <AttendanceTable employeeId={employee.id} days={payroll?.days ?? []} today={today} />
     </>
   );
 }

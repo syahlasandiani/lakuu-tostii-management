@@ -109,7 +109,7 @@ export async function markReimbursed(
   if (!valid)
     throw new BusinessError(
       "NOTHING_TO_REIMBURSE",
-      "Ada pembelian yang tidak bisa dibayar: bukan milik penalang ini, beda bulan, atau sudah dibayar.",
+      "Pembelian harus milik orang ini dan belum dibayar.",
     );
 
   const total = purchases.reduce(

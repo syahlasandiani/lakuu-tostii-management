@@ -2,11 +2,13 @@ import { expect, test } from "@playwright/test";
 
 import { expectNoHorizontalScroll, freshOutlet, signIn, SUPER } from "./helpers";
 
-// Berjalan setelah counts.spec.ts: outlet uji sudah punya stok awal dan Cek Stok hari ini
+// Berjalan setelah counts.spec.ts: outlet uji sudah punya stok awal dan rekap stok hari ini
 // (Gula pasir sisa 1 kg, UHT lebih 1 liter).
 test.describe.configure({ mode: "serial" });
 
-test("admin outlet mengirim pemasukan tunai dan QRIS lalu terkunci", async ({ page }, testInfo) => {
+test("admin outlet mengirim laporan pemasukan tunai dan QRIS lalu terkunci", async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
   await signIn(page, freshOutlet().account);
   await page.goto("/outlet/revenue");
@@ -14,77 +16,87 @@ test("admin outlet mengirim pemasukan tunai dan QRIS lalu terkunci", async ({ pa
   await page.getByLabel("Tunai").fill("850000");
   await page.getByLabel("QRIS").fill("420000");
   await expect(page.getByText(/Rp\s1\.270\.000/).first()).toBeVisible();
-  await page.getByRole("button", { name: "Kirim pemasukan" }).click();
+  await page.getByRole("button", { name: "Kirim laporan" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
   await expect(page.getByText("Terkirim.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Kirim pemasukan" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Kirim laporan" })).toHaveCount(0);
 });
 
-test("Super Admin melihat rekap dan mengoreksi pemasukan serta Cek Stok", async ({
+test("Super Admin melihat status laporan dan mengoreksi pemasukan serta rekap stok", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
   const outlet = freshOutlet();
   await signIn(page, SUPER);
 
+  // Dashboard: rekap stok dan laporan pemasukan outlet uji sudah dikirim hari ini.
   await page.goto("/super/dashboard");
-  const card = page.getByRole("link", { name: new RegExp(outlet.name) }).first();
-  await expect(card).toContainText(/Rp\s1\.270\.000/);
+  const card = page
+    .locator("section", { hasText: "Laporan karyawan hari ini" })
+    .locator("div", { hasText: outlet.name })
+    .filter({ has: page.getByRole("link", { name: "Lihat rekap stok hari ini" }) })
+    .last();
+  await expect(card).toContainText("Rekap Stok");
+  await expect(card.getByText("Sudah dikirim")).toHaveCount(2);
 
-  await page.goto(`/super/revenue?warehouse=${outlet.id}`);
-  await expect(page.getByText(`Pemasukan · ${outlet.name}`)).toBeVisible();
-  await page.getByRole("link", { name: "Koreksi" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Laporan Harian" })).toBeVisible();
-  await expect(page.getByText(new RegExp(`^${outlet.name} · `))).toBeVisible();
+  // Laporan Keuangan › Pemasukan: koreksi lewat modal, alasan wajib.
+  await page.goto("/super/finance/revenue");
+  const section = page.locator("section", {
+    has: page.getByRole("heading", { name: new RegExp(`^${outlet.name} · total`) }),
+  });
+  await expect(section).toContainText(/Rp\s1\.270\.000/);
+  await section.getByRole("button", { name: "Koreksi", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("QRIS").fill("430000");
+  await expect(dialog.getByRole("button", { name: "Simpan koreksi" })).toBeDisabled();
+  await dialog.getByLabel("Alasan").fill("Salah ketik QRIS");
+  await dialog.getByRole("button", { name: "Simpan koreksi" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(section).toContainText(/Rp\s1\.280\.000/);
+
+  // Koreksi rekap stok dibuka dari kartu Dashboard.
+  await page.goto("/super/dashboard");
+  await card.getByRole("link", { name: "Lihat rekap stok hari ini" }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(`^${outlet.name} · `) })).toBeVisible();
+  await expect(page.getByText("Terkirim", { exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
-
-  await page.getByLabel("QRIS").fill("430000");
-  await page.getByLabel("Alasan koreksi").first().fill("Salah ketik QRIS");
-  await page.getByRole("button", { name: "Simpan koreksi pemasukan" }).click();
-  await expect(page.getByText("Pemasukan dikoreksi.")).toBeVisible();
-
   await page.getByLabel("Gula pasir").fill("2");
-  await page.getByLabel("Alasan koreksi").last().fill("Salah hitung gula");
-  await page.getByRole("button", { name: "Simpan koreksi Cek Stok" }).click();
-  await expect(page.getByText("Cek Stok dikoreksi dan pemakaian dihitung ulang.")).toBeVisible();
+  await page.getByLabel("Alasan koreksi").fill("Salah hitung gula");
+  await page.getByRole("button", { name: "Simpan koreksi" }).click();
+  await expect(
+    page.getByText("Rekap stok dikoreksi dan barang terpakai dihitung ulang."),
+  ).toBeVisible();
 });
 
-test("Super Admin meninjau penyesuaian kuning", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
-  const outlet = freshOutlet();
-  await signIn(page, SUPER);
-  await page.goto("/super/stock/review");
-  const row = page
-    .getByRole("listitem")
-    .filter({ hasText: outlet.name })
-    .filter({ hasText: "UHT" });
-  await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "Sudah ditinjau" }).click();
-  await page.getByLabel("Catatan (opsional)").fill("Sisa dari kiriman kemarin");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, sudah ditinjau" }).click();
-  await expect(row).toHaveCount(0);
-});
-
-test("halaman pemasukan outlet tidak bisa digeser ke samping", async ({ page }) => {
+test("halaman laporan pemasukan outlet tidak bisa digeser ke samping", async ({ page }) => {
   await signIn(page, freshOutlet().account);
   await page.goto("/outlet/revenue");
-  await expect(page.getByRole("heading", { level: 1, name: /Pemasukan/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Laporan Pemasukan/ })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 
-test("halaman M5 Super Admin tidak bisa digeser ke samping", async ({ page }) => {
+test("halaman harian Super Admin tidak bisa digeser ke samping", async ({ page }) => {
   const outlet = freshOutlet();
   await signIn(page, SUPER);
   for (const path of [
     "/super/dashboard",
-    `/super/daily?warehouse=${outlet.id}`,
-    `/super/revenue?warehouse=${outlet.id}`,
+    `/super/stock/correction/${outlet.id}`,
+    "/super/finance/revenue",
     `/super/stock?warehouse=${outlet.id}&view=compare`,
-    "/super/stock/review",
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoHorizontalScroll(page);
   }
-  await expect(page.getByRole("heading", { name: "Penyesuaian Stok" })).toBeVisible();
+});
+
+test("alamat lama dialihkan ke susunan menu baru", async ({ page }) => {
+  const outlet = freshOutlet();
+  await signIn(page, SUPER);
+  await page.goto(`/super/daily?warehouse=${outlet.id}`);
+  await expect(page).toHaveURL(new RegExp(`/super/stock/correction/${outlet.id}`));
+  await page.goto("/super/purchases");
+  await expect(page).toHaveURL(/\/super\/stock\/purchases$/);
+  await page.goto("/super/stock/review");
+  await expect(page).toHaveURL(/\/super\/dashboard$/);
 });

@@ -152,7 +152,7 @@ export function ReimbursementBoard({
                       {formatDateKey(row.date)}
                     </span>
                     <Link
-                      href={`/super/purchases/${row.id}`}
+                      href={`/super/stock/purchases/${row.id}`}
                       className="min-w-0 flex-1 truncate hover:text-primary hover:underline"
                     >
                       {row.items || "Pembelian"}

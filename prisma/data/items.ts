@@ -12,8 +12,8 @@ import type { Unit } from "../../src/generated/prisma/client";
 // mengikuti kolom SATUAN di form.
 
 export const CENTRAL = "Pusat";
-export const TOSTII_OUTLET = "Tostii Soedarto";
-export const LAKUU_OUTLET = "Lakuu FIB";
+export const TOSTII_OUTLET = "Tostii";
+export const LAKUU_OUTLET = "Lakuu";
 
 const LAKUU = [CENTRAL, LAKUU_OUTLET];
 const TOSTII = [CENTRAL, TOSTII_OUTLET];

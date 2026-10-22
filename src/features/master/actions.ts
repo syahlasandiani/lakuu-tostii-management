@@ -18,6 +18,8 @@ import {
 import {
   createCategory,
   createItem,
+  deleteItem,
+  renameCategory,
   setItemStatus,
   setWarehouseItems,
   updateItem,
@@ -25,8 +27,8 @@ import {
 import { addPrice } from "@/server/services/prices";
 import { isValidDateKey, todayKey } from "@/server/time";
 
-const ITEMS_PATH = "/super/master/items";
-const EMPLOYEES_PATH = "/super/master/employees";
+const ITEMS_PATH = "/super/items";
+const EMPLOYEES_PATH = "/super/employees";
 
 const units = ["liter", "ml", "kg", "gram", "pcs", "pack"] as const;
 
@@ -71,7 +73,7 @@ async function superAction<T>(
     const user = await requireActionUser("super_admin");
     return fn(user);
   });
-  if (result.ok) revalidatePath(path);
+  if (result.ok) revalidatePath(path, "layout");
   return result;
 }
 
@@ -84,17 +86,30 @@ const itemSchema = z.object({
   unit: z.enum(units, { message: "Pilih satuan." }),
 });
 
+// Barang baru langsung bisa didaftarkan ke beberapa gudang (centang "warehouse"), stok minimum 0.
 export async function createItemAction(
   _prev: ActionResult | null,
   form: FormData,
-): Promise<ActionResult> {
+): Promise<ActionResult<{ itemId: number }>> {
   const parsed = itemSchema
     .extend({ pricePerUnit: money, priceEffectiveFrom: dateKey })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
+  const warehouseIds = form.getAll("warehouse").map(Number).filter(Number.isInteger);
   return superAction(ITEMS_PATH, async (user) => {
-    await db.$transaction((tx) => createItem(tx, user, parsed.data));
-    return undefined;
+    const item = await db.$transaction(async (tx) => {
+      const created = await createItem(tx, user, parsed.data);
+      if (warehouseIds.length > 0) {
+        await setWarehouseItems(
+          tx,
+          user,
+          created.id,
+          warehouseIds.map((warehouseId) => ({ warehouseId, minStock: "0" })),
+        );
+      }
+      return created;
+    });
+    return { itemId: item.id };
   });
 }
 
@@ -116,6 +131,14 @@ export async function setItemActiveAction(itemId: number, active: boolean): Prom
     await db.$transaction((tx) => setItemStatus(tx, user, itemId, active ? "active" : "inactive"));
     return undefined;
   });
+}
+
+export async function deleteItemAction(
+  itemId: number,
+): Promise<ActionResult<{ outcome: "deleted" | "deactivated" }>> {
+  return superAction(ITEMS_PATH, async (user) => ({
+    outcome: await db.$transaction((tx) => deleteItem(tx, user, itemId)),
+  }));
 }
 
 export async function addPriceAction(
@@ -162,6 +185,22 @@ export async function createCategoryAction(
   if (!parsed.success) return invalid(parsed.error);
   return superAction(ITEMS_PATH, async (user) => {
     await db.$transaction((tx) => createCategory(tx, user, parsed.data.name));
+    return undefined;
+  });
+}
+
+export async function renameCategoryAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = z
+    .object({ categoryId: id, name: text("Nama kategori", 60) })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  return superAction(ITEMS_PATH, async (user) => {
+    await db.$transaction((tx) =>
+      renameCategory(tx, user, parsed.data.categoryId, parsed.data.name),
+    );
     return undefined;
   });
 }

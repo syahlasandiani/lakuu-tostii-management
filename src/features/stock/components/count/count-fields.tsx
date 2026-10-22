@@ -138,8 +138,8 @@ export function CountFeedback({ item, entry, onChange }: Omit<CountRowProps, "di
         {usage >= 0 ? (
           <p className="text-muted-foreground">
             {usage === 0
-              ? "Tidak ada pemakaian"
-              : `Pemakaian ${formatQuantity(usage, item.baseUnit)}`}
+              ? "Tidak ada yang terpakai"
+              : `Terpakai ${formatQuantity(usage, item.baseUnit)}`}
           </p>
         ) : (
           <p className="flex items-start gap-1.5 text-amber-700">

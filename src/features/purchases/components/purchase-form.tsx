@@ -204,7 +204,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
               className="h-11"
             />
           </Field>
-          <Field label="Dibayar oleh (penalang)" htmlFor="purchase-payer">
+          <Field label="Dibayar oleh" htmlFor="purchase-payer">
             <NativeSelect
               id="purchase-payer"
               value={paidById}
@@ -455,7 +455,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
               </div>
             ))}
             <p>
-              Penalang{" "}
+              Dibayar oleh{" "}
               <span className="font-medium">
                 {options.payers.find((payer) => String(payer.id) === paidById)?.name}
               </span>

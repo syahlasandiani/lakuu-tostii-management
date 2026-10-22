@@ -18,15 +18,18 @@ import { Button } from "@/components/ui/button";
 import { markHolidayAction } from "@/features/stock/actions";
 import { formatDateKey } from "@/lib/format";
 
-// Super Admin menandai libur untuk outlet dan tanggal yang belum ada datanya.
+// Menandai libur untuk outlet dan tanggal yang belum ada datanya. Super Admin memilih outlet;
+// karyawan tanpa outletId, jadi berlaku untuk outletnya sendiri (hari ini atau kemarin).
 export function HolidayButton({
   outletId,
   outletName,
   date,
+  label = "Tandai libur",
 }: {
-  outletId: number;
+  outletId?: number;
   outletName: string;
   date: string;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +44,7 @@ export function HolidayButton({
         onClick={() => setOpen(true)}
       >
         <CalendarOff aria-hidden />
-        Tandai libur
+        {label}
       </Button>
       <FormError message={error} />
       <AlertDialog open={open} onOpenChange={setOpen}>
@@ -51,7 +54,7 @@ export function HolidayButton({
               Tandai {outletName} libur {formatDateKey(date)}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Berlaku untuk Cek Stok dan Pemasukan tanggal ini.
+              Rekap stok dan laporan pemasukan tanggal ini tidak perlu diisi.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

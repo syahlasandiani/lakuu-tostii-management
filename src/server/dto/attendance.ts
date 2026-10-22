@@ -64,16 +64,19 @@ export async function getEmployeeDetail(
     where: { id: employeeId },
     include: {
       warehouse: { select: { name: true } },
-      user: { select: { email: true } },
+      user: { select: { email: true, mustChangePassword: true } },
     },
   });
   if (!employee) return null;
   const [payroll] = await computePayroll(tx, user, { ...range, employeeId });
   return {
     id: employee.id,
+    userId: employee.userId,
     name: employee.name,
     email: employee.user.email,
+    warehouseId: employee.warehouseId,
     outlet: employee.warehouse.name,
+    mustChangePassword: employee.user.mustChangePassword,
     position: employee.position,
     type: employee.type,
     status: employee.status,

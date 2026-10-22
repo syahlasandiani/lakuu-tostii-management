@@ -8,7 +8,7 @@ import { computePayroll } from "@/server/services/payroll";
 import { fromDbDate, monthFromParam, toDbDate } from "@/server/time";
 
 // Laba rugi per outlet per bulan (spesifikasi 5.10, KF-40):
-//   laba kotor  = omset − bahan terpakai
+//   laba kotor  = pemasukan − bahan terpakai
 //   laba bersih = laba kotor − gaji − insentif − operasional
 // Bahan terpakai = mutasi "pemakaian" di outlet × harga master pada tanggal mutasinya, dibulatkan
 // per baris. Penyesuaian, rusak, dan stok Pusat tidak masuk. Barang tanpa harga dinilai Rp0.
@@ -50,7 +50,7 @@ export async function computeProfitLoss(
     revenues.find((row) => row.source === source)?._sum.amount ?? zero();
   const cash = revenueOf("cash");
   const qris = revenueOf("qris");
-  // Transfer dan online hanya ada di data lama, tetap dihitung sebagai omset.
+  // Transfer dan online hanya ada di data lama, tetap dihitung sebagai pemasukan.
   const other = revenueOf("transfer").add(revenueOf("online"));
   const revenueTotal = cash.add(qris).add(other);
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PackagePlus } from "lucide-react";
+import { Info, PackagePlus, Truck } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { pillTabClass } from "@/components/shared/pill-tab";
@@ -11,97 +11,111 @@ import { StockTable } from "@/features/stock/components/stock-table";
 import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { getOutletStock, getStockComparison, getSuperStock } from "@/server/dto/stock";
+import { getStockComparison, getSuperStock } from "@/server/dto/stock";
 import { warehousesWithoutHistory } from "@/server/services/counts";
 import { todayKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-// Stok saat ini untuk Super Admin: semua gudang, dengan nilai rupiah.
+// Tab Stok untuk Super Admin (spesifikasi 5.3): stok per lokasi beserta nilai rupiahnya.
 export async function SuperStockOverview({ searchParams }: { searchParams: SearchParams }) {
   const user = await requirePageUser("super_admin");
   const { warehouse, q, view, status } = await searchParams;
   const compare = view === "compare";
   // Kata kunci dari pencarian di bilah atas.
   const initialQuery = typeof q === "string" ? q : "";
+  // ?status=restock dari Dashboard: langsung tampilkan barang menipis dan habis.
+  const initialStatus = status === "restock" ? "restock" : "all";
+  const today = todayKey();
 
   const warehouses = await db.warehouse.findMany({ orderBy: [{ type: "asc" }, { id: "asc" }] });
   const active = warehouses.find((item) => String(item.id) === warehouse) ?? warehouses[0];
-  const [stock, withoutHistory] = await Promise.all([
-    getSuperStock(db, user, active.id, todayKey()),
+  const [stocks, withoutHistory] = await Promise.all([
+    Promise.all(warehouses.map((item) => getSuperStock(db, user, item.id, today))),
     warehousesWithoutHistory(db),
   ]);
-  const rows = toStockRows(stock);
+  const rows = toStockRows(stocks[warehouses.indexOf(active)]);
+  // Jumlah barang menipis (di bawah stok minimum) di setiap lokasi, untuk lencana pilihan lokasi.
+  const lowCounts = Object.fromEntries(
+    warehouses.map((item, index) => [
+      String(item.id),
+      toStockRows(stocks[index]).filter((row) => row.quantity < row.minStock).length,
+    ]),
+  );
+  const activeWithoutHistory = withoutHistory.some((item) => item.id === active.id);
 
   return (
     <>
-      <PageHeader title="Stok" description={active.name}>
+      <PageHeader
+        title="Stok"
+        description="Pilih lokasi untuk melihat stok barang di sana. Stok berubah otomatis dari pembelian, pengiriman, dan rekap stok karyawan."
+      >
         {/* Hanya muncul selama masih ada gudang tanpa riwayat stok (persiapan go-live). */}
         {withoutHistory.length > 0 ? (
           <Button asChild variant="outline" className="h-11 px-fib-2">
-            <Link href="/super/stock/opening">
+            <Link href={`/super/stock/opening?warehouse=${withoutHistory[0].id}`}>
               <PackagePlus aria-hidden />
-              Atur Stok Awal
+              Atur stok awal
             </Link>
           </Button>
         ) : null}
-        <WarehouseTabs
-          warehouses={warehouses.map((item) => ({
-            key: String(item.id),
-            name: item.name,
-            central: item.type === "central",
-          }))}
-          active={String(active.id)}
-          basePath="/super/stock"
-          query={compare ? { view: "compare" } : undefined}
-        />
+        <Button asChild className="h-11 px-fib-2">
+          <Link href="/super/stock/shipments/new">
+            <Truck aria-hidden />
+            Kirim barang
+          </Link>
+        </Button>
       </PageHeader>
+      <WarehouseTabs
+        warehouses={warehouses.map((item) => ({
+          key: String(item.id),
+          name: item.name,
+          central: item.type === "central",
+        }))}
+        active={String(active.id)}
+        basePath="/super/stock"
+        query={compare ? { view: "compare" } : undefined}
+        badges={lowCounts}
+      />
+      {activeWithoutHistory ? (
+        <p className="flex items-start gap-fib-1 rounded-lg bg-primary-soft p-fib-2 text-sm text-primary">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {active.name} belum punya stok awal. Klik Atur stok awal lalu isi jumlah setiap barang,
+          supaya stok mulai tercatat.
+        </p>
+      ) : null}
       <nav aria-label="Tampilan stok" className="flex flex-wrap gap-fib-1">
         <Link
           href={`/super/stock?warehouse=${active.id}`}
           aria-current={compare ? undefined : "page"}
           className={pillTabClass(!compare)}
         >
-          Stok Terkini
+          Stok sekarang
         </Link>
         <Link
           href={`/super/stock?warehouse=${active.id}&view=compare`}
           aria-current={compare ? "page" : undefined}
           className={pillTabClass(compare)}
         >
-          Perbandingan 3 Hari
+          Bandingkan 3 hari terakhir
         </Link>
       </nav>
       {compare ? (
-        <StockComparison {...await getStockComparison(db, user, active.id, todayKey())} />
+        <StockComparison {...await getStockComparison(db, user, active.id, today)} />
       ) : (
         <>
           <StockSummary rows={rows} showValue />
           {/* key: pencarian, filter, dan halaman kembali ke awal saat gudang atau kata kunci diganti */}
           <StockTable
-            key={`${active.id}:${initialQuery}:${status}`}
+            key={`${active.id}:${initialQuery}:${initialStatus}`}
             rows={rows}
             initialQuery={initialQuery}
-            initialStatus={status === "restock" ? "restock" : "all"}
+            initialStatus={initialStatus}
             warehouseName={active.name}
             showValue
           />
         </>
       )}
-    </>
-  );
-}
-
-// Stok untuk admin outlet: hanya gudang usahanya, tanpa harga dan nilai.
-export async function OutletStockOverview() {
-  const user = await requirePageUser("outlet_admin");
-  const rows = toStockRows(await getOutletStock(db, user, user.warehouseId!, todayKey()));
-
-  return (
-    <>
-      <PageHeader title="Stok" description={user.warehouseName ?? undefined} />
-      <StockSummary rows={rows} showValue={false} />
-      <StockTable rows={rows} warehouseName={user.warehouseName ?? "outlet"} showValue={false} />
     </>
   );
 }

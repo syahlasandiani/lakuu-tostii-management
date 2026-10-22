@@ -18,7 +18,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
   return (
     <>
       <Link
-        href="/super/shipments"
+        href="/super/stock/shipments"
         className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden />
@@ -48,7 +48,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
         {shipment.cancelled ? null : (
           <div className="flex gap-fib-1">
             <Link
-              href={`/super/shipments/${shipment.id}/edit`}
+              href={`/super/stock/shipments/${shipment.id}/edit`}
               className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
             >
               <Pencil className="size-4" aria-hidden />

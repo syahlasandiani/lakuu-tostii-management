@@ -1,25 +1,28 @@
 # Lakuu & Tostii Management
 
-Aplikasi web untuk mengelola stok, pembelian dan reimburse, pemasukan, absensi dan gaji, serta laba
-rugi dua usaha FNB: Tostii (outlet Soedarto) dan Lakuu (outlet FIB), dengan satu gudang Pusat.
-Dibuat sebagai Tugas Akhir. Spesifikasi lengkapnya ada di dokumen "Spesifikasi Sistem Lakuu & Tostii".
+Aplikasi web untuk mengelola stok, pembelian dan reimburse, pemasukan, absensi dan gaji, serta laba rugi
+dua usaha FNB: Lakuu dan Tostii (satu outlet per usaha). Dibuat sebagai Tugas Akhir.
+
+Acuan sistem: [docs/Spesifikasi-Sistem-Laku-Kopi-Tosti.pdf](docs/Spesifikasi-Sistem-Laku-Kopi-Tosti.pdf).
+Perbedaan yang disengaja dengan dokumen itu dicatat di [docs/decisions.md](docs/decisions.md).
 
 ## Fitur
 
-**Super Admin** (Fasya, Ninuk):
+**Super Admin** (Fasya, Ninuk), enam menu dalam tiga kelompok. Halaman lain dibuka lewat tab di
+dalam menunya:
 
-- _Operasional_: Dashboard (daftar Perlu Tindakan), Laporan Harian per outlet (koreksi Cek Stok,
-  pemasukan, libur), Stok per gudang dan perbandingan 3 hari, Pembelian dengan foto nota,
-  Pengiriman Pusat ke outlet, Penyesuaian Stok bertanda kuning.
-- _Data Master_: Barang dan harga bertanggal berlaku (termasuk impor Excel), Karyawan dan akun,
-  Outlet beserta lokasi absensi.
-- _Keuangan_: Laporan Keuangan dengan tab Laba Rugi (dan akhiri bulan), Pemasukan, Biaya
-  Operasional, Reimburse, dan Gaji; ekspor Excel.
-- _Sistem_: Riwayat Aktivitas.
+| Kelompok           | Menu             | Isi                                                                                                                               |
+| ------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Operasional Harian | Dashboard        | Perlu Tindakan, status laporan karyawan hari ini, barang menipis, reimburse, laba bersih draf, riwayat 7 hari, koreksi rekap stok |
+|                    | Stok             | Tab Stok (per lokasi, bandingkan 3 hari, atur stok awal), Pembelian (foto nota), Pengiriman (Pusat ke outlet)                     |
+|                    | Operasional      | Biaya listrik, iuran, internet, lain-lain per outlet; insentif tampil otomatis                                                    |
+| Data Master        | Karyawan         | Karyawan dan akun, absensi per karyawan, tarif gaji, akun super admin, lokasi outlet untuk absensi                                |
+|                    | Barang           | Tab Barang (harga bertanggal, gudang terdaftar), Kategori, Impor Excel                                                            |
+| Keuangan           | Laporan Keuangan | Tab Laba Rugi (akhiri bulan), Pemasukan (koreksi), Pembelian dan Reimburse, Operasional, Gaji, Riwayat Aktivitas                  |
 
-**Admin outlet** (setiap karyawan punya akun): Cek Stok harian, pemasukan tunai dan QRIS, absen
-masuk/pulang dengan lokasi, dan stok outlet. Admin outlet tidak pernah menerima harga, nilai,
-nominal nota, atau gaji (dijaga di server dan dengan tes otomatis).
+**Karyawan (admin outlet)**, setiap karyawan punya akun: Dashboard (tiga tugas hari ini), Laporan
+Pemasukan tunai dan QRIS, Rekap Stok, dan Absensi (tombol masuk/pulang dengan lokasi HP). Karyawan tidak
+pernah menerima harga, nilai, nominal nota, atau gaji (dijaga di server dan dengan tes otomatis).
 
 ## Teknologi
 
@@ -40,7 +43,8 @@ cp .env.example .env
 # 3. Nyalakan database PostgreSQL
 docker compose up -d
 
-# 4. Buat tabel, lalu isi gudang, barang asli, dan akun contoh
+# 4. Buat client Prisma, tabel, lalu isi gudang, barang asli, dan akun contoh
+npx prisma generate
 npx prisma migrate dev
 npx prisma db seed
 
@@ -50,13 +54,17 @@ npm run dev
 
 Untuk mematikan database: `docker compose stop`. Datanya tetap tersimpan.
 
+Setelah `git pull` yang mengubah `prisma/schema.prisma` atau menambah migrasi, jalankan lagi
+`npx prisma generate` dan `npx prisma migrate dev`. Folder `src/generated` (client Prisma) tidak
+masuk git.
+
 ### Akun contoh dari seed
 
-| Peran                        | Email                                | Kata sandi  |
-| ---------------------------- | ------------------------------------ | ----------- |
-| Super Admin                  | fasya@example.com, ninuk@example.com | password123 |
-| Admin outlet Tostii Soedarto | admin.tostii@example.com             | password123 |
-| Admin outlet Lakuu FIB       | admin.lakuu@example.com              | password123 |
+| Peran               | Email                                | Kata sandi  |
+| ------------------- | ------------------------------------ | ----------- |
+| Super Admin         | fasya@example.com, ninuk@example.com | password123 |
+| Admin outlet Tostii | admin.tostii@example.com             | password123 |
+| Admin outlet Lakuu  | admin.lakuu@example.com              | password123 |
 
 Akun ini hanya untuk pengembangan. Email dan kata sandi Super Admin bisa diganti lewat `.env`.
 
@@ -70,11 +78,12 @@ sama.
 
 ### Persiapan go-live
 
-1. Lengkapi harga dan stok minimum di **Barang** (barang baru bisa lewat **Barang > Impor Excel**).
-2. Atur lokasi tiap outlet di **Outlet** (paling mudah sambil berdiri di outlet).
+1. Lengkapi harga dan stok minimum di **Barang** (barang baru bisa lewat **Barang › Impor Excel**).
+2. Atur lokasi tiap outlet di **Karyawan › Lokasi outlet untuk absensi** (paling mudah sambil
+   berdiri di outlet).
 3. Buat karyawan beserta akunnya di **Karyawan**.
-4. Isi stok awal tiap gudang lewat **Stok > Atur Stok Awal** (tombolnya hanya muncul
-   selama masih ada gudang tanpa riwayat stok).
+4. Isi stok awal tiap gudang lewat **Stok › Atur Stok Awal** (tombolnya hanya muncul selama masih
+   ada gudang tanpa riwayat stok).
 
 Absensi memakai lokasi HP, jadi aplikasi produksi wajib diakses lewat HTTPS.
 
@@ -94,8 +103,9 @@ Bila volume Docker sudah ada sebelumnya, buat sekali secara manual:
 docker compose exec db psql -U postgres -c "create database stok_lakuu_tostii_test"
 ```
 
-Setiap `npm run test:e2e` membuat satu outlet uji baru (`Outlet E2E ...`) di database uji,
-karena Cek Stok hanya bisa dikirim sekali per outlet per hari.
+Setiap `npm run test:e2e` membuat satu usaha dan outlet uji baru (`Outlet E2E ...`) di database
+uji, karena rekap stok hanya bisa dikirim sekali per outlet per hari dan satu usaha hanya punya satu
+outlet.
 
 ## Perintah
 

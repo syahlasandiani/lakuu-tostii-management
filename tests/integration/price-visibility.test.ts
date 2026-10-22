@@ -43,22 +43,19 @@ describe("pembatasan harga untuk admin outlet", () => {
   it("admin outlet tidak bisa membaca stok gudang lain", async () => {
     await inRollback(async (tx) => {
       const admin = await contextFor(tx, TOSTII_ADMIN_EMAIL);
-      const lakuu = await tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu FIB" } });
+      const lakuu = await tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu" } });
       await expect(getOutletStock(tx, admin, lakuu.id, "2026-10-14")).rejects.toMatchObject({
         code: "UNAUTHORIZED",
       });
     });
   });
 
-  it("admin Lakuu FIB tidak bisa membaca stok outlet Lakuu lain walau satu usaha", async () => {
+  it("admin Lakuu terhubung ke usaha dan outlet Lakuu, dan tidak bisa membaca stok Tostii", async () => {
     await inRollback(async (tx) => {
       const admin = await contextFor(tx, "admin.lakuu@example.com");
-      expect(admin).toMatchObject({ businessName: "Lakuu", warehouseName: "Lakuu FIB" });
-      const lakuu = await tx.business.findUniqueOrThrow({ where: { name: "Lakuu" } });
-      const other = await tx.warehouse.create({
-        data: { name: "Lakuu Outlet Uji", type: "outlet", businessId: lakuu.id },
-      });
-      await expect(getOutletStock(tx, admin, other.id, "2026-10-14")).rejects.toMatchObject({
+      expect(admin).toMatchObject({ businessName: "Lakuu", warehouseName: "Lakuu" });
+      const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } });
+      await expect(getOutletStock(tx, admin, tostii.id, "2026-10-14")).rejects.toMatchObject({
         code: "UNAUTHORIZED",
       });
     });

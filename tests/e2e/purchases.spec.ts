@@ -14,7 +14,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
 }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
-  await page.goto("/super/purchases/new");
+  await page.goto("/super/stock/purchases/new");
   // Form harus sudah aktif di browser sebelum file dipilih.
   await page.waitForLoadState("networkidle");
 
@@ -28,7 +28,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await page.getByLabel("Jumlah baris 1").fill("50");
   await page.getByRole("button", { name: "Tambah barang" }).click();
   await page.getByLabel("Barang baris 2", { exact: true }).selectOption({ label: "UHT (liter)" });
-  await page.getByLabel("Gudang tujuan baris 2").selectOption({ label: "Tostii Soedarto" });
+  await page.getByLabel("Gudang tujuan baris 2").selectOption({ label: "Tostii" });
   await page.getByLabel("Jumlah baris 2").fill("12");
 
   await page.getByRole("button", { name: "Simpan pembelian" }).click();
@@ -53,7 +53,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
 test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
-  await page.goto("/super/purchases/new");
+  await page.goto("/super/stock/purchases/new");
   await page.getByLabel("Barang baris 1", { exact: true }).selectOption({ label: "Telur (pcs)" });
   await page.getByLabel("Gudang tujuan baris 1").selectOption({ label: "Pusat" });
   await page.getByLabel("Jumlah baris 1").fill("30");
@@ -64,7 +64,7 @@ test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo)
 
 test("admin outlet tidak bisa membuka pembelian maupun foto nota", async ({ page }) => {
   await signIn(page, TOSTII);
-  await page.goto("/super/purchases");
+  await page.goto("/super/stock/purchases");
   await expect(page).toHaveURL(/\/outlet\/home$/);
   const response = await page.request.get("/api/receipts/1");
   expect(response.status()).toBe(403);
@@ -72,7 +72,7 @@ test("admin outlet tidak bisa membuka pembelian maupun foto nota", async ({ page
 
 test("halaman pembelian tidak bisa digeser ke samping", async ({ page }) => {
   await signIn(page, SUPER);
-  for (const target of ["/super/purchases", "/super/purchases/new"]) {
+  for (const target of ["/super/stock/purchases", "/super/stock/purchases/new"]) {
     await page.goto(target);
     await expectNoHorizontalScroll(page);
   }

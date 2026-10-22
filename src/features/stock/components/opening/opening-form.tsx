@@ -174,7 +174,7 @@ export function OpeningStockForm({
             <AlertDialogTitle>Simpan stok awal {warehouseName}?</AlertDialogTitle>
             <AlertDialogDescription>
               {items.length} barang per {formatDateKey(date)}. Setelah disimpan, stok awal tidak
-              bisa diatur ulang; perubahan berikutnya lewat pembelian, pengiriman, dan Cek Stok.
+              bisa diatur ulang; perubahan berikutnya lewat pembelian, pengiriman, dan rekap stok.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

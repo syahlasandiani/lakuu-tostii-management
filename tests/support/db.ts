@@ -72,11 +72,12 @@ export async function addPurchaseMovement(
 }
 
 // Outlet baru khusus satu tes, lengkap dengan admin dan dua barang, supaya tidak terpengaruh
-// data dari pengujian browser di database uji.
+// data dari pengujian browser di database uji. Satu usaha hanya punya satu outlet, jadi usahanya
+// juga baru.
 export async function createTestOutlet(tx: Tx) {
-  const lakuu = await tx.business.findUniqueOrThrow({ where: { name: "Lakuu" } });
+  const business = await tx.business.create({ data: { name: "Usaha uji" } });
   const outlet = await tx.warehouse.create({
-    data: { name: "Outlet uji", type: "outlet", businessId: lakuu.id },
+    data: { name: "Outlet uji", type: "outlet", businessId: business.id },
   });
   const account = await tx.user.create({
     data: {

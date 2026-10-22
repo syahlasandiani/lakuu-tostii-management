@@ -10,7 +10,7 @@ import { getRevenueSheet } from "@/server/dto/revenues";
 import { allowedCountDates } from "@/server/services/counts";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 
-export const metadata: Metadata = { title: "Pemasukan" };
+export const metadata: Metadata = { title: "Laporan Pemasukan" };
 
 async function Revenue({ searchParams }: Pick<PageProps<"/outlet/revenue">, "searchParams">) {
   const user = await requirePageUser("outlet_admin");
@@ -20,10 +20,7 @@ async function Revenue({ searchParams }: Pick<PageProps<"/outlet/revenue">, "sea
   const sheet = await getRevenueSheet(db, user, date);
   return (
     <>
-      <PageHeader
-        title="Pemasukan"
-        description={`${user.warehouseName} · ${formatDateKey(date)}`}
-      />
+      <PageHeader title={`Laporan Pemasukan · ${formatDateKey(date)}`} />
       <RevenueForm key={date} today={dates[0]} {...sheet} />
     </>
   );

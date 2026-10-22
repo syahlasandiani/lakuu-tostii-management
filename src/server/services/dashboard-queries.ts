@@ -5,17 +5,20 @@ import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
 import { getStockLevels } from "@/server/services/stock";
-import { fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
+import { fromDbDate, monthStartKey, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
 export type DayReport = {
   count: "open" | "completed" | "holiday";
   countAt: string | null;
+  // Laporan stok terkirim tanpa barang yang diisi.
+  noChange: boolean;
   revenue: "open" | "submitted" | "holiday";
   revenueTotal: string | null;
 };
 
-// Dashboard Super Admin (spesifikasi KF-10): laporan outlet hari ini dan 7 hari terakhir,
-// barang di bawah stok minimum, reimburse belum dibayar, dan penyesuaian yang perlu ditinjau.
+// Dashboard Super Admin (spesifikasi 5.3): laporan outlet hari ini dan 7 hari terakhir, barang di
+// bawah stok minimum, dan reimburse belum dibayar. Penyesuaian yang perlu ditinjau tetap dihitung
+// walau tidak ditampilkan.
 export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
   assertSuperAdmin(user);
   const dates = [today];
@@ -30,7 +33,7 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
 
   const sessions = await tx.countSession.findMany({
     where: { type: "daily", date: { gte: from } },
-    select: { warehouseId: true, date: true, status: true, completedAt: true },
+    select: { warehouseId: true, date: true, status: true, noChange: true, completedAt: true },
   });
   const revenues = await tx.dailyRevenue.groupBy({
     by: ["warehouseId", "date"],
@@ -49,6 +52,7 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
     return {
       count: holiday ? "holiday" : session ? "completed" : "open",
       countAt: session && !holiday ? session.completedAt.toISOString() : null,
+      noChange: Boolean(session?.noChange),
       revenue: holiday ? "holiday" : revenue ? "submitted" : "open",
       revenueTotal: revenue?._sum.amount?.toString() ?? null,
     };
@@ -70,7 +74,7 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
     lowStock.push({ warehouseId: warehouse.id, name: warehouse.name, count });
   }
 
-  // Reimburse belum dibayar: jumlah nominal nota per penalang.
+  // Reimburse belum dibayar: jumlah nominal nota pembelian bulan ini per orang yang membayar.
   const payers = await tx.user.findMany({
     where: { role: "super_admin" },
     orderBy: { id: "asc" },
@@ -79,7 +83,13 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
   const unpaid = [];
   for (const payer of payers) {
     const sum = await tx.purchaseReceipt.aggregate({
-      where: { purchase: { paidById: payer.id, reimbursementId: null } },
+      where: {
+        purchase: {
+          paidById: payer.id,
+          reimbursementId: null,
+          date: { gte: toDbDate(monthStartKey(today)), lte: toDbDate(today) },
+        },
+      },
       _sum: { amount: true },
     });
     unpaid.push({ name: payer.name, amount: sum._sum.amount?.toString() ?? "0" });

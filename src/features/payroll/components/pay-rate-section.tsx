@@ -24,7 +24,7 @@ const fields = [
   { name: "permanentRate", label: "Tarif per jam karyawan tetap" },
   { name: "internRate", label: "Tarif per jam magang" },
   { name: "incentive", label: "Insentif per hari" },
-  { name: "incentiveThreshold", label: "Batas omset outlet untuk insentif" },
+  { name: "incentiveThreshold", label: "Batas pemasukan outlet untuk insentif" },
 ] as const;
 
 // Tarif gaji bertanggal berlaku (KF-33). Tarif baru menambah baris; yang lama tetap dipakai
@@ -73,7 +73,7 @@ export function PayRateSection({ rates, today }: { rates: Rate[]; today: string 
               <span className="text-muted-foreground">
                 Tetap {formatRupiah(Number(rate.permanentRate))}/jam · Magang{" "}
                 {formatRupiah(Number(rate.internRate))}/jam · Insentif{" "}
-                {formatRupiah(Number(rate.incentive))} bila omset ≥{" "}
+                {formatRupiah(Number(rate.incentive))} bila pemasukan ≥{" "}
                 {formatRupiah(Number(rate.incentiveThreshold))}
               </span>
             </li>
