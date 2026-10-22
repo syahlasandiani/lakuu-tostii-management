@@ -143,7 +143,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
       if (!row.itemId || !row.warehouseId)
         return `Lengkapi barang dan gudang di baris ${index + 1}.`;
       const quantity = resolveQuantityEntry(row.quantity);
-      if (quantity.kind === "ambiguous") return `Pilih maksud jumlah di baris ${index + 1}.`;
+      if (quantity.kind === "invalid") return `Baris ${index + 1}: ${quantity.message}`;
       if (quantity.kind !== "ready" || quantity.value <= 0)
         return `Jumlah di baris ${index + 1} harus lebih dari 0.`;
     }
@@ -170,7 +170,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
       const quantity = resolveQuantityEntry(row.quantity);
       form.append("itemId", row.itemId);
       form.append("warehouseId", row.warehouseId);
-      form.append("quantity", quantity.kind === "ready" ? String(quantity.value) : "");
+      form.append("quantity", quantity.kind === "ready" ? quantity.text : "");
     }
     setConfirming(false);
     startTransition(() => formAction(form));

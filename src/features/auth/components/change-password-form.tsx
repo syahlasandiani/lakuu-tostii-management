@@ -15,7 +15,7 @@ export function ChangePasswordForm() {
     <form action={action} className="flex flex-col gap-fib-3">
       {(
         [
-          ["currentPassword", "Kata sandi saat ini", "current-password"],
+          ["currentPassword", "Kata sandi lama", "current-password"],
           ["newPassword", "Kata sandi baru (minimal 8 karakter)", "new-password"],
           ["confirmPassword", "Ulangi kata sandi baru", "new-password"],
         ] as const

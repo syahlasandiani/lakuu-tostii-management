@@ -13,14 +13,29 @@ type AuditInput = {
   userId: number | null;
 };
 
-// Decimal dan Date diubah menjadi teks supaya tersimpan persis di kolom JSON.
-function serialize(values: Record<string, unknown> | null | undefined) {
+const snakeCase = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+// Kunci yang mengandung kata sandi, hash, atau token selalu dibuang (spesifikasi 3.18).
+const SECRET_KEY = /password|hash|token/i;
+
+// Isi JSON log (spesifikasi 3.18): nama kolom gaya database (snake_case), desimal sebagai teks,
+// tanggal tetap seperti dikirim pemanggil (tanggal bisnis "YYYY-MM-DD").
+function serialize(values: Record<string, unknown> | null | undefined): object | undefined {
   if (!values) return undefined;
-  return JSON.parse(
+  const plain = JSON.parse(
     JSON.stringify(values, (_key, value) =>
       value !== null && typeof value === "object" && "toFixed" in value ? String(value) : value,
     ),
   );
+  const convert = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(convert);
+    if (value === null || typeof value !== "object") return value;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !SECRET_KEY.test(key))
+        .map(([key, inner]) => [snakeCase(key), convert(inner)]),
+    );
+  };
+  return convert(plain) as object;
 }
 
 // Dipanggil di dalam transaksi yang sama dengan perubahan datanya.

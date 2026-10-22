@@ -11,6 +11,7 @@ import {
   assertOutletAdmin,
   cancelHolidayForReport,
   dayLock,
+  lateReason,
 } from "@/server/services/counts";
 import { formatClock } from "@/lib/format";
 import { isMonthClosed } from "@/server/services/periods";
@@ -24,7 +25,7 @@ export const ACTIVE_SOURCES = ["cash", "qris"] as const satisfies readonly Reven
 export type RevenueAmounts = { cash: string; qris: string };
 
 function assertAmount(value: string) {
-  if (!/^\d{1,13}$/.test(value)) throw new BusinessError("INVALID_AMOUNT");
+  if (!/^\d{1,16}$/.test(value)) throw new BusinessError("INVALID_AMOUNT");
 }
 
 async function isHoliday(tx: Tx, warehouseId: number, date: DateKey) {
@@ -101,7 +102,8 @@ export async function submitDailyRevenue(
     tableName: "daily_revenues",
     recordId: `${warehouseId}:${input.date}`,
     action: "create",
-    newValues: { date: input.date, warehouseId, ...input.amounts, late: input.date < todayKey() },
+    newValues: { date: input.date, warehouseId, ...input.amounts },
+    reason: lateReason(user, input.date),
     userId: user.userId,
   });
 }
@@ -111,7 +113,13 @@ export async function submitDailyRevenue(
 export async function correctDailyRevenue(
   tx: Tx,
   user: UserContext,
-  input: { warehouseId: number; date: DateKey; amounts: RevenueAmounts; reason: string },
+  input: {
+    warehouseId: number;
+    date: DateKey;
+    amounts: RevenueAmounts;
+    reason: string;
+    confirmZero?: boolean;
+  },
 ) {
   assertSuperAdmin(user);
   const reason = input.reason.trim();
@@ -130,6 +138,12 @@ export async function correctDailyRevenue(
   const oldValues = Object.fromEntries(before.map((row) => [row.source, row.amount.toString()]));
   const changed = ACTIVE_SOURCES.some((source) => oldValues[source] !== input.amounts[source]);
   if (!changed) return false;
+  // Total hari itu setelah koreksi (termasuk sumber data lama) menjadi 0: minta konfirmasi dulu.
+  const legacy = before
+    .filter((row) => !(ACTIVE_SOURCES as readonly string[]).includes(row.source))
+    .reduce((sum, row) => sum.add(row.amount), new Prisma.Decimal(0));
+  const total = ACTIVE_SOURCES.reduce((sum, source) => sum.add(input.amounts[source]), legacy);
+  if (total.isZero() && !input.confirmZero) throw new BusinessError("CONFIRM_ZERO_REVENUE");
 
   for (const source of ACTIVE_SOURCES) {
     await tx.dailyRevenue.upsert({
@@ -140,7 +154,7 @@ export async function correctDailyRevenue(
           source,
         },
       },
-      update: { amount: input.amounts[source] },
+      update: { amount: input.amounts[source], createdById: user.userId },
       create: {
         date: toDbDate(input.date),
         warehouseId: input.warehouseId,

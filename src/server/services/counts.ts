@@ -20,6 +20,11 @@ export function allowedCountDates(today: DateKey = todayKey()) {
   return [today, previousDateKey(today)];
 }
 
+// Isian karyawan untuk kemarin dicatat di log dengan alasan otomatis (spesifikasi 3.18).
+export function lateReason(user: UserContext, date: DateKey) {
+  return user.role === "outlet_admin" && date < todayKey() ? "Isian terlambat (H-1)" : null;
+}
+
 // Kunci per outlet per hari (barang 0), dipakai Cek Stok, libur, dan pemasukan, supaya dua isian
 // bersamaan (misalnya libur dan pemasukan) tidak sama-sama lolos.
 export const dayLock = (warehouseId: number) => ({ warehouseId, itemId: 0 });
@@ -90,6 +95,7 @@ export async function expectedQuantities(
       warehouseId,
       date: { lte: toDbDate(date) },
       ...(itemIds ? { itemId: { in: itemIds } } : {}),
+      // Stok awal pada tanggal yang sama tetap dihitung: rekap harian dihitung sesudahnya.
       NOT: { stockCount: { date: toDbDate(date), type: { in: ["daily", "full"] } } },
     },
     _sum: { quantity: true },
@@ -100,6 +106,10 @@ export async function expectedQuantities(
 // Barang yang diisi harus terdaftar di gudang itu, aktif, tidak dobel, dan jumlahnya valid.
 async function validateEntries(tx: Tx, warehouseId: number, entries: CountEntryInput[]) {
   const seen = new Set<number>();
+  const warehouse = await tx.warehouse.findUnique({
+    where: { id: warehouseId },
+    select: { name: true },
+  });
   const registrations = await tx.warehouseItem.findMany({
     where: { warehouseId, itemId: { in: entries.map((entry) => entry.itemId) } },
     select: { itemId: true, item: { select: { name: true, unit: true, status: true } } },
@@ -107,11 +117,20 @@ async function validateEntries(tx: Tx, warehouseId: number, entries: CountEntryI
   const byId = new Map(registrations.map((row) => [row.itemId, row.item]));
   for (const entry of entries) {
     if (seen.has(entry.itemId)) {
-      throw new BusinessError("INVALID_INPUT", "Satu barang cukup diisi sekali.");
+      throw new BusinessError("INVALID_INPUT", "Satu barang hanya boleh diisi sekali.");
     }
     seen.add(entry.itemId);
     const item = byId.get(entry.itemId);
-    if (!item) throw new BusinessError("ITEM_NOT_REGISTERED");
+    if (!item) {
+      const other = await tx.item.findUnique({
+        where: { id: entry.itemId },
+        select: { name: true },
+      });
+      throw new BusinessError(
+        "ITEM_NOT_REGISTERED",
+        `${other?.name ?? "Barang"} belum terdaftar di ${warehouse?.name ?? "gudang ini"}. Daftarkan dulu di Master data.`,
+      );
+    }
     if (item.status !== "active") {
       throw new BusinessError("ITEM_INACTIVE", `${item.name} sudah tidak aktif.`);
     }
@@ -200,10 +219,10 @@ export async function submitDailyCount(
     newValues: {
       date: input.date,
       warehouseId,
-      late: input.date < todayKey(),
       noChange: session.noChange,
       entries: input.entries,
     },
+    reason: lateReason(user, input.date),
     userId: user.userId,
   });
   return session;
@@ -222,18 +241,25 @@ export async function markHoliday(tx: Tx, user: UserContext, date: DateKey, outl
   await lockPairs(tx, [dayLock(warehouseId)]);
   if (isSuperAdmin(user)) {
     if (date > todayKey()) throw new BusinessError("FUTURE_DATE");
-    if (await isMonthClosed(tx, date)) throw new BusinessError("MONTH_CLOSED");
-    const session = await tx.countSession.findUnique({
-      where: { date_warehouseId_type: { date: toDbDate(date), warehouseId, type: "daily" } },
-    });
-    if (session?.status === "holiday") return session;
-    if (session) throw new BusinessError("HOLIDAY_REJECTED");
-  } else {
-    const holiday = await assertDateOpen(tx, warehouseId, date);
-    if (holiday) return tx.countSession.findUniqueOrThrow({ where: { id: holiday.id } });
+  } else if (!allowedCountDates().includes(date)) {
+    throw new BusinessError(
+      "COUNT_DATE_NOT_ALLOWED",
+      "Libur hanya bisa ditandai untuk hari ini atau kemarin. Hubungi Super Admin.",
+    );
   }
-  const revenue = await tx.dailyRevenue.count({ where: { date: toDbDate(date), warehouseId } });
-  if (revenue > 0) throw new BusinessError("HOLIDAY_REJECTED");
+  if (await isMonthClosed(tx, date)) throw new BusinessError("MONTH_CLOSED");
+  const existing = await tx.countSession.findUnique({
+    where: { date_warehouseId_type: { date: toDbDate(date), warehouseId, type: "daily" } },
+  });
+  // Menandai libur dua kali tidak mengubah apa pun.
+  if (existing?.status === "holiday") return existing;
+  // Ditolak bila sudah ada laporan stok terkirim, baris hitung, atau pemasukan (spesifikasi 3.8).
+  const filled =
+    existing !== null ||
+    (await tx.stockCount.count({ where: { date: toDbDate(date), warehouseId, type: "daily" } })) >
+      0 ||
+    (await tx.dailyRevenue.count({ where: { date: toDbDate(date), warehouseId } })) > 0;
+  if (filled) throw new BusinessError("HOLIDAY_REJECTED");
 
   const session = await tx.countSession.create({
     data: {
@@ -249,7 +275,8 @@ export async function markHoliday(tx: Tx, user: UserContext, date: DateKey, outl
     tableName: "count_sessions",
     recordId: session.id,
     action: "create",
-    newValues: { date, warehouseId, status: "holiday", late: date < todayKey() },
+    newValues: { date, warehouseId, status: "holiday" },
+    reason: lateReason(user, date),
     userId: user.userId,
   });
   return session;
@@ -280,9 +307,15 @@ export async function setOpeningStock(
   });
   const pairs = registered.map(({ itemId }) => ({ warehouseId: input.warehouseId, itemId }));
   await lockPairs(tx, pairs);
-  if ((await tx.stockMovement.count({ where: { warehouseId: input.warehouseId } })) > 0) {
-    throw new BusinessError("WAREHOUSE_HAS_HISTORY");
-  }
+  // Spesifikasi 3.5: ditolak bila gudang sudah punya mutasi bertanggal sebelum tanggal stok awal.
+  const earlier = await tx.stockMovement.count({
+    where: { warehouseId: input.warehouseId, date: { lt: toDbDate(input.date) } },
+  });
+  // Stok awal hanya sekali per gudang.
+  const opened = await tx.countSession.count({
+    where: { warehouseId: input.warehouseId, type: "opening" },
+  });
+  if (earlier > 0 || opened > 0) throw new BusinessError("WAREHOUSE_HAS_HISTORY");
   await validateEntries(tx, input.warehouseId, input.entries);
   const filled = new Set(input.entries.map((entry) => entry.itemId));
   if (registered.length === 0 || registered.some(({ itemId }) => !filled.has(itemId))) {
@@ -299,30 +332,19 @@ export async function setOpeningStock(
       completedAt: new Date(),
     },
   });
-  for (const entry of input.entries) {
-    const count = await tx.stockCount.create({
-      data: {
-        date: toDbDate(input.date),
-        warehouseId: input.warehouseId,
-        itemId: entry.itemId,
-        type: "opening",
-        physicalQuantity: entry.physicalQuantity,
-        createdById: user.userId,
-      },
-    });
-    if (new Prisma.Decimal(entry.physicalQuantity).greaterThan(0)) {
-      await tx.stockMovement.create({
-        data: {
-          date: toDbDate(input.date),
-          warehouseId: input.warehouseId,
-          itemId: entry.itemId,
-          quantity: entry.physicalQuantity,
-          type: "opening_stock",
-          stockCountId: count.id,
-        },
-      });
-    }
-  }
+  await tx.stockCount.createMany({
+    data: input.entries.map((entry) => ({
+      date: toDbDate(input.date),
+      warehouseId: input.warehouseId,
+      itemId: entry.itemId,
+      type: "opening" as const,
+      physicalQuantity: entry.physicalQuantity,
+      createdById: user.userId,
+    })),
+  });
+  // Selisih sisa dengan stok tercatat: positif menjadi stok awal, negatif menjadi penyesuaian
+  // bertanda kuning, nol tanpa mutasi (spesifikasi 3.5).
+  await recalculateFrom(tx, pairs, input.date);
   await writeAudit(tx, {
     tableName: "count_sessions",
     recordId: session.id,
@@ -335,7 +357,6 @@ export async function setOpeningStock(
 
 // Koreksi Cek Stok oleh Super Admin: outlet dan tanggal mana pun sampai hari ini, alasan wajib.
 // physicalQuantity null menghapus hitung fisik barang itu (barang dianggap tidak berubah).
-// Bila outlet belum mengirim atau tanggalnya libur, sesi dibuat/diubah menjadi selesai.
 export async function correctDailyCount(
   tx: Tx,
   user: UserContext,
@@ -364,7 +385,7 @@ export async function correctDailyCount(
   );
   await validateEntries(tx, input.warehouseId, filled);
   if (new Set(input.entries.map((entry) => entry.itemId)).size !== input.entries.length) {
-    throw new BusinessError("INVALID_INPUT", "Satu barang cukup diisi sekali.");
+    throw new BusinessError("INVALID_INPUT", "Satu barang hanya boleh diisi sekali.");
   }
 
   const date = toDbDate(input.date);
@@ -378,11 +399,8 @@ export async function correctDailyCount(
     if (entry.physicalQuantity === null) return current !== null;
     return current === null || !current.equals(entry.physicalQuantity);
   });
-  const session = await tx.countSession.findUnique({
-    where: { date_warehouseId_type: { date, warehouseId: input.warehouseId, type: "daily" } },
-  });
-  // Tanpa perubahan barang dan sesi sudah selesai: tidak ada yang disimpan.
-  if (changes.length === 0 && session?.status === "completed") return false;
+  // Tanpa perubahan barang: tidak ada yang disimpan dan tidak ada log.
+  if (changes.length === 0) return false;
 
   for (const entry of changes) {
     const current = byItem.get(entry.itemId);
@@ -408,28 +426,8 @@ export async function correctDailyCount(
     }
   }
 
-  const remaining = await tx.stockCount.count({
-    where: { warehouseId: input.warehouseId, date, type: "daily" },
-  });
-  if (session) {
-    await tx.countSession.update({
-      where: { id: session.id },
-      data: { status: "completed", noChange: remaining === 0 },
-    });
-  } else {
-    await tx.countSession.create({
-      data: {
-        date,
-        warehouseId: input.warehouseId,
-        type: "daily",
-        status: "completed",
-        noChange: remaining === 0,
-        completedById: user.userId,
-        completedAt: new Date(),
-      },
-    });
-  }
-
+  // Koreksi tidak mengubah status laporan (spesifikasi 3.8): laporan karyawan tetap terkunci, dan
+  // bila karyawan belum mengirim, statusnya tetap "belum".
   await recalculateFrom(
     tx,
     changes.map((entry) => ({ warehouseId: input.warehouseId, itemId: entry.itemId })),
@@ -440,13 +438,12 @@ export async function correctDailyCount(
     recordId: `${input.warehouseId}:${input.date}`,
     action: "update",
     oldValues: {
-      status: session?.status ?? null,
       entries: changes.map((entry) => ({
         itemId: entry.itemId,
         physicalQuantity: byItem.get(entry.itemId)?.physicalQuantity.toString() ?? null,
       })),
     },
-    newValues: { status: "completed", entries: changes },
+    newValues: { entries: changes },
     reason,
     userId: user.userId,
   });
@@ -497,7 +494,7 @@ export async function reviewAdjustment(
   await writeAudit(tx, {
     tableName: "stock_movements",
     recordId: movementId,
-    action: "approve",
+    action: "update",
     newValues: { reviewed: true, note },
     userId: user.userId,
   });

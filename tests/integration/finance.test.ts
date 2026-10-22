@@ -209,15 +209,21 @@ describe("akhiri bulan", () => {
       const { boss, outlet, rent } = await septemberData(tx);
       await expect(
         closeMonth(tx, boss, { month: MONTH, confirmation: "september" }),
-      ).rejects.toMatchObject({ code: "MONTH_CONFIRM_MISMATCH" });
+      ).rejects.toMatchObject({
+        code: "MONTH_CONFIRM_MISMATCH",
+        message: "Ketik Sep 2026 untuk mengakhiri bulan.",
+      });
       await expect(
-        closeMonth(tx, boss, { month: "2099-01", confirmation: "Januari 2099" }),
-      ).rejects.toMatchObject({ code: "MONTH_NOT_ENDED" });
+        closeMonth(tx, boss, { month: "2099-01", confirmation: "Jan 2099" }),
+      ).rejects.toMatchObject({
+        code: "MONTH_NOT_ENDED",
+        message: "Bulan Jan 2099 belum berakhir. Bulan ini bisa diakhiri mulai 31 Jan 2099.",
+      });
 
-      await closeMonth(tx, boss, { month: MONTH, confirmation: "September 2026" });
+      await closeMonth(tx, boss, { month: MONTH, confirmation: "Sep 2026" });
       expect(await isMonthClosed(tx, "2026-09-15")).toBe(true);
       await expect(
-        closeMonth(tx, boss, { month: MONTH, confirmation: "September 2026" }),
+        closeMonth(tx, boss, { month: MONTH, confirmation: "Sep 2026" }),
       ).rejects.toMatchObject({ code: "MONTH_CLOSED" });
 
       // Semua perubahan data bulan itu ditolak.
@@ -255,35 +261,43 @@ describe("akhiri bulan", () => {
         paidById: boss.userId,
       });
       await expect(
-        closeMonth(tx, boss, { month: MONTH, confirmation: "September 2026" }),
-      ).rejects.toMatchObject({ code: "MONTH_ORDER", message: "Akhiri Agustus 2026 dulu." });
+        closeMonth(tx, boss, { month: MONTH, confirmation: "Sep 2026" }),
+      ).rejects.toMatchObject({ code: "MONTH_ORDER", message: "Akhiri dulu bulan Agu 2026." });
     });
   });
 });
 
-async function readBack(workbook: ExcelJS.Workbook) {
+async function readBack(workbook: ExcelJS.Workbook, sheetName?: string) {
   const copy = new ExcelJS.Workbook();
   const buffer = await toBuffer(workbook);
   await copy.xlsx.load(
     buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
   );
-  return copy.worksheets[0];
+  return sheetName ? copy.getWorksheet(sheetName)! : copy.worksheets[0];
 }
 
 describe("ekspor Excel", () => {
-  it("laba rugi berisi sel angka per outlet", async () => {
+  // Spesifikasi 6.1: satu lembar per outlet, sel angka, rincian bahan terpakai.
+  it("laba rugi: satu lembar per outlet berisi sel angka dan rincian bahan", async () => {
     await inRollback(async (tx) => {
       const { boss, outlet } = await septemberData(tx);
       const data = await computeProfitLossAll(tx, boss, MONTH);
-      const sheet = await readBack(profitLossWorkbook(data, { final: false }));
-      const header = (sheet.getRow(4).values as ExcelJS.CellValue[]).slice(1);
-      const column = header.indexOf(outlet.name) + 1;
-      let net: ExcelJS.CellValue = null;
-      sheet.eachRow((row) => {
-        if (row.getCell(1).value === "Laba bersih") net = row.getCell(column).value;
-      });
-      expect(net).toBe(509000);
-      expect(sheet.getRow(2).getCell(1).value).toMatch(/Draf/);
+      const sheet = await readBack(profitLossWorkbook(data, null), outlet.name);
+      const valueOf = (title: string) => {
+        let found: ExcelJS.CellValue = null;
+        sheet.eachRow((row) => {
+          if (row.getCell(1).value === title) found = row.getCell(2).value;
+        });
+        return found;
+      };
+      expect(sheet.getRow(1).getCell(1).value).toBe(`Laba Rugi ${outlet.name} Sep 2026 (DRAF)`);
+      expect(sheet.getRow(2).getCell(1).value).toBe(
+        "Draf: angka masih bisa berubah sampai bulan diakhiri.",
+      );
+      expect(valueOf("Laba bersih")).toBe(509000);
+      expect(valueOf("Bahan terpakai")).toBe(85000);
+      expect(valueOf("Rincian bahan terpakai")).toBeNull();
+      expect(valueOf("Gula uji")).toBe(5);
     });
   });
 
@@ -307,7 +321,8 @@ describe("ekspor Excel", () => {
 async function itemFile(rows: (string | number)[][]) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Barang");
-  sheet.addRow(["Kode", "Nama", "Kategori", "Satuan", "Harga", "Gudang", "Stok minimum"]);
+  // Urutan dan huruf besar-kecil kepala kolom bebas (spesifikasi 6.4).
+  sheet.addRow(["Kode", "NAMA", "kategori", "Satuan", "Gudang", "Harga"]);
   for (const row of rows) sheet.addRow(row);
   const buffer = await toBuffer(workbook);
   return buffer.buffer.slice(
@@ -316,55 +331,98 @@ async function itemFile(rows: (string | number)[][]) {
   ) as ArrayBuffer;
 }
 
-describe("impor master barang", () => {
-  it("pratinjau menandai baris salah; satu baris salah membatalkan semuanya", async () => {
+const IMPORT_DATE = "2026-10-01";
+
+describe("impor master barang (spesifikasi 6.4)", () => {
+  it("pratinjau menandai galat dan peringatan; satu baris salah membatalkan semuanya", async () => {
     await inRollback(async (tx) => {
       const { boss } = await createTestOutlet(tx);
       const rows = await parseItemWorkbook(
         await itemFile([
-          ["IMP-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii", 20],
-          ["IMP-002", "Sirup baru", "Sirup", "botol", 25000, "Semua", ""],
-          ["BHN-001", "UHT dobel", "Bahan", "liter", 17000, "Gudang X", ""],
+          ["IMP-001", "Teh celup", "Bahan", "pcs", "Pusat, Tostii", "1.500"],
+          ["IMP-002", "Sirup baru", "Sirup", "botol", "semua", 25000],
+          ["imp-001", "Teh dobel", "Bahan", "pcs", "Gudang X", 37],
+          ["IMP-003", "Gelas", "Kemasan", "pcs", "", ""],
         ]),
       );
-      const checked = await checkImport(tx, boss, rows);
+      const checked = await checkImport(tx, boss, rows, IMPORT_DATE);
       expect(checked.valid).toBe(false);
-      expect(checked.rows[0].errors).toEqual([]);
-      expect(checked.rows[1].errors).toEqual(["Satuan harus liter, ml, kg, gram, pcs, atau pack."]);
-      expect(checked.rows[1].newCategory).toBe(true);
-      expect(checked.rows[2].errors).toEqual([
-        "Kode sudah dipakai barang lain.",
-        'Gudang "Gudang X" tidak dikenal.',
+      expect(checked.rows[0]).toMatchObject({ status: "new", errors: [], warnings: [] });
+      expect(checked.rows[1].errors).toEqual([
+        'Kategori "Sirup" belum ada. Tambahkan dulu di Master data.',
+        "Satuan harus liter, ml, kg, gram, pcs, atau pack.",
       ]);
-      await expect(importItems(tx, boss, rows)).rejects.toMatchObject({ code: "IMPORT_INVALID" });
-      expect(await tx.item.count({ where: { code: { in: ["IMP-001", "IMP-002"] } } })).toBe(0);
+      expect(checked.rows[2].errors).toEqual([
+        "Kode IMP-001 sudah ada di baris 2.",
+        'Gudang "X" tidak dikenal.',
+      ]);
+      expect(checked.rows[2].warnings).toEqual([
+        "Harga di bawah Rp100. Periksa apakah harga terbaca benar (misalnya 37.000 terbaca 37).",
+      ]);
+      expect(checked.rows[3].warnings).toEqual([
+        "Belum ada harga.",
+        "Belum terdaftar di gudang mana pun.",
+      ]);
+      await expect(importItems(tx, boss, rows, IMPORT_DATE)).rejects.toMatchObject({
+        code: "IMPORT_INVALID",
+      });
+      expect(await tx.item.count({ where: { code: { in: ["IMP-001", "IMP-003"] } } })).toBe(0);
     });
   });
 
-  it("menyimpan barang, harga, kategori baru, dan gudang terdaftar", async () => {
+  it("barang baru disimpan; kode lama memperbarui nama, harga (bila berbeda), dan gudang", async () => {
     await inRollback(async (tx) => {
-      const { boss } = await createTestOutlet(tx);
+      const { boss, gula } = await createTestOutlet(tx);
       const rows = await parseItemWorkbook(
         await itemFile([
-          ["imp-001", "Teh celup", "Bahan", "pcs", "1.500", "Pusat, Tostii", 20],
-          ["IMP-002", "Sirup baru", "Sirup uji", "liter", 25000, "Pusat", ""],
+          ["IMP-001", "Teh celup", "Bahan", "pcs", "Pusat, Tostii", "1.500"],
+          [gula.code, "Gula uji baru", "Bahan", "kg", "Pusat", 18000],
         ]),
       );
-      expect(await importItems(tx, boss, rows)).toBe(2);
+      const preview = await checkImport(tx, boss, rows, IMPORT_DATE);
+      expect(preview.rows.map((row) => row.status)).toEqual(["new", "updated"]);
+      expect(await importItems(tx, boss, rows, IMPORT_DATE)).toBe(2);
+
       const teh = await tx.item.findUniqueOrThrow({
         where: { code: "IMP-001" },
         include: { prices: true, warehouseItems: { include: { warehouse: true } } },
       });
-      expect(teh.prices[0].pricePerUnit.toString()).toBe("1500");
+      expect(teh.prices.map((row) => row.pricePerUnit.toString())).toEqual(["1500"]);
       expect(
         teh.warehouseItems.map((row) => [row.warehouse.name, row.minStock.toString()]),
       ).toEqual(
         expect.arrayContaining([
-          ["Pusat", "20"],
-          ["Tostii", "20"],
+          ["Pusat", "0"],
+          ["Tostii", "0"],
         ]),
       );
-      expect(await tx.category.count({ where: { name: "Sirup uji" } })).toBe(1);
+      const updated = await tx.item.findUniqueOrThrow({
+        where: { id: gula.id },
+        include: { prices: true },
+      });
+      expect(updated.name).toBe("Gula uji baru");
+      expect(updated.prices.map((row) => row.pricePerUnit.toString())).toContain("18000");
+
+      // Diimpor lagi tanpa perubahan: Tidak berubah, tidak ada yang disimpan.
+      const again = await checkImport(tx, boss, rows, IMPORT_DATE);
+      expect(again.rows.map((row) => row.status)).toEqual(["unchanged", "unchanged"]);
+      expect(await importItems(tx, boss, rows, IMPORT_DATE)).toBe(0);
+    });
+  });
+
+  it("kepala kolom yang hilang disebutkan", async () => {
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet("Barang").addRow(["kode", "nama", "satuan"]);
+    const buffer = await toBuffer(workbook);
+    await expect(
+      parseItemWorkbook(
+        buffer.buffer.slice(
+          buffer.byteOffset,
+          buffer.byteOffset + buffer.byteLength,
+        ) as ArrayBuffer,
+      ),
+    ).rejects.toMatchObject({
+      message: "Kolom yang belum ada di baris pertama: kategori, harga, gudang.",
     });
   });
 });

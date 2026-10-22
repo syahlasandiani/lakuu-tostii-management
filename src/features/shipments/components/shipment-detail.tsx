@@ -3,7 +3,6 @@ import { ArrowLeft, ArrowRight, CircleCheck, Pencil } from "lucide-react";
 
 import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { CancelShipmentButton } from "@/features/shipments/components/cancel-shipment-button";
-import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-list";
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ShipmentDetail as Detail } from "@/server/services/shipment-queries";
@@ -13,8 +12,6 @@ const headCell =
 const bodyCell = "h-14 px-fib-2 text-sm";
 
 export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; justSaved: boolean }) {
-  const delayed = shipment.effectiveDate !== shipment.date;
-
   return (
     <>
       <Link
@@ -45,44 +42,24 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
             {shipment.note ? ` · ${shipment.note}` : ""}
           </p>
         </div>
-        {shipment.cancelled ? null : (
-          <div className="flex gap-fib-1">
-            <Link
-              href={`/super/stock/shipments/${shipment.id}/edit`}
-              className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-            >
-              <Pencil className="size-4" aria-hidden />
-              Ubah
-            </Link>
-            <CancelShipmentButton shipmentId={shipment.id} destination={shipment.destination} />
-          </div>
-        )}
+        <div className="flex gap-fib-1">
+          <Link
+            href={`/super/stock/shipments/${shipment.id}/edit`}
+            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+          >
+            <Pencil className="size-4" aria-hidden />
+            Ubah
+          </Link>
+          <CancelShipmentButton shipmentId={shipment.id} destination={shipment.destination} />
+        </div>
       </div>
 
-      <section aria-label="Ringkasan" className="grid gap-fib-2 sm:grid-cols-3">
+      <section aria-label="Ringkasan" className="grid gap-fib-2 sm:grid-cols-2">
         <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
-          <p className="text-sm text-muted-foreground">Status</p>
-          <ShipmentStatusBadge cancelled={shipment.cancelled} />
-        </div>
-        <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
-          <p className="text-sm text-muted-foreground">Masuk ke stok {shipment.destination}</p>
-          {shipment.cancelled ? (
-            <>
-              <p className="text-xl font-semibold">Tidak masuk</p>
-              <p className="text-xs text-muted-foreground">
-                Pengiriman dibatalkan, stok sudah kembali ke Pusat.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-xl font-semibold">{formatDateKey(shipment.effectiveDate)}</p>
-              {delayed ? (
-                <p className="text-xs text-muted-foreground">
-                  Dicatat setelah outlet menekan Selesai, jadi dihitung masuk besoknya.
-                </p>
-              ) : null}
-            </>
-          )}
+          <p className="text-sm text-muted-foreground">
+            Keluar Pusat dan masuk {shipment.destination}
+          </p>
+          <p className="text-xl font-semibold">{formatDateKey(shipment.date)}</p>
         </div>
         <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
           <p className="text-sm text-muted-foreground">Nilai menurut harga master</p>

@@ -10,8 +10,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { ItemIcon } from "@/components/shared/item-icon";
-import { MoneyInput } from "@/components/shared/money-input";
 import { NativeSelect } from "@/components/shared/native-select";
+import { PriceInput } from "@/components/shared/price-input";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,8 +21,8 @@ import {
   setWarehouseItemsAction,
   updateItemAction,
 } from "@/features/master/actions";
-import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
-import { parseQuantity } from "@/lib/quantity";
+import { formatDateKey, formatPrice, formatQuantity, formatUnit } from "@/lib/format";
+import { parseQuantity, rewriteQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import type { MasterItem } from "@/server/services/master-queries";
 
@@ -61,7 +61,7 @@ export function ItemStatusBadge({ status }: { status: string }) {
 
 function priceLabel(item: MasterItem) {
   if (!item.currentPrice) return "Belum ada harga";
-  return `${formatRupiah(Number(item.currentPrice.pricePerUnit))} / ${formatUnit(item.unit)}`;
+  return `${formatPrice(Number(item.currentPrice.pricePerUnit))} / ${formatUnit(item.unit)}`;
 }
 
 // Daftar barang (spesifikasi 5.3). Setiap baris membuka rincian barang, tempat mengubah data,
@@ -291,17 +291,13 @@ export function ItemFormDialog({
   onClose: () => void;
   onCreated?: (itemId: number) => void;
 }) {
-  const [price, setPrice] = useState<number | null>(null);
   const unitLocked = Boolean(item?.hasMovements);
 
   return (
     <FormDialog<{ itemId: number } | undefined>
       open={open}
       onOpenChange={(next) => {
-        if (!next) {
-          setPrice(null);
-          onClose();
-        }
+        if (!next) onClose();
       }}
       title={item ? `Ubah ${item.name}` : "Tambah barang"}
       action={item ? updateItemAction : createItemAction}
@@ -407,11 +403,11 @@ export function ItemFormDialog({
       {item ? null : (
         <div className="grid gap-fib-2 sm:grid-cols-2">
           <Field
-            label="Harga per satuan"
+            label="Harga per satuan (opsional)"
             htmlFor="item-price"
-            hint="Hanya terlihat oleh Super Admin."
+            hint="Titik untuk ribuan, koma untuk desimal. Contoh: 17.000"
           >
-            <MoneyInput id="item-price" name="pricePerUnit" value={price} onChange={setPrice} />
+            <PriceInput id="item-price" name="pricePerUnit" />
           </Field>
           <Field label="Berlaku mulai" htmlFor="item-price-date">
             <Input
@@ -438,16 +434,11 @@ export function PriceDialog({
   today: string;
   onClose: () => void;
 }) {
-  const [price, setPrice] = useState<number | null>(null);
-
   return (
     <FormDialog
       open={item !== null}
       onOpenChange={(open) => {
-        if (!open) {
-          setPrice(null);
-          onClose();
-        }
+        if (!open) onClose();
       }}
       title={item ? `Harga ${item.name}` : "Harga"}
       description="Harga baru ditambahkan dengan tanggal berlaku. Harga lama tidak diubah, jadi laporan bulan lalu tetap memakai harga lamanya."
@@ -469,7 +460,7 @@ export function PriceDialog({
                     Mulai {formatDateKey(entry.effectiveFrom)}
                   </span>
                   <span className="font-medium">
-                    {formatRupiah(Number(entry.pricePerUnit))} / {formatUnit(item.unit)}
+                    {formatPrice(Number(entry.pricePerUnit))} / {formatUnit(item.unit)}
                   </span>
                 </li>
               ))}
@@ -477,7 +468,7 @@ export function PriceDialog({
           ) : null}
           <div className="grid gap-fib-2 sm:grid-cols-2">
             <Field label={`Harga baru per ${formatUnit(item.unit)}`} htmlFor="price-value">
-              <MoneyInput id="price-value" name="pricePerUnit" value={price} onChange={setPrice} />
+              <PriceInput id="price-value" name="pricePerUnit" required />
             </Field>
             <Field label="Berlaku mulai" htmlFor="price-date">
               <Input
@@ -545,7 +536,7 @@ function WarehouseRow({
 }) {
   const [checked, setChecked] = useState(Boolean(current));
   const [minStock, setMinStock] = useState(current ? current.minStock.replace(".", ",") : "0");
-  const parsed = parseQuantity(minStock);
+  const parsed = parseQuantity(minStock, { wholeOnly: unit === "pcs" });
   const inputId = `min-stock-${warehouse.id}`;
 
   return (
@@ -572,14 +563,18 @@ function WarehouseRow({
             inputMode="decimal"
             value={minStock}
             onChange={(event) => setMinStock(event.target.value)}
+            onBlur={() => setMinStock(rewriteQuantity(minStock))}
             disabled={!checked}
-            className="h-11 pr-14"
+            aria-invalid={checked && parsed.kind === "invalid"}
+            className="h-11 pr-14 text-right tabular-nums"
           />
           <span className="pointer-events-none absolute top-1/2 right-fib-2 -translate-y-1/2 text-sm text-muted-foreground">
             {formatUnit(unit)}
           </span>
         </div>
-        {checked && parsed.kind === "valid" ? (
+        {checked && parsed.kind === "invalid" ? (
+          <span className="text-xs text-destructive">{parsed.message}</span>
+        ) : checked && parsed.kind === "valid" ? (
           <span className="text-xs text-muted-foreground">
             Minimum {formatQuantity(parsed.value, formatUnit(unit))}
           </span>

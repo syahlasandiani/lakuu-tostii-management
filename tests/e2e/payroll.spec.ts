@@ -54,7 +54,7 @@ test("Super Admin mengoreksi absensi dan gaji ikut dihitung ulang", async ({ pag
   await dialog.getByRole("button", { name: "Simpan" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("13:00–21:00 (8 jam)")).toBeVisible();
-  await expect(page.getByText(/Rp\s56\.000/).first()).toBeVisible();
+  await expect(page.getByText(/Rp56\.000/).first()).toBeVisible();
 });
 
 test("halaman absensi dan gaji tidak bisa digeser ke samping", async ({ page }) => {

@@ -32,7 +32,7 @@ test("laba rugi tampil per outlet dan bisa diunduh ke Excel", async ({ page }, t
   await expect(page.getByRole("row", { name: /Laba bersih/ })).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Unduh Excel" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^laba-rugi-\d{4}-\d{2}-draf\.xlsx$/);
+  expect((await download).suggestedFilename()).toMatch(/^laba-rugi-\d{4}-\d{2}\.xlsx$/);
 });
 
 test("ekspor hanya untuk Super Admin", async ({ page }) => {
@@ -66,8 +66,8 @@ test("Super Admin mengimpor barang dari Excel dengan pratinjau", async ({ page }
   const code = `IMP-${unique()}`.slice(0, 20).toUpperCase();
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Barang");
-  sheet.addRow(["Kode", "Nama", "Kategori", "Satuan", "Harga", "Gudang", "Stok minimum"]);
-  sheet.addRow([code, `Barang impor ${code}`, "Bahan", "kg", 12000, "Pusat, Tostii", 2]);
+  sheet.addRow(["kode", "nama", "kategori", "satuan", "harga", "gudang"]);
+  sheet.addRow([code, `Barang impor ${code}`, "Bahan", "kg", 12000, "Pusat, Tostii"]);
   const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
 
   await signIn(page, SUPER);
@@ -79,8 +79,9 @@ test("Super Admin mengimpor barang dari Excel dengan pratinjau", async ({ page }
     buffer,
   });
   await expect(page.getByText("Semua baris benar.")).toBeVisible();
-  await page.getByRole("button", { name: "Simpan semua" }).click();
-  await expect(page.getByText("1 barang berhasil diimpor.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Baru", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Simpan impor" }).click();
+  await expect(page.getByText("1 barang disimpan.")).toBeVisible();
 
   await page.goto(`/super/items?q=${code}`);
   await expect(page.getByText(`Barang impor ${code}`).first()).toBeVisible();
@@ -90,7 +91,7 @@ test("riwayat perubahan bisa disaring", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
   await page.goto("/super/finance/audit?table=operating_expenses");
-  await expect(page.getByText(/Tambah Operasional/).first()).toBeVisible();
+  await expect(page.getByText(/Buat Operasional/).first()).toBeVisible();
 });
 
 test("halaman keuangan tidak bisa digeser ke samping", async ({ page }) => {

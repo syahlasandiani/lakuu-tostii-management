@@ -1,28 +1,27 @@
-import { parseQuantity, roundQuantity } from "@/lib/quantity";
+import { parseQuantity, rewriteQuantity } from "@/lib/quantity";
 
-// Isian jumlah yang diketik pengguna, beserta pilihannya bila angkanya ambigu ("1.500").
-export type QuantityEntry = {
-  text: string;
-  reading: "decimal" | "thousands" | null;
-};
+// Isian jumlah yang diketik pengguna (spesifikasi 3.2).
+export type QuantityEntry = { text: string };
 
-export const emptyQuantityEntry: QuantityEntry = { text: "", reading: null };
+export const emptyQuantityEntry: QuantityEntry = { text: "" };
 
 export type QuantityResult =
   | { kind: "empty" }
-  | { kind: "invalid" }
-  | { kind: "ambiguous"; decimal: number; thousands: number }
-  | { kind: "ready"; value: number };
+  | { kind: "invalid"; message: string }
+  // value untuk tampilan dan pratinjau; text dikirim ke server apa adanya.
+  | { kind: "ready"; value: number; text: string };
 
-export function resolveQuantityEntry(entry: QuantityEntry): QuantityResult {
-  const parsed = parseQuantity(entry.text);
+export function resolveQuantityEntry(
+  entry: QuantityEntry,
+  { wholeOnly = false } = {},
+): QuantityResult {
+  const parsed = parseQuantity(entry.text, { wholeOnly });
   if (parsed.kind === "empty") return { kind: "empty" };
-  if (parsed.kind === "invalid") return { kind: "invalid" };
-  const decimal = roundQuantity(parsed.value);
-  const thousands = roundQuantity(parsed.thousandsValue);
-  if (parsed.ambiguous && entry.reading === null) return { kind: "ambiguous", decimal, thousands };
-  return {
-    kind: "ready",
-    value: parsed.ambiguous && entry.reading === "thousands" ? thousands : decimal,
-  };
+  if (parsed.kind === "invalid") return { kind: "invalid", message: parsed.message };
+  return { kind: "ready", value: parsed.value, text: parsed.text };
+}
+
+// Saat kolom ditinggalkan, isinya ditulis ulang sesuai hasil bacaan.
+export function rewriteQuantityEntry(entry: QuantityEntry): QuantityEntry {
+  return { text: rewriteQuantity(entry.text) };
 }

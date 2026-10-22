@@ -32,7 +32,7 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
     page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-  await expect(section("Harga per satuan").getByText(/Rp\s18\.000 \/ kg/)).toBeVisible();
+  await expect(section("Harga per satuan").getByText(/Rp18\.000 \/ kg/)).toBeVisible();
   await expect(section("Gudang").getByText("Belum terdaftar")).toHaveCount(0);
 
   // Barang yang belum dipakai dihapus permanen dan hilang dari daftar.
@@ -81,7 +81,7 @@ test("Super Admin menambah karyawan, karyawan wajib ganti kata sandi saat login 
   await dialog.getByLabel("Nama").fill(`Karyawan ${id}`);
   await dialog.getByLabel("Outlet").selectOption({ label: "Lakuu" });
   await dialog.getByLabel("Jabatan").fill("Kasir");
-  await dialog.getByLabel("Email untuk login").fill(email);
+  await dialog.getByLabel("Email untuk akun").fill(email);
   await dialog.getByRole("button", { name: "Simpan karyawan" }).click();
 
   // Kata sandi sementara dibuat sistem dan hanya tampil sekali.
@@ -91,14 +91,14 @@ test("Super Admin menambah karyawan, karyawan wajib ganti kata sandi saat login 
   await issued.getByRole("button", { name: "Sudah dicatat" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByRole("row", { name: new RegExp(`Karyawan ${id}`) })).toContainText(
-    "Belum mengganti kata sandi",
+    "Sandi sementara",
   );
 
   // Login pertama karyawan baru di browser terpisah.
   const employee = await (await browser.newContext()).newPage();
   await login(employee, { email, password });
   await expect(employee).toHaveURL(/\/change-password$/);
-  await employee.getByLabel("Kata sandi saat ini").fill(password);
+  await employee.getByLabel("Kata sandi lama").fill(password);
   await employee.getByLabel("Kata sandi baru (minimal 8 karakter)").fill("kataSandiBaru1");
   await employee.getByLabel("Ulangi kata sandi baru").fill("kataSandiBaru1");
   await employee.getByRole("button", { name: "Simpan kata sandi" }).click();

@@ -11,17 +11,34 @@ import type { DateKey } from "@/server/time";
 
 type ItemFields = { code: string; name: string; categoryId: number; unit: Unit };
 
+// Kode barang (spesifikasi 3.3): maksimal 30 karakter, hanya huruf, angka, titik, strip, dan garis
+// bawah; selalu huruf besar; unik tanpa membedakan huruf besar-kecil.
+export const ITEM_CODE_PATTERN = /^[A-Za-z0-9._-]{1,30}$/;
+
 async function assertCodeFree(tx: Tx, code: string, exceptId?: number) {
-  const other = await tx.item.findUnique({ where: { code }, select: { id: true } });
-  if (other && other.id !== exceptId) throw new BusinessError("CODE_TAKEN");
+  if (!ITEM_CODE_PATTERN.test(code)) {
+    throw new BusinessError(
+      "INVALID_INPUT",
+      "Kode maksimal 30 karakter: huruf, angka, titik, strip, atau garis bawah.",
+    );
+  }
+  const other = await tx.item.findFirst({
+    where: { code: { equals: code, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (other && other.id !== exceptId) {
+    throw new BusinessError("CODE_TAKEN", `Kode ${code} sudah dipakai barang lain.`);
+  }
 }
 
 export async function createItem(
   tx: Tx,
   user: UserContext,
-  input: ItemFields & { pricePerUnit: string; priceEffectiveFrom: DateKey },
+  // Harga awal opsional (spesifikasi 5.3, Tambah barang).
+  input: ItemFields & { pricePerUnit: string | null; priceEffectiveFrom: DateKey },
 ) {
   assertSuperAdmin(user);
+  input = { ...input, code: input.code.toUpperCase() };
   await assertCodeFree(tx, input.code);
   const item = await tx.item.create({
     data: { code: input.code, name: input.name, categoryId: input.categoryId, unit: input.unit },
@@ -33,11 +50,13 @@ export async function createItem(
     newValues: { code: item.code, name: item.name, categoryId: item.categoryId, unit: item.unit },
     userId: user.userId,
   });
-  await addPrice(tx, user, {
-    itemId: item.id,
-    pricePerUnit: input.pricePerUnit,
-    effectiveFrom: input.priceEffectiveFrom,
-  });
+  if (input.pricePerUnit !== null) {
+    await addPrice(tx, user, {
+      itemId: item.id,
+      pricePerUnit: input.pricePerUnit,
+      effectiveFrom: input.priceEffectiveFrom,
+    });
+  }
   return item;
 }
 
@@ -46,7 +65,18 @@ export async function updateItem(tx: Tx, user: UserContext, itemId: number, inpu
   assertSuperAdmin(user);
   const before = await tx.item.findUnique({ where: { id: itemId } });
   if (!before) throw new BusinessError("NOT_FOUND");
+  input = { ...input, code: input.code.toUpperCase() };
   await assertCodeFree(tx, input.code, itemId);
+
+  // Simpan tanpa perubahan tidak menulis log (spesifikasi 3.18).
+  if (
+    before.code === input.code &&
+    before.name === input.name &&
+    before.categoryId === input.categoryId &&
+    before.unit === input.unit
+  ) {
+    return before;
+  }
 
   if (before.unit !== input.unit) {
     const hasMovements = await tx.stockMovement.count({ where: { itemId }, take: 1 });

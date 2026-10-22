@@ -3,32 +3,59 @@ const quantityFormatter = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 3,
 });
 
-const rupiahFormatter = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-});
+const rupiahNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 
 export function formatQuantity(value: number, unit?: string) {
   const formatted = quantityFormatter.format(value);
   return unit ? `${formatted} ${unit}` : formatted;
 }
 
+// Spesifikasi 3.2: "Rp1.570.000" tanpa spasi; negatif "-Rp75.000".
 export function formatRupiah(value: number) {
-  return rupiahFormatter.format(value);
+  const text = `Rp${rupiahNumber.format(Math.abs(value))}`;
+  return value < 0 && Math.round(value) !== 0 ? `-${text}` : text;
 }
 
-// Tanggal dan batas waktu memakai WIB (T21).
-const longDateFormatter = new Intl.DateTimeFormat("id-ID", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "Asia/Jakarta",
-});
+// Harga per satuan boleh berdesimal (maks. 2 angka): "Rp17.000,5".
+const priceNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+export function formatPrice(value: number) {
+  return `Rp${priceNumber.format(value)}`;
+}
 
+// Nama bulan dan hari memakai tabel sendiri, bukan pengaturan bahasa peramban, supaya hasil di
+// server dan peramban selalu sama (spesifikasi 3.1).
+export const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
+export const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
+
+function partsOf(key: string) {
+  const [year, month, day] = key.split("-").map(Number);
+  return { year, month, day };
+}
+
+// "2026-10" menjadi "Okt 2026".
+export function formatMonth(month: string) {
+  const { year, month: number } = partsOf(`${month}-01`);
+  return `${MONTH_NAMES[number - 1]} ${year}`;
+}
+
+// Tanggal panjang "Selasa, 13 Okt 2026" dari waktu sekarang di WIB.
 export function formatLongDate(date: Date) {
-  return longDateFormatter.format(date);
+  const key = toDateKey(date);
+  const weekday = new Date(`${key}T00:00:00.000Z`).getUTCDay();
+  return `${DAY_NAMES[weekday]}, ${formatDateKey(key)}`;
 }
 
 // Angka bulat dengan titik ribuan, tanpa "Rp". Dipakai di kolom isian nominal.
@@ -51,28 +78,15 @@ export function formatCompactRupiah(value: number) {
   return String(value);
 }
 
-const shortDateFormatter = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  timeZone: "Asia/Jakarta",
-});
-
+// Tanggal tanpa tahun, misalnya "13 Okt".
 export function formatShortDate(date: Date) {
-  return shortDateFormatter.format(date);
+  const { month, day } = partsOf(toDateKey(date));
+  return `${day} ${MONTH_NAMES[month - 1]}`;
 }
-
-const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Jakarta",
-});
 
 // Contoh: "12 Okt 2026, 21.45".
 export function formatDateTime(date: Date) {
-  return dateTimeFormatter.format(date);
+  return `${formatDateKey(toDateKey(date))}, ${formatClock(date)}`;
 }
 
 // Tanggal WIB dalam bentuk "2026-10-12", untuk dibandingkan dengan kolom isian tanggal.
@@ -104,14 +118,8 @@ export function formatUnit(unit: string) {
   return unitLabels[unit] ?? unit;
 }
 
-const shortDayFormatter = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 // Tanggal bisnis "2026-10-16" ditulis "16 Okt 2026".
 export function formatDateKey(key: string) {
-  return shortDayFormatter.format(new Date(`${key}T00:00:00.000Z`));
+  const { year, month, day } = partsOf(key);
+  return `${day} ${MONTH_NAMES[month - 1]} ${year}`;
 }

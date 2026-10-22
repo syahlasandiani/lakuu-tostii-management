@@ -109,7 +109,10 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
   for (const line of purchase.items) {
     // Nilai master memakai harga yang berlaku pada tanggal pembelian.
     const price = await getPriceOn(tx, line.itemId, date);
-    const value = price ? price.pricePerUnit.mul(line.quantity) : null;
+    // Aturan B6: dibulatkan per baris, total = jumlah baris yang sudah dibulatkan.
+    const value = price
+      ? price.pricePerUnit.mul(line.quantity).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+      : null;
     if (value) totalMasterValue = totalMasterValue.add(value);
     items.push({
       itemId: line.itemId,

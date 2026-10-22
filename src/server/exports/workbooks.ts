@@ -3,7 +3,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 
 import { Prisma } from "@/generated/prisma/client";
-import { formatDateKey, formatRupiah } from "@/lib/format";
+import { formatClock, formatDateKey, formatRupiah, toDateKey } from "@/lib/format";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
@@ -15,7 +15,8 @@ import { fromDbDate, monthFromParam, toDbDate } from "@/server/time";
 // Berkas Excel untuk Super Admin. Semua angka disimpan sebagai sel angka (bukan teks),
 // dengan format ribuan Indonesia, supaya bisa langsung dijumlah di Excel.
 
-const RUPIAH = '"Rp"#,##0';
+// Format angka spesifikasi Bab 6: rupiah "#,##0", jumlah "#,##0.###".
+const RUPIAH = "#,##0";
 const QUANTITY = "#,##0.###";
 
 function styleHeader(row: ExcelJS.Row) {
@@ -34,60 +35,74 @@ const categoryLabel = {
   other: "Lain-lain",
 } as const;
 
-// Laba rugi per outlet dan total untuk satu bulan (KF-42), draf atau final.
-export function profitLossWorkbook(data: ProfitLossMonth, options: { final: boolean }) {
+export type FinalInfo = { closedBy: string | null; closedAt: string | null };
+
+// Laba rugi (spesifikasi 6.1): satu lembar per outlet (urutan Tostii, Lakuu), nama lembar = nama
+// usaha. Bila bulan sudah diakhiri, isinya dari potret final.
+export function profitLossWorkbook(data: ProfitLossMonth, final: FinalInfo | null) {
   const { label } = monthFromParam(data.month);
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet("Laba Rugi");
-  sheet.addRow([`Laporan laba rugi ${label}`]).font = { bold: true, size: 14 };
-  sheet.addRow([
-    options.final ? "Laporan final (bulan sudah diakhiri)" : "Draf (bulan masih terbuka)",
-  ]);
-  sheet.addRow([]);
-  styleHeader(sheet.addRow(["", ...data.reports.map((report) => report.outlet), "Total"]));
-
-  const line = (title: string, values: string[], total: string, bold = false) => {
-    const row = sheet.addRow([title, ...values.map(Number), Number(total)]);
-    if (bold) row.font = { bold: true };
-    for (let column = 2; column <= data.reports.length + 2; column++) {
-      row.getCell(column).numFmt = RUPIAH;
+  for (const report of data.reports) {
+    const sheet = workbook.addWorksheet(report.outlet);
+    sheet.addRow([`Laba Rugi ${report.outlet} ${label} (${final ? "FINAL" : "DRAF"})`]).font = {
+      bold: true,
+      size: 14,
+    };
+    if (final) {
+      const at = final.closedAt ? new Date(final.closedAt) : null;
+      sheet.addRow([
+        `Diakhiri oleh ${final.closedBy ?? "-"}${at ? `, ${formatDateKey(toDateKey(at))} pukul ${formatClock(at)}` : ""}.`,
+      ]);
+    } else {
+      sheet.addRow(["Draf: angka masih bisa berubah sampai bulan diakhiri."]);
     }
-  };
-  const sum = (values: string[]) =>
-    values.reduce((total, value) => total.add(value), new Prisma.Decimal(0)).toString();
-  const pick = (fn: (report: ProfitLossMonth["reports"][number]) => string) => {
-    const values = data.reports.map(fn);
-    return [values, sum(values)] as const;
-  };
-
-  line("Pemasukan tunai", ...pick((r) => r.revenue.cash));
-  line("Pemasukan QRIS", ...pick((r) => r.revenue.qris));
-  line("Pemasukan lain (data lama)", ...pick((r) => r.revenue.other));
-  line("Total pemasukan", ...pick((r) => r.revenue.total), true);
-  line("Bahan terpakai", ...pick((r) => r.materials));
-  line("Laba kotor", ...pick((r) => r.grossProfit), true);
-  line("Gaji", ...pick((r) => r.wages));
-  line("Insentif", ...pick((r) => r.incentives));
-  for (const [category, title] of Object.entries(categoryLabel)) {
-    line(
-      `Operasional: ${title}`,
-      ...pick((r) => r.operating.byCategory[category as keyof typeof categoryLabel]),
-    );
-  }
-  line("Total operasional", ...pick((r) => r.operating.total));
-  line("Laba bersih", ...pick((r) => r.netProfit), true);
-
-  const missing = data.reports.flatMap((report) =>
-    report.missingPrices.map((name) => `${report.outlet}: ${name}`),
-  );
-  if (missing.length > 0) {
     sheet.addRow([]);
-    sheet.addRow(["Barang terpakai tanpa harga (dinilai Rp0):"]).font = { italic: true };
-    for (const text of missing) sheet.addRow([text]);
-  }
-  sheet.getColumn(1).width = 28;
-  for (let column = 2; column <= data.reports.length + 2; column++) {
-    sheet.getColumn(column).width = 18;
+
+    const line = (title: string, value: string, bold = false) => {
+      const row = sheet.addRow([title, Number(value)]);
+      row.getCell(2).numFmt = RUPIAH;
+      if (bold) row.font = { bold: true };
+    };
+    line("Tunai", report.revenue.cash);
+    line("QRIS", report.revenue.qris);
+    if (Number(report.revenue.other) !== 0) line("Lainnya (data lama)", report.revenue.other);
+    line("Pemasukan", report.revenue.total, true);
+    line("Bahan terpakai", report.materials);
+    line("Laba kotor", report.grossProfit, true);
+    sheet.addRow([]);
+    line("Gaji", report.wages);
+    line("Insentif", report.incentives);
+    for (const [category, title] of Object.entries(categoryLabel)) {
+      line(title, report.operating.byCategory[category as keyof typeof categoryLabel]);
+    }
+    const totalCosts = new Prisma.Decimal(report.wages)
+      .add(report.incentives)
+      .add(report.operating.total)
+      .toString();
+    line("Total biaya", totalCosts, true);
+    sheet.addRow([]);
+    line("Laba bersih", report.netProfit, true);
+
+    sheet.addRow([]);
+    sheet.addRow(["Rincian bahan terpakai"]).font = { bold: true };
+    styleHeader(sheet.addRow(["Barang", "Jumlah", "Satuan", "Nilai"]));
+    for (const material of report.materialLines ?? []) {
+      const row = sheet.addRow([
+        material.name,
+        Number(material.quantity),
+        material.unit,
+        Number(material.value),
+      ]);
+      row.getCell(2).numFmt = QUANTITY;
+      row.getCell(4).numFmt = RUPIAH;
+    }
+    if (report.missingPrices.length > 0) {
+      sheet.addRow([]);
+      sheet.addRow([`Belum punya harga master (dinilai Rp0): ${report.missingPrices.join(", ")}`]);
+    }
+    [28, 18, 10, 18].forEach((width, index) => {
+      sheet.getColumn(index + 1).width = width;
+    });
   }
   return workbook;
 }
@@ -120,6 +135,7 @@ export async function purchaseRecapWorkbook(
     number,
     { code: string; name: string; unit: string; perDay: Prisma.Decimal[]; value: Prisma.Decimal }
   >();
+  const missing = new Set<string>();
   for (const line of lines) {
     const row = rows.get(line.itemId) ?? {
       code: line.item.code,
@@ -134,14 +150,23 @@ export async function purchaseRecapWorkbook(
       (candidate) =>
         candidate.itemId === line.itemId && candidate.effectiveFrom <= line.purchase.date,
     );
-    if (price) row.value = row.value.add(price.pricePerUnit.mul(line.quantity).toDecimalPlaces(0));
+    // Aturan B6: nilai per baris pembelian dibulatkan, lalu dijumlah.
+    if (price) {
+      row.value = row.value.add(
+        price.pricePerUnit.mul(line.quantity).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP),
+      );
+    } else {
+      missing.add(line.item.name);
+    }
     rows.set(line.itemId, row);
   }
 
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Rekap pembelian");
   sheet.addRow([`Rekap pembelian ${label}`]).font = { bold: true, size: 14 };
-  sheet.addRow([]);
+  sheet.addRow([
+    "Jumlah dibeli per tanggal (semua gudang); nilai memakai harga master pada tanggal pembelian.",
+  ]);
   styleHeader(
     sheet.addRow([
       "Kode",
@@ -149,10 +174,10 @@ export async function purchaseRecapWorkbook(
       "Satuan",
       ...Array.from({ length: days }, (_, index) => index + 1),
       "Total",
-      "Nilai (harga master)",
+      "Nilai",
     ]),
   );
-  const sorted = [...rows.values()].sort((a, b) => a.code.localeCompare(b.code));
+  const sorted = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, "id"));
   let grandValue = new Prisma.Decimal(0);
   for (const row of sorted) {
     const total = row.perDay.reduce((sum, value) => sum.add(value), new Prisma.Decimal(0));
@@ -169,14 +194,20 @@ export async function purchaseRecapWorkbook(
     added.getCell(days + 5).numFmt = RUPIAH;
   }
   const footer = sheet.addRow([
-    "",
     "Total",
+    "",
     "",
     ...Array(days + 1).fill(null),
     grandValue.toNumber(),
   ]);
   footer.font = { bold: true };
   footer.getCell(days + 5).numFmt = RUPIAH;
+  if (missing.size > 0) {
+    sheet.addRow([]);
+    sheet.addRow([
+      `Belum punya harga master (dinilai Rp0): ${[...missing].sort((a, b) => a.localeCompare(b, "id")).join(", ")}`,
+    ]);
+  }
   sheet.getColumn(2).width = 26;
   for (let column = 4; column <= days + 3; column++) sheet.getColumn(column).width = 6;
   sheet.getColumn(days + 5).width = 20;

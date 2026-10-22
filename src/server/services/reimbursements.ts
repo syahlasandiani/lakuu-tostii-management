@@ -6,6 +6,7 @@ import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
+import { isMonthClosed } from "@/server/services/periods";
 import { fromDbDate, monthFromParam, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 // Reimburse (spesifikasi 5.5, KF-44): pembelian dikelompokkan per penalang per bulan. Saat ditandai
@@ -91,6 +92,7 @@ export async function markReimbursed(
 ) {
   assertSuperAdmin(user);
   if (input.paidOn > todayKey()) throw new BusinessError("FUTURE_DATE");
+  if (await isMonthClosed(tx, input.paidOn)) throw new BusinessError("MONTH_CLOSED");
   const { from, to } = monthFromParam(input.month);
   if (input.purchaseIds.length === 0) throw new BusinessError("NOTHING_TO_REIMBURSE");
   const purchases = await tx.purchase.findMany({
@@ -130,7 +132,8 @@ export async function markReimbursed(
     where: { id: { in: input.purchaseIds }, reimbursementId: null },
     data: { reimbursementId: payment.id },
   });
-  if (updated.count !== purchases.length) throw new BusinessError("NOTHING_TO_REIMBURSE");
+  // Dua pembayaran bersamaan atas pembelian yang sama tidak bisa sama-sama lolos.
+  if (updated.count !== purchases.length) throw new BusinessError("REIMBURSE_CONFLICT");
   await writeAudit(tx, {
     tableName: "reimbursements",
     recordId: payment.id,
@@ -155,6 +158,7 @@ export async function cancelReimbursement(
   });
   if (!payment) throw new BusinessError("NOT_FOUND");
   if (payment.cancelledAt) throw new BusinessError("REIMBURSEMENT_CANCELLED");
+  if (await isMonthClosed(tx, fromDbDate(payment.paidOn))) throw new BusinessError("MONTH_CLOSED");
   await tx.purchase.updateMany({
     where: { reimbursementId },
     data: { reimbursementId: null },
@@ -166,7 +170,7 @@ export async function cancelReimbursement(
   await writeAudit(tx, {
     tableName: "reimbursements",
     recordId: reimbursementId,
-    action: "cancel",
+    action: "update",
     oldValues: {
       total: payment.total.toString(),
       paidOn: fromDbDate(payment.paidOn),

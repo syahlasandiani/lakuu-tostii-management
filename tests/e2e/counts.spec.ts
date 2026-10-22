@@ -40,7 +40,9 @@ test("admin outlet mengirim rekap stok: terpakai, selisih, lalu terkunci", async
 
   // Barang pcs menolak pecahan.
   await page.getByLabel("Cup 12").fill("2,5");
-  await expect(page.getByText("isi bilangan bulat")).toBeVisible();
+  await expect(
+    page.getByText("Barang bersatuan pcs harus bilangan bulat, misalnya 1500."),
+  ).toBeVisible();
   await page.getByLabel("Cup 12").fill("");
 
   await page.getByLabel("Gula pasir").fill("1");

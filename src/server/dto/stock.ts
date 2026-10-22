@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Prisma } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertWarehouseAccess } from "@/server/permissions";
@@ -86,7 +87,13 @@ export async function getSuperStock(tx: Tx, user: UserContext, warehouseId: numb
       return {
         ...row,
         pricePerUnit: pricePerUnit?.toString() ?? null,
-        value: pricePerUnit ? pricePerUnit.mul(row.quantity).toFixed(0) : null,
+        // Aturan B6: dibulatkan ke rupiah terdekat, setengah ke atas.
+        value: pricePerUnit
+          ? pricePerUnit
+              .mul(row.quantity)
+              .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+              .toString()
+          : null,
       };
     }),
   );

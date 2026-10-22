@@ -33,14 +33,11 @@ const tableLabel: Record<string, string> = {
   users: "Akun",
 };
 
+// Lencana aksi di Riwayat Aktivitas (spesifikasi 5.3): buat, ubah, hapus.
 const actionLabel: Record<AuditAction, string> = {
-  create: "Tambah",
+  create: "Buat",
   update: "Ubah",
   delete: "Hapus",
-  approve: "Setujui",
-  reject: "Tolak",
-  cancel: "Batal",
-  login: "Masuk",
 };
 
 const selectClass = "h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs";

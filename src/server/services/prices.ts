@@ -1,5 +1,7 @@
 import "server-only";
 
+import { formatDateKey } from "@/lib/format";
+
 import type { UserContext } from "@/server/auth/current-user";
 import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -33,7 +35,12 @@ export async function addPrice(
     },
     select: { id: true },
   });
-  if (existing) throw new BusinessError("PRICE_DATE_TAKEN");
+  if (existing) {
+    throw new BusinessError(
+      "PRICE_DATE_TAKEN",
+      `Sudah ada harga yang berlaku mulai ${formatDateKey(input.effectiveFrom)}. Pilih tanggal lain.`,
+    );
+  }
 
   const price = await tx.itemPrice.create({
     data: {

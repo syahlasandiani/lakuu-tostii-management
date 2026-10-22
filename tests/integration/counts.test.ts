@@ -127,7 +127,7 @@ describe("Cek Stok harian", () => {
       const log = await tx.auditLog.findFirstOrThrow({
         where: { tableName: "count_sessions", recordId: String(late.id) },
       });
-      expect(log.newValues).toMatchObject({ late: true });
+      expect(log.reason).toBe("Isian terlambat (H-1)");
     });
   });
 

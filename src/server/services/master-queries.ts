@@ -120,18 +120,20 @@ export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, t
 
 export type MasterItemDetail = NonNullable<Awaited<ReturnType<typeof getMasterItem>>>;
 
+// Akun boleh belum ada (spesifikasi 4.3): userId, email, dan status akun kosong.
 export type MasterEmployee = {
   id: number;
-  userId: number;
+  userId: number | null;
   name: string;
-  email: string;
+  email: string | null;
   warehouseId: number;
   outlet: string;
-  position: string;
+  position: string | null;
   type: "permanent" | "intern";
-  startDate: DateKey;
+  startDate: DateKey | null;
   status: "active" | "inactive";
   mustChangePassword: boolean;
+  accountActive: boolean;
 };
 
 export async function getMasterEmployees(tx: Tx, user: UserContext) {
@@ -141,7 +143,7 @@ export async function getMasterEmployees(tx: Tx, user: UserContext) {
       orderBy: [{ status: "asc" }, { name: "asc" }],
       include: {
         warehouse: { select: { name: true } },
-        user: { select: { email: true, mustChangePassword: true } },
+        user: { select: { email: true, mustChangePassword: true, isActive: true } },
       },
     }),
     tx.warehouse.findMany({
@@ -160,14 +162,15 @@ export async function getMasterEmployees(tx: Tx, user: UserContext) {
     id: employee.id,
     userId: employee.userId,
     name: employee.name,
-    email: employee.user.email,
+    email: employee.user?.email ?? null,
     warehouseId: employee.warehouseId,
     outlet: employee.warehouse.name,
     position: employee.position,
     type: employee.type,
-    startDate: fromDbDate(employee.startDate),
+    startDate: employee.startDate ? fromDbDate(employee.startDate) : null,
     status: employee.status,
-    mustChangePassword: employee.user.mustChangePassword,
+    mustChangePassword: employee.user?.mustChangePassword ?? false,
+    accountActive: employee.user?.isActive ?? false,
   }));
   return {
     employees: rows,

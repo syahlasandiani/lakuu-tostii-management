@@ -40,7 +40,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(
     page.getByText("Pembelian tersimpan. Stok gudang tujuan sudah bertambah."),
   ).toBeVisible();
-  await expect(page.getByText("Rp 1.250.000").first()).toBeVisible();
+  await expect(page.getByText("Rp1.250.000").first()).toBeVisible();
   // Foto nota bisa dibuka Super Admin.
   const image = page.getByRole("img", { name: /Nota/ });
   await expect(image).toBeVisible();

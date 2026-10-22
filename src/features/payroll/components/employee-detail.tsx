@@ -62,6 +62,7 @@ export async function EmployeeDetailOverview({
             startDate: employee.startDate,
             status: employee.status,
             mustChangePassword: employee.mustChangePassword,
+            accountActive: employee.accountActive,
           }}
           outlets={outlets}
           today={today}
@@ -72,10 +73,17 @@ export async function EmployeeDetailOverview({
         <dl className="grid gap-fib-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
           {[
             ["Outlet", employee.outlet],
-            ["Jabatan", employee.position],
+            ["Jabatan", employee.position ?? "-"],
             ["Tipe", employeeTypeLabel[employee.type]],
-            ["Mulai kerja", formatDateKey(employee.startDate)],
-            ["Email", employee.email],
+            ["Tanggal masuk", employee.startDate ? formatDateKey(employee.startDate) : "-"],
+            [
+              "Akun",
+              employee.email === null
+                ? "Belum punya akun"
+                : employee.accountActive
+                  ? employee.email
+                  : `${employee.email} (nonaktif)`,
+            ],
             ["Status", employee.status === "active" ? "Aktif" : "Nonaktif"],
           ].map(([term, value]) => (
             <div key={term} className="flex min-w-0 flex-col gap-0.5">

@@ -49,14 +49,11 @@ export async function savePurchaseAction(
     if (!itemId.success || !warehouseId.success)
       return fail(`Barang baris ${index + 1} belum lengkap.`);
     const quantity = parseQuantity(String(quantities[index] ?? ""));
+    if (quantity.kind === "invalid") return fail(`Baris ${index + 1}: ${quantity.message}`);
     if (quantity.kind !== "valid" || quantity.value <= 0) {
       return fail(`Jumlah barang baris ${index + 1} harus angka lebih dari 0.`);
     }
-    items.push({
-      itemId: itemId.data,
-      warehouseId: warehouseId.data,
-      quantity: String(quantity.value),
-    });
+    items.push({ itemId: itemId.data, warehouseId: warehouseId.data, quantity: quantity.text });
   }
 
   const receipts: ReceiptInput[] = [];

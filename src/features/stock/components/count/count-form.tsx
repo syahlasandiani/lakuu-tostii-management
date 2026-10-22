@@ -118,10 +118,10 @@ export function CountForm({
   );
   const isReady = (code: string) => results.get(code)?.kind === "ready";
   const readyCount = items.filter((item) => isReady(item.code)).length;
-  // Isian yang belum bisa dikirim: angka salah, pecahan untuk pcs, atau angka ambigu.
+  // Isian yang belum bisa dikirim: angka yang ditolak aturan baca (spesifikasi 3.2).
   const blockedCount = items.filter((item) => {
     const kind = results.get(item.code)?.kind;
-    return kind === "invalid" || kind === "ambiguous" || kind === "fractional";
+    return kind === "invalid";
   }).length;
 
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
@@ -148,7 +148,9 @@ export function CountForm({
   function readyEntries() {
     return items.flatMap((item) => {
       const result = results.get(item.code);
-      return result?.kind === "ready" ? [{ item, physical: result.physical }] : [];
+      return result?.kind === "ready"
+        ? [{ item, physical: result.physical, text: result.text }]
+        : [];
     });
   }
 
@@ -158,9 +160,9 @@ export function CountForm({
     startTransition(async () => {
       const result = await submitCountAction({
         date,
-        entries: readyEntries().map(({ item, physical }) => ({
+        entries: readyEntries().map(({ item, text }) => ({
           itemId: item.itemId,
-          physicalQuantity: String(physical),
+          physicalQuantity: text,
         })),
         ...flags,
       });

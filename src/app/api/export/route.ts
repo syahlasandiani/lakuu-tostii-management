@@ -28,10 +28,12 @@ export async function GET(request: Request) {
   let name;
   if (params.get("type") === "profit-loss") {
     const final = await getFinalReport(db, user, month);
-    workbook = profitLossWorkbook(final?.report ?? (await computeProfitLossAll(db, user, month)), {
-      final: final !== null,
-    });
-    name = `laba-rugi-${month}${final ? "-final" : "-draf"}.xlsx`;
+    workbook = profitLossWorkbook(
+      final?.report ?? (await computeProfitLossAll(db, user, month)),
+      final ? { closedBy: final.closedBy, closedAt: final.closedAt } : null,
+    );
+    // Nama berkas spesifikasi 6.1.
+    name = `laba-rugi-${month}.xlsx`;
   } else if (params.get("type") === "purchases") {
     workbook = await purchaseRecapWorkbook(db, user, { month, warehouseId });
     name = `rekap-pembelian-${month}.xlsx`;

@@ -8,8 +8,8 @@ import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom, type StockPair } from "@/server/services/recalc";
-import { lockPairs, lowestBalanceFrom } from "@/server/services/stock-guard";
-import { fromDbDate, nextDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
+import { assertCentralNotNegative, lockPairs } from "@/server/services/stock-guard";
+import { fromDbDate, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type ShipmentItemInput = { itemId: number; quantity: string };
 
@@ -25,19 +25,6 @@ async function centralWarehouse(tx: Tx) {
     where: { type: "central" },
     select: { id: true, name: true },
   });
-}
-
-// Kiriman bertanggal hari ini yang dicatat setelah outlet tujuan menekan Selesai dihitung masuk besok,
-// supaya barang yang belum sampai tidak terhitung sebagai pemakaian (docs/decisions.md, 2026-10-13).
-async function effectiveDateFor(tx: Tx, date: DateKey, toWarehouseId: number) {
-  if (date !== todayKey()) return date;
-  const session = await tx.countSession.findUnique({
-    where: {
-      date_warehouseId_type: { date: toDbDate(date), warehouseId: toWarehouseId, type: "daily" },
-    },
-    select: { status: true },
-  });
-  return session?.status === "completed" ? nextDateKey(date) : date;
 }
 
 async function validate(tx: Tx, input: ShipmentInput) {
@@ -76,45 +63,13 @@ async function validate(tx: Tx, input: ShipmentInput) {
   }
 }
 
-// Setelah mutasi ditulis: stok Pusat tidak boleh minus pada tanggal mana pun sejak `fromDate`.
-// Semua barang yang kurang dikumpulkan dalam satu pesan.
-async function assertCentralNotNegative(
-  tx: Tx,
-  centralId: number,
-  itemIds: number[],
-  fromDate: DateKey,
-) {
-  const problems: string[] = [];
-  for (const itemId of itemIds) {
-    const lowest = await lowestBalanceFrom(tx, centralId, itemId, fromDate);
-    if (lowest.balance.isNegative()) {
-      const item = await tx.item.findUniqueOrThrow({
-        where: { id: itemId },
-        select: { name: true, unit: true },
-      });
-      const shortBy = lowest.balance.negated().toString();
-      problems.push(
-        `${item.name}: kurang ${shortBy.replace(".", ",")} ${item.unit} pada ${lowest.date}`,
-      );
-    }
-  }
-  if (problems.length > 0) {
-    throw new BusinessError(
-      "CENTRAL_STOCK_SHORT",
-      `Stok Pusat tidak cukup. ${problems.join("; ")}. Catat pembelian dulu atau kurangi jumlah kiriman.`,
-      { problems },
-    );
-  }
-}
-
-// Satu barang kiriman menghasilkan dua mutasi: keluar dari Pusat pada tanggal kirim,
-// masuk ke outlet pada tanggal berlaku.
+// Satu barang kiriman menghasilkan dua mutasi pada tanggal yang sama (spesifikasi 3.7):
+// keluar dari Pusat dan masuk ke outlet tujuan.
 async function createItemsWithMovements(
   tx: Tx,
   shipmentId: number,
   centralId: number,
   input: ShipmentInput,
-  effectiveDate: DateKey,
 ) {
   for (const line of input.items) {
     const created = await tx.shipmentItem.create({
@@ -131,7 +86,7 @@ async function createItemsWithMovements(
           shipmentItemId: created.id,
         },
         {
-          date: toDbDate(effectiveDate),
+          date: toDbDate(input.date),
           warehouseId: input.toWarehouseId,
           itemId: line.itemId,
           quantity: line.quantity,
@@ -161,27 +116,25 @@ export async function createShipment(tx: Tx, user: UserContext, input: ShipmentI
   const pairs = pairsFor(central.id, [input.toWarehouseId], itemIds);
   await lockPairs(tx, pairs);
 
-  const effectiveDate = await effectiveDateFor(tx, input.date, input.toWarehouseId);
   const shipment = await tx.shipment.create({
     data: {
       date: toDbDate(input.date),
-      effectiveDate: toDbDate(effectiveDate),
       toWarehouseId: input.toWarehouseId,
       createdById: user.userId,
       note: input.note,
     },
   });
-  await createItemsWithMovements(tx, shipment.id, central.id, input, effectiveDate);
-  await assertCentralNotNegative(tx, central.id, itemIds, input.date);
+  await createItemsWithMovements(tx, shipment.id, central.id, input);
+  await assertCentralNotNegative(tx, central.id, itemIds, input.date, shipped(input));
   await recalculateFrom(tx, pairs, input.date);
   await writeAudit(tx, {
     tableName: "shipments",
     recordId: shipment.id,
     action: "create",
-    newValues: { ...input, effectiveDate },
+    newValues: { ...input },
     userId: user.userId,
   });
-  return { ...shipment, effectiveDate };
+  return shipment;
 }
 
 async function loadEditable(tx: Tx, shipmentId: number) {
@@ -190,7 +143,6 @@ async function loadEditable(tx: Tx, shipmentId: number) {
     include: { items: true },
   });
   if (!shipment) throw new BusinessError("NOT_FOUND");
-  if (shipment.cancelledAt) throw new BusinessError("SHIPMENT_CANCELLED");
   if (await isMonthClosed(tx, fromDbDate(shipment.date))) throw new BusinessError("MONTH_CLOSED");
   return shipment;
 }
@@ -216,25 +168,20 @@ export async function updateShipment(
   await lockPairs(tx, pairs);
 
   const oldDate = fromDbDate(before.date);
-  const effectiveDate =
-    input.date === oldDate && input.toWarehouseId === before.toWarehouseId
-      ? fromDbDate(before.effectiveDate)
-      : await effectiveDateFor(tx, input.date, input.toWarehouseId);
 
   await tx.shipmentItem.deleteMany({ where: { shipmentId } });
   await tx.shipment.update({
     where: { id: shipmentId },
     data: {
       date: toDbDate(input.date),
-      effectiveDate: toDbDate(effectiveDate),
       toWarehouseId: input.toWarehouseId,
       note: input.note,
     },
   });
-  await createItemsWithMovements(tx, shipmentId, central.id, input, effectiveDate);
+  await createItemsWithMovements(tx, shipmentId, central.id, input);
 
   const fromDate = oldDate < input.date ? oldDate : input.date;
-  await assertCentralNotNegative(tx, central.id, itemIds, fromDate);
+  await assertCentralNotNegative(tx, central.id, itemIds, fromDate, shipped(input));
   await recalculateFrom(tx, pairs, fromDate);
   await writeAudit(tx, {
     tableName: "shipments",
@@ -242,17 +189,17 @@ export async function updateShipment(
     action: "update",
     oldValues: {
       date: oldDate,
-      effectiveDate: fromDbDate(before.effectiveDate),
       toWarehouseId: before.toWarehouseId,
       note: before.note,
       items: before.items.map(({ itemId, quantity }) => ({ itemId, quantity })),
     },
-    newValues: { ...input, effectiveDate },
+    newValues: { ...input },
     userId: user.userId,
   });
 }
 
-// Membatalkan pengiriman menghapus mutasinya; catatan pengiriman tetap ada dengan tanda dibatalkan.
+// Membatalkan pengiriman (spesifikasi 3.7): baris pengiriman dan mutasinya dihapus, isinya tetap
+// tersimpan di log beserta alasannya. Alasan wajib, minimal 3 karakter.
 export async function cancelShipment(
   tx: Tx,
   user: UserContext,
@@ -260,21 +207,34 @@ export async function cancelShipment(
   reason: string,
 ) {
   assertSuperAdmin(user);
+  if (reason.trim().length < 3) {
+    throw new BusinessError("INVALID_INPUT", "Tulis alasan pembatalan.");
+  }
   const before = await loadEditable(tx, shipmentId);
   const central = await centralWarehouse(tx);
   const itemIds = before.items.map((line) => line.itemId);
   const pairs = pairsFor(central.id, [before.toWarehouseId], itemIds);
   await lockPairs(tx, pairs);
 
-  await tx.stockMovement.deleteMany({ where: { shipmentItem: { shipmentId } } });
-  await tx.shipment.update({ where: { id: shipmentId }, data: { cancelledAt: new Date() } });
+  // Barang dan mutasinya ikut terhapus (relasi cascade).
+  await tx.shipment.delete({ where: { id: shipmentId } });
   await recalculateFrom(tx, pairs, fromDbDate(before.date));
   await writeAudit(tx, {
     tableName: "shipments",
     recordId: shipmentId,
-    action: "cancel",
-    oldValues: { items: before.items.map(({ itemId, quantity }) => ({ itemId, quantity })) },
-    reason,
+    action: "delete",
+    oldValues: {
+      date: fromDbDate(before.date),
+      toWarehouseId: before.toWarehouseId,
+      note: before.note,
+      items: before.items.map(({ itemId, quantity }) => ({ itemId, quantity })),
+    },
+    reason: reason.trim(),
     userId: user.userId,
   });
+}
+
+// Jumlah kiriman per barang, untuk menghitung "tersedia" di pesan stok Pusat kurang.
+function shipped(input: ShipmentInput) {
+  return new Map(input.items.map((line) => [line.itemId, line.quantity]));
 }

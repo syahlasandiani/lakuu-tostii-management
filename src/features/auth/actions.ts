@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { getCurrentUser, homePathFor } from "@/server/auth/current-user";
-import { createSession, deleteCurrentSession } from "@/server/auth/session";
+import { createSession, deleteCurrentSession, readSession } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { BusinessError, type ActionResult } from "@/server/errors";
 import {
@@ -68,12 +68,12 @@ export async function logoutAction() {
 
 const passwordSchema = z
   .object({
-    currentPassword: z.string().min(1, "Kata sandi saat ini wajib diisi."),
-    newPassword: z.string().min(8, "Kata sandi baru minimal 8 karakter."),
+    currentPassword: z.string().min(1, "Kata sandi lama wajib diisi."),
+    newPassword: z.string().min(8, "Kata sandi minimal 8 karakter."),
     confirmPassword: z.string(),
   })
   .refine((value) => value.newPassword === value.confirmPassword, {
-    message: "Ulangi kata sandi baru dengan sama persis.",
+    message: "Kata sandi baru tidak sama dengan ulangannya.",
   });
 
 export async function changePasswordAction(
@@ -88,7 +88,10 @@ export async function changePasswordAction(
     return { ok: false, code: "INVALID_INPUT", message: parsed.error.issues[0].message };
   }
   try {
-    await db.$transaction((tx) => changeOwnPassword(tx, user.userId, parsed.data));
+    const session = await readSession();
+    await db.$transaction((tx) =>
+      changeOwnPassword(tx, user.userId, parsed.data, session?.sessionId),
+    );
   } catch (error) {
     if (error instanceof BusinessError)
       return { ok: false, code: error.code, message: error.message };

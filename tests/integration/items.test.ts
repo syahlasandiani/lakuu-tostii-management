@@ -81,7 +81,8 @@ describe("master barang", () => {
         where: {
           tableName: "item_prices",
           action: "create",
-          newValues: { path: ["itemId"], equals: item.id },
+          // Isi log memakai nama kolom gaya database (spesifikasi 3.18).
+          newValues: { path: ["item_id"], equals: item.id },
         },
       });
       expect(itemLog?.changedById).toBe(user.userId);

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { db, type Tx } from "@/server/db";
 import { cancelShipment, createShipment, updateShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
-import { todayKey, toDbDate } from "@/server/time";
+import { fromDbDate, todayKey } from "@/server/time";
 import {
   addPurchaseMovement,
   contextFor,
@@ -106,7 +106,8 @@ describe("pengiriman Pusat ke outlet", () => {
       ),
     ).rejects.toMatchObject({
       code: "CENTRAL_STOCK_SHORT",
-      message: expect.stringContaining("kurang 10 kg"),
+      // Pesan spesifikasi 3.7: barang pertama dan jumlah yang tersedia.
+      message: expect.stringMatching(/^Stok Pusat tidak cukup untuk Gula .+\. Tersedia 40 kg\.$/),
     });
 
     // Hanya mutasi pembelian yang ada; tidak ada mutasi atau dokumen pengiriman yang tertinggal.
@@ -140,7 +141,8 @@ describe("pengiriman Pusat ke outlet", () => {
         }),
       ).rejects.toMatchObject({
         code: "CENTRAL_STOCK_SHORT",
-        message: expect.stringContaining("2026-10-12"),
+        // Tanggal 12 akan minus 10, jadi yang masih bisa dikirim tanggal 11 hanya 10 kg.
+        message: expect.stringMatching(/^Stok Pusat tidak cukup untuk .+\. Tersedia 10 kg\.$/),
       });
     });
   });
@@ -170,7 +172,7 @@ describe("pengiriman Pusat ke outlet", () => {
     });
   });
 
-  it("kiriman hari ini setelah outlet menekan Selesai dihitung masuk besok", async () => {
+  it("keluar Pusat dan masuk outlet pada tanggal yang sama (spesifikasi 3.7)", async () => {
     await inRollback(async (tx) => {
       const { user, pusat, tostii, gula } = await setup(tx);
       const today = todayKey();
@@ -181,28 +183,19 @@ describe("pengiriman Pusat ke outlet", () => {
         quantity: "40",
         date: today,
       });
-      await tx.countSession.create({
-        data: {
-          date: toDbDate(today),
-          warehouseId: tostii.id,
-          type: "daily",
-          status: "completed",
-          completedById: user.userId,
-          completedAt: new Date(),
-        },
-      });
-
-      const shipment = await createShipment(tx, user, {
+      await createShipment(tx, user, {
         date: today,
         toWarehouseId: tostii.id,
         note: null,
         items: [{ itemId: gula.id, quantity: "3" }],
       });
-
-      expect(shipment.effectiveDate).not.toBe(today);
-      expect((await getStockLevels(tx, tostii.id, today)).get(gula.id)).toBeUndefined();
+      const movements = await tx.stockMovement.findMany({
+        where: { itemId: gula.id, shipmentItemId: { not: null } },
+        select: { date: true, quantity: true, type: true },
+      });
+      expect(movements.map((row) => fromDbDate(row.date))).toEqual([today, today]);
+      expect((await getStockLevels(tx, tostii.id, today)).get(gula.id)).toBe("3");
       expect((await getStockLevels(tx, pusat.id, today)).get(gula.id)).toBe("37");
-      expect((await getStockLevels(tx, tostii.id, shipment.effectiveDate)).get(gula.id)).toBe("3");
     });
   });
 
@@ -235,8 +228,14 @@ describe("pengiriman Pusat ke outlet", () => {
       await cancelShipment(tx, user, shipment.id, "Salah outlet");
       expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("40");
       expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBeUndefined();
+      // Pengiriman yang dibatalkan dihapus; isinya tetap di log beserta alasannya.
+      expect(await tx.shipment.count({ where: { id: shipment.id } })).toBe(0);
+      const log = await tx.auditLog.findFirstOrThrow({
+        where: { tableName: "shipments", recordId: String(shipment.id), action: "delete" },
+      });
+      expect(log.reason).toBe("Salah outlet");
       await expect(cancelShipment(tx, user, shipment.id, "lagi")).rejects.toMatchObject({
-        code: "SHIPMENT_CANCELLED",
+        code: "NOT_FOUND",
       });
     });
   });

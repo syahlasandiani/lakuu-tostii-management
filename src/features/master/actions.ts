@@ -11,7 +11,8 @@ import { BusinessError, runAction, type ActionResult } from "@/server/errors";
 import {
   deleteEmployee,
   setEmployeeActive,
-  createEmployeeWithAccount,
+  createEmployee,
+  createEmployeeAccount,
   resetPassword,
   updateEmployee,
 } from "@/server/services/employees";
@@ -36,10 +37,24 @@ const text = (label: string, max = 120) =>
   z.string().trim().min(1, `${label} wajib diisi.`).max(max, `${label} terlalu panjang.`);
 const id = z.coerce.number().int().positive();
 const dateKey = z.string().refine((value) => isValidDateKey(value), "Tanggal belum benar.");
+// Harga per satuan (spesifikasi 3.2): titik ribuan, koma desimal maks. 2 angka.
 const money = z.string().transform((value, ctx) => {
-  const parsed = parseMoney(value);
+  const parsed = parseMoney(value, { allowDecimals: true });
   if (parsed.kind !== "valid") {
-    ctx.addIssue({ code: "custom", message: "Harga belum benar. Contoh: 17.000" });
+    ctx.addIssue({
+      code: "custom",
+      message: parsed.kind === "invalid" ? parsed.message : "Angka belum diisi.",
+    });
+    return z.NEVER;
+  }
+  return parsed.value;
+});
+// Harga awal barang baru boleh kosong.
+const optionalMoney = z.string().transform((value, ctx) => {
+  if (value.trim() === "") return null;
+  const parsed = parseMoney(value, { allowDecimals: true });
+  if (parsed.kind !== "valid") {
+    ctx.addIssue({ code: "custom", message: parsed.kind === "invalid" ? parsed.message : "" });
     return z.NEVER;
   }
   return parsed.value;
@@ -49,11 +64,11 @@ const quantity = z.string().transform((value, ctx) => {
   if (parsed.kind !== "valid") {
     ctx.addIssue({
       code: "custom",
-      message: "Stok minimum harus berupa angka, misalnya 2 atau 0,5.",
+      message: parsed.kind === "invalid" ? parsed.message : "Jumlah belum diisi.",
     });
     return z.NEVER;
   }
-  return String(parsed.value);
+  return parsed.text;
 });
 
 function invalid(error: z.ZodError): ActionResult<never> {
@@ -80,7 +95,9 @@ async function superAction<T>(
 // ───────── Barang ─────────
 
 const itemSchema = z.object({
-  code: text("Kode", 20).transform((value) => value.toUpperCase()),
+  code: text("Kode", 30)
+    .regex(/^[A-Za-z0-9._-]+$/, "Kode hanya huruf, angka, titik, strip, dan garis bawah.")
+    .transform((value) => value.toUpperCase()),
   name: text("Nama barang"),
   categoryId: id,
   unit: z.enum(units, { message: "Pilih satuan." }),
@@ -92,7 +109,7 @@ export async function createItemAction(
   form: FormData,
 ): Promise<ActionResult<{ itemId: number }>> {
   const parsed = itemSchema
-    .extend({ pricePerUnit: money, priceEffectiveFrom: dateKey })
+    .extend({ pricePerUnit: optionalMoney, priceEffectiveFrom: dateKey })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
   const warehouseIds = form.getAll("warehouse").map(Number).filter(Number.isInteger);
@@ -207,35 +224,61 @@ export async function renameCategoryAction(
 
 // ───────── Karyawan dan akun ─────────
 
+// Jabatan dan tanggal masuk opsional (spesifikasi 4.3).
+const optionalText = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} maksimal ${max} karakter.`)
+    .transform((value) => value || null);
 const employeeSchema = z.object({
-  name: text("Nama"),
+  name: text("Nama", 120),
   warehouseId: id,
-  position: text("Jabatan", 60),
+  position: optionalText("Jabatan", 80),
   type: z.enum(["permanent", "intern"], { message: "Pilih tipe karyawan." }),
-  startDate: dateKey,
+  startDate: z
+    .string()
+    .refine((value) => value === "" || isValidDateKey(value), "Tanggal belum benar.")
+    .transform((value) => value || null),
 });
+const emailSchema = z.string().trim().toLowerCase().email("Format email belum benar.");
 export type IssuedPassword = { email: string; temporaryPassword: string };
 
+// Email opsional: bila diisi, akun dibuat dengan kata sandi sementara (spesifikasi 5.3).
 export async function createEmployeeAction(
   _prev: ActionResult | null,
   form: FormData,
-): Promise<ActionResult<IssuedPassword>> {
+): Promise<ActionResult<IssuedPassword | undefined>> {
   const parsed = employeeSchema
-    .extend({ email: z.string().trim().email("Format email belum benar.") })
+    .extend({
+      email: z.union([z.literal("").transform(() => null), emailSchema]),
+    })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
-  if (parsed.data.startDate > todayKey()) {
-    return {
-      ok: false,
-      code: "FUTURE_DATE",
-      message: "Tanggal mulai kerja tidak boleh lebih dari hari ini.",
-    };
+  if (parsed.data.startDate && parsed.data.startDate > todayKey()) {
+    return { ok: false, code: "FUTURE_DATE", message: "Tanggal tidak boleh lebih dari hari ini." };
   }
   return superAction(EMPLOYEES_PATH, async (user) => {
-    const created = await db.$transaction((tx) => createEmployeeWithAccount(tx, user, parsed.data));
+    const created = await db.$transaction((tx) => createEmployee(tx, user, parsed.data));
     // Satu-satunya kesempatan kata sandi sementara terlihat; tidak disimpan di mana pun selain hash.
-    return { email: created.email, temporaryPassword: created.temporaryPassword };
+    return created.issued ?? undefined;
   });
+}
+
+// Buat akun untuk karyawan yang belum punya akun.
+export async function createEmployeeAccountAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult<IssuedPassword>> {
+  const parsed = z
+    .object({ employeeId: id, email: emailSchema })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  return superAction(EMPLOYEES_PATH, async (user) =>
+    db.$transaction((tx) =>
+      createEmployeeAccount(tx, user, parsed.data.employeeId, parsed.data.email),
+    ),
+  );
 }
 
 export async function updateEmployeeAction(

@@ -95,6 +95,8 @@ function CorrectionForm({
   const [qris, setQris] = useState(initial.qris);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Total Rp0 setelah koreksi butuh konfirmasi (spesifikasi 3.10).
+  const [confirmZero, setConfirmZero] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function save() {
@@ -106,10 +108,13 @@ function CorrectionForm({
         cash: String(cash ?? 0),
         qris: String(qris ?? 0),
         reason,
+        confirmZero,
       });
       if (result.ok) {
         toast.success("Pemasukan dikoreksi.");
         onDone();
+      } else if (result.code === "CONFIRM_ZERO_REVENUE") {
+        setConfirmZero(true);
       } else setError(result.message);
     });
   }
@@ -150,6 +155,11 @@ function CorrectionForm({
           className="h-11"
         />
       </Field>
+      {confirmZero ? (
+        <p role="alert" className="rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-900">
+          Total pemasukan hari ini Rp0. Yakin? Tekan simpan sekali lagi untuk melanjutkan.
+        </p>
+      ) : null}
       <FormError message={error} />
       <DialogFooter>
         <Button type="button" variant="outline" className="h-11 px-fib-2" onClick={onDone}>
@@ -160,7 +170,7 @@ function CorrectionForm({
           disabled={pending || reason.trim().length < 3 || date === ""}
           onClick={save}
         >
-          {pending ? "Menyimpan..." : "Simpan koreksi"}
+          {pending ? "Menyimpan..." : confirmZero ? "Ya, simpan Rp0" : "Simpan koreksi"}
         </Button>
       </DialogFooter>
     </div>

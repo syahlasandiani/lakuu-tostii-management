@@ -10,7 +10,7 @@ import { correctDailyRevenue, submitDailyRevenue } from "@/server/services/reven
 import { isValidDateKey } from "@/server/time";
 
 const dateKey = z.string().refine(isValidDateKey, "Tanggal belum benar.");
-const amount = z.string().regex(/^\d{1,13}$/, "Nominal belum benar.");
+const amount = z.string().regex(/^\d{1,16}$/, "Nominal belum benar.");
 
 function invalid(error: z.ZodError): Extract<ActionResult, { ok: false }> {
   return {
@@ -64,7 +64,8 @@ const correctSchema = z.object({
   date: dateKey,
   cash: amount,
   qris: amount,
-  reason: z.string().trim().min(3, "Tulis alasan koreksi.").max(300),
+  reason: z.string().trim().min(3, "Tulis alasan singkat. Perubahan ini tercatat di log.").max(300),
+  confirmZero: z.boolean().optional(),
 });
 
 export async function correctRevenueAction(
@@ -72,11 +73,17 @@ export async function correctRevenueAction(
 ): Promise<ActionResult<{ changed: boolean }>> {
   const parsed = correctSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { warehouseId, date, cash, qris, reason } = parsed.data;
+  const { warehouseId, date, cash, qris, reason, confirmZero } = parsed.data;
   const result = await runAction(async () => {
     const user = await requireActionUser("super_admin");
     const changed = await db.$transaction((tx) =>
-      correctDailyRevenue(tx, user, { warehouseId, date, amounts: { cash, qris }, reason }),
+      correctDailyRevenue(tx, user, {
+        warehouseId,
+        date,
+        amounts: { cash, qris },
+        reason,
+        confirmZero,
+      }),
     );
     return { changed };
   });

@@ -40,7 +40,7 @@ test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({
   test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
   await fillShipment(page, "Tostii", "999999");
-  await expect(page.getByText(/Stok Pusat tidak cukup\. Gula pasir: kurang/)).toBeVisible();
+  await expect(page.getByText(/Stok Pusat tidak cukup untuk Gula pasir\. Tersedia/)).toBeVisible();
   await expect(page).toHaveURL(/\/super\/stock\/shipments\/new$/);
 });
 
@@ -52,8 +52,8 @@ test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }, testIn
   await page.getByRole("button", { name: "Batalkan" }).click();
   await page.getByLabel("Alasan pembatalan").fill("Salah outlet tujuan");
   await page.getByRole("button", { name: "Batalkan pengiriman" }).click();
-  await expect(page.getByText("Dibatalkan").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Batalkan" })).toBeHidden();
+  // Pengiriman yang dibatalkan dihapus (spesifikasi 3.7), jadi kembali ke daftar.
+  await expect(page).toHaveURL(/\/super\/stock\/shipments$/);
 });
 
 test("halaman pengiriman tidak bisa digeser ke samping", async ({ page }) => {

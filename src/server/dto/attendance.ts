@@ -64,7 +64,7 @@ export async function getEmployeeDetail(
     where: { id: employeeId },
     include: {
       warehouse: { select: { name: true } },
-      user: { select: { email: true, mustChangePassword: true } },
+      user: { select: { email: true, mustChangePassword: true, isActive: true } },
     },
   });
   if (!employee) return null;
@@ -73,14 +73,15 @@ export async function getEmployeeDetail(
     id: employee.id,
     userId: employee.userId,
     name: employee.name,
-    email: employee.user.email,
+    email: employee.user?.email ?? null,
     warehouseId: employee.warehouseId,
     outlet: employee.warehouse.name,
-    mustChangePassword: employee.user.mustChangePassword,
+    mustChangePassword: employee.user?.mustChangePassword ?? false,
+    accountActive: employee.user?.isActive ?? false,
     position: employee.position,
     type: employee.type,
     status: employee.status,
-    startDate: fromDbDate(employee.startDate),
+    startDate: employee.startDate ? fromDbDate(employee.startDate) : null,
     payroll: payroll ?? null,
   };
 }

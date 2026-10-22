@@ -35,7 +35,9 @@ test("login dikunci setelah 5 kali gagal", async ({ page }, testInfo) => {
     await expect(page.getByText("Email atau kata sandi salah.")).toBeVisible();
   }
   await login(page, account);
-  await expect(page.getByText(/Terlalu banyak percobaan masuk yang gagal/)).toBeVisible();
+  await expect(
+    page.getByText(/Terlalu banyak percobaan masuk\. Coba lagi dalam \d+ menit\./),
+  ).toBeVisible();
 });
 
 test("admin outlet masuk ke dashboard outletnya dan tidak bisa membuka wilayah Super Admin", async ({

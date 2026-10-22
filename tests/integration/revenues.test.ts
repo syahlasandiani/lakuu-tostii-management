@@ -63,7 +63,7 @@ describe("pemasukan harian", () => {
         where: { tableName: "daily_revenues", action: "create" },
         orderBy: { id: "desc" },
       });
-      expect(log.newValues).toMatchObject({ late: true });
+      expect(log.reason).toBe("Isian terlambat (H-1)");
     });
   });
 

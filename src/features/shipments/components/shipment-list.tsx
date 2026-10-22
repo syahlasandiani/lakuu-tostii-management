@@ -13,32 +13,9 @@ const headCell =
   "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
 const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
 
-export function ShipmentStatusBadge({ cancelled }: { cancelled: boolean }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full px-fib-2 text-xs font-medium whitespace-nowrap",
-        cancelled ? "bg-zinc-100 text-zinc-700" : "bg-emerald-50 text-emerald-700",
-      )}
-    >
-      <span
-        className={cn("size-1.5 rounded-full", cancelled ? "bg-zinc-500" : "bg-emerald-600")}
-        aria-hidden
-      />
-      {cancelled ? "Dibatalkan" : "Terkirim"}
-    </span>
-  );
-}
-
 function itemsLabel(row: ShipmentListRow) {
   const more = row.itemCount - 2;
   return more > 0 ? `${row.itemSummary} +${more} lainnya` : row.itemSummary;
-}
-
-function arrivalLabel(row: ShipmentListRow) {
-  return row.effectiveDate === row.date
-    ? null
-    : `Dihitung masuk ${formatDateKey(row.effectiveDate)}`;
 }
 
 type ShipmentListProps = {
@@ -104,7 +81,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[17, 35, 15, 15, 15, 3].map((width, index) => (
+                {[17, 40, 20, 20, 3].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -123,9 +100,6 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     Dicatat oleh
                   </th>
                   <th scope="col" className={headCell}>
-                    Status
-                  </th>
-                  <th scope="col" className={headCell}>
                     <span className="sr-only">Detail</span>
                   </th>
                 </tr>
@@ -136,20 +110,10 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     key={row.id}
                     className="relative border-b transition-colors hover:bg-surface/60"
                   >
-                    <td className={bodyCell}>
-                      {formatDateKey(row.date)}
-                      {arrivalLabel(row) ? (
-                        <span className="block text-xs text-muted-foreground">
-                          {arrivalLabel(row)}
-                        </span>
-                      ) : null}
-                    </td>
+                    <td className={bodyCell}>{formatDateKey(row.date)}</td>
                     <td className={cn(bodyCell, "truncate")}>{itemsLabel(row)}</td>
                     <td className={bodyCell}>{row.destination}</td>
                     <td className={bodyCell}>{row.createdBy}</td>
-                    <td className={bodyCell}>
-                      <ShipmentStatusBadge cancelled={row.cancelled} />
-                    </td>
                     <td className={bodyCell}>
                       <Link
                         href={`/super/stock/shipments/${row.id}`}
@@ -177,7 +141,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                         {formatDateKey(row.date)} · ke {row.destination}
                       </span>
                     </span>
-                    <ShipmentStatusBadge cancelled={row.cancelled} />
+                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                   </Link>
                 </li>
               ))}

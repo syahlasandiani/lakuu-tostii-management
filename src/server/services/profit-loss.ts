@@ -5,7 +5,7 @@ import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
 import { computePayroll } from "@/server/services/payroll";
-import { fromDbDate, monthFromParam, toDbDate } from "@/server/time";
+import { fromDbDate, monthFromParam, toDbDate, type DateKey } from "@/server/time";
 
 // Laba rugi per outlet per bulan (spesifikasi 5.10, KF-40):
 //   laba kotor  = pemasukan − bahan terpakai
@@ -24,6 +24,9 @@ export type ProfitLoss = {
   materials: string;
   // Barang terpakai yang belum punya harga pada tanggalnya (dinilai Rp0).
   missingPrices: string[];
+  // Rincian bahan terpakai per barang, urut nama (spesifikasi 3.15). Laporan final lama yang
+  // disimpan sebelum rincian ini ada tidak memilikinya.
+  materialLines?: { name: string; quantity: string; unit: string; value: string }[];
   grossProfit: string;
   wages: string;
   incentives: string;
@@ -56,7 +59,12 @@ export async function computeProfitLoss(
 
   const usages = await tx.stockMovement.findMany({
     where: { warehouseId: outlet.id, type: "usage", date: range },
-    select: { itemId: true, date: true, quantity: true, item: { select: { name: true } } },
+    select: {
+      itemId: true,
+      date: true,
+      quantity: true,
+      item: { select: { name: true, unit: true } },
+    },
   });
   const itemIds = [...new Set(usages.map((row) => row.itemId))];
   const prices = await tx.itemPrice.findMany({
@@ -65,7 +73,19 @@ export async function computeProfitLoss(
   });
   let materials = zero();
   const missing = new Set<string>();
+  const perItem = new Map<
+    number,
+    { name: string; unit: string; quantity: Prisma.Decimal; value: Prisma.Decimal }
+  >();
   for (const row of usages) {
+    const line = perItem.get(row.itemId) ?? {
+      name: row.item.name,
+      unit: row.item.unit,
+      quantity: zero(),
+      value: zero(),
+    };
+    line.quantity = line.quantity.add(row.quantity.negated());
+    perItem.set(row.itemId, line);
     const price = prices.find(
       (candidate) => candidate.itemId === row.itemId && candidate.effectiveFrom <= row.date,
     );
@@ -73,8 +93,21 @@ export async function computeProfitLoss(
       missing.add(row.item.name);
       continue;
     }
-    materials = materials.add(price.pricePerUnit.mul(row.quantity.negated()).toDecimalPlaces(0));
+    // Aturan B6: dibulatkan per baris mutasi (setengah ke atas), lalu dijumlah.
+    const value = price.pricePerUnit
+      .mul(row.quantity.negated())
+      .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP);
+    materials = materials.add(value);
+    line.value = line.value.add(value);
   }
+  const materialLines = [...perItem.values()]
+    .sort((a, b) => a.name.localeCompare(b.name, "id"))
+    .map((line) => ({
+      name: line.name,
+      quantity: line.quantity.toString(),
+      unit: line.unit,
+      value: line.value.toString(),
+    }));
 
   const payroll = await computePayroll(tx, user, { from, to, warehouseId: outlet.id });
   const wages = payroll.reduce((sum, row) => sum.add(row.wage), zero());
@@ -108,6 +141,7 @@ export async function computeProfitLoss(
     },
     materials: materials.toString(),
     missingPrices: [...missing].sort(),
+    materialLines,
     grossProfit: grossProfit.toString(),
     wages: wages.toString(),
     incentives: incentives.toString(),
@@ -148,6 +182,19 @@ export async function computeProfitLossAll(tx: Tx, user: UserContext, month: str
 export type ProfitLossMonth = Awaited<ReturnType<typeof computeProfitLossAll>>;
 
 // Tanggal pertama data apa pun; bulan-bulan sejak itu harus diakhiri berurutan.
+// Bulan punya data (spesifikasi 3.16): mutasi, hitung, pemasukan, absensi, atau operasional.
+export async function monthHasData(tx: Tx, from: DateKey, to: DateKey) {
+  const where = { date: { gte: toDbDate(from), lte: toDbDate(to) } };
+  const counts = [
+    await tx.stockMovement.count({ where, take: 1 }),
+    await tx.stockCount.count({ where, take: 1 }),
+    await tx.dailyRevenue.count({ where, take: 1 }),
+    await tx.attendance.count({ where, take: 1 }),
+    await tx.operatingExpense.count({ where, take: 1 }),
+  ];
+  return counts.some((count) => count > 0);
+}
+
 export async function earliestDataDate(tx: Tx) {
   const select = { date: true } as const;
   const orderBy = { date: "asc" } as const;

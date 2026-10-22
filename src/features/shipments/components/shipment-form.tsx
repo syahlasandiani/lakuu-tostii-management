@@ -79,7 +79,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
       if (used.has(row.itemId)) return `Barang di baris ${index + 1} sudah ada di baris lain.`;
       used.add(row.itemId);
       const quantity = resolveQuantityEntry(row.quantity);
-      if (quantity.kind === "ambiguous") return `Pilih maksud jumlah di baris ${index + 1}.`;
+      if (quantity.kind === "invalid") return `Baris ${index + 1}: ${quantity.message}`;
       if (quantity.kind !== "ready" || quantity.value <= 0)
         return `Jumlah di baris ${index + 1} harus lebih dari 0.`;
     }
@@ -95,7 +95,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
     for (const row of items) {
       const quantity = resolveQuantityEntry(row.quantity);
       form.append("itemId", row.itemId);
-      form.append("quantity", quantity.kind === "ready" ? String(quantity.value) : "");
+      form.append("quantity", quantity.kind === "ready" ? quantity.text : "");
     }
     setConfirming(false);
     startTransition(() => formAction(form));

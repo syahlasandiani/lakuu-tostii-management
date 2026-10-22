@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { formatQuantity, formatRupiah, formatThousands } from "@/lib/format";
+import {
+  formatDateKey,
+  formatLongDate,
+  formatMonth,
+  formatQuantity,
+  formatRupiah,
+  formatThousands,
+} from "@/lib/format";
 
 // Format angka Indonesia: titik ribuan, koma desimal.
 describe("format angka", () => {
@@ -9,12 +16,25 @@ describe("format angka", () => {
     expect(formatQuantity(1500, "gr")).toBe("1.500 gr");
   });
 
+  // Spesifikasi 3.2: tanpa spasi; negatif "-Rp75.000".
   it("menulis rupiah tanpa desimal", () => {
-    expect(formatRupiah(17000).replace(/\s/g, " ")).toBe("Rp 17.000");
+    expect(formatRupiah(1570000)).toBe("Rp1.570.000");
+    expect(formatRupiah(-75000)).toBe("-Rp75.000");
+    expect(formatRupiah(0)).toBe("Rp0");
   });
 
   it("menulis ribuan tanpa Rp", () => {
     expect(formatThousands(1038400)).toBe("1.038.400");
+  });
+});
+
+// Spesifikasi 3.1: nama bulan dan hari dari tabel sendiri.
+describe("format tanggal", () => {
+  it("menulis tanggal, tanggal panjang, dan bulan", () => {
+    expect(formatDateKey("2026-10-13")).toBe("13 Okt 2026");
+    expect(formatMonth("2026-08")).toBe("Agu 2026");
+    // 13 Okt 2026 pukul 21.30 WIB.
+    expect(formatLongDate(new Date("2026-10-13T14:30:00Z"))).toBe("Selasa, 13 Okt 2026");
   });
 });
 

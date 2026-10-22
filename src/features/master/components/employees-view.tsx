@@ -13,6 +13,7 @@ import {
   Plus,
   Trash2,
   UserCheck,
+  UserPlus,
   UserSearch,
   UserX,
 } from "lucide-react";
@@ -36,6 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+  createEmployeeAccountAction,
   createEmployeeAction,
   deleteEmployeeAction,
   resetPasswordAction,
@@ -70,12 +72,14 @@ type DialogState =
   | { kind: "create" }
   | { kind: "edit"; employee: MasterEmployee }
   | { kind: "reset"; target: ResetTarget }
+  | { kind: "account"; employee: MasterEmployee }
   | { kind: "status"; employee: MasterEmployee }
   | { kind: "delete"; employee: MasterEmployee }
   | null;
 
-// Tombol tindakan di halaman rincian karyawan (spesifikasi 5.3): Ubah, Reset kata sandi,
-// Nonaktifkan atau Aktifkan, dan Hapus. Semua terlihat sebagai tombol, tidak disembunyikan di menu.
+// Tombol tindakan di halaman rincian karyawan (spesifikasi 5.3): Ubah, Reset kata sandi (punya akun
+// dan aktif) atau Buat akun (belum punya akun dan aktif), Nonaktifkan atau Aktifkan, dan Hapus.
+// Semua terlihat sebagai tombol, tidak disembunyikan di menu.
 export function EmployeeActions({
   employee,
   outlets,
@@ -101,14 +105,29 @@ export function EmployeeActions({
         <Pencil aria-hidden />
         Ubah data
       </Button>
-      {active ? (
+      {active && employee.userId !== null ? (
         <Button
           variant="outline"
           className="h-11 px-fib-2"
-          onClick={() => setDialog({ kind: "reset", target: employee })}
+          onClick={() =>
+            setDialog({
+              kind: "reset",
+              target: { userId: employee.userId!, name: employee.name },
+            })
+          }
         >
           <KeyRound aria-hidden />
           Reset kata sandi
+        </Button>
+      ) : null}
+      {active && employee.userId === null ? (
+        <Button
+          variant="outline"
+          className="h-11 px-fib-2"
+          onClick={() => setDialog({ kind: "account", employee })}
+        >
+          <UserPlus aria-hidden />
+          Buat akun
         </Button>
       ) : null}
       <Button
@@ -140,12 +159,17 @@ export function EmployeeActions({
         onClose={close}
         onIssued={setIssued}
       />
+      <CreateAccountDialog
+        employee={dialog?.kind === "account" ? dialog.employee : null}
+        onClose={close}
+        onIssued={setIssued}
+      />
       <IssuedPasswordDialog issued={issued} onClose={() => setIssued(null)} />
       <ConfirmDialog
         open={dialog?.kind === "delete"}
         onOpenChange={(open) => !open && close()}
         title={`Hapus ${employee.name}?`}
-        description="Bila akunnya belum pernah dipakai, karyawan dan akunnya dihapus permanen. Bila sudah punya riwayat (login, absensi, isian), karyawan dinonaktifkan dan disembunyikan supaya riwayatnya tetap utuh."
+        description="Bila belum punya riwayat, karyawan beserta akunnya dihapus permanen. Bila sudah punya riwayat (absensi, atau akunnya pernah mengisi data), karyawan dinonaktifkan dan disembunyikan supaya riwayatnya tetap utuh."
         confirmLabel="Hapus"
         destructive
         onConfirm={async () => {
@@ -169,7 +193,9 @@ export function EmployeeActions({
         description={
           active
             ? `Akun ${employee.name} langsung tidak bisa dipakai, termasuk yang sedang login. Riwayat isiannya tetap tersimpan.`
-            : "Akunnya bisa dipakai login lagi dengan kata sandi terakhir."
+            : employee.userId === null
+              ? `${employee.name} kembali muncul di daftar karyawan aktif.`
+              : "Akunnya tetap nonaktif sampai kata sandinya direset."
         }
         confirmLabel={active ? "Nonaktifkan" : "Aktifkan"}
         destructive={active}
@@ -199,6 +225,24 @@ function initials(name: string) {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+}
+
+// Info akun di daftar karyawan (spesifikasi 5.3): email, "Belum punya akun", "Akun nonaktif", atau
+// "Sandi sementara".
+function AccountInfo({ employee }: { employee: MasterEmployee }) {
+  if (employee.email === null) {
+    return <span className="text-muted-foreground">Belum punya akun</span>;
+  }
+  return (
+    <>
+      <span className="block truncate">{employee.email}</span>
+      {!employee.accountActive ? (
+        <span className="block text-xs text-zinc-600">Akun nonaktif</span>
+      ) : employee.mustChangePassword ? (
+        <span className="block text-xs text-amber-700">Sandi sementara</span>
+      ) : null}
+    </>
+  );
 }
 
 function StatusBadge({ employee }: { employee: MasterEmployee }) {
@@ -281,15 +325,15 @@ export function EmployeesView({
         }
       >
         <p className="-mt-fib-1 text-sm text-muted-foreground">
-          Setiap karyawan punya akun sendiri untuk mengisi rekap stok, laporan pemasukan, dan
-          absensinya. Klik karyawan untuk melihat absensi, mengubah data, atau mereset kata sandi.
+          Setiap karyawan bisa punya akun sendiri untuk mengisi rekap stok, laporan pemasukan, dan
+          absensinya. Klik karyawan untuk melihat absensi, mengubah data, atau mengatur akunnya.
         </p>
         {filtered.length === 0 ? (
           <EmptyState
             plain
             icon={UserSearch}
             title="Belum ada karyawan"
-            description="Tambahkan karyawan beserta akunnya."
+            description="Tambahkan karyawan; akunnya bisa dibuat sekaligus atau belakangan."
           />
         ) : (
           <>
@@ -314,7 +358,7 @@ export function EmployeesView({
                     Mulai kerja
                   </th>
                   <th scope="col" className={headCell}>
-                    Email login
+                    Akun
                   </th>
                   <th scope="col" className={headCell}>
                     Status
@@ -346,23 +390,22 @@ export function EmployeesView({
                           >
                             {employee.name}
                           </Link>
-                          {employee.mustChangePassword && employee.status === "active" ? (
-                            <p className="text-xs text-amber-700">
-                              Belum mengganti kata sandi sementara
-                            </p>
-                          ) : null}
                         </div>
                       </div>
                     </td>
                     <td className={bodyCell}>{employee.outlet}</td>
                     <td className={bodyCell}>
-                      {employee.position}
+                      {employee.position ?? "-"}
                       <span className="block text-xs text-muted-foreground">
                         {employeeTypeLabel[employee.type]}
                       </span>
                     </td>
-                    <td className={bodyCell}>{formatDateKey(employee.startDate)}</td>
-                    <td className={cn(bodyCell, "truncate")}>{employee.email}</td>
+                    <td className={bodyCell}>
+                      {employee.startDate ? formatDateKey(employee.startDate) : "-"}
+                    </td>
+                    <td className={bodyCell}>
+                      <AccountInfo employee={employee} />
+                    </td>
                     <td className={bodyCell}>
                       <StatusBadge employee={employee} />
                     </td>
@@ -387,9 +430,13 @@ export function EmployeesView({
                     <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
                       <span className="truncate font-medium">{employee.name}</span>
                       <p className="text-xs text-muted-foreground">
-                        {employee.outlet} · {employee.position} · {employeeTypeLabel[employee.type]}
+                        {[employee.outlet, employeeTypeLabel[employee.type], employee.position]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
-                      <p className="truncate text-xs text-muted-foreground">{employee.email}</p>
+                      <p className="text-xs text-muted-foreground">
+                        <AccountInfo employee={employee} />
+                      </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <StatusBadge employee={employee} />
@@ -480,15 +527,14 @@ function EmployeeFormDialog({
       description={
         employee
           ? undefined
-          : "Karyawan dibuat bersama akun admin outlet di outletnya. Kata sandi sementara dibuat sistem setelah disimpan."
+          : "Isi email bila karyawan perlu akun. Kata sandi sementara dibuat sistem setelah disimpan."
       }
       action={employee ? updateEmployeeAction : createEmployeeAction}
       onSuccess={(data) => {
         if (data) onIssued({ ...data, title: "Akun karyawan dibuat" });
       }}
       submitLabel={employee ? "Simpan perubahan" : "Simpan karyawan"}
-      // Karyawan baru sudah ditandai dengan jendela kata sandi sementara.
-      successMessage={employee ? "Data karyawan disimpan." : undefined}
+      successMessage={employee ? "Data karyawan disimpan." : "Karyawan ditambahkan."}
     >
       {employee ? <input type="hidden" name="employeeId" value={employee.id} /> : null}
       <Field label="Nama" htmlFor="employee-name">
@@ -519,19 +565,23 @@ function EmployeeFormDialog({
             ))}
           </NativeSelect>
         </Field>
-        <Field label="Jabatan" htmlFor="employee-position">
+        <Field label="Jabatan (opsional)" htmlFor="employee-position">
           <Input
             id="employee-position"
             name="position"
-            defaultValue={employee?.position}
+            defaultValue={employee?.position ?? ""}
             placeholder="Barista"
-            required
+            maxLength={80}
             autoComplete="off"
             className="h-11"
           />
         </Field>
       </div>
-      <Field label="Tipe" htmlFor="employee-type">
+      <Field
+        label="Tipe"
+        htmlFor="employee-type"
+        hint="Menentukan tarif per jam; insentif hanya untuk karyawan tetap."
+      >
         <NativeSelect
           id="employee-type"
           name="type"
@@ -542,31 +592,67 @@ function EmployeeFormDialog({
           <option value="intern">Magang</option>
         </NativeSelect>
       </Field>
-      <Field label="Mulai kerja" htmlFor="employee-start">
+      <Field label="Tanggal masuk (opsional)" htmlFor="employee-start">
         <Input
           id="employee-start"
           name="startDate"
           type="date"
-          defaultValue={employee?.startDate ?? today}
+          defaultValue={employee ? (employee.startDate ?? "") : today}
           max={today}
-          required
           className="h-11"
         />
       </Field>
       {employee ? null : (
-        <>
-          <Field label="Email untuk login" htmlFor="employee-email">
-            <Input
-              id="employee-email"
-              name="email"
-              type="email"
-              required
-              autoComplete="off"
-              className="h-11"
-            />
-          </Field>
-        </>
+        <Field
+          label="Email untuk akun (opsional)"
+          htmlFor="employee-email"
+          hint="Bila diisi, akun dibuat dengan kata sandi sementara."
+        >
+          <Input
+            id="employee-email"
+            name="email"
+            type="email"
+            autoComplete="off"
+            className="h-11"
+          />
+        </Field>
       )}
+    </FormDialog>
+  );
+}
+
+function CreateAccountDialog({
+  employee,
+  onClose,
+  onIssued,
+}: {
+  employee: MasterEmployee | null;
+  onClose: () => void;
+  onIssued: (issued: IssuedPassword & { title: string }) => void;
+}) {
+  return (
+    <FormDialog<IssuedPassword>
+      open={employee !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={employee ? `Buat akun ${employee.name}` : "Buat akun"}
+      description="Akun admin outlet di outlet karyawan ini. Kata sandi sementara dibuat sistem setelah disimpan."
+      action={createEmployeeAccountAction}
+      onSuccess={(data) => onIssued({ ...data, title: "Akun karyawan dibuat" })}
+      submitLabel="Buat akun"
+    >
+      {employee ? <input type="hidden" name="employeeId" value={employee.id} /> : null}
+      <Field label="Email" htmlFor="account-email">
+        <Input
+          id="account-email"
+          name="email"
+          type="email"
+          required
+          autoComplete="off"
+          className="h-11"
+        />
+      </Field>
     </FormDialog>
   );
 }

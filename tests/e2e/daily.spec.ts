@@ -15,7 +15,7 @@ test("admin outlet mengirim laporan pemasukan tunai dan QRIS lalu terkunci", asy
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Tunai").fill("850000");
   await page.getByLabel("QRIS").fill("420000");
-  await expect(page.getByText(/Rp\s1\.270\.000/).first()).toBeVisible();
+  await expect(page.getByText(/Rp1\.270\.000/).first()).toBeVisible();
   await page.getByRole("button", { name: "Kirim laporan" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
   await expect(page.getByText("Terkirim.")).toBeVisible();
@@ -44,7 +44,7 @@ test("Super Admin melihat status laporan dan mengoreksi pemasukan serta rekap st
   const section = page.locator("section", {
     has: page.getByRole("heading", { name: new RegExp(`^${outlet.name} · total`) }),
   });
-  await expect(section).toContainText(/Rp\s1\.270\.000/);
+  await expect(section).toContainText(/Rp1\.270\.000/);
   await section.getByRole("button", { name: "Koreksi", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("QRIS").fill("430000");
@@ -52,7 +52,7 @@ test("Super Admin melihat status laporan dan mengoreksi pemasukan serta rekap st
   await dialog.getByLabel("Alasan").fill("Salah ketik QRIS");
   await dialog.getByRole("button", { name: "Simpan koreksi" }).click();
   await expect(dialog).toBeHidden();
-  await expect(section).toContainText(/Rp\s1\.280\.000/);
+  await expect(section).toContainText(/Rp1\.280\.000/);
 
   // Koreksi rekap stok dibuka dari kartu Dashboard.
   await page.goto("/super/dashboard");

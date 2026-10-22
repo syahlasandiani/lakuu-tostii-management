@@ -37,10 +37,11 @@ export async function saveShipmentAction(
     const itemId = id.safeParse(itemIds[index]);
     if (!itemId.success) return fail(`Pilih barang di baris ${index + 1}.`);
     const quantity = parseQuantity(String(quantities[index] ?? ""));
+    if (quantity.kind === "invalid") return fail(`Baris ${index + 1}: ${quantity.message}`);
     if (quantity.kind !== "valid" || quantity.value <= 0) {
       return fail(`Jumlah di baris ${index + 1} harus angka lebih dari 0.`);
     }
-    items.push({ itemId: itemId.data, quantity: String(quantity.value) });
+    items.push({ itemId: itemId.data, quantity: quantity.text });
   }
 
   let destination: string;
@@ -79,6 +80,10 @@ export async function cancelShipmentAction(
     });
     return undefined;
   });
-  if (result.ok) revalidatePath(`/super/stock/shipments/${shipmentId}`);
+  // Pengiriman yang dibatalkan dihapus, jadi kembali ke daftar.
+  if (result.ok) {
+    revalidatePath("/", "layout");
+    redirect("/super/stock/shipments");
+  }
   return result;
 }

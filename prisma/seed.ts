@@ -73,6 +73,9 @@ async function upsertUser(input: {
       email,
       passwordHash: await hash(input.password),
       role: input.role,
+      // Akun dari seed wajib ganti kata sandi saat masuk pertama (spesifikasi 3.19). Database uji
+      // (barang contoh) dikecualikan supaya pengujian otomatis bisa langsung masuk.
+      mustChangePassword: !demo,
     },
   });
 }

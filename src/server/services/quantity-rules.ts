@@ -16,7 +16,10 @@ export function assertQuantity(
   } catch {
     throw new BusinessError("INVALID_QUANTITY");
   }
-  if (value.isNaN() || value.decimalPlaces() > 3) throw new BusinessError("INVALID_QUANTITY");
+  if (value.isNaN()) throw new BusinessError("INVALID_QUANTITY");
+  if (value.decimalPlaces() > 3) {
+    throw new BusinessError("INVALID_QUANTITY", "Jumlah paling banyak 3 angka di belakang koma.");
+  }
   if (allowZero ? value.isNegative() : !value.greaterThan(0)) {
     throw new BusinessError("INVALID_QUANTITY");
   }

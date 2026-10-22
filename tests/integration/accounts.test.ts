@@ -8,7 +8,8 @@ import {
   recordLoginAttempt,
 } from "@/server/services/accounts";
 import {
-  createEmployeeWithAccount,
+  createEmployee,
+  createEmployeeAccount,
   resetPassword,
   setEmployeeActive,
 } from "@/server/services/employees";
@@ -31,24 +32,25 @@ describe("akun dan karyawan", () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
       const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } });
-      const employee = await createEmployeeWithAccount(tx, user, {
+      const { employee, issued } = await createEmployee(tx, user, {
         name: "Salma",
         warehouseId: tostii.id,
         position: "Barista",
         type: "permanent",
         startDate: "2026-10-01",
-        email: "salma@example.com",
+        email: "Salma@Example.com",
       });
       // Kata sandi sementara dibuat sistem: 12 karakter, tanpa huruf yang mirip.
-      expect(employee.temporaryPassword).toMatch(/^[a-km-np-zA-HJ-NP-Z2-9]{12}$/);
-      const account = await tx.user.findUniqueOrThrow({ where: { id: employee.userId } });
+      expect(issued!.temporaryPassword).toMatch(/^[a-km-np-zA-HJ-NP-Z2-9]{12}$/);
+      expect(issued!.email).toBe("salma@example.com");
+      const account = await tx.user.findUniqueOrThrow({ where: { id: employee.userId! } });
       expect(account).toMatchObject({
         role: "outlet_admin",
         mustChangePassword: true,
         isActive: true,
       });
       await changeOwnPassword(tx, account.id, {
-        currentPassword: employee.temporaryPassword,
+        currentPassword: issued!.temporaryPassword,
         newPassword: "kataSandiBaru",
       });
       expect(
@@ -57,12 +59,44 @@ describe("akun dan karyawan", () => {
     });
   });
 
+  it("karyawan boleh tanpa akun; akun dibuat belakangan lewat Buat akun", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } });
+      const { employee, issued } = await createEmployee(tx, user, {
+        name: "Rani",
+        warehouseId: tostii.id,
+        position: null,
+        type: "intern",
+        startDate: null,
+        email: null,
+      });
+      expect(issued).toBeNull();
+      expect(employee).toMatchObject({ userId: null, position: null, startDate: null });
+      const account = await createEmployeeAccount(tx, user, employee.id, "rani@example.com");
+      expect(account.temporaryPassword).toHaveLength(12);
+      await expect(
+        createEmployeeAccount(tx, user, employee.id, "rani2@example.com"),
+      ).rejects.toMatchObject({ code: "EMPLOYEE_HAS_ACCOUNT" });
+      await expect(
+        createEmployee(tx, user, {
+          name: "Rani Kembar",
+          warehouseId: tostii.id,
+          position: null,
+          type: "intern",
+          startDate: null,
+          email: "rani@example.com",
+        }),
+      ).rejects.toMatchObject({ message: "Email rani@example.com sudah dipakai akun lain." });
+    });
+  });
+
   it("karyawan tidak bisa ditempatkan di Pusat, baik lewat layanan maupun langsung ke database", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
       const pusat = await tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } });
       await expect(
-        createEmployeeWithAccount(tx, user, {
+        createEmployee(tx, user, {
           name: "Dimas",
           warehouseId: pusat.id,
           position: "Gudang",
@@ -81,10 +115,14 @@ describe("akun dan karyawan", () => {
   it("menonaktifkan karyawan langsung mengakhiri sesinya dan menolak login", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const employee = await tx.employee.findFirstOrThrow({ include: { user: true } });
+      const employee = await tx.employee.findFirstOrThrow({
+        where: { userId: { not: null } },
+        include: { user: true },
+      });
+      const userId = employee.userId!;
       await tx.session.create({
         data: {
-          userId: employee.userId,
+          userId,
           tokenHash: "contoh-hash",
           expiresAt: new Date(Date.now() + 3_600_000),
         },
@@ -92,19 +130,24 @@ describe("akun dan karyawan", () => {
 
       await setEmployeeActive(tx, user, employee.id, false);
 
-      expect(await tx.session.count({ where: { userId: employee.userId } })).toBe(0);
-      await expect(authenticate(tx, employee.user.email, "password123")).rejects.toMatchObject({
+      expect(await tx.session.count({ where: { userId } })).toBe(0);
+      await expect(authenticate(tx, employee.user!.email, "password123")).rejects.toMatchObject({
         code: "ACCOUNT_INACTIVE",
       });
+      // Diaktifkan lagi: akunnya tetap nonaktif sampai kata sandinya direset (spesifikasi 3.17).
+      await setEmployeeActive(tx, user, employee.id, true);
+      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).isActive).toBe(false);
+      await resetPassword(tx, user, userId);
+      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).isActive).toBe(true);
     });
   });
 
   it("reset kata sandi oleh Super Admin mewajibkan ganti kata sandi", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const employee = await tx.employee.findFirstOrThrow();
-      const issued = await resetPassword(tx, user, employee.userId);
-      const account = await tx.user.findUniqueOrThrow({ where: { id: employee.userId } });
+      const employee = await tx.employee.findFirstOrThrow({ where: { userId: { not: null } } });
+      const issued = await resetPassword(tx, user, employee.userId!);
+      const account = await tx.user.findUniqueOrThrow({ where: { id: employee.userId! } });
       expect(account.mustChangePassword).toBe(true);
       expect(issued.email).toBe(account.email);
       expect((await authenticate(tx, account.email, issued.temporaryPassword)).id).toBe(account.id);

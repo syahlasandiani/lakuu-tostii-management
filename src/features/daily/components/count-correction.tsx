@@ -50,17 +50,17 @@ export function CountCorrection({
       items.flatMap((item) => {
         const entry = entries[item.code] ?? emptyEntry;
         if (entry.text.trim() === "") {
-          return item.submitted === null ? [] : [{ item, physical: null as number | null }];
+          return item.submitted === null ? [] : [{ item, physical: null as string | null }];
         }
         const result = resolveEntry(item, entry);
         if (result.kind !== "ready" || result.physical === item.submitted) return [];
-        return [{ item, physical: result.physical as number | null }];
+        return [{ item, physical: result.text as string | null }];
       }),
     [items, entries],
   );
   const blocked = items.some((item) => {
     const kind = resolveEntry(item, entries[item.code] ?? emptyEntry).kind;
-    return kind === "invalid" || kind === "ambiguous" || kind === "fractional";
+    return kind === "invalid";
   });
   // Pencarian dan saringan hanya untuk tampilan; isian barang yang tersembunyi tetap ikut disimpan.
   const keyword = query.trim().toLowerCase();
@@ -81,7 +81,7 @@ export function CountCorrection({
         reason,
         entries: changes.map(({ item, physical }) => ({
           itemId: item.itemId,
-          physicalQuantity: physical === null ? null : String(physical),
+          physicalQuantity: physical,
         })),
       });
       if (!result.ok) setError(result.message);

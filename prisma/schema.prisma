@@ -107,14 +107,11 @@ enum PeriodStatus {
   closed // ditutup
 }
 
+// Spesifikasi 4.4 (log_aksi_valid): buat, ubah, hapus.
 enum AuditAction {
   create
   update
   delete
-  approve
-  reject
-  cancel
-  login
 }
 
 // ───────────────────────── Master dan akses ─────────────────────────
@@ -201,21 +198,21 @@ model User {
   @@map("users")
 }
 
-// karyawan. Setiap karyawan punya satu akun admin outlet. Tidak ada karyawan Pusat.
+// karyawan. Akun admin outlet opsional (spesifikasi 4.3). Tidak ada karyawan Pusat.
 model Employee {
   id          Int            @id @default(autoincrement())
   name        String
   warehouseId Int            @map("warehouse_id") // outlet tempat bekerja
-  position    String
+  position    String?
   type        EmployeeType   @default(permanent)
-  startDate   DateTime       @map("start_date") @db.Date
+  startDate   DateTime?      @map("start_date") @db.Date
   status      EmployeeStatus @default(active)
-  userId      Int            @unique @map("user_id")
+  userId      Int?           @unique @map("user_id")
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   warehouse   Warehouse    @relation(fields: [warehouseId], references: [id])
-  user        User         @relation(fields: [userId], references: [id])
+  user        User?        @relation(fields: [userId], references: [id])
   attendances Attendance[]
 
   @@map("employees")
@@ -371,17 +368,15 @@ model Reimbursement {
 
 // ───────────────────────── Distribusi ─────────────────────────
 
-// pengiriman: gudang asal selalu Pusat.
-// effective_date bisa sehari setelah date bila outlet tujuan sudah menekan Selesai hari itu.
+// pengiriman: gudang asal selalu Pusat. Keluar Pusat dan masuk outlet pada tanggal yang sama.
+// Pengiriman yang dibatalkan dihapus; isinya tetap di log (spesifikasi 3.7).
 model Shipment {
   id             Int       @id @default(autoincrement())
   date           DateTime  @db.Date
-  effectiveDate  DateTime  @map("effective_date") @db.Date
   toWarehouseId  Int       @map("to_warehouse_id")
   createdById    Int       @map("created_by_id")
   stockRequestId Int?      @unique @map("stock_request_id") // kosong bila inisiatif Super Admin
   note           String?
-  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -390,7 +385,7 @@ model Shipment {
   stockRequest StockRequest?  @relation(fields: [stockRequestId], references: [id])
   items        ShipmentItem[]
 
-  @@index([toWarehouseId, effectiveDate])
+  @@index([toWarehouseId, date])
   @@map("shipments")
 }
 

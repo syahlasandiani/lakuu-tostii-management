@@ -1,5 +1,6 @@
 import "server-only";
 
+import { formatDateKey } from "@/lib/format";
 import type { UserContext } from "@/server/auth/current-user";
 import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -8,6 +9,7 @@ import { assertSuperAdmin } from "@/server/permissions";
 import {
   computeProfitLossAll,
   earliestDataDate,
+  monthHasData,
   type ProfitLossMonth,
 } from "@/server/services/profit-loss";
 import {
@@ -28,9 +30,9 @@ export async function isMonthClosed(tx: Tx, dateKey: DateKey) {
   return period?.status === "closed";
 }
 
-const previousMonth = (month: string) => {
+const nextMonth = (month: string) => {
   const [year, number] = month.split("-").map(Number);
-  const date = new Date(Date.UTC(year, number - 2, 1));
+  const date = new Date(Date.UTC(year, number, 1));
   return date.toISOString().slice(0, 7);
 };
 
@@ -44,30 +46,35 @@ export async function closeMonth(
 ) {
   assertSuperAdmin(user);
   const { month, from, to, label } = monthFromParam(input.month);
-  if (input.confirmation.trim().toLowerCase() !== label.toLowerCase()) {
-    throw new BusinessError("MONTH_CONFIRM_MISMATCH", `Ketik "${label}" untuk mengakhiri bulan.`);
-  }
-  if (todayKey() < to) throw new BusinessError("MONTH_NOT_ENDED");
-  // Kunci tunggal untuk proses akhiri bulan.
+  // Kunci tunggal: satu penutupan bulan pada satu waktu (spesifikasi 3.20).
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(0, 0)`;
-  if (await isMonthClosed(tx, from))
-    throw new BusinessError("MONTH_CLOSED", `${label} sudah diakhiri.`);
-
+  // Pemeriksaan berurutan sesuai spesifikasi 3.16.
+  if (await isMonthClosed(tx, from)) throw new BusinessError("MONTH_CLOSED");
+  if (todayKey() < to) {
+    throw new BusinessError(
+      "MONTH_NOT_ENDED",
+      `Bulan ${label} belum berakhir. Bulan ini bisa diakhiri mulai ${formatDateKey(to)}.`,
+    );
+  }
+  if (input.confirmation.trim().toLowerCase() !== label.toLowerCase()) {
+    throw new BusinessError("MONTH_CONFIRM_MISMATCH", `Ketik ${label} untuk mengakhiri bulan.`);
+  }
   const first = await earliestDataDate(tx);
   if (first) {
-    for (
-      let check = previousMonth(month);
-      check >= first.slice(0, 7);
-      check = previousMonth(check)
-    ) {
-      if (!(await isMonthClosed(tx, `${check}-01`))) {
-        throw new BusinessError("MONTH_ORDER", `Akhiri ${monthFromParam(check).label} dulu.`);
+    // Bulan terlama yang masih terbuka dan punya data harus diakhiri lebih dulu.
+    for (let check = first.slice(0, 7); check < month; check = nextMonth(check)) {
+      const range = monthFromParam(check);
+      if (
+        !(await isMonthClosed(tx, range.from)) &&
+        (await monthHasData(tx, range.from, range.to))
+      ) {
+        throw new BusinessError("MONTH_ORDER", `Akhiri dulu bulan ${range.label}.`);
       }
     }
   }
 
   const report = await computeProfitLossAll(tx, user, month);
-  const period = await tx.period.upsert({
+  await tx.period.upsert({
     where: { month: toDbDate(from) },
     update: { status: "closed", closedById: user.userId, closedAt: new Date() },
     create: {
@@ -77,12 +84,15 @@ export async function closeMonth(
       closedAt: new Date(),
     },
   });
+  // Spesifikasi 3.16 dan 4.3: id baris periode = bulan, alasan "Akhiri bulan", dan potret laporan
+  // final disimpan sebagai teks JSON di laporan_final.
   await writeAudit(tx, {
     tableName: "periods",
-    recordId: period.id,
+    recordId: month,
     action: "update",
     oldValues: { status: "open" },
-    newValues: { status: "closed", month, report },
+    newValues: { status: "closed", laporanFinal: JSON.stringify(report) },
+    reason: "Akhiri bulan",
     userId: user.userId,
   });
   return report;
@@ -98,13 +108,21 @@ export async function getFinalReport(tx: Tx, user: UserContext, month: string) {
   });
   if (period?.status !== "closed") return null;
   const log = await tx.auditLog.findFirst({
-    where: { tableName: "periods", recordId: String(period.id), action: "update" },
+    where: {
+      tableName: "periods",
+      // Log lama memakai id periode; log baru memakai bulan.
+      recordId: { in: [month, String(period.id)] },
+      action: "update",
+    },
     orderBy: { id: "desc" },
   });
-  const values = log?.newValues as { report?: ProfitLossMonth } | null;
-  if (!values?.report) return null;
+  const values = log?.newValues as { laporan_final?: string; report?: ProfitLossMonth } | null;
+  const report = values?.laporan_final
+    ? (JSON.parse(values.laporan_final) as ProfitLossMonth)
+    : (values?.report ?? null);
+  if (!report) return null;
   return {
-    report: values.report,
+    report,
     closedAt: period.closedAt?.toISOString() ?? null,
     closedBy: period.closedBy?.name ?? null,
   };

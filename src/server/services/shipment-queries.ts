@@ -13,12 +13,10 @@ import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 export type ShipmentListRow = {
   id: number;
   date: DateKey;
-  effectiveDate: DateKey;
   destination: string;
   itemSummary: string;
   itemCount: number;
   createdBy: string;
-  cancelled: boolean;
 };
 
 export async function listShipments(
@@ -42,7 +40,6 @@ export async function listShipments(
   return shipments.map((shipment): ShipmentListRow => ({
     id: shipment.id,
     date: fromDbDate(shipment.date),
-    effectiveDate: fromDbDate(shipment.effectiveDate),
     destination: shipment.toWarehouse.name,
     itemSummary: shipment.items
       .slice(0, 2)
@@ -50,19 +47,16 @@ export async function listShipments(
       .join(", "),
     itemCount: shipment.items.length,
     createdBy: shipment.createdBy.name,
-    cancelled: shipment.cancelledAt !== null,
   }));
 }
 
 export type ShipmentDetail = {
   id: number;
   date: DateKey;
-  effectiveDate: DateKey;
   toWarehouseId: number;
   destination: string;
   createdBy: string;
   note: string | null;
-  cancelled: boolean;
   fromRequest: boolean;
   items: {
     itemId: number;
@@ -96,7 +90,10 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
   for (const line of shipment.items) {
     // Nilai distribusi memakai harga master yang berlaku pada tanggal kirim.
     const price = await getPriceOn(tx, line.itemId, date);
-    const value = price ? price.pricePerUnit.mul(line.quantity) : null;
+    // Aturan B6: dibulatkan per baris, total = jumlah baris yang sudah dibulatkan.
+    const value = price
+      ? price.pricePerUnit.mul(line.quantity).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+      : null;
     if (value) total = total.add(value);
     items.push({
       itemId: line.itemId,
@@ -111,12 +108,10 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
   const detail: ShipmentDetail = {
     id: shipment.id,
     date,
-    effectiveDate: fromDbDate(shipment.effectiveDate),
     toWarehouseId: shipment.toWarehouseId,
     destination: shipment.toWarehouse.name,
     createdBy: shipment.createdBy.name,
     note: shipment.note,
-    cancelled: shipment.cancelledAt !== null,
     fromRequest: shipment.stockRequestId !== null,
     items,
     totalMasterValue: total.toFixed(0),

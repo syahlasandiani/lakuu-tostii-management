@@ -1,5 +1,7 @@
 import "server-only";
 
+import { formatMonth } from "@/lib/format";
+
 // Semua penentuan "hari ini" dan bulan memakai zona waktu bisnis (WIB), bukan zona server.
 export const APP_TIMEZONE = process.env.APP_TIMEZONE ?? "Asia/Jakarta";
 
@@ -44,12 +46,6 @@ export function previousDateKey(key: DateKey): DateKey {
   return fromDbDate(date);
 }
 
-const monthLabelFormatter = new Intl.DateTimeFormat("id-ID", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 // Bulan dari parameter URL ("2026-10"); bila kosong atau salah, bulan ini.
 export function monthFromParam(value: unknown) {
   const month =
@@ -60,7 +56,8 @@ export function monthFromParam(value: unknown) {
     month,
     from: `${month}-01`,
     to: `${month}-${String(lastDay).padStart(2, "0")}`,
-    label: monthLabelFormatter.format(new Date(`${month}-01T00:00:00.000Z`)),
+    // "Okt 2026" (spesifikasi 3.1); juga teks konfirmasi Akhiri bulan.
+    label: formatMonth(month),
   };
 }
 

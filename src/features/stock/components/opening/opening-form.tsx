@@ -46,11 +46,12 @@ export function OpeningStockForm({
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
+  // Teks jumlah yang sudah terbaca benar (spesifikasi 3.2), atau null.
   const valueOf = (item: OpeningItem) => {
-    const result = resolveQuantityEntry(entries[item.itemId] ?? emptyQuantityEntry);
-    if (result.kind !== "ready") return null;
-    if (item.unit === "pcs" && !Number.isInteger(result.value)) return null;
-    return result.value;
+    const result = resolveQuantityEntry(entries[item.itemId] ?? emptyQuantityEntry, {
+      wholeOnly: item.unit === "pcs",
+    });
+    return result.kind === "ready" ? result.text : null;
   };
   const filled = items.filter((item) => valueOf(item) !== null).length;
 
@@ -58,7 +59,7 @@ export function OpeningStockForm({
     setEntries((current) => {
       const next = { ...current };
       for (const item of items) {
-        if (!next[item.itemId]?.text.trim()) next[item.itemId] = { text: "0", reading: null };
+        if (!next[item.itemId]?.text.trim()) next[item.itemId] = { text: "0" };
       }
       return next;
     });
@@ -83,7 +84,7 @@ export function OpeningStockForm({
         date,
         entries: items.map((item) => ({
           itemId: item.itemId,
-          physicalQuantity: String(valueOf(item)),
+          physicalQuantity: valueOf(item)!,
         })),
       });
       if (!result.ok) {

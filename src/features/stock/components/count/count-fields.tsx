@@ -5,41 +5,27 @@ import { TriangleAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { CountItem } from "@/features/stock/types";
 import { formatQuantity } from "@/lib/format";
-import { parseQuantity, roundQuantity } from "@/lib/quantity";
+import { parseQuantity, rewriteQuantity, roundQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 
 // Isian form cek stok: kolom sisa fisik, cara membacanya, dan umpan baliknya.
 
-export type CountEntry = {
-  text: string;
-  // Pilihan pengguna saat angkanya ambigu ("1.500").
-  reading: "decimal" | "thousands" | null;
-};
+export type CountEntry = { text: string };
 
-export const emptyEntry: CountEntry = { text: "", reading: null };
+export const emptyEntry: CountEntry = { text: "" };
 
 export type CountResult =
   | { kind: "empty" }
-  | { kind: "invalid" }
-  | { kind: "fractional" }
-  | { kind: "ambiguous"; decimal: number; thousands: number }
-  | { kind: "ready"; physical: number };
+  | { kind: "invalid"; message: string }
+  // physical untuk pratinjau; text dikirim ke server apa adanya.
+  | { kind: "ready"; physical: number; text: string };
 
-// Mengubah isian menjadi sisa fisik dalam satuan barang (satu satuan per barang, tanpa kemasan).
+// Mengubah isian menjadi sisa di gudang dalam satuan barang, dengan aturan baca spesifikasi 3.2.
 export function resolveEntry(item: CountItem, entry: CountEntry): CountResult {
-  const parsed = parseQuantity(entry.text);
+  const parsed = parseQuantity(entry.text, { wholeOnly: item.wholeOnly });
   if (parsed.kind === "empty") return { kind: "empty" };
-  if (parsed.kind === "invalid") return { kind: "invalid" };
-
-  const decimal = roundQuantity(parsed.value);
-  const thousands = roundQuantity(parsed.thousandsValue);
-
-  if (parsed.ambiguous && entry.reading === null) {
-    return { kind: "ambiguous", decimal, thousands };
-  }
-  const physical = parsed.ambiguous && entry.reading === "thousands" ? thousands : decimal;
-  if (item.wholeOnly && !Number.isInteger(physical)) return { kind: "fractional" };
-  return { kind: "ready", physical };
+  if (parsed.kind === "invalid") return { kind: "invalid", message: parsed.message };
+  return { kind: "ready", physical: parsed.value, text: parsed.text };
 }
 
 export type CountRowProps = {
@@ -59,8 +45,7 @@ export function CountInput({
   onChange,
   className,
 }: CountRowProps & { className?: string }) {
-  const kind = resolveEntry(item, entry).kind;
-  const invalid = kind === "invalid" || kind === "fractional";
+  const invalid = resolveEntry(item, entry).kind === "invalid";
 
   return (
     <div className={cn("relative", className)}>
@@ -73,8 +58,9 @@ export function CountInput({
         disabled={disabled}
         aria-invalid={invalid}
         aria-describedby={`${countInputId(item)}-unit`}
-        onChange={(event) => onChange({ ...entry, text: event.target.value, reading: null })}
-        className="h-11 pr-16"
+        onChange={(event) => onChange({ text: event.target.value })}
+        onBlur={() => onChange({ text: rewriteQuantity(entry.text) })}
+        className="h-11 pr-16 text-right tabular-nums"
       />
       <span
         id={`${countInputId(item)}-unit`}
@@ -86,45 +72,12 @@ export function CountInput({
   );
 }
 
-// Pesan di bawah atau di samping isian: angka salah, angka ambigu, atau hasil bacanya.
-export function CountFeedback({ item, entry, onChange }: Omit<CountRowProps, "disabled">) {
+// Pesan di bawah atau di samping isian: angka salah atau hasil bacanya.
+export function CountFeedback({ item, entry }: Omit<CountRowProps, "disabled" | "onChange">) {
   const result = resolveEntry(item, entry);
 
   if (result.kind === "invalid") {
-    return (
-      <p className="text-xs text-destructive">
-        Angka tidak dikenali. Contoh yang benar: 2 atau 0,5.
-      </p>
-    );
-  }
-
-  if (result.kind === "fractional") {
-    return (
-      <p className="text-xs text-destructive">
-        Satuannya {item.baseUnit}, jadi isi bilangan bulat tanpa koma.
-      </p>
-    );
-  }
-
-  if (result.kind === "ambiguous") {
-    return (
-      <div className="flex flex-wrap items-center gap-fib-1 rounded-lg bg-amber-50 p-fib-1 text-xs text-amber-800">
-        <p className="flex items-center gap-1.5 font-medium">
-          <TriangleAlert className="size-4 shrink-0" aria-hidden />
-          Maksudnya yang mana?
-        </p>
-        {(["decimal", "thousands"] as const).map((reading) => (
-          <button
-            key={reading}
-            type="button"
-            onClick={() => onChange({ ...entry, reading })}
-            className="h-9 rounded-md border border-amber-300 bg-card px-fib-2 font-medium transition-colors hover:bg-amber-100"
-          >
-            {formatQuantity(result[reading], item.baseUnit)}
-          </button>
-        ))}
-      </div>
-    );
+    return <p className="text-xs text-destructive">{result.message}</p>;
   }
 
   if (result.kind === "ready") {

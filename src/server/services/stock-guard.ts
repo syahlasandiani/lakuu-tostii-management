@@ -1,7 +1,9 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { formatQuantity } from "@/lib/format";
 import type { Tx } from "@/server/db";
+import { BusinessError } from "@/server/errors";
 import type { StockPair } from "@/server/services/recalc";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
@@ -42,4 +44,39 @@ export async function lowestBalanceFrom(
     if (balance.lessThan(lowest.balance)) lowest = { balance, date: fromDbDate(day.date) };
   }
   return lowest;
+}
+
+// Pemeriksaan stok Pusat (spesifikasi 3.7, A5): dijalankan setelah mutasi ditulis di dalam
+// transaksi. Bila saldo akhir hari Pusat minus pada tanggal mana pun sejak `fromDate`, seluruh
+// transaksi dibatalkan. Pesan menyebut barang pertama; rinciannya memuat semua barang yang kurang.
+// `requested`: jumlah yang diminta per barang dalam dokumen ini, supaya "tersedia" bisa dihitung.
+export async function assertCentralNotNegative(
+  tx: Tx,
+  centralId: number,
+  itemIds: number[],
+  fromDate: DateKey,
+  requested: Map<number, string> = new Map(),
+) {
+  const short: { itemId: number; name: string; unit: string; available: string }[] = [];
+  for (const itemId of [...new Set(itemIds)]) {
+    const lowest = await lowestBalanceFrom(tx, centralId, itemId, fromDate);
+    if (!lowest.balance.isNegative()) continue;
+    const item = await tx.item.findUniqueOrThrow({
+      where: { id: itemId },
+      select: { name: true, unit: true },
+    });
+    const available = Prisma.Decimal.max(
+      lowest.balance.add(requested.get(itemId) ?? 0),
+      0,
+    ).toString();
+    short.push({ itemId, name: item.name, unit: item.unit, available });
+  }
+  if (short.length > 0) {
+    const [first] = short;
+    throw new BusinessError(
+      "CENTRAL_STOCK_SHORT",
+      `Stok Pusat tidak cukup untuk ${first.name}. Tersedia ${formatQuantity(Number(first.available), first.unit)}.`,
+      { short },
+    );
+  }
 }

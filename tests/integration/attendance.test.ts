@@ -11,7 +11,7 @@ import {
   setOutletLocation,
   workedHours,
 } from "@/server/services/attendance";
-import { createEmployeeWithAccount, deleteEmployee } from "@/server/services/employees";
+import { createEmployee, deleteEmployee } from "@/server/services/employees";
 import { addPayRate, computePayroll } from "@/server/services/payroll";
 import { submitDailyRevenue } from "@/server/services/revenues";
 import { previousDateKey, todayKey, toDbDate, zonedDateTime } from "@/server/time";
@@ -282,7 +282,7 @@ describe("hapus karyawan", () => {
   it("permanen bila belum punya riwayat, dinonaktifkan bila sudah", async () => {
     await inRollback(async (tx) => {
       const { admin, boss, outlet, employee } = await setup(tx);
-      const fresh = await createEmployeeWithAccount(tx, boss, {
+      const { employee: fresh } = await createEmployee(tx, boss, {
         name: "Belum pernah login",
         warehouseId: outlet.id,
         position: "Kasir",

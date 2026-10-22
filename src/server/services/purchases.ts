@@ -8,6 +8,7 @@ import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom, type StockPair } from "@/server/services/recalc";
+import { assertCentralNotNegative, lockPairs } from "@/server/services/stock-guard";
 import { fromDbDate, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type ReceiptInput = {
@@ -29,11 +30,14 @@ export type PurchaseInput = {
 };
 
 // Aturan bersama untuk membuat dan mengubah pembelian (briefing: buatPembelian).
-async function validate(tx: Tx, input: PurchaseInput) {
+async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
   if (input.receipts.length === 0) throw new BusinessError("RECEIPT_REQUIRED");
   if (input.items.length === 0) throw new BusinessError("ITEMS_REQUIRED");
   if (input.date > todayKey()) throw new BusinessError("FUTURE_DATE");
   if (await isMonthClosed(tx, input.date)) throw new BusinessError("MONTH_CLOSED");
+  if (input.note && input.note.length > 500) {
+    throw new BusinessError("INVALID_INPUT", "Catatan maksimal 500 karakter.");
+  }
 
   const payer = await tx.user.findUnique({
     where: { id: input.paidById },
@@ -42,8 +46,8 @@ async function validate(tx: Tx, input: PurchaseInput) {
   if (!payer || payer.role !== "super_admin" || !payer.isActive)
     throw new BusinessError("INVALID_PAYER");
 
+  const seen = new Set<string>();
   for (const line of input.items) {
-    if (!(Number(line.quantity) > 0)) throw new BusinessError("INVALID_QUANTITY");
     const registration = await tx.warehouseItem.findUnique({
       where: { itemId_warehouseId: { itemId: line.itemId, warehouseId: line.warehouseId } },
       select: {
@@ -65,10 +69,27 @@ async function validate(tx: Tx, input: PurchaseInput) {
       throw new BusinessError("ITEM_INACTIVE", `${registration.item.name} sudah tidak aktif.`);
     }
     assertQuantity(registration.item, line.quantity);
+    // Barang yang sama ke gudang yang sama tidak boleh dua kali (spesifikasi 3.6).
+    const key = `${line.itemId}:${line.warehouseId}`;
+    if (seen.has(key)) {
+      throw new BusinessError(
+        "INVALID_INPUT",
+        `${registration.item.name} ke ${registration.warehouse.name} tercantum dua kali. Gabungkan jumlahnya.`,
+      );
+    }
+    seen.add(key);
   }
   for (const receipt of input.receipts) {
-    if (!(Number(receipt.amount) >= 0))
-      throw new BusinessError("INVALID_INPUT", "Nominal nota belum benar.");
+    if (!/^\d{1,16}$/.test(receipt.amount)) {
+      throw new BusinessError("INVALID_INPUT", "Rupiah harus bilangan bulat, tanpa koma.");
+    }
+    // Satu foto nota tidak boleh dipakai di dua pembelian.
+    const used = await tx.purchaseReceipt.findFirst({
+      where: { fileId: receipt.fileId, NOT: purchaseId ? { purchaseId } : undefined },
+      select: { id: true },
+    });
+    if (used)
+      throw new BusinessError("INVALID_INPUT", "Foto nota ini sudah dipakai di pembelian lain.");
   }
 }
 
@@ -120,6 +141,7 @@ function snapshot(input: PurchaseInput) {
 export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseInput) {
   assertSuperAdmin(user);
   await validate(tx, input);
+  await lockPairs(tx, pairsOf(input.items));
 
   const purchase = await tx.purchase.create({
     data: {
@@ -162,7 +184,9 @@ export async function updatePurchase(
   });
   if (!before) throw new BusinessError("NOT_FOUND");
   if (before.reimbursementId !== null) throw new BusinessError("PURCHASE_LOCKED");
-  await validate(tx, input);
+  await validate(tx, input, purchaseId);
+  const pairs = pairsOf([...before.items, ...input.items]);
+  await lockPairs(tx, pairs);
   // Bulan pembelian lama juga harus masih terbuka.
   if (await isMonthClosed(tx, fromDbDate(before.date))) throw new BusinessError("MONTH_CLOSED");
 
@@ -199,11 +223,19 @@ export async function updatePurchase(
   await createItemsWithMovements(tx, purchaseId, input.date, input.items);
 
   const oldDate = fromDbDate(before.date);
-  await recalculateFrom(
+  const fromDate = oldDate < input.date ? oldDate : input.date;
+  // Saldo Pusat tidak boleh minus karena pembelian dikurangi atau dipindah tanggalnya (spesifikasi 3.6).
+  const central = await tx.warehouse.findFirstOrThrow({
+    where: { type: "central" },
+    select: { id: true },
+  });
+  await assertCentralNotNegative(
     tx,
-    pairsOf([...before.items, ...input.items]),
-    oldDate < input.date ? oldDate : input.date,
+    central.id,
+    pairs.filter((pair) => pair.warehouseId === central.id).map((pair) => pair.itemId),
+    fromDate,
   );
+  await recalculateFrom(tx, pairs, fromDate);
   await writeAudit(tx, {
     tableName: "purchases",
     recordId: purchaseId,
