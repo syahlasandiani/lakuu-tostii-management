@@ -23,6 +23,17 @@ export async function expectNoHorizontalScroll(page: Page) {
   expect(overflow).toBe(false);
 }
 
+// Memilih barang di pemilih yang bisa dicari: ketik namanya, lalu klik pilihannya.
+export async function chooseItem(page: Page, label: string, name: string) {
+  const combobox = page.getByRole("combobox", { name: label, exact: true });
+  await combobox.click();
+  await combobox.fill(name);
+  await page
+    .getByRole("option", { name: new RegExp(`^${name}`) })
+    .first()
+    .click();
+}
+
 // Nama unik per jalannya tes, supaya tes bisa diulang tanpa menghapus data.
 export const unique = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 

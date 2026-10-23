@@ -5,6 +5,7 @@ import { ArrowRight, Plus, Trash2, TriangleAlert } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
+import { ItemCombobox } from "@/components/shared/item-combobox";
 import { NativeSelect } from "@/components/shared/native-select";
 import { QuantityField } from "@/components/shared/quantity-field";
 import { SectionCard } from "@/components/shared/section-card";
@@ -33,6 +34,8 @@ type ShipmentFormProps = {
   today: string;
 };
 
+// Kunci baris yang ditambahkan setelah halaman tampil. Baris awal memakai kunci tetap menurut
+// urutannya, supaya hasil render server dan peramban sama (tanpa galat hydration).
 let counter = 0;
 const nextKey = () => `row-${++counter}`;
 const newRow = (): ItemRow => ({ key: nextKey(), itemId: "", quantity: emptyQuantityEntry });
@@ -42,11 +45,11 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
   const [toWarehouseId, setToWarehouseId] = useState(String(initial?.toWarehouseId ?? ""));
   const [note, setNote] = useState(initial?.note ?? "");
   const [items, setItems] = useState<ItemRow[]>(
-    initial?.items.map((line) => ({
-      key: nextKey(),
+    initial?.items.map((line, index) => ({
+      key: `item-${index}`,
       itemId: String(line.itemId),
-      quantity: { text: line.quantity.replace(".", ","), reading: null },
-    })) ?? [newRow()],
+      quantity: { text: line.quantity.replace(".", ",") },
+    })) ?? [{ ...newRow(), key: "item-0" }],
   );
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -178,23 +181,21 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
                 key={row.key}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 max-md:border-b max-md:pb-fib-2 md:grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] md:gap-fib-2"
               >
-                <NativeSelect
+                <ItemCombobox
                   aria-label={`Barang baris ${index + 1}`}
                   value={row.itemId}
                   disabled={!toWarehouseId}
-                  onChange={(event) => updateRow(row.key, { itemId: event.target.value })}
-                >
-                  <option value="" disabled>
-                    {toWarehouseId ? "Pilih barang" : "Pilih outlet dulu"}
-                  </option>
-                  {options.items
+                  placeholder={toWarehouseId ? "Cari nama atau kode barang" : "Pilih outlet dulu"}
+                  options={options.items
                     .filter((option) => option.warehouseIds.includes(Number(toWarehouseId)))
-                    .map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.name} ({formatUnit(option.unit)})
-                      </option>
-                    ))}
-                </NativeSelect>
+                    .map((option) => ({
+                      value: String(option.id),
+                      label: option.name,
+                      hint: `${option.code} · ${formatUnit(option.unit)}`,
+                      keywords: option.code,
+                    }))}
+                  onChange={(itemId) => updateRow(row.key, { itemId })}
+                />
                 <Button
                   type="button"
                   variant="outline"

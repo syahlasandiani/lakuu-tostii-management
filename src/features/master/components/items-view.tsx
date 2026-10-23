@@ -11,6 +11,7 @@ import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { ItemIcon } from "@/components/shared/item-icon";
 import { NativeSelect } from "@/components/shared/native-select";
+import { Pagination } from "@/components/shared/pagination";
 import { PriceInput } from "@/components/shared/price-input";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
@@ -59,6 +60,8 @@ export function ItemStatusBadge({ status }: { status: string }) {
   );
 }
 
+const PAGE_SIZE = 25;
+
 function priceLabel(item: MasterItem) {
   if (!item.currentPrice) return "Belum ada harga";
   return `${formatPrice(Number(item.currentPrice.pricePerUnit))} / ${formatUnit(item.unit)}`;
@@ -72,6 +75,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("active");
   const [creating, setCreating] = useState(false);
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -84,6 +88,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
           item.code.toLowerCase().includes(keyword)),
     );
   }, [items, query, categoryFilter, statusFilter]);
+  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <>
@@ -98,12 +103,15 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
       </PageHeader>
 
       <SectionCard>
-        <div className="flex flex-wrap gap-fib-1">
-          <div className="relative min-w-0 flex-1 lg:max-w-80">
+        <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
             <Input
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
               placeholder="Cari nama atau kode barang"
               aria-label="Cari barang"
               className="h-11 pr-10"
@@ -113,29 +121,37 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
               aria-hidden
             />
           </div>
-          <NativeSelect
-            aria-label="Filter kategori"
-            value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
-            wrapperClassName="w-40 shrink-0"
-          >
-            <option value="all">Semua kategori</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </NativeSelect>
-          <NativeSelect
-            aria-label="Filter status barang"
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            wrapperClassName="w-40 shrink-0"
-          >
-            <option value="active">Aktif</option>
-            <option value="inactive">Nonaktif</option>
-            <option value="all">Semua status</option>
-          </NativeSelect>
+          <div className="flex gap-fib-1 sm:ml-auto">
+            <NativeSelect
+              aria-label="Saring kategori"
+              value={categoryFilter}
+              onChange={(event) => {
+                setCategoryFilter(event.target.value);
+                setPage(1);
+              }}
+              wrapperClassName="min-w-0 flex-1 sm:w-52 sm:flex-none"
+            >
+              <option value="all">Semua kategori</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </NativeSelect>
+            <NativeSelect
+              aria-label="Saring status barang"
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setPage(1);
+              }}
+              wrapperClassName="min-w-0 flex-1 sm:w-44 sm:flex-none"
+            >
+              <option value="active">Barang aktif</option>
+              <option value="inactive">Barang nonaktif</option>
+              <option value="all">Semua status</option>
+            </NativeSelect>
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -149,7 +165,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[28, 12, 9, 18, 17, 9, 7].map((width, index) => (
+                {[27, 11, 8, 18, 17, 9, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -179,7 +195,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((item) => (
+                {visible.map((item) => (
                   <tr
                     key={item.id}
                     className="cursor-pointer border-b transition-colors hover:bg-surface/60"
@@ -231,7 +247,7 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
             </table>
 
             <ul className="flex flex-col lg:hidden">
-              {filtered.map((item) => (
+              {visible.map((item) => (
                 <li key={item.id} className="border-b last:border-0">
                   <Link
                     href={`/super/items/${item.id}`}
@@ -255,6 +271,13 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
                 </li>
               ))}
             </ul>
+            <Pagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={filtered.length}
+              onPageChange={setPage}
+              noun="barang"
+            />
           </>
         )}
       </SectionCard>

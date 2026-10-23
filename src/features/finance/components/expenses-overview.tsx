@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { pillTabClass } from "@/components/shared/pill-tab";
 import { cardClass } from "@/components/shared/section-card";
+import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Button } from "@/components/ui/button";
 import { ExpenseManager } from "@/features/finance/components/expense-manager";
 import { MonthForm } from "@/features/finance/components/month-form";
@@ -62,7 +62,17 @@ export async function ExpensesOverview({ searchParams, mode }: ExpensesOverviewP
     const total = Object.values(byCategory).reduce((sum, value) => sum + value, 0) + incentive;
     return { ...item, byCategory, incentive, total };
   });
-  const grandTotal = totals.reduce((sum, row) => sum + row.total, 0);
+
+  const categories = Object.keys(expenseCategoryLabel) as ExpenseCategoryKey[];
+  const showTotalColumn = totals.length > 1;
+  const summaryRows: { label: string; values: number[]; strong?: boolean }[] = [
+    ...categories.map((key) => ({
+      label: expenseCategoryLabel[key],
+      values: totals.map((row) => row.byCategory[key]),
+    })),
+    { label: "Insentif karyawan", values: totals.map((row) => row.incentive) },
+    { label: "Total", values: totals.map((row) => row.total), strong: true },
+  ];
 
   return (
     <>
@@ -70,8 +80,8 @@ export async function ExpensesOverview({ searchParams, mode }: ExpensesOverviewP
         title={mode === "manage" ? "Operasional" : `Operasional ${label}`}
         description={
           mode === "manage"
-            ? `Biaya ${label} per outlet. Insentif karyawan dihitung otomatis.`
-            : `Total ${formatRupiah(grandTotal)}, termasuk insentif otomatis. Catat atau ubah biaya di menu Operasional.`
+            ? "Biaya rutin outlet: listrik, iuran, internet, dan lain-lain. Insentif karyawan dihitung otomatis dari absensi dan pemasukan."
+            : "Hanya baca. Catat atau ubah biaya di menu Operasional."
         }
       >
         {mode === "log" ? (
@@ -87,22 +97,19 @@ export async function ExpensesOverview({ searchParams, mode }: ExpensesOverviewP
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-end lg:justify-between">
-        <nav aria-label="Pilih outlet" className="flex flex-wrap gap-fib-1">
-          <Link href={linkFor(null)} className={pillTabClass(outlet === null)}>
-            Semua outlet
-          </Link>
-          {outlets.map((item) => (
-            <Link
-              key={item.id}
-              href={linkFor(String(item.id))}
-              aria-current={outlet?.id === item.id ? "page" : undefined}
-              className={pillTabClass(outlet?.id === item.id)}
-            >
-              {item.name}
-            </Link>
-          ))}
-        </nav>
+      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
+        <SegmentedNav
+          label="Pilih outlet"
+          active={outlet ? String(outlet.id) : "all"}
+          items={[
+            { key: "all", label: "Semua outlet", href: linkFor(null) },
+            ...outlets.map((item) => ({
+              key: String(item.id),
+              label: item.name,
+              href: linkFor(String(item.id)),
+            })),
+          ]}
+        />
         <MonthForm
           action={basePath}
           month={month}
@@ -110,37 +117,85 @@ export async function ExpensesOverview({ searchParams, mode }: ExpensesOverviewP
         />
       </div>
 
-      <section aria-label="Total per outlet" className="grid gap-fib-2 md:grid-cols-2">
-        {totals.map((row) => (
-          <div key={row.id} className={cn(cardClass, "flex flex-col gap-fib-2 p-fib-2 sm:p-fib-3")}>
-            <div className="flex items-baseline justify-between gap-fib-2">
-              <h2 className="text-lg">{row.name}</h2>
-              <p className="text-xl font-semibold tabular-nums">{formatRupiah(row.total)}</p>
-            </div>
-            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-fib-2 gap-y-1 text-sm">
-              {(Object.keys(expenseCategoryLabel) as ExpenseCategoryKey[]).map((key) => (
-                <div key={key} className="contents">
-                  <dt className="text-muted-foreground">{expenseCategoryLabel[key]}</dt>
-                  <dd className="text-right tabular-nums">{formatRupiah(row.byCategory[key])}</dd>
-                </div>
-              ))}
-              <dt className="text-muted-foreground">Insentif karyawan</dt>
-              <dd className="text-right tabular-nums">{formatRupiah(row.incentive)}</dd>
-            </dl>
-          </div>
-        ))}
-      </section>
+      {/* Golden ratio: daftar biaya (1,618) di kiri, ringkasan (1) di kanan. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-fib-3 xl:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
+        <ExpenseManager
+          expenses={expenses}
+          incentives={incentives}
+          outlets={outlets}
+          payers={payers}
+          defaultOutletId={outlet?.id ?? outlets[0]?.id ?? 0}
+          defaultPayerId={user.userId}
+          today={todayKey() < to ? todayKey() : to}
+          readOnly={mode === "log"}
+        />
 
-      <ExpenseManager
-        expenses={expenses}
-        incentives={incentives}
-        outlets={outlets}
-        payers={payers}
-        defaultOutletId={outlet?.id ?? outlets[0]?.id ?? 0}
-        defaultPayerId={user.userId}
-        today={todayKey() < to ? todayKey() : to}
-        readOnly={mode === "log"}
-      />
+        <section aria-labelledby="expense-summary" className={cn(cardClass, "min-w-0 p-fib-3")}>
+          <h2 id="expense-summary" className="text-lg">
+            Ringkasan {label}
+          </h2>
+          {/* Banyak outlet: tabel digulir di dalam kartunya, halaman tidak ikut melebar. */}
+          <div className="mt-fib-2 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b">
+                  <th
+                    scope="col"
+                    className="h-11 pr-fib-2 text-left text-xs font-medium text-muted-foreground"
+                  >
+                    Kategori
+                  </th>
+                  {totals.map((row) => (
+                    <th
+                      key={row.id}
+                      scope="col"
+                      className="h-11 pl-fib-2 text-right text-xs font-medium text-muted-foreground"
+                    >
+                      {row.name}
+                    </th>
+                  ))}
+                  {showTotalColumn ? (
+                    <th
+                      scope="col"
+                      className="h-11 pl-fib-2 text-right text-xs font-medium text-muted-foreground"
+                    >
+                      Total
+                    </th>
+                  ) : null}
+                </tr>
+              </thead>
+              <tbody>
+                {summaryRows.map((line) => (
+                  <tr
+                    key={line.label}
+                    className={cn("border-b last:border-0", line.strong && "font-semibold")}
+                  >
+                    <th
+                      scope="row"
+                      className={cn(
+                        "h-11 pr-fib-2 text-left",
+                        line.strong ? "font-semibold" : "font-normal text-muted-foreground",
+                      )}
+                    >
+                      {line.label}
+                    </th>
+                    {line.values.map((value, index) => (
+                      <td key={totals[index].id} className="pl-fib-2 text-right tabular-nums">
+                        {formatRupiah(value)}
+                      </td>
+                    ))}
+                    {showTotalColumn ? (
+                      <td className="pl-fib-2 text-right tabular-nums">
+                        {formatRupiah(line.values.reduce((sum, value) => sum + value, 0))}
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </>
   );
 }

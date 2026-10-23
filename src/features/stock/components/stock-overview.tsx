@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { Info, PackagePlus, Truck } from "lucide-react";
+import { Info, PackagePlus, Store, Truck, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { pillTabClass } from "@/components/shared/pill-tab";
-import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
+import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Button } from "@/components/ui/button";
 import { StockComparison } from "@/features/stock/components/stock-comparison";
 import { StockSummary } from "@/features/stock/components/stock-summary";
@@ -44,14 +43,18 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   );
   const activeWithoutHistory = withoutHistory.some((item) => item.id === active.id);
 
+  const viewKey = compare ? "compare" : "now";
+  const locationHref = (id: number) =>
+    `/super/stock?${new URLSearchParams({ warehouse: String(id), ...(compare ? { view: "compare" } : {}) })}`;
+
   return (
     <>
       <PageHeader
         title="Stok"
-        description="Pilih lokasi untuk melihat stok barang di sana. Stok berubah otomatis dari pembelian, pengiriman, dan rekap stok karyawan."
+        description="Stok berubah otomatis dari pembelian, pengiriman, dan rekap stok karyawan."
       >
-        {/* Hanya muncul selama masih ada gudang tanpa riwayat stok (persiapan go-live). */}
-        {withoutHistory.length > 0 ? (
+        {/* Spesifikasi 5.3: hanya muncul selama masih ada gudang tanpa riwayat stok. */}
+        {withoutHistory.length > 0 && !activeWithoutHistory ? (
           <Button asChild variant="outline" className="h-11 px-fib-2">
             <Link href={`/super/stock/opening?warehouse=${withoutHistory[0].id}`}>
               <PackagePlus aria-hidden />
@@ -59,52 +62,63 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
             </Link>
           </Button>
         ) : null}
-        <Button asChild className="h-11 px-fib-2">
+        <Button asChild className="h-11 px-fib-3">
           <Link href="/super/stock/shipments/new">
             <Truck aria-hidden />
             Kirim barang
           </Link>
         </Button>
       </PageHeader>
-      <WarehouseTabs
-        warehouses={warehouses.map((item) => ({
-          key: String(item.id),
-          name: item.name,
-          central: item.type === "central",
-        }))}
-        active={String(active.id)}
-        basePath="/super/stock"
-        query={compare ? { view: "compare" } : undefined}
-        badges={lowCounts}
-      />
+
+      {/* Satu bilah pilihan: lokasi di kiri, tampilan di kanan. */}
+      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
+        <SegmentedNav
+          label="Pilih lokasi"
+          active={String(active.id)}
+          items={warehouses.map((item) => ({
+            key: String(item.id),
+            label: item.name,
+            href: locationHref(item.id),
+            icon: item.type === "central" ? WarehouseIcon : Store,
+            badge: lowCounts[String(item.id)],
+            badgeLabel: `${lowCounts[String(item.id)]} barang stok rendah`,
+          }))}
+        />
+        <SegmentedNav
+          label="Tampilan stok"
+          active={viewKey}
+          items={[
+            { key: "now", label: "Stok saat ini", href: `/super/stock?warehouse=${active.id}` },
+            {
+              key: "compare",
+              label: "Perbandingan 3 hari",
+              href: `/super/stock?warehouse=${active.id}&view=compare`,
+            },
+          ]}
+        />
+      </div>
+
       {activeWithoutHistory ? (
-        <p className="flex items-start gap-fib-1 rounded-lg bg-primary-soft p-fib-2 text-sm text-primary">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {active.name} belum punya stok awal. Klik Atur stok awal lalu isi jumlah setiap barang,
-          supaya stok mulai tercatat.
-        </p>
+        <div className="flex flex-col gap-fib-2 rounded-xl bg-primary-soft p-fib-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-fib-1 text-sm text-primary">
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {active.name} belum punya stok awal. Isi jumlah setiap barang supaya stok mulai
+            tercatat.
+          </p>
+          <Button asChild variant="outline" className="h-11 shrink-0 bg-card px-fib-3">
+            <Link href={`/super/stock/opening?warehouse=${active.id}`}>
+              <PackagePlus aria-hidden />
+              Atur stok awal
+            </Link>
+          </Button>
+        </div>
       ) : null}
-      <nav aria-label="Tampilan stok" className="flex flex-wrap gap-fib-1">
-        <Link
-          href={`/super/stock?warehouse=${active.id}`}
-          aria-current={compare ? undefined : "page"}
-          className={pillTabClass(!compare)}
-        >
-          Stok sekarang
-        </Link>
-        <Link
-          href={`/super/stock?warehouse=${active.id}&view=compare`}
-          aria-current={compare ? "page" : undefined}
-          className={pillTabClass(compare)}
-        >
-          Bandingkan 3 hari terakhir
-        </Link>
-      </nav>
+
       {compare ? (
         <StockComparison {...await getStockComparison(db, user, active.id, today)} />
       ) : (
         <>
-          <StockSummary rows={rows} showValue />
+          <StockSummary rows={rows} showValue opened={!activeWithoutHistory} />
           {/* key: pencarian, filter, dan halaman kembali ke awal saat gudang atau kata kunci diganti */}
           <StockTable
             key={`${active.id}:${initialQuery}:${initialStatus}`}
@@ -113,6 +127,7 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
             initialStatus={initialStatus}
             warehouseName={active.name}
             showValue
+            opened={!activeWithoutHistory}
           />
         </>
       )}

@@ -32,12 +32,13 @@ test("Super Admin melihat status laporan dan mengoreksi pemasukan serta rekap st
   // Dashboard: rekap stok dan laporan pemasukan outlet uji sudah dikirim hari ini.
   await page.goto("/super/dashboard");
   const card = page
-    .locator("section", { hasText: "Laporan karyawan hari ini" })
-    .locator("div", { hasText: outlet.name })
-    .filter({ has: page.getByRole("link", { name: "Lihat rekap stok hari ini" }) })
-    .last();
+    .locator("section", { hasText: "Laporan Hari Ini" })
+    .locator("li", { hasText: outlet.name })
+    .filter({ has: page.getByRole("link", { name: "Lihat rekap stok hari ini" }) });
   await expect(card).toContainText("Rekap Stok");
-  await expect(card.getByText("Sudah dikirim")).toHaveCount(2);
+  // Rekap stok "Terkirim pukul …" dan pemasukan berisi totalnya.
+  await expect(card.getByText(/^Terkirim pukul /)).toHaveCount(1);
+  await expect(card.getByText("Belum dikirim")).toHaveCount(0);
 
   // Laporan Keuangan › Pemasukan: koreksi lewat modal, alasan wajib.
   await page.goto("/super/finance/revenue");

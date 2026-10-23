@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BadgeDollarSign, Clock, Gift } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionCard } from "@/components/shared/section-card";
-import { StatCard } from "@/components/shared/stat-card";
+import { SummaryStrip } from "@/components/shared/summary-strip";
 import { MonthForm } from "@/features/finance/components/month-form";
 import { EmployeeActions } from "@/features/master/components/employees-view";
 import { AttendanceTable } from "@/features/payroll/components/attendance-table";
@@ -88,43 +88,33 @@ export async function EmployeeDetailOverview({
           ].map(([term, value]) => (
             <div key={term} className="flex min-w-0 flex-col gap-0.5">
               <dt className="text-muted-foreground">{term}</dt>
-              <dd className="truncate font-medium">{value}</dd>
+              <dd className="font-medium break-words">{value}</dd>
             </div>
           ))}
         </dl>
       </SectionCard>
 
       <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg">Absensi dan gaji {label}</h2>
+        <h2 className="text-lg">Absensi dan Gaji {label}</h2>
         <MonthForm action={`/super/employees/${employee.id}`} month={month} />
       </div>
 
-      <section aria-label="Gaji bulan ini" className="grid gap-fib-2 sm:grid-cols-3">
-        <StatCard
-          label="Upah"
-          value={formatRupiah(Number(payroll?.wage ?? 0))}
-          icon={Clock}
-          footer={
-            <p className="text-xs text-muted-foreground">
-              {payroll?.daysWorked ?? 0} hari · {payroll?.hours ?? 0} jam
-            </p>
-          }
-        />
-        <StatCard
-          label="Insentif"
-          value={formatRupiah(Number(payroll?.incentive ?? 0))}
-          icon={Gift}
-          footer={
-            <p className="text-xs text-muted-foreground">{payroll?.incentiveDays ?? 0} hari</p>
-          }
-        />
-        <StatCard
-          label="Total gaji"
-          value={formatRupiah(Number(payroll?.total ?? 0))}
-          icon={BadgeDollarSign}
-          footer={<p className="text-xs text-muted-foreground">{label}</p>}
-        />
-      </section>
+      <SummaryStrip
+        label="Gaji bulan ini"
+        items={[
+          {
+            label: "Upah",
+            value: formatRupiah(Number(payroll?.wage ?? 0)),
+            note: `${payroll?.daysWorked ?? 0} hari · ${payroll?.hours ?? 0} jam`,
+          },
+          {
+            label: "Insentif",
+            value: formatRupiah(Number(payroll?.incentive ?? 0)),
+            note: `${payroll?.incentiveDays ?? 0} hari`,
+          },
+          { label: "Total gaji", value: formatRupiah(Number(payroll?.total ?? 0)), note: label },
+        ]}
+      />
 
       <AttendanceTable employeeId={employee.id} days={payroll?.days ?? []} today={today} />
     </>

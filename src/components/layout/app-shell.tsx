@@ -1,11 +1,12 @@
 import { Suspense } from "react";
-import { Search, Store } from "lucide-react";
+import { connection } from "next/server";
+import { CalendarDays, Store } from "lucide-react";
 
 import { Brand } from "@/components/layout/brand";
 import { MobileNav, MobileNavList } from "@/components/layout/mobile-nav";
 import { SidebarNav, SidebarNavList } from "@/components/layout/sidebar-nav";
 import { UserMenu } from "@/components/layout/user-menu";
-import { Input } from "@/components/ui/input";
+import { formatLongDate } from "@/lib/format";
 import type { Role } from "@/generated/prisma/client";
 import { requirePageUser } from "@/server/auth/current-user";
 
@@ -23,12 +24,26 @@ async function UserSlot({ role, variant }: { role: Role; variant: "sidebar" | "a
 async function OutletHeading() {
   const user = await requirePageUser("outlet_admin");
   return (
-    <span className="inline-flex h-11 items-center gap-fib-1 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs">
+    <span className={headerPill}>
       <Store className="size-4 text-primary" aria-hidden />
       {user.warehouseName}
     </span>
   );
 }
+
+// Tanggal hari ini (WIB) di header Super Admin, dengan bentuk yang sama seperti nama outlet.
+async function TodayHeading() {
+  await connection();
+  return (
+    <span className={headerPill}>
+      <CalendarDays className="size-4 text-primary" aria-hidden />
+      {formatLongDate(new Date())}
+    </span>
+  );
+}
+
+const headerPill =
+  "inline-flex h-11 items-center gap-fib-1 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs";
 
 const avatarSkeleton = <span className="size-10 rounded-full bg-black/5" aria-hidden />;
 const cardSkeleton = <span className="h-14 rounded-lg bg-black/5" aria-hidden />;
@@ -61,29 +76,10 @@ export function AppShell({ role, children }: AppShellProps) {
           <div className="lg:hidden">
             <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
           </div>
-          {isSuper ? (
-            // Pencarian membuka Stok saat ini dengan kata kunci terisi.
-            <form action="/super/stock" role="search" className="relative hidden w-80 lg:block">
-              <Input
-                type="search"
-                name="q"
-                placeholder="Cari barang"
-                aria-label="Cari barang di stok"
-                autoComplete="off"
-                className="h-11 pr-10"
-              />
-              <Search
-                className="pointer-events-none absolute top-1/2 right-fib-2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-            </form>
-          ) : (
-            <div className="hidden lg:block">
-              <Suspense fallback={null}>
-                <OutletHeading />
-              </Suspense>
-            </div>
-          )}
+          {/* Laptop: Super Admin melihat tanggal hari ini, admin outlet melihat nama outletnya. */}
+          <div className="hidden lg:block">
+            <Suspense fallback={null}>{isSuper ? <TodayHeading /> : <OutletHeading />}</Suspense>
+          </div>
           {/* HP tidak punya sidebar, jadi profil tampil sebagai bulatan di header. */}
           <div className="lg:hidden">
             <Suspense fallback={avatarSkeleton}>

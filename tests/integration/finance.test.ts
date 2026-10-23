@@ -211,19 +211,20 @@ describe("akhiri bulan", () => {
         closeMonth(tx, boss, { month: MONTH, confirmation: "september" }),
       ).rejects.toMatchObject({
         code: "MONTH_CONFIRM_MISMATCH",
-        message: "Ketik Sep 2026 untuk mengakhiri bulan.",
+        message: "Ketik September 2026 untuk mengakhiri bulan.",
       });
       await expect(
-        closeMonth(tx, boss, { month: "2099-01", confirmation: "Jan 2099" }),
+        closeMonth(tx, boss, { month: "2099-01", confirmation: "Januari 2099" }),
       ).rejects.toMatchObject({
         code: "MONTH_NOT_ENDED",
-        message: "Bulan Jan 2099 belum berakhir. Bulan ini bisa diakhiri mulai 31 Jan 2099.",
+        message:
+          "Bulan Januari 2099 belum berakhir. Bulan ini bisa diakhiri mulai 31 Januari 2099.",
       });
 
-      await closeMonth(tx, boss, { month: MONTH, confirmation: "Sep 2026" });
+      await closeMonth(tx, boss, { month: MONTH, confirmation: "September 2026" });
       expect(await isMonthClosed(tx, "2026-09-15")).toBe(true);
       await expect(
-        closeMonth(tx, boss, { month: MONTH, confirmation: "Sep 2026" }),
+        closeMonth(tx, boss, { month: MONTH, confirmation: "September 2026" }),
       ).rejects.toMatchObject({ code: "MONTH_CLOSED" });
 
       // Semua perubahan data bulan itu ditolak.
@@ -261,8 +262,8 @@ describe("akhiri bulan", () => {
         paidById: boss.userId,
       });
       await expect(
-        closeMonth(tx, boss, { month: MONTH, confirmation: "Sep 2026" }),
-      ).rejects.toMatchObject({ code: "MONTH_ORDER", message: "Akhiri dulu bulan Agu 2026." });
+        closeMonth(tx, boss, { month: MONTH, confirmation: "September 2026" }),
+      ).rejects.toMatchObject({ code: "MONTH_ORDER", message: "Akhiri dulu bulan Agustus 2026." });
     });
   });
 });
@@ -290,7 +291,9 @@ describe("ekspor Excel", () => {
         });
         return found;
       };
-      expect(sheet.getRow(1).getCell(1).value).toBe(`Laba Rugi ${outlet.name} Sep 2026 (DRAF)`);
+      expect(sheet.getRow(1).getCell(1).value).toBe(
+        `Laba Rugi ${outlet.name} September 2026 (DRAF)`,
+      );
       expect(sheet.getRow(2).getCell(1).value).toBe(
         "Draf: angka masih bisa berubah sampai bulan diakhiri.",
       );

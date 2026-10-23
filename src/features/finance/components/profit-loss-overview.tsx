@@ -39,6 +39,14 @@ const lines: {
 ];
 
 // Laba rugi per outlet per bulan (KF-40), akhiri bulan (KF-41), dan ekspor Excel (KF-42).
+// Spesifikasi 5.3: nilai pengurang ditulis dalam kurung, misalnya (Rp128.500); negatif merah.
+function amountText(line: { minus?: boolean }, value: number) {
+  return line.minus && value !== 0 ? `(${formatRupiah(value)})` : formatRupiah(value);
+}
+function amountTone(line: { minus?: boolean }, value: number) {
+  return !line.minus && value < 0 ? "text-destructive" : undefined;
+}
+
 export async function ProfitLossOverview({
   searchParams,
 }: {
@@ -130,9 +138,8 @@ export async function ProfitLossOverview({
                   )}
                 >
                   <span>{line.label}</span>
-                  <span>
-                    {line.minus && column.value(line) > 0 ? "−" : ""}
-                    {formatRupiah(column.value(line))}
+                  <span className={cn("tabular-nums", amountTone(line, column.value(line)))}>
+                    {amountText(line, column.value(line))}
                   </span>
                 </dd>
               ))}
@@ -177,19 +184,31 @@ export async function ProfitLossOverview({
                 >
                   <th
                     scope="row"
-                    className="h-11 px-fib-2 text-left text-sm font-[inherit] whitespace-nowrap"
+                    className={cn(
+                      "h-11 px-fib-2 text-left text-sm whitespace-nowrap",
+                      line.strong ? "font-semibold" : "font-normal",
+                    )}
                   >
                     {line.label}
                   </th>
                   {data.reports.map((report) => (
-                    <td key={report.warehouseId} className="h-11 px-fib-2 text-right text-sm">
-                      {line.minus && Number(line.pick(report)) > 0 ? "−" : ""}
-                      {formatRupiah(Number(line.pick(report)))}
+                    <td
+                      key={report.warehouseId}
+                      className={cn(
+                        "h-11 px-fib-2 text-right text-sm tabular-nums",
+                        amountTone(line, Number(line.pick(report))),
+                      )}
+                    >
+                      {amountText(line, Number(line.pick(report)))}
                     </td>
                   ))}
-                  <td className="h-11 px-fib-2 text-right text-sm">
-                    {line.minus && total(line.pick) > 0 ? "−" : ""}
-                    {formatRupiah(total(line.pick))}
+                  <td
+                    className={cn(
+                      "h-11 px-fib-2 text-right text-sm tabular-nums",
+                      amountTone(line, total(line.pick)),
+                    )}
+                  >
+                    {amountText(line, total(line.pick))}
                   </td>
                 </tr>
               ))}
@@ -198,9 +217,9 @@ export async function ProfitLossOverview({
         </div>
         <p className="text-xs text-muted-foreground">
           Cara membaca: laba kotor = pemasukan − bahan terpakai; laba bersih = laba kotor − total
-          biaya. Angka bertanda minus adalah pengurang. Bahan terpakai = barang terpakai dari rekap
-          stok × harga master pada tanggalnya. Gaji dan insentif dibebankan ke outlet tempat
-          karyawan terdaftar.
+          biaya. Angka dalam kurung adalah pengurang; angka merah berarti rugi. Bahan terpakai =
+          barang terpakai dari rekap stok × harga master pada tanggalnya. Gaji dan insentif
+          dibebankan ke outlet tempat karyawan terdaftar.
         </p>
       </SectionCard>
     </>

@@ -59,7 +59,7 @@ export async function RevenueRecap({
                 cash={null}
                 qris={null}
                 today={to < today ? to : today}
-                label="Isi atau koreksi tanggal lain"
+                label="Koreksi tanggal lain"
               />
             }
           >

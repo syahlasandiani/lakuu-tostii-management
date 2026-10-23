@@ -3,6 +3,7 @@ import { ArrowRight, Download, Plus, ReceiptText } from "lucide-react";
 
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
+import { NativeSelect } from "@/components/shared/native-select";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { MonthForm } from "@/features/finance/components/month-form";
 import { formatDateKey, formatRupiah } from "@/lib/format";
@@ -74,48 +75,46 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
         </div>
       </div>
 
-      <section aria-label="Ringkasan pembelian" className="grid gap-fib-2 sm:grid-cols-3">
-        <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
+      <section
+        aria-label="Ringkasan pembelian"
+        className={cn(cardClass, "grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0")}
+      >
+        <div className="flex flex-col gap-1 p-fib-3">
           <p className="text-sm text-muted-foreground">Total nota {monthLabel}</p>
-          <p className="text-xl font-semibold">{formatRupiah(total)}</p>
+          <p className="text-xl font-semibold tabular-nums">{formatRupiah(total)}</p>
           <p className="text-xs text-muted-foreground">{rows.length} pembelian</p>
         </div>
         {unpaid.map((person) => (
-          <div key={person.name} className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
-            <p className="text-sm text-muted-foreground">Belum direimburse, {person.name}</p>
-            <p className="text-xl font-semibold">{formatRupiah(person.amount)}</p>
+          <div key={person.name} className="flex flex-col gap-1 p-fib-3">
+            <p className="text-sm text-muted-foreground">Reimburse belum dibayar · {person.name}</p>
+            <p className="text-xl font-semibold tabular-nums">{formatRupiah(person.amount)}</p>
             <p className="text-xs text-muted-foreground">Dari pembelian {monthLabel}</p>
           </div>
         ))}
       </section>
 
       <SectionCard>
-        <div className="flex flex-wrap items-end gap-fib-2">
+        <div className="flex flex-wrap items-center gap-fib-2">
           <MonthForm
             action="/super/stock/purchases"
             month={month}
             hidden={payer ? { payer: payer } : undefined}
           />
-          <AutoSubmitForm
-            action="/super/stock/purchases"
-            className="flex flex-wrap items-end gap-fib-1"
-          >
+          <AutoSubmitForm action="/super/stock/purchases" className="sm:ml-auto">
             <input type="hidden" name="month" value={month} />
-            <label className="flex flex-col gap-fib-1 text-sm font-medium">
-              Dibayar oleh
-              <select
-                name="payer"
-                defaultValue={payer}
-                className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-              >
-                <option value="">Semua</option>
-                {payers.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <NativeSelect
+              name="payer"
+              defaultValue={payer}
+              aria-label="Saring menurut yang membayar"
+              wrapperClassName="w-56"
+            >
+              <option value="">Semua pembayar</option>
+              {payers.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </NativeSelect>
           </AutoSubmitForm>
         </div>
 

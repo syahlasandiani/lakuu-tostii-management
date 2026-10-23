@@ -4,7 +4,10 @@ import { History } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Field } from "@/components/shared/field";
+import { NativeSelect } from "@/components/shared/native-select";
 import { SectionCard } from "@/components/shared/section-card";
+import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
 import type { AuditAction } from "@/generated/prisma/enums";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -39,8 +42,6 @@ const actionLabel: Record<AuditAction, string> = {
   update: "Ubah",
   delete: "Hapus",
 };
-
-const selectClass = "h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs";
 
 // Nilai JSON ditampilkan apa adanya, diringkas bila terlalu panjang (misalnya potret laporan).
 function JsonBlock({ title, value }: { title: string; value: unknown }) {
@@ -93,62 +94,63 @@ export async function AuditOverview({
       <SectionCard>
         <AutoSubmitForm
           action="/super/finance/audit"
-          className="grid gap-fib-1 sm:grid-cols-3 lg:grid-cols-5 lg:items-end"
+          className="grid gap-fib-2 sm:grid-cols-3 lg:grid-cols-5 lg:items-end"
         >
-          <label className="flex flex-col gap-fib-1 text-sm font-medium">
-            Data
-            <select name="table" defaultValue={filter.table ?? ""} className={selectClass}>
-              <option value="">Semua</option>
+          <Field label="Jenis Data" htmlFor="audit-table">
+            <NativeSelect id="audit-table" name="table" defaultValue={filter.table ?? ""}>
+              <option value="">Semua data</option>
               {data.tables.map((table) => (
                 <option key={table} value={table}>
                   {tableLabel[table] ?? table}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-fib-1 text-sm font-medium">
-            Aksi
-            <select name="action" defaultValue={filter.action ?? ""} className={selectClass}>
-              <option value="">Semua</option>
+            </NativeSelect>
+          </Field>
+          <Field label="Jenis Perubahan" htmlFor="audit-action">
+            <NativeSelect id="audit-action" name="action" defaultValue={filter.action ?? ""}>
+              <option value="">Semua perubahan</option>
               {Object.entries(actionLabel).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-fib-1 text-sm font-medium">
-            Pengubah
-            <select name="user" defaultValue={filter.userId ?? ""} className={selectClass}>
-              <option value="">Semua</option>
+            </NativeSelect>
+          </Field>
+          <Field label="Diubah Oleh" htmlFor="audit-user">
+            <NativeSelect id="audit-user" name="user" defaultValue={filter.userId ?? ""}>
+              <option value="">Semua pengguna</option>
               {data.users.map((person) => (
                 <option key={person.id} value={person.id}>
                   {person.name}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-fib-1 text-sm font-medium">
-            Dari tanggal
-            <input type="date" name="from" defaultValue={filter.from} className={selectClass} />
-          </label>
-          <label className="flex flex-col gap-fib-1 text-sm font-medium">
-            Sampai tanggal
-            <input type="date" name="to" defaultValue={filter.to} className={selectClass} />
-          </label>
+            </NativeSelect>
+          </Field>
+          <Field label="Tanggal Mulai" htmlFor="audit-from">
+            <Input
+              id="audit-from"
+              type="date"
+              name="from"
+              defaultValue={filter.from}
+              className="h-11"
+            />
+          </Field>
+          <Field label="Tanggal Akhir" htmlFor="audit-to">
+            <Input id="audit-to" type="date" name="to" defaultValue={filter.to} className="h-11" />
+          </Field>
         </AutoSubmitForm>
       </SectionCard>
 
       <SectionCard
-        title="Catatan"
-        action={<p className="text-sm text-muted-foreground">{data.total} catatan</p>}
+        title="Daftar Aktivitas"
+        action={<p className="text-sm text-muted-foreground">{data.total} aktivitas</p>}
       >
         {data.rows.length === 0 ? (
           <EmptyState
             plain
             icon={History}
-            title="Tidak ada catatan"
-            description="Coba saringan lain."
+            title="Tidak ada aktivitas"
+            description="Tidak ada perubahan data yang cocok dengan saringan ini."
           />
         ) : (
           <ul className="flex flex-col">

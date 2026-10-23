@@ -5,7 +5,8 @@ import { ArrowLeft, CalendarOff, CircleCheck, CircleDashed } from "lucide-react"
 import { PageHeader } from "@/components/layout/page-header";
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { SectionCard } from "@/components/shared/section-card";
-import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
+import { SegmentedNav } from "@/components/shared/segmented-nav";
+import { Input } from "@/components/ui/input";
 import { CountCorrection } from "@/features/daily/components/count-correction";
 import { HolidayButton } from "@/features/daily/components/holiday-button";
 import { formatClock, formatDateKey, formatUnit } from "@/lib/format";
@@ -57,12 +58,14 @@ export async function CorrectionOverview({
         title={`${outlet.name} · ${formatDateKey(date)}`}
         description="Setiap koreksi wajib alasan dan tercatat di log. Laporan karyawan tetap terkunci."
       >
-        <WarehouseTabs
-          warehouses={outlets.map((item) => ({ key: String(item.id), name: item.name }))}
+        <SegmentedNav
+          label="Pilih outlet"
           active={String(outlet.id)}
-          basePath="/super/stock/correction"
-          query={{ date }}
-          asPath
+          items={outlets.map((item) => ({
+            key: String(item.id),
+            label: item.name,
+            href: `/super/stock/correction/${item.id}?date=${date}`,
+          }))}
         />
       </PageHeader>
 
@@ -70,16 +73,18 @@ export async function CorrectionOverview({
         <div className="flex flex-col gap-fib-2 md:flex-row md:items-end md:justify-between">
           <AutoSubmitForm
             action={`/super/stock/correction/${outlet.id}`}
-            className="flex flex-col gap-fib-1 text-sm font-medium"
+            className="flex flex-col gap-fib-1"
           >
-            <label htmlFor="correction-date">Tanggal</label>
-            <input
+            <label htmlFor="correction-date" className="text-sm font-medium">
+              Tanggal
+            </label>
+            <Input
               id="correction-date"
               type="date"
               name="date"
               defaultValue={date}
               max={today}
-              className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
+              className="h-11 w-52"
             />
           </AutoSubmitForm>
           {session || revenue.submitted ? null : (

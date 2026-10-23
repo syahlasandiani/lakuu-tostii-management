@@ -56,7 +56,7 @@ export function monthFromParam(value: unknown) {
     month,
     from: `${month}-01`,
     to: `${month}-${String(lastDay).padStart(2, "0")}`,
-    // "Okt 2026" (spesifikasi 3.1); juga teks konfirmasi Akhiri bulan.
+    // "Oktober 2026"; juga teks konfirmasi Akhiri bulan.
     label: formatMonth(month),
   };
 }

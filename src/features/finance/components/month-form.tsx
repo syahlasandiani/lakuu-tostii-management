@@ -43,7 +43,7 @@ export function MonthForm({
         >
           <ChevronLeft className="size-5" aria-hidden />
         </Link>
-        <span className="min-w-36 border-x px-fib-2 text-center text-sm leading-11 font-medium">
+        <span className="min-w-44 border-x px-fib-3 text-center text-sm leading-11 font-medium tabular-nums">
           {monthFromParam(month).label}
         </span>
         {next <= current ? (

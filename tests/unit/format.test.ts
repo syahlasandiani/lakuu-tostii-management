@@ -28,13 +28,13 @@ describe("format angka", () => {
   });
 });
 
-// Spesifikasi 3.1: nama bulan dan hari dari tabel sendiri.
+// Spesifikasi 3.1: nama bulan dan hari dari tabel sendiri; nama bulan lengkap (keputusan pemilik).
 describe("format tanggal", () => {
   it("menulis tanggal, tanggal panjang, dan bulan", () => {
-    expect(formatDateKey("2026-10-13")).toBe("13 Okt 2026");
-    expect(formatMonth("2026-08")).toBe("Agu 2026");
-    // 13 Okt 2026 pukul 21.30 WIB.
-    expect(formatLongDate(new Date("2026-10-13T14:30:00Z"))).toBe("Selasa, 13 Okt 2026");
+    expect(formatDateKey("2026-10-13")).toBe("13 Oktober 2026");
+    expect(formatMonth("2026-08")).toBe("Agustus 2026");
+    // 13 Oktober 2026 pukul 21.30 WIB.
+    expect(formatLongDate(new Date("2026-10-13T14:30:00Z"))).toBe("Selasa, 13 Oktober 2026");
   });
 });
 

@@ -58,7 +58,7 @@ export function RevenueCorrectionButton({
             <DialogTitle className="text-lg">
               {initial.date
                 ? `Koreksi pemasukan ${outletName} ${formatDateKey(initial.date)}`
-                : `Isi atau koreksi pemasukan ${outletName}`}
+                : `Koreksi pemasukan ${outletName}`}
             </DialogTitle>
             <DialogDescription>
               Tulis alasan singkat. Perubahan ini tercatat di log.

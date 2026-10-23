@@ -3,6 +3,7 @@ import { ArrowRight, Plus, Truck } from "lucide-react";
 
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
+import { NativeSelect } from "@/components/shared/native-select";
 import { SectionCard } from "@/components/shared/section-card";
 import { MonthForm } from "@/features/finance/components/month-form";
 import { formatDateKey } from "@/lib/format";
@@ -41,32 +42,27 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
       </div>
 
       <SectionCard>
-        <div className="flex flex-wrap items-end gap-fib-2">
+        <div className="flex flex-wrap items-center gap-fib-2">
           <MonthForm
             action="/super/stock/shipments"
             month={month}
             hidden={outlet ? { outlet: outlet } : undefined}
           />
-          <AutoSubmitForm
-            action="/super/stock/shipments"
-            className="flex flex-wrap items-end gap-fib-1"
-          >
+          <AutoSubmitForm action="/super/stock/shipments" className="sm:ml-auto">
             <input type="hidden" name="month" value={month} />
-            <label className="flex flex-col gap-fib-1 text-sm font-medium">
-              Outlet tujuan
-              <select
-                name="outlet"
-                defaultValue={outlet}
-                className="h-11 rounded-lg border border-input bg-card px-fib-2 text-sm shadow-xs"
-              >
-                <option value="">Semua</option>
-                {outlets.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <NativeSelect
+              name="outlet"
+              defaultValue={outlet}
+              aria-label="Saring menurut outlet tujuan"
+              wrapperClassName="w-56"
+            >
+              <option value="">Semua outlet tujuan</option>
+              {outlets.map((option) => (
+                <option key={option.id} value={option.id}>
+                  Ke {option.name}
+                </option>
+              ))}
+            </NativeSelect>
           </AutoSubmitForm>
         </div>
 

@@ -81,9 +81,6 @@ export function ExpenseManager({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const total =
-    expenses.reduce((sum, row) => sum + Number(row.amount), 0) +
-    incentives.reduce((sum, row) => sum + Number(row.amount), 0);
   const lines: Line[] = [
     ...expenses.map((row): Line => ({ kind: "expense", date: row.date, row })),
     ...incentives.map((row): Line => ({ kind: "incentive", date: row.date, row })),
@@ -133,10 +130,10 @@ export function ExpenseManager({
 
   return (
     <SectionCard
-      title="Daftar biaya"
+      title="Daftar Biaya"
       action={
         <div className="flex items-center gap-fib-2">
-          <p className="text-sm text-muted-foreground">Total {formatRupiah(total)}</p>
+          <p className="text-sm text-muted-foreground">{lines.length} catatan</p>
           {readOnly ? null : (
             <Button
               className="h-11 px-fib-2"
@@ -160,8 +157,8 @@ export function ExpenseManager({
       }
     >
       {lines.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
-          Belum ada biaya operasional bulan ini.
+        <p className="rounded-lg border border-dashed p-fib-3 text-center text-sm text-muted-foreground">
+          Belum ada biaya operasional bulan ini. Tekan Catat biaya untuk menambahkan.
         </p>
       ) : (
         <ul className="flex flex-col">

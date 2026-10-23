@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, CircleCheck, type LucideIcon } from "lucide-react";
+import { CircleCheck, type LucideIcon } from "lucide-react";
 
-import { SectionCard } from "@/components/shared/section-card";
+import { cardClass } from "@/components/shared/section-card";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type ActionItem = {
@@ -10,56 +11,60 @@ export type ActionItem = {
   title: string;
   detail?: string;
   href: string;
-  // "urgent": sudah lewat waktunya (misalnya isian kemarin belum ada).
-  tone: "urgent" | "normal";
+  // Teks tombol, misalnya "Periksa" atau "Koreksi".
+  actionLabel: string;
 };
 
-// Semua hal yang perlu diurus Super Admin, satu baris satu tindakan dengan tautan langsung.
+// Hal yang perlu ditindaklanjuti Super Admin. Bentuknya sama dengan kartu tugas di dashboard
+// karyawan: lingkaran ikon, judul, satu kalimat, dan satu tombol.
 export function ActionList({ items }: { items: ActionItem[] }) {
   return (
-    <SectionCard
-      title="Perlu Tindakan"
-      action={
-        <p className="text-sm text-muted-foreground">
-          {items.length === 0 ? "Tidak ada" : `${items.length} hal`}
-        </p>
-      }
-    >
+    <section aria-labelledby="action-list-title" className="flex flex-col gap-fib-2">
+      <div className="flex items-baseline justify-between gap-fib-2">
+        <h2 id="action-list-title" className="text-lg">
+          Perlu Ditindaklanjuti
+        </h2>
+        {items.length > 0 ? (
+          <p className="text-sm text-muted-foreground">{items.length} hal</p>
+        ) : null}
+      </div>
       {items.length === 0 ? (
-        <p className="flex items-center gap-fib-1 text-sm text-emerald-700">
-          <CircleCheck className="size-5" aria-hidden />
-          Semua beres. Tidak ada yang perlu ditindaklanjuti.
-        </p>
+        <div
+          className={cn(cardClass, "flex items-center gap-fib-2 bg-primary-soft/40 p-fib-3")}
+          role="status"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <CircleCheck className="size-5" aria-hidden />
+          </span>
+          <p className="text-sm">
+            Semua laporan dan absensi sudah lengkap. Tidak ada yang perlu ditindaklanjuti.
+          </p>
+        </div>
       ) : (
-        <ul className="flex flex-col">
+        <ul className="flex flex-col gap-fib-2">
           {items.map((item) => (
-            <li key={item.key} className="border-b last:border-0">
-              <Link
-                href={item.href}
-                className="-mx-fib-1 flex min-h-14 items-center gap-fib-2 rounded-lg px-fib-1 py-fib-1 transition-colors hover:bg-surface"
+            <li key={item.key} className={cn(cardClass, "flex items-center gap-fib-2 p-fib-3")}>
+              <span
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800"
+                aria-hidden
               >
-                <span
-                  className={cn(
-                    "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                    item.tone === "urgent"
-                      ? "bg-amber-50 text-amber-700"
-                      : "bg-primary-soft text-primary",
-                  )}
-                >
-                  <item.icon className="size-[1.125rem]" aria-hidden />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                  <span className="text-sm font-medium">{item.title}</span>
-                  {item.detail ? (
-                    <span className="text-xs text-muted-foreground">{item.detail}</span>
-                  ) : null}
-                </span>
-                <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              </Link>
+                <item.icon className="size-5" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="font-semibold">{item.title}</span>
+                {item.detail ? (
+                  <span className="text-sm text-muted-foreground">{item.detail}</span>
+                ) : null}
+              </span>
+              <Button asChild variant="outline" className="h-11 shrink-0 px-fib-3">
+                <Link href={item.href} aria-label={`${item.actionLabel}: ${item.title}`}>
+                  {item.actionLabel}
+                </Link>
+              </Button>
             </li>
           ))}
         </ul>
       )}
-    </SectionCard>
+    </section>
   );
 }

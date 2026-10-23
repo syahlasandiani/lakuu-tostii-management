@@ -20,18 +20,20 @@ import { cn } from "@/lib/utils";
 export type StatusFilter = StockStatus | "all" | "restock";
 
 const statusFilters: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "restock", label: "Perlu diisi ulang" },
+  { value: "all", label: "Semua status" },
+  { value: "restock", label: "Stok rendah dan habis" },
   { value: "in_stock", label: stockStatusLabel.in_stock },
   { value: "low_stock", label: stockStatusLabel.low_stock },
   { value: "out_of_stock", label: stockStatusLabel.out_of_stock },
 ];
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 25;
 
 const headCell =
-  "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
+  "h-11 px-fib-2 text-left text-xs font-medium text-muted-foreground first:rounded-l-lg last:rounded-r-lg";
+const bodyCell = "h-14 px-fib-2 text-sm";
+// Angka rata kanan dengan lebar angka seragam (spesifikasi 5.5).
+const numberCell = "text-right tabular-nums";
 
 type StockTableProps = {
   rows: StockRow[];
@@ -40,6 +42,8 @@ type StockTableProps = {
   warehouseName: string;
   // Kolom Nilai hanya untuk Super Admin.
   showValue: boolean;
+  // Gudang sudah punya stok awal. Sebelum itu status belum bermakna dan tidak ditampilkan.
+  opened?: boolean;
 };
 
 export function StockTable({
@@ -48,6 +52,7 @@ export function StockTable({
   initialStatus = "all",
   warehouseName,
   showValue,
+  opened = true,
 }: StockTableProps) {
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState<StatusFilter>(initialStatus);
@@ -96,8 +101,8 @@ export function StockTable({
 
   return (
     <SectionCard>
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative lg:w-80">
+      <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1 sm:max-w-md">
           <Input
             type="search"
             value={query}
@@ -114,42 +119,24 @@ export function StockTable({
             aria-hidden
           />
         </div>
-        <div className="flex gap-fib-1">
-          {/* HP: status dalam satu pilihan, supaya tidak perlu digeser ke samping. */}
-          <NativeSelect
-            aria-label="Filter status stok"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as StatusFilter);
-              setPage(1);
-            }}
-            wrapperClassName="min-w-0 flex-1 sm:hidden"
-          >
-            {statusFilters.map((filter) => (
-              <option key={filter.value} value={filter.value}>
-                {filter.value === "all" ? "Semua status" : filter.label}
-              </option>
-            ))}
-          </NativeSelect>
-          <div className="hidden gap-fib-1 sm:flex" role="group" aria-label="Filter status stok">
-            {statusFilters.map((filter) => (
-              <button
-                key={filter.value}
-                type="button"
-                aria-pressed={status === filter.value}
-                onClick={() => {
-                  setStatus(filter.value);
-                  setPage(1);
-                }}
-                className={cn(
-                  "h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium whitespace-nowrap shadow-xs transition-colors",
-                  status === filter.value ? "border-primary text-primary" : "hover:bg-surface",
-                )}
-              >
-                {filter.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex gap-fib-1 sm:ml-auto">
+          {opened ? (
+            <NativeSelect
+              aria-label="Saring status stok"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as StatusFilter);
+                setPage(1);
+              }}
+              wrapperClassName="min-w-0 flex-1 sm:w-56 sm:flex-none"
+            >
+              {statusFilters.map((filter) => (
+                <option key={filter.value} value={filter.value}>
+                  {filter.label}
+                </option>
+              ))}
+            </NativeSelect>
+          ) : null}
           <button
             type="button"
             onClick={handleExport}
@@ -157,7 +144,7 @@ export function StockTable({
             className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium whitespace-nowrap shadow-xs transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50"
           >
             <FileDown className="size-4" aria-hidden />
-            Ekspor
+            Ekspor CSV
           </button>
         </div>
       </div>
@@ -167,7 +154,7 @@ export function StockTable({
           plain
           icon={PackageSearch}
           title="Tidak ada barang yang cocok"
-          description="Coba kata kunci lain atau ganti filter status."
+          description="Coba kata kunci lain atau ganti saringan status."
         />
       ) : (
         <>
@@ -175,7 +162,7 @@ export function StockTable({
           <table className="hidden w-full table-fixed border-collapse md:table">
             {/* Kolom terbagi rata dan semuanya rata kiri, supaya jarak antar kolom seragam. */}
             <colgroup>
-              {(showValue ? [28, 14, 14, 14, 15, 15] : [34, 16, 16, 16, 18]).map((width, index) => (
+              {(showValue ? [34, 14, 13, 13, 13, 13] : [38, 16, 15, 15, 16]).map((width, index) => (
                 <col key={index} style={{ width: `${width}%` }} />
               ))}
             </colgroup>
@@ -187,17 +174,17 @@ export function StockTable({
                 <th scope="col" className={headCell}>
                   Kategori
                 </th>
-                <th scope="col" className={headCell}>
+                <th scope="col" className={cn(headCell, "text-right")}>
                   Stok
                 </th>
-                <th scope="col" className={headCell}>
+                <th scope="col" className={cn(headCell, "text-right")}>
                   Minimum
                 </th>
                 <th scope="col" className={headCell}>
                   Status
                 </th>
                 {showValue ? (
-                  <th scope="col" className={headCell}>
+                  <th scope="col" className={cn(headCell, "text-right")}>
                     Nilai
                   </th>
                 ) : null}
@@ -216,16 +203,29 @@ export function StockTable({
                     </div>
                   </td>
                   <td className={bodyCell}>{row.category}</td>
-                  <td className={bodyCell}>{formatQuantity(row.quantity, row.baseUnit)}</td>
-                  <td className={cn(bodyCell, "text-muted-foreground")}>
+                  <td className={cn(bodyCell, numberCell, "font-medium")}>
+                    {formatQuantity(row.quantity, row.baseUnit)}
+                  </td>
+                  <td className={cn(bodyCell, numberCell, "text-muted-foreground")}>
                     {formatQuantity(row.minStock, row.baseUnit)}
                   </td>
                   <td className={bodyCell}>
-                    <StockStatusBadge status={row.status} />
+                    {opened ? (
+                      <StockStatusBadge status={row.status} />
+                    ) : (
+                      // Sebelum stok awal diisi status belum bermakna; keterangannya ada di atas tabel.
+                      <span className="text-muted-foreground" aria-label="Belum ada stok awal">
+                        –
+                      </span>
+                    )}
                   </td>
                   {showValue ? (
-                    <td className={bodyCell}>
-                      {row.value === null ? "-" : formatRupiah(row.value)}
+                    <td className={cn(bodyCell, numberCell)}>
+                      {row.value === null ? (
+                        <span className="text-xs text-muted-foreground">Belum ada harga</span>
+                      ) : (
+                        formatRupiah(row.value)
+                      )}
                     </td>
                   ) : null}
                 </tr>
@@ -253,8 +253,10 @@ export function StockTable({
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-fib-1">
-                  <p className="font-medium">{formatQuantity(row.quantity, row.baseUnit)}</p>
-                  <StockStatusBadge status={row.status} />
+                  <p className="font-medium tabular-nums">
+                    {formatQuantity(row.quantity, row.baseUnit)}
+                  </p>
+                  {opened ? <StockStatusBadge status={row.status} /> : null}
                 </div>
               </li>
             ))}
@@ -265,6 +267,7 @@ export function StockTable({
             pageSize={PAGE_SIZE}
             total={filtered.length}
             onPageChange={setPage}
+            noun="barang"
           />
         </>
       )}

@@ -93,10 +93,7 @@ export function CountForm({
     Object.fromEntries(
       items
         .filter((item) => item.submitted !== null)
-        .map((item) => [
-          item.code,
-          { text: String(item.submitted).replace(".", ","), reading: null },
-        ]),
+        .map((item) => [item.code, { text: String(item.submitted).replace(".", ",") }]),
     ),
   );
   const [query, setQuery] = useState("");

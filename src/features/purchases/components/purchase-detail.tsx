@@ -44,7 +44,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
         {purchase.reimbursed ? (
           <p className="inline-flex items-center gap-1.5 self-start rounded-lg bg-surface px-fib-2 py-fib-1 text-sm text-muted-foreground">
             <Lock className="size-4" aria-hidden />
-            Terkunci karena sudah direimburse
+            Terkunci karena reimburse sudah dibayar
           </p>
         ) : (
           <Link

@@ -312,7 +312,7 @@ export function EmployeesView({
               aria-label="Filter outlet"
               value={outletFilter}
               onChange={(event) => setOutletFilter(event.target.value)}
-              wrapperClassName="w-40"
+              wrapperClassName="w-48"
             >
               <option value="all">Semua outlet</option>
               {outlets.map((outlet) => (
@@ -339,7 +339,7 @@ export function EmployeesView({
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[26, 11, 14, 13, 20, 9, 7].map((width, index) => (
+                {[22, 10, 13, 13, 25, 9, 8].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>

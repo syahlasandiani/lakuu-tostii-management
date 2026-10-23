@@ -35,9 +35,7 @@ export function CountCorrection({
   items: CountItem[];
 }) {
   const [entries, setEntries] = useState<Record<string, CountEntry>>(() =>
-    Object.fromEntries(
-      items.map((item) => [item.code, { text: initialText(item), reading: null }]),
-    ),
+    Object.fromEntries(items.map((item) => [item.code, { text: initialText(item) }])),
   );
   const [query, setQuery] = useState("");
   const [onlyFilled, setOnlyFilled] = useState(false);
@@ -99,7 +97,7 @@ export function CountCorrection({
   return (
     <SectionCard
       title="Rekap Stok"
-      action={<p className="text-sm text-muted-foreground">{changes.length} barang diubah</p>}
+      action={<p className="text-sm text-muted-foreground">{items.length} barang terdaftar</p>}
     >
       <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center">
         <div className="relative min-w-0 sm:w-80">
@@ -141,7 +139,13 @@ export function CountCorrection({
           />
         ))}
       </ul>
-      <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-end">
+      {/* Menempel di bawah layar, supaya simpan tidak perlu menggulir melewati semua barang. */}
+      <div className="sticky bottom-fib-2 z-10 -mx-fib-1 flex flex-col gap-fib-2 rounded-xl border bg-card/95 p-fib-2 shadow-lg backdrop-blur sm:flex-row sm:items-end">
+        <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
+          {changes.length === 0
+            ? "Belum ada barang yang diubah."
+            : `${changes.length} barang akan dikoreksi.`}
+        </p>
         <Field label="Alasan koreksi" htmlFor="correct-count-reason">
           <Input
             id="correct-count-reason"

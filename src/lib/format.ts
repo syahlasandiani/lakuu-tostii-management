@@ -23,20 +23,21 @@ export function formatPrice(value: number) {
 }
 
 // Nama bulan dan hari memakai tabel sendiri, bukan pengaturan bahasa peramban, supaya hasil di
-// server dan peramban selalu sama (spesifikasi 3.1).
+// server dan peramban selalu sama (spesifikasi 3.1). Nama bulan ditulis lengkap (keputusan pemilik
+// 22 Okt), misalnya "Oktober 2026".
 export const MONTH_NAMES = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
   "Mei",
-  "Jun",
-  "Jul",
-  "Agu",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Des",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
 ] as const;
 export const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
 
@@ -45,13 +46,13 @@ function partsOf(key: string) {
   return { year, month, day };
 }
 
-// "2026-10" menjadi "Okt 2026".
+// "2026-10" menjadi "Oktober 2026".
 export function formatMonth(month: string) {
   const { year, month: number } = partsOf(`${month}-01`);
   return `${MONTH_NAMES[number - 1]} ${year}`;
 }
 
-// Tanggal panjang "Selasa, 13 Okt 2026" dari waktu sekarang di WIB.
+// Tanggal panjang "Selasa, 13 Oktober 2026" dari waktu sekarang di WIB.
 export function formatLongDate(date: Date) {
   const key = toDateKey(date);
   const weekday = new Date(`${key}T00:00:00.000Z`).getUTCDay();
@@ -78,13 +79,13 @@ export function formatCompactRupiah(value: number) {
   return String(value);
 }
 
-// Tanggal tanpa tahun, misalnya "13 Okt".
+// Tanggal tanpa tahun, misalnya "13 Oktober".
 export function formatShortDate(date: Date) {
   const { month, day } = partsOf(toDateKey(date));
   return `${day} ${MONTH_NAMES[month - 1]}`;
 }
 
-// Contoh: "12 Okt 2026, 21.45".
+// Contoh: "12 Oktober 2026, 21.45".
 export function formatDateTime(date: Date) {
   return `${formatDateKey(toDateKey(date))}, ${formatClock(date)}`;
 }
@@ -118,7 +119,7 @@ export function formatUnit(unit: string) {
   return unitLabels[unit] ?? unit;
 }
 
-// Tanggal bisnis "2026-10-16" ditulis "16 Okt 2026".
+// Tanggal bisnis "2026-10-16" ditulis "16 Oktober 2026".
 export function formatDateKey(key: string) {
   const { year, month, day } = partsOf(key);
   return `${day} ${MONTH_NAMES[month - 1]} ${year}`;

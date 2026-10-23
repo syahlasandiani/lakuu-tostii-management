@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectNoHorizontalScroll, signIn, SUPER } from "./helpers";
+import { chooseItem, expectNoHorizontalScroll, signIn, SUPER } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -8,9 +8,7 @@ async function fillShipment(page: Page, outlet: string, quantity: string) {
   await page.goto("/super/stock/shipments/new");
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Outlet tujuan").selectOption({ label: outlet });
-  await page
-    .getByLabel("Barang baris 1", { exact: true })
-    .selectOption({ label: "Gula pasir (kg)" });
+  await chooseItem(page, "Barang baris 1", "Gula pasir");
   await page.getByLabel("Jumlah baris 1").fill(quantity);
   await page.getByRole("button", { name: "Kirim barang" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();

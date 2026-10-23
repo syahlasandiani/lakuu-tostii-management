@@ -6,6 +6,7 @@ import { Camera, FileText, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { MoneyInput } from "@/components/shared/money-input";
+import { ItemCombobox } from "@/components/shared/item-combobox";
 import { NativeSelect } from "@/components/shared/native-select";
 import { QuantityField } from "@/components/shared/quantity-field";
 import { SectionCard } from "@/components/shared/section-card";
@@ -48,6 +49,8 @@ type PurchaseFormProps = {
   today: string;
 };
 
+// Kunci baris yang ditambahkan setelah halaman tampil. Baris awal memakai kunci tetap menurut
+// urutannya, supaya hasil render server dan peramban sama (tanpa galat hydration).
 let counter = 0;
 const nextKey = () => `row-${++counter}`;
 
@@ -63,8 +66,8 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
   const [paidById, setPaidById] = useState(String(initial?.paidById ?? currentUserId));
   const [note, setNote] = useState(initial?.note ?? "");
   const [receipts, setReceipts] = useState<ReceiptRow[]>(
-    initial?.receipts.map((receipt) => ({
-      key: nextKey(),
+    initial?.receipts.map((receipt, index) => ({
+      key: `receipt-${index}`,
       kind: "existing" as const,
       id: receipt.id,
       fileName: receipt.fileName,
@@ -73,12 +76,12 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
     })) ?? [],
   );
   const [items, setItems] = useState<ItemRow[]>(
-    initial?.items.map((line) => ({
-      key: nextKey(),
+    initial?.items.map((line, index) => ({
+      key: `item-${index}`,
       itemId: String(line.itemId),
       warehouseId: String(line.warehouseId),
-      quantity: { text: line.quantity.replace(".", ","), reading: null },
-    })) ?? [newItemRow()],
+      quantity: { text: line.quantity.replace(".", ",") },
+    })) ?? [{ ...newItemRow(), key: "item-0" }],
   );
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -95,6 +98,16 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
 
   const itemById = useMemo(
     () => new Map(options.items.map((item) => [String(item.id), item])),
+    [options.items],
+  );
+  const itemOptions = useMemo(
+    () =>
+      options.items.map((item) => ({
+        value: String(item.id),
+        label: item.name,
+        hint: `${item.code} · ${formatUnit(item.unit)}`,
+        keywords: item.code,
+      })),
     [options.items],
   );
   const warehouseName = useMemo(
@@ -331,28 +344,21 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
                 key={row.key}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 max-md:border-b max-md:pb-fib-2 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_14rem_auto] md:gap-fib-2"
               >
-                <NativeSelect
+                <ItemCombobox
                   aria-label={`Barang baris ${index + 1}`}
                   value={row.itemId}
-                  onChange={(event) => {
-                    const nextItem = itemById.get(event.target.value);
+                  placeholder="Cari nama atau kode barang"
+                  options={itemOptions}
+                  onChange={(itemId) => {
+                    const nextItem = itemById.get(itemId);
                     // Gudang tujuan disetel ulang bila barang baru tidak terdaftar di gudang yang dipilih.
                     const keepWarehouse = nextItem?.warehouseIds.includes(Number(row.warehouseId));
                     updateItem(row.key, {
-                      itemId: event.target.value,
+                      itemId,
                       warehouseId: keepWarehouse ? row.warehouseId : "",
                     });
                   }}
-                >
-                  <option value="" disabled>
-                    Pilih barang
-                  </option>
-                  {options.items.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name} ({formatUnit(option.unit)})
-                    </option>
-                  ))}
-                </NativeSelect>
+                />
                 <Button
                   type="button"
                   variant="outline"

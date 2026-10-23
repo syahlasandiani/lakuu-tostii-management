@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarOff, Check, Clock } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
+import { GreetingHeader } from "@/components/layout/greeting-header";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { HolidayButton } from "@/features/daily/components/holiday-button";
@@ -166,27 +166,15 @@ export async function OutletHome() {
 
   return (
     <>
-      <PageHeader
-        title={`Halo, ${user.name}`}
+      <GreetingHeader
+        name={user.name}
         description={
           doneCount === tasks.length
             ? "Semua tugas hari ini sudah selesai. Terima kasih!"
             : `Ada ${tasks.length} tugas hari ini, ${doneCount} sudah selesai.`
         }
+        progress={{ done: doneCount, total: tasks.length, label: "Kemajuan tugas hari ini" }}
       />
-      <div
-        className="h-2 overflow-hidden rounded-full bg-primary-soft"
-        role="progressbar"
-        aria-label="Kemajuan tugas hari ini"
-        aria-valuemin={0}
-        aria-valuemax={tasks.length}
-        aria-valuenow={doneCount}
-      >
-        <div
-          className="h-full rounded-full bg-primary transition-[width]"
-          style={{ width: `${(doneCount / tasks.length) * 100}%` }}
-        />
-      </div>
 
       <LateReminder
         tasks={[

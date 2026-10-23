@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { BadgeDollarSign, Clock, Gift } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { pillTabClass } from "@/components/shared/pill-tab";
 import { SectionCard } from "@/components/shared/section-card";
-import { StatCard } from "@/components/shared/stat-card";
+import { SegmentedNav } from "@/components/shared/segmented-nav";
+import { SummaryStrip } from "@/components/shared/summary-strip";
 import { MonthForm } from "@/features/finance/components/month-form";
 import { employeeTypeLabel } from "@/features/payroll/labels";
 import { formatDateKey, formatRupiah } from "@/lib/format";
@@ -58,22 +57,19 @@ export async function PayrollOverview({
         }
       />
 
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-end lg:justify-between">
-        <nav aria-label="Pilih outlet" className="flex flex-wrap gap-fib-1">
-          <Link href={linkFor(null)} className={pillTabClass(outlet === null)}>
-            Semua outlet
-          </Link>
-          {outlets.map((item) => (
-            <Link
-              key={item.id}
-              href={linkFor(String(item.id))}
-              aria-current={outlet?.id === item.id ? "page" : undefined}
-              className={pillTabClass(outlet?.id === item.id)}
-            >
-              {item.name}
-            </Link>
-          ))}
-        </nav>
+      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
+        <SegmentedNav
+          label="Pilih outlet"
+          active={outlet ? String(outlet.id) : "all"}
+          items={[
+            { key: "all", label: "Semua outlet", href: linkFor(null) },
+            ...outlets.map((item) => ({
+              key: String(item.id),
+              label: item.name,
+              href: linkFor(String(item.id)),
+            })),
+          ]}
+        />
         <MonthForm
           action="/super/finance/payroll"
           month={month}
@@ -81,30 +77,24 @@ export async function PayrollOverview({
         />
       </div>
 
-      <section aria-label="Total gaji" className="grid gap-fib-2 sm:grid-cols-3">
-        <StatCard
-          label="Upah"
-          value={formatRupiah(sum("wage"))}
-          icon={Clock}
-          footer={<p className="text-xs text-muted-foreground">{hours} jam kerja</p>}
-        />
-        <StatCard
-          label="Insentif"
-          value={formatRupiah(sum("incentive"))}
-          icon={Gift}
-          footer={
-            <p className="text-xs text-muted-foreground">Karyawan tetap, pemasukan tercapai</p>
-          }
-        />
-        <StatCard
-          label="Total gaji"
-          value={formatRupiah(sum("total"))}
-          icon={BadgeDollarSign}
-          footer={<p className="text-xs text-muted-foreground">{rows.length} karyawan</p>}
-        />
-      </section>
+      <SummaryStrip
+        label="Total gaji"
+        items={[
+          { label: "Upah", value: formatRupiah(sum("wage")), note: `${hours} jam kerja` },
+          {
+            label: "Insentif",
+            value: formatRupiah(sum("incentive")),
+            note: "Karyawan tetap, pemasukan mencapai batas",
+          },
+          {
+            label: "Total gaji",
+            value: formatRupiah(sum("total")),
+            note: `${rows.length} karyawan`,
+          },
+        ]}
+      />
 
-      <SectionCard title="Rincian per karyawan">
+      <SectionCard title="Rincian per Karyawan">
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">Belum ada karyawan.</p>
         ) : (

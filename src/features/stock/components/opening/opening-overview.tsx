@@ -4,7 +4,7 @@ import { ArrowLeft, PackageCheck } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SectionCard } from "@/components/shared/section-card";
-import { WarehouseTabs } from "@/components/shared/warehouse-tabs";
+import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { OpeningStockForm } from "@/features/stock/components/opening/opening-form";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -57,14 +57,14 @@ export async function OpeningStockOverview({
         title={`Atur Stok Awal ${data.active.name}`}
         description="Hanya untuk gudang yang belum punya riwayat stok. Barang yang dikosongkan dianggap 0."
       >
-        <WarehouseTabs
-          warehouses={data.warehouses.map((item) => ({
-            key: String(item.id),
-            name: item.name,
-            central: item.type === "central",
-          }))}
+        <SegmentedNav
+          label="Pilih gudang"
           active={String(data.active.id)}
-          basePath="/super/stock/opening"
+          items={data.warehouses.map((item) => ({
+            key: String(item.id),
+            label: item.name,
+            href: `/super/stock/opening?warehouse=${item.id}`,
+          }))}
         />
       </PageHeader>
       <OpeningStockForm
