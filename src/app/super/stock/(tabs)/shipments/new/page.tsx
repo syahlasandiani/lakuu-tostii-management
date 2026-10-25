@@ -21,10 +21,7 @@ async function NewShipment() {
 export default function NewShipmentPage() {
   return (
     <>
-      <PageHeader
-        title="Kirim Barang"
-        description="Dari Pusat ke outlet. Stok langsung berpindah setelah disimpan."
-      />
+      <PageHeader title="Kirim Barang" />
       <Suspense fallback={<PageSkeleton />}>
         <NewShipment />
       </Suspense>

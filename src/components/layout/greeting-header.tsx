@@ -1,19 +1,30 @@
+import { HeaderSlot } from "@/components/layout/page-header";
+
 // Pembuka dashboard (Super Admin dan karyawan): sapaan sebagai judul terbesar halaman, satu kalimat
 // keadaan hari ini, dan bilah kemajuan laporan.
 export function GreetingHeader({
   name,
   description,
   progress,
+  children,
 }: {
   name: string;
   description: string;
   progress?: { done: number; total: number; label: string };
+  // Isi di kanan sapaan, misalnya tanggal hari ini.
+  children?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-fib-2">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl tracking-tight">Halo, {name}</h1>
-        <p className="text-muted-foreground">{description}</p>
+      <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl">Halo, {name}</h1>
+          <p className="text-muted-foreground">{description}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-fib-1">
+          {children}
+          <HeaderSlot />
+        </div>
       </div>
       {progress ? (
         <div

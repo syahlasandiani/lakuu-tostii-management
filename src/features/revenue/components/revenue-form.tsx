@@ -38,14 +38,17 @@ type RevenueFormProps = {
   days: { date: string; status: RevenueDayStatus }[];
 };
 
-// Laporan pemasukan harian: tunai dan QRIS dari laporan kasir, dikirim sekali lalu terkunci.
+// Laporan pemasukan harian: tunai, QRIS, dan pesan-antar online dari laporan kasir.
 export function RevenueForm({ date, today, late, status, submitted, days }: RevenueFormProps) {
   const [cash, setCash] = useState<number | null>(null);
   const [qris, setQris] = useState<number | null>(null);
+  const [gofood, setGofood] = useState<number | null>(null);
+  const [grabfood, setGrabfood] = useState<number | null>(null);
+  const [shopeefood, setShopeefood] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const total = (cash ?? 0) + (qris ?? 0);
+  const total = (cash ?? 0) + (qris ?? 0) + (gofood ?? 0) + (grabfood ?? 0) + (shopeefood ?? 0);
   const holiday = status === "holiday";
 
   function send() {
@@ -56,12 +59,19 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
         date,
         cash: String(cash ?? 0),
         qris: String(qris ?? 0),
+        gofood: String(gofood ?? 0),
+        grabfood: String(grabfood ?? 0),
+        shopeefood: String(shopeefood ?? 0),
         confirmZero: total === 0,
         // Dialog konfirmasi sudah menyebut bahwa libur akan dibatalkan.
         confirmCancelHoliday: holiday,
       });
-      if (result.ok) toast.success("Pemasukan berhasil dikirim.");
-      else setError(result.message);
+      if (result.ok) {
+        toast.success("Pemasukan berhasil dikirim.");
+      } else {
+        setError(result.message);
+        toast.error(result.message);
+      }
     });
   }
 
@@ -96,6 +106,12 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
             <dd className="text-right">{formatRupiah(Number(submitted.cash))}</dd>
             <dt className="text-muted-foreground">QRIS</dt>
             <dd className="text-right">{formatRupiah(Number(submitted.qris))}</dd>
+            <dt className="text-muted-foreground">GoFood</dt>
+            <dd className="text-right">{formatRupiah(Number(submitted.gofood ?? 0))}</dd>
+            <dt className="text-muted-foreground">GrabFood</dt>
+            <dd className="text-right">{formatRupiah(Number(submitted.grabfood ?? 0))}</dd>
+            <dt className="text-muted-foreground">ShopeeFood</dt>
+            <dd className="text-right">{formatRupiah(Number(submitted.shopeefood ?? 0))}</dd>
             <dt className="border-t pt-fib-1 font-semibold">Total</dt>
             <dd className="border-t pt-fib-1 text-right font-semibold">
               {formatRupiah(Number(submitted.total))}
@@ -121,12 +137,36 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
             </p>
           ) : null}
           <SectionCard title={`Pemasukan ${formatDateKey(date)}`}>
-            <div className="grid gap-fib-2 sm:grid-cols-2">
+            <div className="grid gap-fib-2 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Tunai" htmlFor="revenue-cash">
                 <MoneyInput id="revenue-cash" value={cash} onChange={setCash} disabled={pending} />
               </Field>
               <Field label="QRIS" htmlFor="revenue-qris">
                 <MoneyInput id="revenue-qris" value={qris} onChange={setQris} disabled={pending} />
+              </Field>
+              <Field label="GoFood" htmlFor="revenue-gofood">
+                <MoneyInput
+                  id="revenue-gofood"
+                  value={gofood}
+                  onChange={setGofood}
+                  disabled={pending}
+                />
+              </Field>
+              <Field label="GrabFood" htmlFor="revenue-grabfood">
+                <MoneyInput
+                  id="revenue-grabfood"
+                  value={grabfood}
+                  onChange={setGrabfood}
+                  disabled={pending}
+                />
+              </Field>
+              <Field label="ShopeeFood" htmlFor="revenue-shopeefood">
+                <MoneyInput
+                  id="revenue-shopeefood"
+                  value={shopeefood}
+                  onChange={setShopeefood}
+                  disabled={pending}
+                />
               </Field>
             </div>
             <div className="flex items-center justify-between border-t pt-fib-2">
@@ -139,8 +179,8 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
           <FormError message={error} />
           <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-1 rounded-xl bg-card p-fib-1 shadow-lg ring-1 ring-black/10 sm:flex-row sm:items-center sm:justify-between lg:bottom-fib-2">
             <p className="px-fib-1 text-xs text-muted-foreground">
-              Salin total tunai dan total QRIS dari laporan kasir. Isi angka saja, misalnya 850.000.
-              Laporan hanya dikirim sekali sehari untuk satu cabang.
+              Salin total pemasukan dari laporan kasir. Laporan hanya dikirim sekali sehari untuk
+              satu cabang.
             </p>
             <Button
               className="h-11 px-fib-3"
@@ -160,14 +200,13 @@ export function RevenueForm({ date, today, late, status, submitted, days }: Reve
               {total === 0 ? "Total pemasukan hari ini Rp0. Yakin?" : "Kirim laporan pemasukan?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Tunai {formatRupiah(cash ?? 0)}, QRIS {formatRupiah(qris ?? 0)}, total{" "}
-              {formatRupiah(total)} untuk {formatDateKey(date)}. Setelah dikirim, laporan tidak bisa
-              diubah lagi.
+              Total {formatRupiah(total)} untuk {formatDateKey(date)}. Setelah dikirim, laporan
+              tidak bisa diubah lagi.
               {holiday ? " Status libur tanggal ini akan dibatalkan." : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Periksa lagi</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button onClick={send}>Ya, kirim</Button>
           </AlertDialogFooter>
         </AlertDialogContent>

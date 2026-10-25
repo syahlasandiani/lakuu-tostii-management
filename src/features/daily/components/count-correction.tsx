@@ -2,12 +2,12 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Search } from "lucide-react";
+import { PackageSearch } from "lucide-react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { SectionCard } from "@/components/shared/section-card";
-import { SwitchField } from "@/components/shared/switch-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { correctCountAction } from "@/features/stock/actions";
@@ -16,9 +16,13 @@ import {
   resolveEntry,
   type CountEntry,
 } from "@/features/stock/components/count/count-fields";
-import { countGrid, CountRow } from "@/features/stock/components/count/count-row";
+import {
+  CountGroups,
+  CountToolbar,
+  groupCountItems,
+} from "@/features/stock/components/count/count-list";
+import { CountRow } from "@/features/stock/components/count/count-row";
 import type { CountItem } from "@/features/stock/types";
-import { cn } from "@/lib/utils";
 
 const initialText = (item: CountItem) =>
   item.submitted === null ? "" : String(item.submitted).replace(".", ",");
@@ -38,6 +42,7 @@ export function CountCorrection({
     Object.fromEntries(items.map((item) => [item.code, { text: initialText(item) }])),
   );
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -61,14 +66,13 @@ export function CountCorrection({
     return kind === "invalid";
   });
   // Pencarian dan saringan hanya untuk tampilan; isian barang yang tersembunyi tetap ikut disimpan.
-  const keyword = query.trim().toLowerCase();
-  const shown = items.filter(
-    (item) =>
-      (keyword === "" ||
-        item.name.toLowerCase().includes(keyword) ||
-        item.code.toLowerCase().includes(keyword)) &&
-      (!onlyFilled || (entries[item.code]?.text ?? "").trim() !== ""),
-  );
+  const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
+  const isFilled = (item: CountItem) => (entries[item.code]?.text ?? "").trim() !== "";
+  const groups = groupCountItems(items, {
+    query,
+    category,
+    hide: (item) => onlyFilled && !isFilled(item),
+  });
 
   function save() {
     setError(null);
@@ -96,49 +100,34 @@ export function CountCorrection({
 
   return (
     <SectionCard
-      title="Rekap Stok"
+      title="Sisa di gudang per barang"
       action={<p className="text-sm text-muted-foreground">{items.length} barang terdaftar</p>}
     >
-      <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 sm:w-80">
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari barang"
-            aria-label="Cari barang"
-            className="h-11 pr-10"
-          />
-          <Search
-            className="pointer-events-none absolute top-1/2 right-fib-2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-        </div>
-        <SwitchField label="Hanya yang sudah diisi" checked={onlyFilled} onChange={setOnlyFilled} />
-      </div>
-      <div
-        className={cn("hidden h-[3.4375rem] rounded-lg bg-surface text-xs font-medium", countGrid)}
-        aria-hidden
-      >
-        <span>Barang</span>
-        <span>Tercatat</span>
-        <span>Sisa di gudang</span>
-        <span>Hasil</span>
-      </div>
-      {shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Tidak ada barang yang cocok.</p>
-      ) : null}
-      <ul className="flex flex-col">
-        {shown.map((item) => (
-          <CountRow
-            key={item.code}
-            item={item}
-            entry={entries[item.code] ?? emptyEntry}
-            disabled={pending}
-            onChange={(entry) => setEntries((current) => ({ ...current, [item.code]: entry }))}
-          />
-        ))}
-      </ul>
+      <CountToolbar
+        query={query}
+        onQueryChange={setQuery}
+        categories={categories}
+        category={category}
+        onCategoryChange={setCategory}
+        toggle={{ label: "Hanya yang sudah diisi", checked: onlyFilled, onChange: setOnlyFilled }}
+      />
+      {groups.length === 0 ? (
+        <EmptyState plain icon={PackageSearch} title="Tidak ada barang yang cocok" />
+      ) : (
+        <CountGroups
+          groups={groups}
+          isFilled={isFilled}
+          renderRow={(item) => (
+            <CountRow
+              key={item.code}
+              item={item}
+              entry={entries[item.code] ?? emptyEntry}
+              disabled={pending}
+              onChange={(entry) => setEntries((current) => ({ ...current, [item.code]: entry }))}
+            />
+          )}
+        />
+      )}
       {/* Menempel di bawah layar, supaya simpan tidak perlu menggulir melewati semua barang. */}
       <div className="sticky bottom-fib-2 z-10 -mx-fib-1 flex flex-col gap-fib-2 rounded-xl border bg-card/95 p-fib-2 shadow-lg backdrop-blur sm:flex-row sm:items-end">
         <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">

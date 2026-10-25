@@ -230,7 +230,7 @@ export function ReimbursementBoard({
       })}
 
       <Dialog open={dialog !== null} onOpenChange={(value) => !value && setDialog(null)}>
-        <DialogContent className="p-fib-3 sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-lg">
               {dialog?.kind === "pay"
@@ -274,7 +274,7 @@ export function ReimbursementBoard({
           </div>
           <DialogFooter>
             <Button variant="outline" className="h-11 px-fib-2" onClick={() => setDialog(null)}>
-              Kembali
+              Batal
             </Button>
             <Button
               className="h-11 px-fib-3"

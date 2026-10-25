@@ -148,7 +148,7 @@ export function AttendanceTable({
       )}
 
       <Dialog open={editing !== null} onOpenChange={(value) => !value && setEditing(null)}>
-        <DialogContent className="p-fib-3 sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-lg">
               {editing?.kind === "delete"
@@ -157,9 +157,7 @@ export function AttendanceTable({
                   ? "Isi absensi"
                   : `Ubah absensi ${editing ? formatDateKey(editing.date) : ""}`}
             </DialogTitle>
-            <DialogDescription>
-              Upah dan insentif dihitung ulang otomatis. Alasan dicatat di riwayat perubahan.
-            </DialogDescription>
+            <DialogDescription>Upah dan insentif dihitung ulang.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-fib-2">
             {editing?.kind === "save" ? (

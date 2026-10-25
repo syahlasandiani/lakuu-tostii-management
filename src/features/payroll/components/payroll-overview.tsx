@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SummaryStrip } from "@/components/shared/summary-strip";
+import { headCell, bodyCell } from "@/components/shared/table-styles";
 import { MonthForm } from "@/features/finance/components/month-form";
 import { employeeTypeLabel } from "@/features/payroll/labels";
 import { formatDateKey, formatRupiah } from "@/lib/format";
@@ -12,10 +13,6 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { computePayroll, listIncentiveDays, listPayRates } from "@/server/services/payroll";
 import { monthFromParam } from "@/server/time";
-
-const headCell =
-  "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-[3.4375rem] px-fib-2 text-sm";
 
 // Rekap gaji bulanan per karyawan (spesifikasi 3.12 dan 5.3 tab Gaji). Dihitung, tidak disimpan.
 // Tarif gaji diatur di halaman Karyawan.
@@ -50,12 +47,14 @@ export async function PayrollOverview({
     <>
       <PageHeader
         title={`Gaji ${label}`}
-        description={
-          rate
-            ? `Tarif berlaku: tetap ${formatRupiah(Number(rate.permanentRate))}/jam, magang ${formatRupiah(Number(rate.internRate))}/jam, insentif ${formatRupiah(Number(rate.incentive))} bila pemasukan ≥ ${formatRupiah(Number(rate.incentiveThreshold))}. Ubah tarif di halaman Karyawan.`
-            : "Belum ada tarif gaji. Tambahkan di halaman Karyawan."
-        }
-      />
+        description={rate ? undefined : "Belum ada tarif gaji. Tambahkan di halaman Karyawan."}
+      >
+        <MonthForm
+          action="/super/finance/payroll"
+          month={month}
+          hidden={outlet ? { warehouse: String(outlet.id) } : undefined}
+        />
+      </PageHeader>
 
       <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
         <SegmentedNav
@@ -70,11 +69,6 @@ export async function PayrollOverview({
             })),
           ]}
         />
-        <MonthForm
-          action="/super/finance/payroll"
-          month={month}
-          hidden={outlet ? { warehouse: String(outlet.id) } : undefined}
-        />
       </div>
 
       <SummaryStrip
@@ -84,7 +78,6 @@ export async function PayrollOverview({
           {
             label: "Insentif",
             value: formatRupiah(sum("incentive")),
-            note: "Karyawan tetap, pemasukan mencapai batas",
           },
           {
             label: "Total gaji",
@@ -168,10 +161,7 @@ export async function PayrollOverview({
 
       <SectionCard title="Hari dengan insentif">
         {incentiveDays.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Belum ada insentif {label}. Insentif muncul untuk karyawan tetap yang masuk pada hari
-            pemasukan outletnya mencapai batas.
-          </p>
+          <p className="text-sm text-muted-foreground">Belum ada insentif {label}.</p>
         ) : (
           <ul className="flex flex-col">
             {incentiveDays.map((day) => (
@@ -183,7 +173,7 @@ export async function PayrollOverview({
                   {formatDateKey(day.date)} · {day.outlet} · pemasukan{" "}
                   {formatRupiah(Number(day.revenue))} · {day.people} karyawan tetap
                 </span>
-                <span className="font-medium tabular-nums">{formatRupiah(Number(day.amount))}</span>
+                <span className="font-medium">{formatRupiah(Number(day.amount))}</span>
               </li>
             ))}
           </ul>

@@ -1,18 +1,16 @@
 import Link from "next/link";
-import { ArrowRight, Plus, Truck } from "lucide-react";
+import { ArrowRight, Plus, Truck, ChevronRight } from "lucide-react";
 
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { SectionCard } from "@/components/shared/section-card";
+import { headCell, bodyCell } from "@/components/shared/table-styles";
 import { MonthForm } from "@/features/finance/components/month-form";
 import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ShipmentListRow } from "@/server/services/shipment-queries";
-
-const headCell =
-  "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
+import { PageHeader } from "@/components/layout/page-header";
 
 function itemsLabel(row: ShipmentListRow) {
   const more = row.itemCount - 2;
@@ -30,8 +28,7 @@ type ShipmentListProps = {
 export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: ShipmentListProps) {
   return (
     <>
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-xl">Pengiriman</h1>
+      <PageHeader title="Pengiriman">
         <Link
           href="/super/stock/shipments/new"
           className="inline-flex h-11 items-center gap-1.5 self-start rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
@@ -39,7 +36,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
           <Plus className="size-4" aria-hidden />
           Kirim barang
         </Link>
-      </div>
+      </PageHeader>
 
       <SectionCard>
         <div className="flex flex-wrap items-center gap-fib-2">
@@ -50,7 +47,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
           />
           <AutoSubmitForm action="/super/stock/shipments" className="sm:ml-auto">
             <input type="hidden" name="month" value={month} />
-            <NativeSelect
+            <Select
               name="outlet"
               defaultValue={outlet}
               aria-label="Saring menurut outlet tujuan"
@@ -62,7 +59,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                   Ke {option.name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </AutoSubmitForm>
         </div>
 
@@ -77,7 +74,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[17, 40, 20, 20, 3].map((width, index) => (
+                {[16, 36, 18, 18, 12].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -96,7 +93,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     Dicatat oleh
                   </th>
                   <th scope="col" className={headCell}>
-                    <span className="sr-only">Detail</span>
+                    <span className="sr-only">Rincian</span>
                   </th>
                 </tr>
               </thead>
@@ -110,13 +107,15 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     <td className={cn(bodyCell, "truncate")}>{itemsLabel(row)}</td>
                     <td className={bodyCell}>{row.destination}</td>
                     <td className={bodyCell}>{row.createdBy}</td>
-                    <td className={bodyCell}>
+                    <td className={cn(bodyCell, "text-right")}>
+                      {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
                       <Link
                         href={`/super/stock/shipments/${row.id}`}
-                        aria-label={`Detail pengiriman ${formatDateKey(row.date)} ke ${row.destination}`}
-                        className="after:absolute after:inset-0"
+                        aria-label={`Rincian pengiriman ${formatDateKey(row.date)} ke ${row.destination}`}
+                        className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
                       >
-                        <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
+                        Rincian
+                        <ChevronRight className="size-4" aria-hidden />
                       </Link>
                     </td>
                   </tr>

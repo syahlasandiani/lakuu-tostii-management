@@ -7,6 +7,7 @@ import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Input } from "@/components/ui/input";
+import { CancelHolidayButton } from "@/features/daily/components/cancel-holiday-button";
 import { CountCorrection } from "@/features/daily/components/count-correction";
 import { HolidayButton } from "@/features/daily/components/holiday-button";
 import { formatClock, formatDateKey, formatUnit } from "@/lib/format";
@@ -54,10 +55,7 @@ export async function CorrectionOverview({
         <ArrowLeft className="size-4" aria-hidden />
         Dashboard
       </Link>
-      <PageHeader
-        title={`${outlet.name} · ${formatDateKey(date)}`}
-        description="Setiap koreksi wajib alasan dan tercatat di log. Laporan karyawan tetap terkunci."
-      >
+      <PageHeader title={`${outlet.name} · ${formatDateKey(date)}`}>
         <SegmentedNav
           label="Pilih outlet"
           active={String(outlet.id)}
@@ -116,21 +114,40 @@ export async function CorrectionOverview({
         </div>
       </SectionCard>
 
-      <CountCorrection
-        key={`${outlet.id}:${date}`}
-        warehouseId={outlet.id}
-        date={date}
-        items={sheet.items.map((row) => ({
-          itemId: row.itemId,
-          code: row.code,
-          name: row.name,
-          category: row.category,
-          baseUnit: formatUnit(row.unit),
-          wholeOnly: row.unit === "pcs",
-          expected: Number(row.expected),
-          submitted: row.physicalQuantity === null ? null : Number(row.physicalQuantity),
-        }))}
-      />
+      {holiday ? (
+        <SectionCard>
+          <div className="flex flex-col items-center justify-center gap-fib-2 py-fib-6 text-center">
+            <div className="rounded-full bg-surface p-fib-3 text-muted-foreground">
+              <CalendarOff className="size-8" />
+            </div>
+            <h3 className="text-base font-semibold">Outlet ditandai libur</h3>
+            <p className="max-w-md text-sm text-muted-foreground">
+              {outlet.name} ditandai libur pada {formatDateKey(date)} oleh {session.completedBy}
+              {session.completedAt ? ` pukul ${formatClock(new Date(session.completedAt))}` : ""}.
+              Rekap stok tidak perlu diisi pada hari libur.
+            </p>
+            <div className="mt-fib-2">
+              <CancelHolidayButton warehouseId={outlet.id} outletName={outlet.name} date={date} />
+            </div>
+          </div>
+        </SectionCard>
+      ) : (
+        <CountCorrection
+          key={`${outlet.id}:${date}`}
+          warehouseId={outlet.id}
+          date={date}
+          items={sheet.items.map((row) => ({
+            itemId: row.itemId,
+            code: row.code,
+            name: row.name,
+            category: row.category,
+            baseUnit: formatUnit(row.unit),
+            wholeOnly: row.unit === "pcs",
+            expected: Number(row.expected),
+            submitted: row.physicalQuantity === null ? null : Number(row.physicalQuantity),
+          }))}
+        />
+      )}
     </>
   );
 }

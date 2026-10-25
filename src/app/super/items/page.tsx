@@ -10,17 +10,22 @@ import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Barang" };
 
-async function MasterItems() {
+async function MasterItems({
+  searchParams,
+}: {
+  searchParams: PageProps<"/super/items">["searchParams"];
+}) {
   const user = await requirePageUser("super_admin");
+  const { q } = await searchParams;
   const today = todayKey();
   const data = await getMasterItems(db, user, today);
-  return <ItemsView {...data} today={today} />;
+  return <ItemsView {...data} today={today} initialQuery={typeof q === "string" ? q : ""} />;
 }
 
-export default function MasterItemsPage() {
+export default function MasterItemsPage({ searchParams }: PageProps<"/super/items">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <MasterItems />
+      <MasterItems searchParams={searchParams} />
     </Suspense>
   );
 }

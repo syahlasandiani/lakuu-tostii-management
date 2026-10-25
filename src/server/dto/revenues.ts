@@ -13,9 +13,7 @@ import { fromDbDate, nextDateKey, todayKey, toDbDate, type DateKey } from "@/ser
 
 export type RevenueDayStatus = "open" | "submitted" | "holiday";
 
-export type SubmittedRevenue = {
-  cash: string;
-  qris: string;
+export type SubmittedRevenue = Record<(typeof ACTIVE_SOURCES)[number], string> & {
   total: string;
   createdAt: string;
   createdBy: string;
@@ -51,11 +49,16 @@ async function loadDays(tx: Tx, warehouseId: number, from: DateKey, to: DateKey)
     const day = byDate.get(key) ?? {
       cash: "0",
       qris: "0",
+      gofood: "0",
+      grabfood: "0",
+      shopeefood: "0",
       total: "0",
       createdAt: row.createdAt.toISOString(),
       createdBy: row.createdBy.name,
     };
-    if (row.source === "cash" || row.source === "qris") day[row.source] = row.amount.toString();
+    if ((ACTIVE_SOURCES as readonly string[]).includes(row.source)) {
+      day[row.source as (typeof ACTIVE_SOURCES)[number]] = row.amount.toString();
+    }
     day.total = new Prisma.Decimal(day.total).add(row.amount).toString();
     byDate.set(key, day);
   }
@@ -100,12 +103,21 @@ export async function getRevenueRecap(
   const to = range.to < today ? range.to : today;
   const { byDate, statusOf } = await loadDays(tx, warehouseId, range.from, to);
   const days = [];
-  const totals = { cash: new Prisma.Decimal(0), qris: new Prisma.Decimal(0) };
+  const totals: Record<(typeof ACTIVE_SOURCES)[number], Prisma.Decimal> = {
+    cash: new Prisma.Decimal(0),
+    qris: new Prisma.Decimal(0),
+    gofood: new Prisma.Decimal(0),
+    grabfood: new Prisma.Decimal(0),
+    shopeefood: new Prisma.Decimal(0),
+  };
+  let grandTotal = new Prisma.Decimal(0);
   for (let key = range.from; key <= to; key = nextDateKey(key)) {
     const day = byDate.get(key) ?? null;
     if (day) {
-      totals.cash = totals.cash.add(day.cash);
-      totals.qris = totals.qris.add(day.qris);
+      for (const source of ACTIVE_SOURCES) {
+        totals[source] = totals[source].add(day[source]);
+      }
+      grandTotal = grandTotal.add(day.total);
     }
     days.push({ date: key, status: statusOf(key), revenue: day });
   }
@@ -115,7 +127,10 @@ export async function getRevenueRecap(
     totals: {
       cash: totals.cash.toString(),
       qris: totals.qris.toString(),
-      total: totals.cash.add(totals.qris).toString(),
+      gofood: totals.gofood.toString(),
+      grabfood: totals.grabfood.toString(),
+      shopeefood: totals.shopeefood.toString(),
+      total: grandTotal.toString(),
     },
   };
 }

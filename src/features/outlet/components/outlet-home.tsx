@@ -3,6 +3,7 @@ import { CalendarOff, Check, Clock } from "lucide-react";
 
 import { GreetingHeader } from "@/components/layout/greeting-header";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { TodayPill } from "@/components/shared/today-pill";
 import { Button } from "@/components/ui/button";
 import { HolidayButton } from "@/features/daily/components/holiday-button";
 import { formatClock, formatQuantity, formatUnit } from "@/lib/format";
@@ -159,7 +160,7 @@ export async function OutletHome() {
         ? "Hari ini libur."
         : revenueRows > 0
           ? "Sudah dikirim."
-          : "Salin total tunai dan QRIS dari laporan kasir. Cukup satu orang per cabang.",
+          : "Salin total tunai dan QRIS dari laporan kasir.",
     },
   ];
   const doneCount = tasks.filter((task) => task.status !== "pending").length;
@@ -174,7 +175,9 @@ export async function OutletHome() {
             : `Ada ${tasks.length} tugas hari ini, ${doneCount} sudah selesai.`
         }
         progress={{ done: doneCount, total: tasks.length, label: "Kemajuan tugas hari ini" }}
-      />
+      >
+        <TodayPill date={new Date()} />
+      </GreetingHeader>
 
       <LateReminder
         tasks={[
@@ -223,7 +226,7 @@ export async function OutletHome() {
                 className="flex justify-between gap-fib-2 border-b py-fib-1 text-sm last:border-0"
               >
                 <span>{line.name}</span>
-                <span className="font-medium tabular-nums">
+                <span className="font-medium">
                   {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
                 </span>
               </li>

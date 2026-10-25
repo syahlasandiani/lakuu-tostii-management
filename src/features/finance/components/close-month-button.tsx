@@ -61,7 +61,7 @@ export function CloseMonthButton({ month, label }: { month: string; label: strin
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Kembali</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={!matches || pending}

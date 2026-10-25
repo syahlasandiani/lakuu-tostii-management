@@ -65,7 +65,9 @@ export function profitLossWorkbook(data: ProfitLossMonth, final: FinalInfo | nul
     };
     line("Tunai", report.revenue.cash);
     line("QRIS", report.revenue.qris);
-    if (Number(report.revenue.other) !== 0) line("Lainnya (data lama)", report.revenue.other);
+    line("GoFood", report.revenue.gofood);
+    line("GrabFood", report.revenue.grabfood);
+    line("ShopeeFood", report.revenue.shopeefood);
     line("Pemasukan", report.revenue.total, true);
     line("Bahan terpakai", report.materials);
     line("Laba kotor", report.grossProfit, true);

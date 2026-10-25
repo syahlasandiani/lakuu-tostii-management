@@ -23,7 +23,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { SwitchField } from "@/components/shared/switch-field";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,8 @@ import { employeeTypeLabel } from "@/features/payroll/labels";
 import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { MasterEmployee } from "@/server/services/master-queries";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { headCell, bodyCell } from "@/components/shared/table-styles";
 
 type SuperAdminAccount = {
   userId: number;
@@ -65,7 +67,7 @@ type EmployeesViewProps = {
   today: string;
 };
 
-// Akun yang kata sandinya direset: karyawan atau super admin lain.
+// Akun karyawan yang kata sandinya direset.
 type ResetTarget = { userId: number; name: string };
 
 type DialogState =
@@ -169,7 +171,7 @@ export function EmployeeActions({
         open={dialog?.kind === "delete"}
         onOpenChange={(open) => !open && close()}
         title={`Hapus ${employee.name}?`}
-        description="Bila belum punya riwayat, karyawan beserta akunnya dihapus permanen. Bila sudah punya riwayat (absensi, atau akunnya pernah mengisi data), karyawan dinonaktifkan dan disembunyikan supaya riwayatnya tetap utuh."
+        description="Karyawan yang sudah punya riwayat dinonaktifkan, bukan dihapus, supaya riwayatnya tetap utuh."
         confirmLabel="Hapus"
         destructive
         onConfirm={async () => {
@@ -213,10 +215,6 @@ export function EmployeeActions({
   );
 }
 
-const headCell =
-  "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
-
 // Kata sandi sementara acak: huruf dan angka tanpa karakter yang mudah tertukar (0/O, 1/l).
 function initials(name: string) {
   return name
@@ -245,21 +243,11 @@ function AccountInfo({ employee }: { employee: MasterEmployee }) {
   );
 }
 
-function StatusBadge({ employee }: { employee: MasterEmployee }) {
-  const active = employee.status === "active";
-  return (
-    <span
-      className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full px-fib-2 text-xs font-medium whitespace-nowrap",
-        active ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-700",
-      )}
-    >
-      <span
-        className={cn("size-1.5 rounded-full", active ? "bg-emerald-600" : "bg-zinc-500")}
-        aria-hidden
-      />
-      {active ? "Aktif" : "Nonaktif"}
-    </span>
+function EmployeeStatusBadge({ employee }: { employee: MasterEmployee }) {
+  return employee.status === "active" ? (
+    <StatusBadge tone="done" label="Aktif" />
+  ) : (
+    <StatusBadge tone="holiday" label="Nonaktif" />
   );
 }
 
@@ -289,10 +277,7 @@ export function EmployeesView({
 
   return (
     <>
-      <PageHeader
-        title="Karyawan"
-        description="Setiap karyawan outlet punya akun sendiri. Gudangnya mengikuti outlet tempat karyawan bekerja."
-      >
+      <PageHeader title="Karyawan">
         <Button className="h-11 px-fib-2" onClick={() => setDialog({ kind: "create" })}>
           <Plus aria-hidden />
           Tambah karyawan
@@ -308,7 +293,7 @@ export function EmployeesView({
               checked={showInactive}
               onChange={setShowInactive}
             />
-            <NativeSelect
+            <Select
               aria-label="Filter outlet"
               value={outletFilter}
               onChange={(event) => setOutletFilter(event.target.value)}
@@ -320,21 +305,12 @@ export function EmployeesView({
                   {outlet.name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </div>
         }
       >
-        <p className="-mt-fib-1 text-sm text-muted-foreground">
-          Setiap karyawan bisa punya akun sendiri untuk mengisi rekap stok, laporan pemasukan, dan
-          absensinya. Klik karyawan untuk melihat absensi, mengubah data, atau mengatur akunnya.
-        </p>
         {filtered.length === 0 ? (
-          <EmptyState
-            plain
-            icon={UserSearch}
-            title="Belum ada karyawan"
-            description="Tambahkan karyawan; akunnya bisa dibuat sekaligus atau belakangan."
-          />
+          <EmptyState plain icon={UserSearch} title="Belum ada karyawan" />
         ) : (
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
@@ -407,7 +383,7 @@ export function EmployeesView({
                       <AccountInfo employee={employee} />
                     </td>
                     <td className={bodyCell}>
-                      <StatusBadge employee={employee} />
+                      <EmployeeStatusBadge employee={employee} />
                     </td>
                     <td className={cn(bodyCell, "text-right")}>
                       <span className="inline-flex items-center gap-0.5 text-sm font-medium text-primary">
@@ -439,7 +415,7 @@ export function EmployeesView({
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      <StatusBadge employee={employee} />
+                      <EmployeeStatusBadge employee={employee} />
                       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
                     </div>
                   </Link>
@@ -450,11 +426,7 @@ export function EmployeesView({
         )}
       </SectionCard>
 
-      <SectionCard title="Akun super admin">
-        <p className="-mt-fib-1 text-sm text-muted-foreground">
-          Akun pemilik dibuat saat pemasangan. Kata sandi akun sendiri diganti lewat menu akun di
-          pojok kanan atas.
-        </p>
+      <SectionCard title="Akun Super Admin">
         <ul className="flex flex-col">
           {superAdmins.map((admin) => (
             <li
@@ -464,22 +436,16 @@ export function EmployeesView({
               <div className="flex min-w-0 flex-col leading-tight">
                 <span className="font-medium">{admin.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{admin.email}</span>
-                {admin.mustChangePassword ? (
-                  <span className="text-xs text-amber-700">Sandi sementara</span>
-                ) : null}
               </div>
+              {/* Kata sandi Super Admin hanya diganti oleh pemiliknya sendiri. */}
               {admin.userId === currentUserId ? (
-                <span className="text-sm text-muted-foreground">Akun Anda</span>
-              ) : (
-                <Button
-                  variant="outline"
-                  className="h-11 px-fib-2"
-                  onClick={() => setDialog({ kind: "reset", target: admin })}
-                >
-                  <KeyRound aria-hidden />
-                  Reset kata sandi
+                <Button asChild variant="outline" className="h-11 px-fib-2">
+                  <Link href="/change-password">
+                    <KeyRound aria-hidden />
+                    Ganti kata sandi
+                  </Link>
                 </Button>
-              )}
+              ) : null}
             </li>
           ))}
         </ul>
@@ -524,11 +490,6 @@ function EmployeeFormDialog({
         if (!open) onClose();
       }}
       title={employee ? `Ubah ${employee.name}` : "Tambah karyawan"}
-      description={
-        employee
-          ? undefined
-          : "Isi email bila karyawan perlu akun. Kata sandi sementara dibuat sistem setelah disimpan."
-      }
       action={employee ? updateEmployeeAction : createEmployeeAction}
       onSuccess={(data) => {
         if (data) onIssued({ ...data, title: "Akun karyawan dibuat" });
@@ -549,7 +510,7 @@ function EmployeeFormDialog({
       </Field>
       <div className="grid gap-fib-2 sm:grid-cols-2">
         <Field label="Outlet" htmlFor="employee-outlet">
-          <NativeSelect
+          <Select
             id="employee-outlet"
             name="warehouseId"
             defaultValue={employee?.warehouseId ?? ""}
@@ -563,7 +524,7 @@ function EmployeeFormDialog({
                 {outlet.name}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label="Jabatan (opsional)" htmlFor="employee-position">
           <Input
@@ -582,7 +543,7 @@ function EmployeeFormDialog({
         htmlFor="employee-type"
         hint="Menentukan tarif per jam; insentif hanya untuk karyawan tetap."
       >
-        <NativeSelect
+        <Select
           id="employee-type"
           name="type"
           defaultValue={employee?.type ?? "permanent"}
@@ -590,7 +551,7 @@ function EmployeeFormDialog({
         >
           <option value="permanent">Tetap</option>
           <option value="intern">Magang</option>
-        </NativeSelect>
+        </Select>
       </Field>
       <Field label="Tanggal masuk (opsional)" htmlFor="employee-start">
         <Input
@@ -637,7 +598,6 @@ function CreateAccountDialog({
         if (!open) onClose();
       }}
       title={employee ? `Buat akun ${employee.name}` : "Buat akun"}
-      description="Akun admin outlet di outlet karyawan ini. Kata sandi sementara dibuat sistem setelah disimpan."
       action={createEmployeeAccountAction}
       onSuccess={(data) => onIssued({ ...data, title: "Akun karyawan dibuat" })}
       submitLabel="Buat akun"
@@ -673,7 +633,7 @@ function ResetPasswordDialog({
         if (!open) onClose();
       }}
       title={target ? `Reset kata sandi ${target.name}` : "Reset kata sandi"}
-      description="Sistem membuat kata sandi sementara baru dan sesi login yang sedang aktif langsung berakhir."
+      description="Sesi login yang sedang aktif akan berakhir."
       action={resetPasswordAction}
       onSuccess={(data) => onIssued({ ...data, title: "Kata sandi direset" })}
       submitLabel="Reset kata sandi"
@@ -714,8 +674,7 @@ function IssuedPasswordDialog({
             {issued?.title}
           </DialogTitle>
           <DialogDescription>
-            Berikan ke pemilik akun. Kata sandi ini hanya tampil sekali dan wajib diganti saat login
-            pertama.
+            Hanya tampil sekali. Wajib diganti saat login pertama.
           </DialogDescription>
         </DialogHeader>
         <dl className="flex flex-col gap-fib-1 text-sm">

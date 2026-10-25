@@ -3,10 +3,10 @@ import {
   ClipboardCheck,
   Clock,
   House,
-  Landmark,
+  ChartPie,
   LayoutDashboard,
   Package,
-  Receipt,
+  HandCoins,
   Users,
   Wallet,
   type LucideIcon,
@@ -18,15 +18,39 @@ export type NavItem = {
   shortTitle: string;
   href: string;
   icon: LucideIcon;
+  // Submenu di sidebar (misalnya Stok: Stok Barang, Pembelian, Pengiriman).
+  children?: TabItem[];
 };
 
 export type NavGroup = { label: string; items: NavItem[] };
 
-// Tab di dalam satu menu (misalnya Stok: Stok, Pembelian, Pengiriman).
+// Halaman di dalam satu menu (misalnya Stok: Stok Barang, Pembelian, Pengiriman).
 export type TabItem = { title: string; href: string };
 
+// Halaman di dalam menu Stok, Barang, dan Laporan Keuangan. Tampil sebagai submenu di sidebar.
+export const stockTabs: TabItem[] = [
+  { title: "Stok Barang", href: "/super/stock" },
+  { title: "Pembelian", href: "/super/stock/purchases" },
+  { title: "Pengiriman", href: "/super/stock/shipments" },
+];
+
+export const itemTabs: TabItem[] = [
+  { title: "Daftar Barang", href: "/super/items" },
+  { title: "Kategori", href: "/super/items/categories" },
+  { title: "Impor Excel", href: "/super/items/import" },
+];
+
+export const financeTabs: TabItem[] = [
+  { title: "Laba Rugi", href: "/super/finance/profit-loss" },
+  { title: "Pemasukan", href: "/super/finance/revenue" },
+  { title: "Pembelian dan Reimburse", href: "/super/finance/reimbursements" },
+  { title: "Biaya Operasional", href: "/super/finance/expenses" },
+  { title: "Gaji", href: "/super/finance/payroll" },
+  { title: "Riwayat Aktivitas", href: "/super/finance/audit" },
+];
+
 // Menu Super Admin sesuai spesifikasi 5.1: enam menu dalam tiga kelompok. Halaman lain dibuka
-// lewat tab di dalam menunya, supaya daftar menu tetap pendek.
+// lewat submenu di sidebar, supaya daftar menu utama tetap pendek.
 export const superNav: NavGroup[] = [
   {
     label: "Operasional Harian",
@@ -37,15 +61,27 @@ export const superNav: NavGroup[] = [
         href: "/super/dashboard",
         icon: LayoutDashboard,
       },
-      { title: "Stok", shortTitle: "Stok", href: "/super/stock", icon: Package },
-      { title: "Operasional", shortTitle: "Operasional", href: "/super/expenses", icon: Receipt },
+      {
+        title: "Stok",
+        shortTitle: "Stok",
+        href: "/super/stock",
+        icon: Package,
+        children: stockTabs,
+      },
+      { title: "Operasional", shortTitle: "Operasional", href: "/super/expenses", icon: HandCoins },
     ],
   },
   {
     label: "Data Master",
     items: [
       { title: "Karyawan", shortTitle: "Karyawan", href: "/super/employees", icon: Users },
-      { title: "Barang", shortTitle: "Barang", href: "/super/items", icon: Boxes },
+      {
+        title: "Barang",
+        shortTitle: "Barang",
+        href: "/super/items",
+        icon: Boxes,
+        children: itemTabs,
+      },
     ],
   },
   {
@@ -55,31 +91,11 @@ export const superNav: NavGroup[] = [
         title: "Laporan Keuangan",
         shortTitle: "Keuangan",
         href: "/super/finance",
-        icon: Landmark,
+        icon: ChartPie,
+        children: financeTabs,
       },
     ],
   },
-];
-
-export const stockTabs: TabItem[] = [
-  { title: "Stok", href: "/super/stock" },
-  { title: "Pembelian", href: "/super/stock/purchases" },
-  { title: "Pengiriman", href: "/super/stock/shipments" },
-];
-
-export const itemTabs: TabItem[] = [
-  { title: "Barang", href: "/super/items" },
-  { title: "Kategori", href: "/super/items/categories" },
-  { title: "Impor Excel", href: "/super/items/import" },
-];
-
-export const financeTabs: TabItem[] = [
-  { title: "Laba Rugi", href: "/super/finance/profit-loss" },
-  { title: "Pemasukan", href: "/super/finance/revenue" },
-  { title: "Pembelian dan Reimburse", href: "/super/finance/reimbursements" },
-  { title: "Operasional", href: "/super/finance/expenses" },
-  { title: "Gaji", href: "/super/finance/payroll" },
-  { title: "Riwayat Aktivitas", href: "/super/finance/audit" },
 ];
 
 // Menu karyawan (admin outlet): dashboard dan tiga laporan harian.

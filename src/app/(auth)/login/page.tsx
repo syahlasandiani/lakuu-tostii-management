@@ -12,7 +12,6 @@ import { getCurrentUser, homePathFor } from "@/server/auth/current-user";
 
 export const metadata: Metadata = { title: "Masuk" };
 
-// Pengguna yang sudah login langsung dibawa ke berandanya.
 async function RedirectIfSignedIn() {
   const user = await getCurrentUser();
   if (user) redirect(user.mustChangePassword ? "/change-password" : homePathFor(user.role));
@@ -35,10 +34,6 @@ export default function LoginPage() {
           <h2 className="animate-rise text-2xl [animation-delay:120ms] xl:text-3xl">
             Stok dan laporan harian, tercatat di satu tempat.
           </h2>
-          <p className="max-w-sm animate-rise text-primary-foreground/70 [animation-delay:200ms]">
-            Gudang Pusat, Tostii, dan Lakuu memakai catatan yang sama, jadi tidak ada lagi angka
-            yang ditulis dua kali.
-          </p>
         </div>
         <p className="relative animate-fade text-xs text-primary-foreground/60 [animation-delay:400ms]">
           Khusus pengguna internal.
@@ -56,9 +51,6 @@ export default function LoginPage() {
           <BrandLogo className="lg:hidden" />
           <div className="flex flex-col gap-1">
             <h1 className="text-xl">Masuk</h1>
-            <p className="text-sm text-muted-foreground">
-              Masuk dengan akun yang diberikan Super Admin.
-            </p>
           </div>
           <LoginForm />
           <Suspense fallback={null}>

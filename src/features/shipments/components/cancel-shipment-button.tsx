@@ -68,7 +68,7 @@ export function CancelShipmentButton({
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Kembali</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={pending}

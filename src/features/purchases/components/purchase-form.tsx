@@ -2,12 +2,13 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { Camera, FileText, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { MoneyInput } from "@/components/shared/money-input";
 import { ItemCombobox } from "@/components/shared/item-combobox";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { QuantityField } from "@/components/shared/quantity-field";
 import { SectionCard } from "@/components/shared/section-card";
 import {
@@ -218,7 +219,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
             />
           </Field>
           <Field label="Dibayar oleh" htmlFor="purchase-payer">
-            <NativeSelect
+            <Select
               id="purchase-payer"
               value={paidById}
               onChange={(event) => setPaidById(event.target.value)}
@@ -228,7 +229,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
                   {payer.name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
           <Field label="Catatan (opsional)" htmlFor="purchase-note">
             <Input
@@ -302,9 +303,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Belum ada nota. Setiap pembelian wajib punya minimal satu foto nota.
-          </p>
+          <p className="text-sm text-muted-foreground">Belum ada nota. Minimal satu foto nota.</p>
         )}
         <div>
           <input
@@ -373,7 +372,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
                   <Trash2 aria-hidden />
                 </Button>
                 <div className="col-span-2 md:col-span-1">
-                  <NativeSelect
+                  <Select
                     aria-label={`Gudang tujuan baris ${index + 1}`}
                     value={row.warehouseId}
                     disabled={!item}
@@ -389,7 +388,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
                           {warehouse.name}
                         </option>
                       ))}
-                  </NativeSelect>
+                  </Select>
                 </div>
                 <div className="col-span-2 md:col-span-1">
                   <QuantityField
@@ -416,28 +415,34 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
         </Button>
       </SectionCard>
 
-      <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-1 rounded-xl bg-card p-fib-1 shadow-lg ring-1 ring-black/10 sm:flex-row sm:items-center sm:justify-between lg:bottom-fib-2">
-        <div className="px-fib-1 text-sm">
-          <p>
-            Total nota <span className="font-semibold">{formatRupiah(totalAmount)}</span>
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Nilai menurut harga master {formatRupiah(Math.round(masterValue))}
-          </p>
+      <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-2 rounded-xl bg-card p-fib-2 shadow-lg ring-1 ring-black/10 lg:bottom-fib-2">
+        <FormError message={localError ?? (state && !state.ok ? state.message : null)} />
+        <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="px-fib-1 text-sm">
+            <p>
+              Total nota <span className="font-semibold">{formatRupiah(totalAmount)}</span>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Nilai menurut harga master {formatRupiah(Math.round(masterValue))}
+            </p>
+          </div>
+          <Button
+            className="h-11 px-fib-3"
+            disabled={pending || compressing}
+            onClick={() => {
+              const problem = check();
+              setLocalError(problem);
+              if (problem) {
+                toast.error(problem);
+              } else {
+                setConfirming(true);
+              }
+            }}
+          >
+            {pending ? "Menyimpan..." : initial ? "Simpan perubahan" : "Simpan pembelian"}
+          </Button>
         </div>
-        <Button
-          className="h-11 px-fib-3"
-          disabled={pending || compressing}
-          onClick={() => {
-            const problem = check();
-            setLocalError(problem);
-            if (!problem) setConfirming(true);
-          }}
-        >
-          {pending ? "Menyimpan..." : initial ? "Simpan perubahan" : "Simpan pembelian"}
-        </Button>
       </div>
-      <FormError message={localError ?? (state && !state.ok ? state.message : null)} />
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
@@ -477,7 +482,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
             ) : null}
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>Periksa lagi</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button onClick={submit}>Ya, simpan</Button>
           </AlertDialogFooter>
         </AlertDialogContent>

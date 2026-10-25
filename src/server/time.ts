@@ -68,6 +68,21 @@ const clockFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: APP_TIMEZONE,
 });
 
+// Tanggal 1 sampai tanggal yang sama bulan lalu (dipotong ke akhir bulan bila bulan lalu lebih
+// pendek), untuk perbandingan bulan berjalan.
+export function samePeriodLastMonth(today: DateKey) {
+  const [year, month, day] = today.split("-").map(Number);
+  const previous = new Date(Date.UTC(year, month - 2, 1));
+  const key = `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, "0")}`;
+  const lastDay = new Date(
+    Date.UTC(previous.getUTCFullYear(), previous.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  return {
+    from: `${key}-01` as DateKey,
+    to: `${key}-${String(Math.min(day, lastDay)).padStart(2, "0")}` as DateKey,
+  };
+}
+
 // Jam "HH:MM" di zona bisnis untuk suatu waktu.
 export function clockKey(date: Date) {
   return clockFormatter.format(date);

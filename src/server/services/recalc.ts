@@ -2,21 +2,20 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/server/db";
-import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
+import { fromDbDate, nextDateKey, toDbDate, type DateKey } from "@/server/time";
 
 export type StockPair = { warehouseId: number; itemId: number };
 
-// Semua hitung fisik (harian, opname, stok awal) menjadi "jangkar": setelah tanggal itu stok sistem
+// Semua hitung fisik (rekap harian dan stok awal) menjadi "jangkar": setelah tanggal itu stok sistem
 // sama persis dengan sisa fisik (spesifikasi 3.9).
-const ANCHOR_TYPES = ["daily", "full", "opening"] as const;
+const ANCHOR_TYPES = ["daily", "opening"] as const;
 
-// Dipanggil setiap kali data sumber stok (pembelian, pengiriman, retur, rusak, hitung fisik)
+// Dipanggil setiap kali data sumber stok (pembelian, pengiriman, hitung fisik)
 // bertanggal D berubah. Semua hitung fisik pada atau setelah D dihitung ulang berurutan:
 //   seharusnya ada = saldo sebelumnya + mutasi lain pada tanggal itu
 //   selisih        = sisa fisik − seharusnya ada; 0 → tanpa mutasi
 //   harian (3.8)   : selisih < 0 → pemakaian; selisih > 0 → penyesuaian bertanda kuning
 //   stok awal (3.5): selisih > 0 → stok awal; selisih < 0 → penyesuaian bertanda kuning
-//   opname         : selisih bukan nol → penyesuaian bertanda kuning
 // Baris yang tidak berubah tidak disentuh, jadi hitung ulang dua kali tidak mengubah apa pun.
 // Pasangan gudang-barang harus sudah dikunci pemanggil (lockPairs).
 export async function recalculateFrom(tx: Tx, pairs: StockPair[], fromDate: DateKey) {
@@ -31,7 +30,7 @@ async function recalculatePair(tx: Tx, { warehouseId, itemId }: StockPair, fromD
     include: { stockMovements: true },
   });
   if (counts.length === 0) return;
-  // Pada tanggal yang sama, stok awal dihitung sebelum rekap harian atau opname.
+  // Pada tanggal yang sama, stok awal dihitung sebelum rekap harian.
   counts.sort(
     (a, b) =>
       a.date.getTime() - b.date.getTime() ||
@@ -62,16 +61,22 @@ async function recalculatePair(tx: Tx, { warehouseId, itemId }: StockPair, fromD
   let lastDate = fromDate;
   for (const count of counts) {
     const date = fromDbDate(count.date);
-    // Mutasi lain di antara hitung fisik sebelumnya dan tanggal ini (termasuk tanggal ini).
+    const isOpening = count.type === "opening";
+
+    // Untuk stok awal, mutasi lain pada tanggal yang sama terjadi SETELAH stok awal.
+    // Untuk rekap harian (tutup toko), mutasi lain pada tanggal itu terjadi SEBELUM rekap.
     for (const [otherDate, quantity] of otherByDate) {
-      if (otherDate >= lastDate && otherDate <= date) {
+      const applies = isOpening
+        ? otherDate >= lastDate && otherDate < date
+        : otherDate >= lastDate && otherDate <= date;
+      if (applies) {
         balance = balance.add(quantity);
         otherByDate.delete(otherDate);
       }
     }
     await syncCountMovement(tx, count, count.physicalQuantity.sub(balance));
     balance = count.physicalQuantity;
-    lastDate = date;
+    lastDate = isOpening ? date : nextDateKey(date);
   }
 }
 

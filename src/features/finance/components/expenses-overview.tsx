@@ -76,14 +76,12 @@ export async function ExpensesOverview({ searchParams, mode }: ExpensesOverviewP
 
   return (
     <>
-      <PageHeader
-        title={mode === "manage" ? "Operasional" : `Operasional ${label}`}
-        description={
-          mode === "manage"
-            ? "Biaya rutin outlet: listrik, iuran, internet, dan lain-lain. Insentif karyawan dihitung otomatis dari absensi dan pemasukan."
-            : "Hanya baca. Catat atau ubah biaya di menu Operasional."
-        }
-      >
+      <PageHeader title={mode === "manage" ? "Operasional" : `Operasional ${label}`}>
+        <MonthForm
+          action={basePath}
+          month={month}
+          hidden={outlet ? { warehouse: String(outlet.id) } : undefined}
+        />
         {mode === "log" ? (
           <Button asChild variant="outline" className="h-11 px-fib-2">
             <Link href={`/super/expenses?month=${month}`}>Buka Operasional</Link>
@@ -109,11 +107,6 @@ export async function ExpensesOverview({ searchParams, mode }: ExpensesOverviewP
               href: linkFor(String(item.id)),
             })),
           ]}
-        />
-        <MonthForm
-          action={basePath}
-          month={month}
-          hidden={outlet ? { warehouse: String(outlet.id) } : undefined}
         />
       </div>
 
@@ -180,12 +173,12 @@ export async function ExpensesOverview({ searchParams, mode }: ExpensesOverviewP
                       {line.label}
                     </th>
                     {line.values.map((value, index) => (
-                      <td key={totals[index].id} className="pl-fib-2 text-right tabular-nums">
+                      <td key={totals[index].id} className="pl-fib-2 text-right">
                         {formatRupiah(value)}
                       </td>
                     ))}
                     {showTotalColumn ? (
-                      <td className="pl-fib-2 text-right tabular-nums">
+                      <td className="pl-fib-2 text-right">
                         {formatRupiah(line.values.reduce((sum, value) => sum + value, 0))}
                       </td>
                     ) : null}

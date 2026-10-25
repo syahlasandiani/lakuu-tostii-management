@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const SUPER = { email: "fasya@example.com", password: "password123" };
 export const TOSTII = { email: "admin.tostii@example.com", password: "password123" };
@@ -43,4 +43,10 @@ export function freshOutlet() {
   const email = process.env.E2E_OUTLET_EMAIL;
   if (!name || !email) throw new Error("Outlet uji belum dibuat global-setup.");
   return { name, id: process.env.E2E_OUTLET_ID!, account: { email, password: "password123" } };
+}
+
+// Memilih di daftar pilihan (komponen Select): buka daftarnya, lalu klik pilihan menurut teksnya.
+export async function chooseOption(select: Locator, label: string) {
+  await select.click();
+  await select.page().getByRole("option", { name: label, exact: true }).click();
 }

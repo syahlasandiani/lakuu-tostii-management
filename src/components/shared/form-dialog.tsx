@@ -53,6 +53,8 @@ function DialogForm<T>({
         onSuccess?.(result.data);
         if (successMessage) toast.success(successMessage);
         onDone();
+      } else {
+        toast.error(result.message);
       }
       return result;
     },
@@ -84,7 +86,7 @@ export function FormDialog<T>({
 }: FormDialogProps<T>) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto p-fib-3 sm:max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="text-lg">{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}

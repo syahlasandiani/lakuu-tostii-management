@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { monthFromParam, todayKey } from "@/server/time";
 
@@ -43,7 +43,8 @@ export function MonthForm({
         >
           <ChevronLeft className="size-5" aria-hidden />
         </Link>
-        <span className="min-w-44 border-x px-fib-3 text-center text-sm leading-11 font-medium tabular-nums">
+        <span className="inline-flex min-w-48 items-center justify-center gap-fib-1 self-stretch border-x px-fib-3 text-sm font-medium">
+          <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
           {monthFromParam(month).label}
         </span>
         {next <= current ? (

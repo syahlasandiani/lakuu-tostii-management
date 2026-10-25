@@ -37,7 +37,7 @@ export function QuantityField({ id, entry, onChange, unit, label, disabled }: Qu
           aria-invalid={result.kind === "invalid"}
           onChange={(event) => onChange({ text: event.target.value })}
           onBlur={() => onChange(rewriteQuantityEntry(entry))}
-          className="h-11 pr-16 text-right tabular-nums"
+          className="h-11 pr-16 text-right"
         />
         <span className="pointer-events-none absolute top-1/2 right-fib-2 -translate-y-1/2 text-sm text-muted-foreground">
           {unitLabel}

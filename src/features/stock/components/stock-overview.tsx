@@ -49,10 +49,7 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
 
   return (
     <>
-      <PageHeader
-        title="Stok"
-        description="Stok berubah otomatis dari pembelian, pengiriman, dan rekap stok karyawan."
-      >
+      <PageHeader title="Stok">
         {/* Spesifikasi 5.3: hanya muncul selama masih ada gudang tanpa riwayat stok. */}
         {withoutHistory.length > 0 && !activeWithoutHistory ? (
           <Button asChild variant="outline" className="h-11 px-fib-2">

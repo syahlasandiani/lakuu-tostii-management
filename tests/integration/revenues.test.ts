@@ -32,13 +32,23 @@ describe("pemasukan harian", () => {
       const { admin } = await createTestOutlet(tx);
       await submitDailyRevenue(tx, admin, {
         date: today,
-        amounts: { cash: "850000", qris: "420000" },
+        amounts: { cash: "850000", qris: "420000", gofood: "0", grabfood: "0", shopeefood: "0" },
       });
       const sheet = await getRevenueSheet(tx, admin, today);
       expect(sheet.status).toBe("submitted");
-      expect(sheet.submitted).toMatchObject({ cash: "850000", qris: "420000", total: "1270000" });
+      expect(sheet.submitted).toMatchObject({
+        cash: "850000",
+        qris: "420000",
+        gofood: "0",
+        grabfood: "0",
+        shopeefood: "0",
+        total: "1270000",
+      });
       await expect(
-        submitDailyRevenue(tx, admin, { date: today, amounts: { cash: "1", qris: "0" } }),
+        submitDailyRevenue(tx, admin, {
+          date: today,
+          amounts: { cash: "1", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
+        }),
       ).rejects.toMatchObject({
         code: "REVENUE_LOCKED",
         message: expect.stringMatching(
@@ -51,12 +61,18 @@ describe("pemasukan harian", () => {
   it("total Rp0 butuh konfirmasi; nominal harus rupiah bulat", async () => {
     await inRollback(async (tx) => {
       const { admin } = await createTestOutlet(tx);
-      const zero = { date: yesterday, amounts: { cash: "0", qris: "0" } };
+      const zero = {
+        date: yesterday,
+        amounts: { cash: "0", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
+      };
       await expect(submitDailyRevenue(tx, admin, zero)).rejects.toMatchObject({
         code: "CONFIRM_ZERO_REVENUE",
       });
       await expect(
-        submitDailyRevenue(tx, admin, { date: today, amounts: { cash: "12.5", qris: "0" } }),
+        submitDailyRevenue(tx, admin, {
+          date: today,
+          amounts: { cash: "12.5", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
+        }),
       ).rejects.toMatchObject({ code: "INVALID_AMOUNT" });
       await submitDailyRevenue(tx, admin, { ...zero, confirmZero: true });
       const log = await tx.auditLog.findFirstOrThrow({
@@ -72,11 +88,14 @@ describe("pemasukan harian", () => {
       const { admin, outlet } = await createTestOutlet(tx);
       await markHoliday(tx, admin, today);
       await expect(
-        submitDailyRevenue(tx, admin, { date: today, amounts: { cash: "1000", qris: "0" } }),
+        submitDailyRevenue(tx, admin, {
+          date: today,
+          amounts: { cash: "1000", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
+        }),
       ).rejects.toMatchObject({ code: "CONFIRM_CANCEL_HOLIDAY" });
       await submitDailyRevenue(tx, admin, {
         date: today,
-        amounts: { cash: "1000", qris: "0" },
+        amounts: { cash: "1000", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
         confirmCancelHoliday: true,
       });
       expect(
@@ -87,7 +106,7 @@ describe("pemasukan harian", () => {
       await expect(
         submitDailyRevenue(tx, admin, {
           date: previousDateKey(yesterday),
-          amounts: { cash: "1000", qris: "0" },
+          amounts: { cash: "1000", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
         }),
       ).rejects.toMatchObject({ code: "COUNT_DATE_NOT_ALLOWED" });
     });
@@ -98,12 +117,12 @@ describe("pemasukan harian", () => {
       const { admin, boss, outlet } = await createTestOutlet(tx);
       await submitDailyRevenue(tx, admin, {
         date: today,
-        amounts: { cash: "100000", qris: "200000" },
+        amounts: { cash: "100000", qris: "200000", gofood: "0", grabfood: "0", shopeefood: "0" },
       });
       const input = {
         warehouseId: outlet.id,
         date: today,
-        amounts: { cash: "150000", qris: "200000" },
+        amounts: { cash: "150000", qris: "200000", gofood: "0", grabfood: "0", shopeefood: "0" },
       };
       await expect(correctDailyRevenue(tx, boss, { ...input, reason: "" })).rejects.toMatchObject({
         code: "REASON_REQUIRED",
@@ -125,7 +144,14 @@ describe("pemasukan harian", () => {
 
       const recap = await getRevenueRecap(tx, boss, outlet.id, { from: yesterday, to: today });
       expect(recap.days.map((day) => day.status)).toEqual(["open", "submitted"]);
-      expect(recap.totals).toEqual({ cash: "150000", qris: "200000", total: "350000" });
+      expect(recap.totals).toEqual({
+        cash: "150000",
+        qris: "200000",
+        gofood: "0",
+        grabfood: "0",
+        shopeefood: "0",
+        total: "350000",
+      });
     });
   });
 });
@@ -212,7 +238,7 @@ describe("dashboard", () => {
       await submitDailyCount(tx, admin, { date: today, entries: [], confirmNoChange: true });
       await submitDailyRevenue(tx, admin, {
         date: today,
-        amounts: { cash: "500000", qris: "0" },
+        amounts: { cash: "500000", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
       });
       await markHoliday(tx, admin, yesterday);
 

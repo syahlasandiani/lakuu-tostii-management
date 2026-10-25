@@ -15,7 +15,9 @@ test("semua menu Super Admin terbuka dengan rapi", async ({ page }) => {
 });
 
 // Menu Super Admin sesuai spesifikasi: enam menu, halaman lain lewat tab di dalamnya.
-test("menu Super Admin ringkas dan setiap tab terbuka dengan rapi", async ({ page }) => {
+test("menu Super Admin ringkas dan setiap submenu terbuka dengan rapi", async ({
+  page,
+}, testInfo) => {
   expect(superNav.flatMap((group) => group.items).map((item) => item.title)).toEqual([
     "Dashboard",
     "Stok",
@@ -25,30 +27,30 @@ test("menu Super Admin ringkas dan setiap tab terbuka dengan rapi", async ({ pag
     "Laporan Keuangan",
   ]);
   await signIn(page, SUPER);
-  for (const [label, tabs] of [
-    ["Bagian stok", stockTabs],
-    ["Bagian barang", itemTabs],
-    ["Bagian laporan keuangan", financeTabs],
-  ] as const) {
-    for (const tab of tabs) {
-      const response = await page.goto(tab.href);
-      expect(response?.status(), tab.href).toBeLessThan(400);
+  for (const tab of [...stockTabs, ...itemTabs, ...financeTabs]) {
+    const response = await page.goto(tab.href);
+    expect(response?.status(), tab.href).toBeLessThan(400);
+    // Laptop: submenu halaman yang sedang dibuka tersorot di sidebar.
+    if (testInfo.project.name !== "hp") {
       const link = page
-        .getByRole("navigation", { name: label })
+        .getByRole("navigation", { name: "Menu utama" })
         .getByRole("link", { name: tab.title, exact: true });
       await expect(link, tab.href).toHaveAttribute("aria-current", "page");
-      await expect(page.getByRole("heading", { level: 1 }), tab.href).toBeVisible();
-      await expectNoHorizontalScroll(page);
     }
+    await expect(page.getByRole("heading", { level: 1 }), tab.href).toBeVisible();
+    await expectNoHorizontalScroll(page);
   }
 });
 
-test("Laporan Keuangan dibuka di tab Laba Rugi", async ({ page }) => {
+test("Laporan Keuangan dibuka di Laba Rugi dan submenu berpindah halaman", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Submenu sidebar hanya tampil di laptop.");
   await signIn(page, SUPER);
   await page.goto("/super/finance");
   await expect(page).toHaveURL(/\/super\/finance\/profit-loss$/);
   await page
-    .getByRole("navigation", { name: "Bagian laporan keuangan" })
+    .getByRole("navigation", { name: "Menu utama" })
     .getByRole("link", { name: "Gaji", exact: true })
     .click();
   await expect(page).toHaveURL(/\/super\/finance\/payroll$/);

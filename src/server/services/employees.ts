@@ -168,7 +168,8 @@ export async function setEmployeeActive(
   });
 }
 
-// Reset oleh Super Admin: kata sandi sementara, wajib diganti, sesi lama diakhiri.
+// Reset oleh Super Admin: kata sandi sementara, wajib diganti, sesi lama diakhiri. Hanya untuk akun
+// karyawan; Super Admin mengganti kata sandinya sendiri lewat halaman Ganti kata sandi.
 export async function resetPassword(tx: Tx, user: UserContext, targetUserId: number) {
   assertSuperAdmin(user);
   const target = await tx.user.findUnique({
@@ -176,6 +177,7 @@ export async function resetPassword(tx: Tx, user: UserContext, targetUserId: num
     select: { id: true, email: true, role: true, employee: { select: { status: true } } },
   });
   if (!target) throw new BusinessError("NOT_FOUND");
+  if (target.role === "super_admin") throw new BusinessError("SUPER_ADMIN_RESET");
   // Akun karyawan nonaktif hanya bisa direset setelah karyawannya diaktifkan lagi; reset itulah
   // yang menyalakan kembali akunnya.
   if (target.role === "outlet_admin" && target.employee?.status !== "active") {

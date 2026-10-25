@@ -66,10 +66,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
       </PageHeader>
 
       {item.status === "active" ? null : (
-        <p className="rounded-lg bg-zinc-100 p-fib-2 text-sm text-zinc-800">
-          Barang ini nonaktif: tidak bisa dipakai di pembelian, pengiriman, atau rekap stok baru.
-          Riwayatnya tetap tersimpan.
-        </p>
+        <p className="rounded-lg bg-zinc-100 p-fib-2 text-sm text-zinc-800">Barang ini nonaktif.</p>
       )}
 
       <SectionCard
@@ -83,8 +80,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
       >
         {item.prices.length === 0 ? (
           <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
-            Belum ada harga. Nilai stok dan bahan terpakai barang ini dihitung Rp0 sampai harga
-            diisi.
+            Belum ada harga.
           </p>
         ) : (
           <ul className="flex flex-col">
@@ -107,7 +103,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
                       </span>
                     ) : null}
                   </span>
-                  <span className="font-medium tabular-nums">
+                  <span className="font-medium">
                     {formatRupiah(Number(price.pricePerUnit))} / {unit}
                   </span>
                 </li>
@@ -115,9 +111,6 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
             })}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">
-          Harga lama tidak diubah. Laporan sebelum tanggal berlaku tetap memakai harga lama.
-        </p>
       </SectionCard>
 
       <SectionCard
@@ -144,10 +137,10 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
                 <span className="font-medium">{row.name}</span>
                 {row.registered ? (
                   <>
-                    <span className="tabular-nums sm:text-right">
+                    <span className="sm:text-right">
                       Stok {formatQuantity(Number(row.quantity), unit)}
                     </span>
-                    <span className="text-muted-foreground tabular-nums sm:text-right">
+                    <span className="text-muted-foreground sm:text-right">
                       Minimum {formatQuantity(Number(row.minStock), unit)}
                     </span>
                     <span className="sm:justify-self-end">
@@ -163,10 +156,6 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
             );
           })}
         </ul>
-        <p className="text-xs text-muted-foreground">
-          Barang yang terdaftar muncul di daftar stok dan rekap stok gudang itu. Stok di bawah
-          minimum akan ditandai.
-        </p>
       </SectionCard>
 
       <ItemFormDialog
@@ -188,7 +177,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         onOpenChange={(open) => !open && close()}
         title={`Hapus ${item.name}?`}
         description={[
-          "Bila barang ini belum pernah dipakai, barang beserta harganya dihapus permanen. Bila sudah punya riwayat stok, barang dinonaktifkan dan disembunyikan dari daftar supaya riwayatnya tetap utuh.",
+          "Barang yang sudah punya riwayat stok dinonaktifkan, bukan dihapus.",
           remaining.length > 0
             ? `Masih ada stok di ${remaining
                 .map((row) => `${row.name} (${formatQuantity(Number(row.quantity), unit)})`)
@@ -217,7 +206,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         open={dialog === "activate"}
         onOpenChange={(open) => !open && close()}
         title={`Aktifkan kembali ${item.name}?`}
-        description="Barang bisa dipakai lagi di pembelian, pengiriman, dan rekap stok."
+        description="Barang bisa dipakai lagi."
         confirmLabel="Aktifkan"
         onConfirm={async () => {
           const result = await setItemActiveAction(item.id, true);

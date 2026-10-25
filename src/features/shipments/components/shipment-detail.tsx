@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CircleCheck, Pencil } from "lucide-react";
+
+import { FlashToast } from "@/components/shared/flash-toast";
+import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
 
 import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { headCell, bodyCell } from "@/components/shared/table-styles";
 import { CancelShipmentButton } from "@/features/shipments/components/cancel-shipment-button";
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ShipmentDetail as Detail } from "@/server/services/shipment-queries";
-
-const headCell =
-  "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-14 px-fib-2 text-sm";
+import { PageHeader } from "@/components/layout/page-header";
 
 export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; justSaved: boolean }) {
   return (
@@ -22,37 +22,29 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
         Semua pengiriman
       </Link>
       {justSaved ? (
-        <p
-          role="status"
-          className="flex items-center gap-fib-1 rounded-xl bg-emerald-50 p-fib-2 text-sm font-medium text-emerald-800"
-        >
-          <CircleCheck className="size-5 shrink-0" aria-hidden />
-          Pengiriman tersimpan. Stok sudah berpindah dari Pusat ke {shipment.destination}.
-        </p>
+        <FlashToast
+          message={`Pengiriman tersimpan. Stok sudah berpindah dari Pusat ke ${shipment.destination}.`}
+        />
       ) : null}
 
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="flex flex-wrap items-center gap-fib-1 text-xl">
+      <PageHeader
+        title={
+          <>
             Pusat <ArrowRight className="size-5 text-muted-foreground" aria-hidden />{" "}
             {shipment.destination}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Dikirim {formatDateKey(shipment.date)} · dicatat {shipment.createdBy}
-            {shipment.note ? ` · ${shipment.note}` : ""}
-          </p>
-        </div>
-        <div className="flex gap-fib-1">
-          <Link
-            href={`/super/stock/shipments/${shipment.id}/edit`}
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-          >
-            <Pencil className="size-4" aria-hidden />
-            Ubah
-          </Link>
-          <CancelShipmentButton shipmentId={shipment.id} destination={shipment.destination} />
-        </div>
-      </div>
+          </>
+        }
+        description={`Dikirim ${formatDateKey(shipment.date)} · dicatat ${shipment.createdBy}${shipment.note ? ` · ${shipment.note}` : ""}`}
+      >
+        <Link
+          href={`/super/stock/shipments/${shipment.id}/edit`}
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+        >
+          <Pencil className="size-4" aria-hidden />
+          Ubah
+        </Link>
+        <CancelShipmentButton shipmentId={shipment.id} destination={shipment.destination} />
+      </PageHeader>
 
       <section aria-label="Ringkasan" className="grid gap-fib-2 sm:grid-cols-2">
         <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>

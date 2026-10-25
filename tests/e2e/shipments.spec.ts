@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { chooseItem, expectNoHorizontalScroll, signIn, SUPER } from "./helpers";
+import { chooseItem, chooseOption, expectNoHorizontalScroll, signIn, SUPER } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
 async function fillShipment(page: Page, outlet: string, quantity: string) {
   await page.goto("/super/stock/shipments/new");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Outlet tujuan").selectOption({ label: outlet });
+  await chooseOption(page.getByLabel("Outlet tujuan"), outlet);
   await chooseItem(page, "Barang baris 1", "Gula pasir");
   await page.getByLabel("Jumlah baris 1").fill(quantity);
   await page.getByRole("button", { name: "Kirim barang" }).click();

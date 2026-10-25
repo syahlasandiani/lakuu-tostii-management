@@ -15,7 +15,8 @@ type ComparisonProps = {
   }[];
 };
 
-const headCell = "h-[3.4375rem] px-fib-2 text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
+const headCell =
+  "h-[3.4375rem] px-fib-2 text-xs font-medium text-muted-foreground first:rounded-l-lg last:rounded-r-lg";
 const bodyCell = "h-[3.4375rem] px-fib-2 text-sm";
 
 // Stok akhir hari H-3, H-2, H-1, dan hari ini (KF-12). Angka di bawah stok minimum ditandai.

@@ -1,7 +1,8 @@
-import { Download, Lock, TriangleAlert } from "lucide-react";
+import { Download, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { CloseMonthButton } from "@/features/finance/components/close-month-button";
 import { MonthForm } from "@/features/finance/components/month-form";
@@ -25,6 +26,9 @@ const lines: {
 }[] = [
   { label: "Tunai", pick: (r) => r.revenue.cash },
   { label: "QRIS", pick: (r) => r.revenue.qris },
+  { label: "GoFood", pick: (r) => r.revenue.gofood },
+  { label: "GrabFood", pick: (r) => r.revenue.grabfood },
+  { label: "ShopeeFood", pick: (r) => r.revenue.shopeefood },
   { label: "Pemasukan", pick: (r) => r.revenue.total, strong: true },
   { label: "Bahan terpakai", pick: (r) => r.materials, minus: true },
   { label: "Laba kotor", pick: (r) => r.grossProfit, strong: true },
@@ -68,45 +72,35 @@ export async function ProfitLossOverview({
     <>
       <PageHeader title={`Laba Rugi ${label}`}>
         <MonthForm action="/super/finance/profit-loss" month={month} />
+        <Button asChild variant="outline" className="h-11 px-fib-2">
+          <a href={`/api/export?type=profit-loss&month=${month}`}>
+            <Download aria-hidden />
+            Unduh Excel
+          </a>
+        </Button>
+        {canClose ? <CloseMonthButton month={month} label={label} /> : null}
       </PageHeader>
 
-      <SectionCard>
-        <div className="flex flex-col gap-fib-2 md:flex-row md:items-center md:justify-between">
-          {final ? (
-            <p className="flex items-start gap-fib-1 text-sm">
-              <Lock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-              <span>
-                <span className="font-medium">Laporan final.</span> Bulan ini sudah diakhiri
-                {final.closedBy ? ` oleh ${final.closedBy}` : ""}
-                {final.closedAt ? `, ${formatDateTime(new Date(final.closedAt))}` : ""}. Data bulan
-                ini terkunci.
-              </span>
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Draf: angka masih bisa berubah sampai bulan diakhiri.
-              {canClose ? "" : ` Tombol Akhiri bulan muncul mulai tanggal terakhir ${label}.`}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-fib-1">
-            <Button asChild variant="outline" className="h-11 px-fib-2">
-              <a href={`/api/export?type=profit-loss&month=${month}`}>
-                <Download aria-hidden />
-                Unduh Excel
-              </a>
-            </Button>
-            {canClose ? <CloseMonthButton month={month} label={label} /> : null}
-          </div>
-        </div>
-        {missing.length > 0 ? (
-          <p className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Belum ada harga, jadi dinilai Rp0: {missing.join(", ")}.
-          </p>
-        ) : null}
-      </SectionCard>
+      {missing.length > 0 ? (
+        <p className="flex items-start gap-fib-1 rounded-xl bg-amber-50 p-fib-3 text-sm text-amber-800">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          Belum ada harga, jadi dinilai Rp0: {missing.join(", ")}.
+        </p>
+      ) : null}
 
-      <SectionCard title="Per outlet">
+      <SectionCard
+        title="Per outlet"
+        action={
+          final ? (
+            <StatusBadge
+              tone="done"
+              label={`Final${final.closedBy ? `, diakhiri ${final.closedBy}` : ""}${final.closedAt ? ` ${formatDateTime(new Date(final.closedAt))}` : ""}`}
+            />
+          ) : (
+            <StatusBadge tone="pending" label="Draf" />
+          )
+        }
+      >
         {/* Di HP: satu kartu per outlet agar tidak perlu menggeser tabel ke samping. */}
         <div className="flex flex-col gap-fib-2 sm:hidden">
           {[
@@ -138,7 +132,7 @@ export async function ProfitLossOverview({
                   )}
                 >
                   <span>{line.label}</span>
-                  <span className={cn("tabular-nums", amountTone(line, column.value(line)))}>
+                  <span className={cn(amountTone(line, column.value(line)))}>
                     {amountText(line, column.value(line))}
                   </span>
                 </dd>
@@ -195,7 +189,7 @@ export async function ProfitLossOverview({
                     <td
                       key={report.warehouseId}
                       className={cn(
-                        "h-11 px-fib-2 text-right text-sm tabular-nums",
+                        "h-11 px-fib-2 text-right text-sm",
                         amountTone(line, Number(line.pick(report))),
                       )}
                     >
@@ -204,7 +198,7 @@ export async function ProfitLossOverview({
                   ))}
                   <td
                     className={cn(
-                      "h-11 px-fib-2 text-right text-sm tabular-nums",
+                      "h-11 px-fib-2 text-right text-sm",
                       amountTone(line, total(line.pick)),
                     )}
                   >
@@ -215,12 +209,6 @@ export async function ProfitLossOverview({
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Cara membaca: laba kotor = pemasukan − bahan terpakai; laba bersih = laba kotor − total
-          biaya. Angka dalam kurung adalah pengurang; angka merah berarti rugi. Bahan terpakai =
-          barang terpakai dari rekap stok × harga master pada tanggalnya. Gaji dan insentif
-          dibebankan ke outlet tempat karyawan terdaftar.
-        </p>
       </SectionCard>
     </>
   );

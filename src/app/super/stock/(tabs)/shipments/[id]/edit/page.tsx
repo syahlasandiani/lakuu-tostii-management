@@ -31,10 +31,7 @@ export default function EditShipmentPage({
 }: PageProps<"/super/stock/shipments/[id]/edit">) {
   return (
     <>
-      <PageHeader
-        title="Ubah Pengiriman"
-        description="Stok Pusat dan outlet dihitung ulang sesuai isian baru."
-      />
+      <PageHeader title="Ubah Pengiriman" />
       <Suspense fallback={<PageSkeleton />}>
         <EditShipment params={params} />
       </Suspense>

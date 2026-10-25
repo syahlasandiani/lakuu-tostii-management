@@ -1,7 +1,14 @@
 import ExcelJS from "exceljs";
 import { expect, test } from "@playwright/test";
 
-import { expectNoHorizontalScroll, freshOutlet, signIn, SUPER, unique } from "./helpers";
+import {
+  chooseOption,
+  expectNoHorizontalScroll,
+  freshOutlet,
+  signIn,
+  SUPER,
+  unique,
+} from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -13,7 +20,7 @@ test("Super Admin mencatat biaya operasional outlet", async ({ page }, testInfo)
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Catat biaya" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Kategori").selectOption("other");
+  await chooseOption(dialog.getByLabel("Kategori"), "Lain-lain");
   await dialog.getByLabel("Nominal").fill("150000");
   await dialog.getByRole("button", { name: "Simpan" }).click();
   await expect(dialog.getByText("Tulis keterangan untuk biaya lain-lain.")).toBeVisible();

@@ -152,9 +152,7 @@ export function ItemCombobox({
                 />
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
                 {option.hint ? (
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {option.hint}
-                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{option.hint}</span>
                 ) : null}
               </li>
             ))

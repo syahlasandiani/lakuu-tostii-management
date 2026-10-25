@@ -8,7 +8,11 @@ import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom, type StockPair } from "@/server/services/recalc";
-import { assertCentralNotNegative, lockPairs } from "@/server/services/stock-guard";
+import {
+  assertCentralNotNegative,
+  lockPairs,
+  assertNotBeforeOpening,
+} from "@/server/services/stock-guard";
 import { fromDbDate, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type ShipmentItemInput = { itemId: number; quantity: string };
@@ -31,6 +35,8 @@ async function validate(tx: Tx, input: ShipmentInput) {
   if (input.items.length === 0) throw new BusinessError("ITEMS_REQUIRED");
   if (input.date > todayKey()) throw new BusinessError("FUTURE_DATE");
   if (await isMonthClosed(tx, input.date)) throw new BusinessError("MONTH_CLOSED");
+  const central = await centralWarehouse(tx);
+  await assertNotBeforeOpening(tx, [central.id, input.toWarehouseId], input.date);
 
   const destination = await tx.warehouse.findUnique({
     where: { id: input.toWarehouseId },
@@ -53,7 +59,7 @@ async function validate(tx: Tx, input: ShipmentInput) {
       const item = await tx.item.findUnique({ where: { id: line.itemId }, select: { name: true } });
       throw new BusinessError(
         "ITEM_NOT_REGISTERED",
-        `${item?.name ?? "Barang"} belum terdaftar di ${destination.name}. Daftarkan dulu di Master data.`,
+        `${item?.name ?? "Barang"} belum terdaftar di ${destination.name}. Daftarkan dulu di rincian barang (menu Barang).`,
       );
     }
     if (registration.item.status !== "active") {

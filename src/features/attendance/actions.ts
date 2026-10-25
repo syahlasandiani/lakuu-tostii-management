@@ -13,7 +13,7 @@ import {
   saveAttendance,
   setOutletLocation,
 } from "@/server/services/attendance";
-import { addPayRate } from "@/server/services/payroll";
+import { addPayRate, deletePayRate, updatePayRate } from "@/server/services/payroll";
 import { isValidDateKey } from "@/server/time";
 
 const dateKey = z.string().refine(isValidDateKey, "Tanggal belum benar.");
@@ -121,6 +121,35 @@ export async function addPayRateAction(
   const result = await runAction(async () => {
     const user = await requireActionUser("super_admin");
     await db.$transaction((tx) => addPayRate(tx, user, parsed.data));
+    return undefined;
+  });
+  if (result.ok) refresh();
+  return result;
+}
+
+const rateUpdateSchema = rateSchema.extend({ originalFrom: dateKey });
+
+export async function updatePayRateAction(
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const parsed = rateUpdateSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    await db.$transaction((tx) => updatePayRate(tx, user, parsed.data));
+    return undefined;
+  });
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function deletePayRateAction(effectiveFrom: string): Promise<ActionResult> {
+  const parsed = dateKey.safeParse(effectiveFrom);
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    await db.$transaction((tx) => deletePayRate(tx, user, parsed.data));
     return undefined;
   });
   if (result.ok) refresh();

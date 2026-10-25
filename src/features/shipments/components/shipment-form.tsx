@@ -2,11 +2,12 @@
 
 import { useActionState, useMemo, useState, startTransition } from "react";
 import { ArrowRight, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { ItemCombobox } from "@/components/shared/item-combobox";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { QuantityField } from "@/components/shared/quantity-field";
 import { SectionCard } from "@/components/shared/section-card";
 import {
@@ -119,7 +120,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
             />
           </Field>
           <Field label="Outlet tujuan" htmlFor="shipment-destination">
-            <NativeSelect
+            <Select
               id="shipment-destination"
               value={toWarehouseId}
               onChange={(event) => {
@@ -143,7 +144,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
                   {outlet.name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
           <Field label="Catatan (opsional)" htmlFor="shipment-note">
             <Input
@@ -245,27 +246,33 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
         </Button>
       </SectionCard>
 
-      <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-1 rounded-xl bg-card p-fib-1 shadow-lg ring-1 ring-black/10 sm:flex-row sm:items-center sm:justify-between lg:bottom-fib-2">
-        <p className="flex items-center gap-1.5 px-fib-1 text-sm">
-          Pusat <ArrowRight className="size-4 text-muted-foreground" aria-hidden />{" "}
-          {destination?.name ?? "outlet"}
-          <span className="text-muted-foreground">
-            · {items.filter((row) => row.itemId).length} barang
-          </span>
-        </p>
-        <Button
-          className="h-11 px-fib-3"
-          disabled={pending}
-          onClick={() => {
-            const problem = check();
-            setLocalError(problem);
-            if (!problem) setConfirming(true);
-          }}
-        >
-          {pending ? "Menyimpan..." : initial ? "Simpan perubahan" : "Kirim barang"}
-        </Button>
+      <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-2 rounded-xl bg-card p-fib-2 shadow-lg ring-1 ring-black/10 lg:bottom-fib-2">
+        <FormError message={localError ?? (state && !state.ok ? state.message : null)} />
+        <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-1.5 px-fib-1 text-sm">
+            Pusat <ArrowRight className="size-4 text-muted-foreground" aria-hidden />{" "}
+            {destination?.name ?? "outlet"}
+            <span className="text-muted-foreground">
+              · {items.filter((row) => row.itemId).length} barang
+            </span>
+          </p>
+          <Button
+            className="h-11 px-fib-3"
+            disabled={pending}
+            onClick={() => {
+              const problem = check();
+              setLocalError(problem);
+              if (problem) {
+                toast.error(problem);
+              } else {
+                setConfirming(true);
+              }
+            }}
+          >
+            {pending ? "Menyimpan..." : initial ? "Simpan perubahan" : "Kirim barang"}
+          </Button>
+        </div>
       </div>
-      <FormError message={localError ?? (state && !state.ok ? state.message : null)} />
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
@@ -291,7 +298,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
             })}
           </ul>
           <AlertDialogFooter>
-            <AlertDialogCancel>Periksa lagi</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button onClick={submit}>Ya, kirim</Button>
           </AlertDialogFooter>
         </AlertDialogContent>

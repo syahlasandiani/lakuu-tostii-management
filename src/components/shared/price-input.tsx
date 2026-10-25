@@ -41,7 +41,7 @@ export function PriceInput({ id, name, required, className }: PriceInputProps) {
           aria-invalid={message !== null}
           onChange={(event) => setText(event.target.value)}
           onBlur={() => setText(rewriteMoney(text, { allowDecimals: true }))}
-          className={cn("h-11 pl-11 text-right tabular-nums", className)}
+          className={cn("h-11 pl-11 text-right", className)}
         />
       </div>
       {message ? <p className="text-xs text-destructive">{message}</p> : null}

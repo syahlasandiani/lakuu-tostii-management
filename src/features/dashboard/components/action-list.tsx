@@ -36,9 +36,7 @@ export function ActionList({ items }: { items: ActionItem[] }) {
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
             <CircleCheck className="size-5" aria-hidden />
           </span>
-          <p className="text-sm">
-            Semua laporan dan absensi sudah lengkap. Tidak ada yang perlu ditindaklanjuti.
-          </p>
+          <p className="text-sm">Semua laporan dan absensi sudah lengkap.</p>
         </div>
       ) : (
         <ul className="flex flex-col gap-fib-2">

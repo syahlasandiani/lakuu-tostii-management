@@ -206,4 +206,58 @@ describe("pembelian", () => {
       });
     });
   });
+
+  it("pembelian pada tanggal yang sama dengan stok awal menambah stok tanpa penyesuaian negatif", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      const { gula, pusat, fasya } = await ids(tx);
+      // Stok awal gula = 7 pada 2026-10-10
+      await tx.countSession.create({
+        data: {
+          date: new Date("2026-10-10T00:00:00.000Z"),
+          warehouseId: pusat.id,
+          type: "opening",
+          status: "completed",
+          completedById: fasya.id,
+          completedAt: new Date("2026-10-10T08:00:00.000Z"),
+        },
+      });
+      const stockCount = await tx.stockCount.create({
+        data: {
+          date: new Date("2026-10-10T00:00:00.000Z"),
+          warehouseId: pusat.id,
+          itemId: gula.id,
+          type: "opening",
+          physicalQuantity: "7",
+          createdById: fasya.id,
+        },
+      });
+      await tx.stockMovement.create({
+        data: {
+          date: new Date("2026-10-10T00:00:00.000Z"),
+          warehouseId: pusat.id,
+          itemId: gula.id,
+          type: "opening_stock",
+          quantity: "7",
+          stockCountId: stockCount.id,
+        },
+      });
+
+      // Catat pembelian 50 gula pada tanggal yang sama
+      await createPurchase(tx, user, {
+        date: "2026-10-10",
+        paidById: fasya.id,
+        note: null,
+        receipts: [receipt("900000")],
+        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "50" }],
+      });
+
+      // Stok menjadi 7 + 50 = 57
+      expect((await getStockLevels(tx, pusat.id, "2026-10-10")).get(gula.id)).toBe("57");
+      const adjustments = await tx.stockMovement.findMany({
+        where: { warehouseId: pusat.id, itemId: gula.id, type: "adjustment" },
+      });
+      expect(adjustments).toHaveLength(0);
+    });
+  });
 });

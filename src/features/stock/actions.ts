@@ -7,6 +7,7 @@ import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { runAction, type ActionResult } from "@/server/errors";
 import {
+  cancelHoliday,
   correctDailyCount,
   markHoliday,
   setOpeningStock,
@@ -68,6 +69,30 @@ export async function markHolidayAction(date: string, outletId?: number): Promis
   const result = await runAction(async () => {
     const user = await requireActionUser();
     await db.$transaction((tx) => markHoliday(tx, user, parsed.data.date, parsed.data.outletId));
+    return undefined;
+  });
+  if (result.ok) refreshOutlet();
+  return result;
+}
+
+export async function cancelHolidayAction(
+  warehouseId: number,
+  date: string,
+  reason: string,
+): Promise<ActionResult> {
+  const parsed = z
+    .object({
+      warehouseId: z.number().int().positive(),
+      date: dateKey,
+      reason: z.string().trim().min(3, "Tulis alasan singkat.").max(300),
+    })
+    .safeParse({ warehouseId, date, reason });
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    await db.$transaction((tx) =>
+      cancelHoliday(tx, user, parsed.data.warehouseId, parsed.data.date, parsed.data.reason),
+    );
     return undefined;
   });
   if (result.ok) refreshOutlet();

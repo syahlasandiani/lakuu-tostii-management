@@ -177,7 +177,9 @@ async function plan(tx: Tx, rows: ImportRow[], effectiveFrom: DateKey) {
       null;
     if (!row.category) errors.push("Kategori wajib diisi.");
     else if (!category) {
-      errors.push(`Kategori "${row.category}" belum ada. Tambahkan dulu di Master data.`);
+      errors.push(
+        `Kategori "${row.category}" belum ada. Tambahkan dulu di menu Barang › Kategori.`,
+      );
     }
 
     const unit = (UNITS as readonly string[]).includes(row.unit) ? (row.unit as Unit) : null;

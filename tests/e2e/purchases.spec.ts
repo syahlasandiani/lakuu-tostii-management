@@ -2,7 +2,14 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { chooseItem, expectNoHorizontalScroll, signIn, SUPER, TOSTII } from "./helpers";
+import {
+  chooseItem,
+  chooseOption,
+  expectNoHorizontalScroll,
+  signIn,
+  SUPER,
+  TOSTII,
+} from "./helpers";
 
 const fixture = path.join(__dirname, "fixtures", "nota.png");
 
@@ -22,11 +29,11 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await page.getByLabel("Nominal nota 1").fill("1.250.000");
 
   await chooseItem(page, "Barang baris 1", "Gula pasir");
-  await page.getByLabel("Gudang tujuan baris 1").selectOption({ label: "Pusat" });
+  await chooseOption(page.getByLabel("Gudang tujuan baris 1"), "Pusat");
   await page.getByLabel("Jumlah baris 1").fill("50");
   await page.getByRole("button", { name: "Tambah barang" }).click();
   await chooseItem(page, "Barang baris 2", "UHT");
-  await page.getByLabel("Gudang tujuan baris 2").selectOption({ label: "Tostii" });
+  await chooseOption(page.getByLabel("Gudang tujuan baris 2"), "Tostii");
   await page.getByLabel("Jumlah baris 2").fill("12");
 
   await page.getByRole("button", { name: "Simpan pembelian" }).click();
@@ -53,7 +60,7 @@ test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo)
   await signIn(page, SUPER);
   await page.goto("/super/stock/purchases/new");
   await chooseItem(page, "Barang baris 1", "Telur");
-  await page.getByLabel("Gudang tujuan baris 1").selectOption({ label: "Pusat" });
+  await chooseOption(page.getByLabel("Gudang tujuan baris 1"), "Pusat");
   await page.getByLabel("Jumlah baris 1").fill("30");
   await page.getByRole("button", { name: "Simpan pembelian" }).click();
   await expect(page.getByText("Tambahkan minimal satu foto nota.")).toBeVisible();

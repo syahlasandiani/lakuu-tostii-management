@@ -18,11 +18,16 @@ import { isMonthClosed } from "@/server/services/periods";
 import { lockPairs } from "@/server/services/stock-guard";
 import { todayKey, toDbDate, type DateKey } from "@/server/time";
 
-// Sumber pemasukan yang dipakai sekarang (spesifikasi 5.7). Transfer dan online tetap ada di
-// database untuk data lama, tetapi tidak diisi lagi.
-export const ACTIVE_SOURCES = ["cash", "qris"] as const satisfies readonly RevenueSource[];
+// Sumber pemasukan: tunai, QRIS, GoFood, GrabFood, dan ShopeeFood.
+export const ACTIVE_SOURCES = [
+  "cash",
+  "qris",
+  "gofood",
+  "grabfood",
+  "shopeefood",
+] as const satisfies readonly RevenueSource[];
 
-export type RevenueAmounts = { cash: string; qris: string };
+export type RevenueAmounts = Record<(typeof ACTIVE_SOURCES)[number], string>;
 
 function assertAmount(value: string) {
   if (!/^\d{1,16}$/.test(value)) throw new BusinessError("INVALID_AMOUNT");

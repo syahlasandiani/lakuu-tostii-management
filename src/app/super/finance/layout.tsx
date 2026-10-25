@@ -1,11 +1,4 @@
-import { ModuleLayout } from "@/components/layout/module-layout";
-import { financeTabs } from "@/config/navigation";
-
-// Menu Laporan Keuangan: enam tab, semuanya memakai saringan bulan.
+// Menu Laporan Keuangan: halamannya dipilih lewat submenu di sidebar.
 export default function FinanceLayout({ children }: LayoutProps<"/super/finance">) {
-  return (
-    <ModuleLayout label="Bagian laporan keuangan" tabs={financeTabs}>
-      {children}
-    </ModuleLayout>
-  );
+  return children;
 }

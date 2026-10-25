@@ -1,7 +1,17 @@
+"use client";
+
+import { useEffect } from "react";
+import { toast } from "sonner";
 import { CircleAlert } from "lucide-react";
 
-// Pesan galat di atas tombol form. Diumumkan ke pembaca layar saat muncul.
+// Pesan galat formulir. Selain tertulis di dekat tombolnya, setiap pesan juga muncul sebagai
+// notifikasi merah di atas layar, sama seperti notifikasi berhasil, supaya selalu terlihat walau
+// formulirnya panjang. Diumumkan ke pembaca layar saat muncul.
 export function FormError({ message }: { message?: string | null }) {
+  useEffect(() => {
+    if (message) toast.error(message, { id: message });
+  }, [message]);
+
   if (!message) return null;
   return (
     <p

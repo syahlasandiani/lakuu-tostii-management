@@ -23,10 +23,7 @@ async function NewPurchase() {
 export default function NewPurchasePage() {
   return (
     <>
-      <PageHeader
-        title="Catat Pembelian"
-        description="Satu belanja boleh berisi barang untuk beberapa gudang."
-      />
+      <PageHeader title="Catat Pembelian" />
       <Suspense fallback={<PageSkeleton />}>
         <NewPurchase />
       </Suspense>

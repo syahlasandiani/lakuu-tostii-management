@@ -8,7 +8,7 @@ import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
 import { workedHours } from "@/server/services/attendance";
-import { clockKey, fromDbDate, toDbDate, type DateKey } from "@/server/time";
+import { clockKey, fromDbDate, monthStartKey, toDbDate, type DateKey } from "@/server/time";
 
 // Gaji dan insentif tidak pernah disimpan; dihitung dari absensi, pemasukan, dan tarif yang
 // berlaku pada tanggalnya, jadi ikut berubah bila datanya dikoreksi (spesifikasi 5.8).
@@ -87,6 +87,99 @@ export async function addPayRate(
     recordId: row.id,
     action: "create",
     newValues: input,
+    userId: user.userId,
+  });
+}
+
+type PayRateInput = {
+  effectiveFrom: DateKey;
+  permanentRate: string;
+  internRate: string;
+  incentive: string;
+  incentiveThreshold: string;
+};
+
+// Tarif berlaku dari tanggalnya sampai sehari sebelum tarif berikutnya. Tarif yang rentangnya
+// menyentuh bulan yang sudah diakhiri tidak boleh diubah, supaya laporan final tidak bergeser.
+async function assertRateEditable(tx: Tx, effectiveFrom: Date) {
+  const next = await tx.payRate.findFirst({
+    where: { effectiveFrom: { gt: effectiveFrom } },
+    orderBy: { effectiveFrom: "asc" },
+    select: { effectiveFrom: true },
+  });
+  const fromMonth = toDbDate(monthStartKey(fromDbDate(effectiveFrom)));
+  const closed = await tx.period.count({
+    where: {
+      status: "closed",
+      month: { gte: fromMonth, ...(next ? { lt: next.effectiveFrom } : {}) },
+    },
+  });
+  if (closed > 0) throw new BusinessError("PAY_RATE_LOCKED");
+}
+
+// Mengubah tarif yang salah ketik (termasuk tanggal berlakunya).
+export async function updatePayRate(
+  tx: Tx,
+  user: UserContext,
+  input: PayRateInput & { originalFrom: DateKey },
+) {
+  assertSuperAdmin(user);
+  const { originalFrom, ...data } = input;
+  for (const value of [
+    data.permanentRate,
+    data.internRate,
+    data.incentive,
+    data.incentiveThreshold,
+  ]) {
+    if (!/^\d{1,13}$/.test(value)) throw new BusinessError("INVALID_AMOUNT");
+  }
+  const before = await tx.payRate.findUnique({ where: { effectiveFrom: toDbDate(originalFrom) } });
+  if (!before) throw new BusinessError("NOT_FOUND");
+  await assertRateEditable(tx, before.effectiveFrom);
+  if (await isMonthClosed(tx, data.effectiveFrom)) throw new BusinessError("PRICE_MONTH_CLOSED");
+  if (data.effectiveFrom !== originalFrom) {
+    const taken = await tx.payRate.findUnique({
+      where: { effectiveFrom: toDbDate(data.effectiveFrom) },
+    });
+    if (taken) throw new BusinessError("PAY_RATE_DATE_TAKEN");
+  }
+  await tx.payRate.update({
+    where: { id: before.id },
+    data: { ...data, effectiveFrom: toDbDate(data.effectiveFrom) },
+  });
+  await writeAudit(tx, {
+    tableName: "pay_rates",
+    recordId: before.id,
+    action: "update",
+    oldValues: {
+      effectiveFrom: originalFrom,
+      permanentRate: before.permanentRate.toString(),
+      internRate: before.internRate.toString(),
+      incentive: before.incentive.toString(),
+      incentiveThreshold: before.incentiveThreshold.toString(),
+    },
+    newValues: data,
+    userId: user.userId,
+  });
+}
+
+export async function deletePayRate(tx: Tx, user: UserContext, effectiveFrom: DateKey) {
+  assertSuperAdmin(user);
+  const before = await tx.payRate.findUnique({ where: { effectiveFrom: toDbDate(effectiveFrom) } });
+  if (!before) throw new BusinessError("NOT_FOUND");
+  await assertRateEditable(tx, before.effectiveFrom);
+  await tx.payRate.delete({ where: { id: before.id } });
+  await writeAudit(tx, {
+    tableName: "pay_rates",
+    recordId: before.id,
+    action: "delete",
+    oldValues: {
+      effectiveFrom,
+      permanentRate: before.permanentRate.toString(),
+      internRate: before.internRate.toString(),
+      incentive: before.incentive.toString(),
+      incentiveThreshold: before.incentiveThreshold.toString(),
+    },
     userId: user.userId,
   });
 }

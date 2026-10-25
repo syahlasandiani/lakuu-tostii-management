@@ -33,6 +33,9 @@ const submitSchema = z.object({
   date: dateKey,
   cash: amount,
   qris: amount,
+  gofood: amount.optional().default("0"),
+  grabfood: amount.optional().default("0"),
+  shopeefood: amount.optional().default("0"),
   confirmZero: z.boolean().optional(),
   confirmCancelHoliday: z.boolean().optional(),
 });
@@ -42,13 +45,14 @@ export async function submitRevenueAction(
 ): Promise<ActionResult> {
   const parsed = submitSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { date, cash, qris, confirmZero, confirmCancelHoliday } = parsed.data;
+  const { date, cash, qris, gofood, grabfood, shopeefood, confirmZero, confirmCancelHoliday } =
+    parsed.data;
   const result = await runAction(async () => {
     const user = await requireActionUser("outlet_admin");
     await db.$transaction((tx) =>
       submitDailyRevenue(tx, user, {
         date,
-        amounts: { cash, qris },
+        amounts: { cash, qris, gofood, grabfood, shopeefood },
         confirmZero,
         confirmCancelHoliday,
       }),
@@ -64,6 +68,9 @@ const correctSchema = z.object({
   date: dateKey,
   cash: amount,
   qris: amount,
+  gofood: amount.optional().default("0"),
+  grabfood: amount.optional().default("0"),
+  shopeefood: amount.optional().default("0"),
   reason: z.string().trim().min(3, "Tulis alasan singkat. Perubahan ini tercatat di log.").max(300),
   confirmZero: z.boolean().optional(),
 });
@@ -73,14 +80,15 @@ export async function correctRevenueAction(
 ): Promise<ActionResult<{ changed: boolean }>> {
   const parsed = correctSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { warehouseId, date, cash, qris, reason, confirmZero } = parsed.data;
+  const { warehouseId, date, cash, qris, gofood, grabfood, shopeefood, reason, confirmZero } =
+    parsed.data;
   const result = await runAction(async () => {
     const user = await requireActionUser("super_admin");
     const changed = await db.$transaction((tx) =>
       correctDailyRevenue(tx, user, {
         warehouseId,
         date,
-        amounts: { cash, qris },
+        amounts: { cash, qris, gofood, grabfood, shopeefood },
         reason,
         confirmZero,
       }),

@@ -121,6 +121,14 @@ async function main() {
     );
   }
 
+  // Database yang sempat memakai nama kategori lama; namanya diganti, barangnya tetap.
+  for (const [before, after] of [["Alat tulis", "Alat Tulis"]]) {
+    const old = await db.category.findUnique({ where: { name: before } });
+    if (old && !(await db.category.findUnique({ where: { name: after } }))) {
+      await db.category.update({ where: { id: old.id }, data: { name: after } });
+    }
+  }
+
   const categories = new Map<string, number>();
   for (const name of demo ? ITEM_CATEGORIES.slice(0, 4) : ITEM_CATEGORIES) {
     const category = await db.category.upsert({ where: { name }, update: {}, create: { name } });

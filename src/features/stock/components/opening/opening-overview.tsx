@@ -33,12 +33,7 @@ export async function OpeningStockOverview({
         </Link>
         <PageHeader title="Atur Stok Awal" />
         <SectionCard>
-          <EmptyState
-            plain
-            icon={PackageCheck}
-            title="Semua gudang sudah punya stok awal"
-            description="Perubahan stok berikutnya dicatat lewat pembelian, pengiriman, dan rekap stok."
-          />
+          <EmptyState plain icon={PackageCheck} title="Semua gudang sudah punya stok awal" />
         </SectionCard>
       </>
     );
@@ -53,10 +48,7 @@ export async function OpeningStockOverview({
         <ArrowLeft className="size-4" aria-hidden />
         Stok
       </Link>
-      <PageHeader
-        title={`Atur Stok Awal ${data.active.name}`}
-        description="Hanya untuk gudang yang belum punya riwayat stok. Barang yang dikosongkan dianggap 0."
-      >
+      <PageHeader title={`Atur Stok Awal ${data.active.name}`}>
         <SegmentedNav
           label="Pilih gudang"
           active={String(data.active.id)}

@@ -7,9 +7,11 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { SectionCard } from "@/components/shared/section-card";
+import { bodyCell, headCell, numberCell } from "@/components/shared/table-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createCategoryAction, renameCategoryAction } from "@/features/master/actions";
+import { cn } from "@/lib/utils";
 
 type Category = { id: number; name: string; itemCount: number };
 
@@ -20,7 +22,7 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
 
   return (
     <>
-      <PageHeader title="Kategori" description="Pengelompokan barang, misalnya Bahan dan Kemasan.">
+      <PageHeader title="Kategori">
         <Button className="h-11 px-fib-2" onClick={() => setCreating(true)}>
           <Plus aria-hidden />
           Tambah kategori
@@ -30,31 +32,45 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
       <SectionCard>
         {categories.length === 0 ? (
           <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
-            Belum ada kategori. Tambahkan kategori sebelum menambah barang.
+            Belum ada kategori.
           </p>
         ) : (
-          <ul className="flex flex-col">
-            {categories.map((category) => (
-              <li
-                key={category.id}
-                className="flex items-center justify-between gap-fib-2 border-b py-fib-1 last:border-0"
-              >
-                <span className="flex flex-col leading-tight">
-                  <span className="font-medium">{category.name}</span>
-                  <span className="text-xs text-muted-foreground">{category.itemCount} barang</span>
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-11"
-                  aria-label={`Ubah nama ${category.name}`}
-                  onClick={() => setEditing(category)}
-                >
-                  <Pencil aria-hidden />
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-surface">
+                <th scope="col" className={headCell}>
+                  Kategori
+                </th>
+                <th scope="col" className={cn(headCell, "text-right")}>
+                  Jumlah barang
+                </th>
+                <th scope="col" className={cn(headCell, "w-px text-right")}>
+                  <span className="sr-only sm:not-sr-only">Tindakan</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {categories.map((category) => (
+                <tr key={category.id} className="border-b last:border-0">
+                  <th scope="row" className={cn(bodyCell, "text-left font-medium")}>
+                    {category.name}
+                  </th>
+                  <td className={cn(bodyCell, numberCell)}>{category.itemCount}</td>
+                  <td className={cn(bodyCell, "text-right")}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-9"
+                      aria-label={`Ubah nama ${category.name}`}
+                      onClick={() => setEditing(category)}
+                    >
+                      <Pencil aria-hidden />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </SectionCard>
 

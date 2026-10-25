@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { SectionCard } from "@/components/shared/section-card";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
@@ -87,44 +87,41 @@ export async function AuditOverview({
 
   return (
     <>
-      <PageHeader
-        title="Riwayat Aktivitas"
-        description="Siapa mengubah apa, kapan, beserta nilai lama dan nilai baru."
-      />
+      <PageHeader title="Riwayat Aktivitas" />
       <SectionCard>
         <AutoSubmitForm
           action="/super/finance/audit"
           className="grid gap-fib-2 sm:grid-cols-3 lg:grid-cols-5 lg:items-end"
         >
           <Field label="Jenis Data" htmlFor="audit-table">
-            <NativeSelect id="audit-table" name="table" defaultValue={filter.table ?? ""}>
+            <Select id="audit-table" name="table" defaultValue={filter.table ?? ""}>
               <option value="">Semua data</option>
               {data.tables.map((table) => (
                 <option key={table} value={table}>
                   {tableLabel[table] ?? table}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
           <Field label="Jenis Perubahan" htmlFor="audit-action">
-            <NativeSelect id="audit-action" name="action" defaultValue={filter.action ?? ""}>
+            <Select id="audit-action" name="action" defaultValue={filter.action ?? ""}>
               <option value="">Semua perubahan</option>
               {Object.entries(actionLabel).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
           <Field label="Diubah Oleh" htmlFor="audit-user">
-            <NativeSelect id="audit-user" name="user" defaultValue={filter.userId ?? ""}>
+            <Select id="audit-user" name="user" defaultValue={filter.userId ?? ""}>
               <option value="">Semua pengguna</option>
               {data.users.map((person) => (
                 <option key={person.id} value={person.id}>
                   {person.name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
           <Field label="Tanggal Mulai" htmlFor="audit-from">
             <Input
@@ -146,12 +143,7 @@ export async function AuditOverview({
         action={<p className="text-sm text-muted-foreground">{data.total} aktivitas</p>}
       >
         {data.rows.length === 0 ? (
-          <EmptyState
-            plain
-            icon={History}
-            title="Tidak ada aktivitas"
-            description="Tidak ada perubahan data yang cocok dengan saringan ini."
-          />
+          <EmptyState plain icon={History} title="Tidak ada aktivitas" />
         ) : (
           <ul className="flex flex-col">
             {data.rows.map((row) => (

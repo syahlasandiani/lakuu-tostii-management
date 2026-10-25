@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { expectNoHorizontalScroll, login, signIn, SUPER, unique } from "./helpers";
+import { chooseOption, expectNoHorizontalScroll, login, signIn, SUPER, unique } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -16,8 +16,8 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Kode").fill(code);
   await dialog.getByLabel("Nama barang").fill(`Barang uji ${code}`);
-  await dialog.getByLabel("Kategori").selectOption({ label: "Bahan" });
-  await dialog.getByLabel("Satuan", { exact: true }).selectOption("kg");
+  await chooseOption(dialog.getByLabel("Kategori"), "Bahan");
+  await chooseOption(dialog.getByLabel("Satuan", { exact: true }), "kg");
   await dialog.getByLabel("Harga per satuan").fill("18.000");
   // Barang baru langsung didaftarkan ke semua gudang (bawaan dicentang).
   await expect(dialog.getByLabel("Pusat")).toBeChecked();
@@ -79,7 +79,7 @@ test("Super Admin menambah karyawan, karyawan wajib ganti kata sandi saat login 
   await page.getByRole("button", { name: "Tambah karyawan" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nama").fill(`Karyawan ${id}`);
-  await dialog.getByLabel("Outlet").selectOption({ label: "Lakuu" });
+  await chooseOption(dialog.getByLabel("Outlet"), "Lakuu");
   await dialog.getByLabel("Jabatan").fill("Kasir");
   await dialog.getByLabel("Email untuk akun").fill(email);
   await dialog.getByRole("button", { name: "Simpan karyawan" }).click();

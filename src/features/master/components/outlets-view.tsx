@@ -131,7 +131,7 @@ export function OutletsView({ outlets }: { outlets: Outlet[] }) {
       </SectionCard>
 
       <Dialog open={editing !== null} onOpenChange={(value) => !value && setEditing(null)}>
-        <DialogContent className="p-fib-3 sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-lg">Lokasi {editing?.outlet.name}</DialogTitle>
             <DialogDescription>

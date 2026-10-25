@@ -28,7 +28,7 @@ export function SummaryStrip({ label, items }: { label: string; items: SummaryIt
           <p className="text-sm text-muted-foreground">{item.label}</p>
           <p
             className={cn(
-              "text-xl font-semibold tabular-nums",
+              "text-xl font-semibold",
               item.tone === "warning" && "text-amber-800",
               item.tone === "danger" && "text-destructive",
             )}

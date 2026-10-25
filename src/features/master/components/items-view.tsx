@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { ItemIcon } from "@/components/shared/item-icon";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { Pagination } from "@/components/shared/pagination";
 import { PriceInput } from "@/components/shared/price-input";
 import { SectionCard } from "@/components/shared/section-card";
@@ -26,6 +26,8 @@ import { formatDateKey, formatPrice, formatQuantity, formatUnit } from "@/lib/fo
 import { parseQuantity, rewriteQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import type { MasterItem } from "@/server/services/master-queries";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { headCell, bodyCell } from "@/components/shared/table-styles";
 
 type Option = { id: number; name: string };
 
@@ -34,33 +36,17 @@ type ItemsViewProps = {
   categories: Option[];
   warehouses: Option[];
   today: string;
+  // Kata kunci awal dari alamat (?q=), misalnya setelah impor.
+  initialQuery?: string;
 };
 
 const UNITS = ["liter", "kg", "gram", "pcs", "pack"] as const;
 
-const headCell =
-  "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
-
+// Barang nonaktif: sudah dihapus tetapi punya riwayat stok, jadi disimpan dan disembunyikan.
+// Barang yang masih dipakai tidak diberi label, supaya daftar tidak penuh tulisan "Aktif".
 export function ItemStatusBadge({ status }: { status: string }) {
-  const active = status === "active";
-  return (
-    <span
-      className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full px-fib-2 text-xs font-medium whitespace-nowrap",
-        active ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-700",
-      )}
-    >
-      <span
-        className={cn("size-1.5 rounded-full", active ? "bg-emerald-600" : "bg-zinc-500")}
-        aria-hidden
-      />
-      {active ? "Aktif" : "Nonaktif"}
-    </span>
-  );
+  return status === "active" ? null : <StatusBadge tone="holiday" label="Nonaktif" />;
 }
-
-const PAGE_SIZE = 25;
 
 function priceLabel(item: MasterItem) {
   if (!item.currentPrice) return "Belum ada harga";
@@ -69,13 +55,20 @@ function priceLabel(item: MasterItem) {
 
 // Daftar barang (spesifikasi 5.3). Setiap baris membuka rincian barang, tempat mengubah data,
 // harga, gudang, dan menghapus barang.
-export function ItemsView({ items, categories, warehouses, today }: ItemsViewProps) {
+export function ItemsView({
+  items,
+  categories,
+  warehouses,
+  today,
+  initialQuery = "",
+}: ItemsViewProps) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("active");
   const [creating, setCreating] = useState(false);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -88,14 +81,11 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
           item.code.toLowerCase().includes(keyword)),
     );
   }, [items, query, categoryFilter, statusFilter]);
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <>
-      <PageHeader
-        title="Barang"
-        description="Nama seragam, satu satuan per barang, harga per satuan dengan tanggal berlaku. Klik barang untuk melihat rinciannya."
-      >
+      <PageHeader title="Barang">
         <Button className="h-11 px-fib-2" onClick={() => setCreating(true)}>
           <Plus aria-hidden />
           Tambah barang
@@ -104,7 +94,38 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
 
       <SectionCard>
         <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1 sm:max-w-md">
+          <div className="flex gap-fib-1">
+            <Select
+              aria-label="Saring kategori"
+              value={categoryFilter}
+              onChange={(event) => {
+                setCategoryFilter(event.target.value);
+                setPage(1);
+              }}
+              wrapperClassName="min-w-0 flex-1 sm:w-52 sm:flex-none"
+            >
+              <option value="all">Semua kategori</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Saring status barang"
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setPage(1);
+              }}
+              wrapperClassName="min-w-0 flex-1 sm:w-44 sm:flex-none"
+            >
+              <option value="active">Barang aktif</option>
+              <option value="inactive">Barang nonaktif</option>
+              <option value="all">Semua barang</option>
+            </Select>
+          </div>
+          <div className="relative min-w-0 sm:ml-auto sm:w-80">
             <Input
               type="search"
               value={query}
@@ -121,51 +142,15 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
               aria-hidden
             />
           </div>
-          <div className="flex gap-fib-1 sm:ml-auto">
-            <NativeSelect
-              aria-label="Saring kategori"
-              value={categoryFilter}
-              onChange={(event) => {
-                setCategoryFilter(event.target.value);
-                setPage(1);
-              }}
-              wrapperClassName="min-w-0 flex-1 sm:w-52 sm:flex-none"
-            >
-              <option value="all">Semua kategori</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </NativeSelect>
-            <NativeSelect
-              aria-label="Saring status barang"
-              value={statusFilter}
-              onChange={(event) => {
-                setStatusFilter(event.target.value);
-                setPage(1);
-              }}
-              wrapperClassName="min-w-0 flex-1 sm:w-44 sm:flex-none"
-            >
-              <option value="active">Barang aktif</option>
-              <option value="inactive">Barang nonaktif</option>
-              <option value="all">Semua status</option>
-            </NativeSelect>
-          </div>
         </div>
 
         {filtered.length === 0 ? (
-          <EmptyState
-            plain
-            icon={PackageSearch}
-            title="Tidak ada barang yang cocok"
-            description="Coba kata kunci atau filter lain."
-          />
+          <EmptyState plain icon={PackageSearch} title="Tidak ada barang yang cocok" />
         ) : (
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[27, 11, 8, 18, 17, 9, 10].map((width, index) => (
+                {[35, 11, 8, 17, 19, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -187,9 +172,6 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
                     Gudang terdaftar
                   </th>
                   <th scope="col" className={headCell}>
-                    Status
-                  </th>
-                  <th scope="col" className={headCell}>
                     <span className="sr-only">Rincian</span>
                   </th>
                 </tr>
@@ -205,12 +187,15 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
                       <div className="flex items-center gap-fib-2">
                         <ItemIcon category={item.category} />
                         <div className="min-w-0">
-                          <Link
-                            href={`/super/items/${item.id}`}
-                            className="block truncate font-medium hover:text-primary hover:underline"
-                          >
-                            {item.name}
-                          </Link>
+                          <div className="flex min-w-0 items-center gap-fib-1">
+                            <Link
+                              href={`/super/items/${item.id}`}
+                              className="block truncate font-medium hover:text-primary hover:underline"
+                            >
+                              {item.name}
+                            </Link>
+                            <ItemStatusBadge status={item.status} />
+                          </div>
                           <p className="text-xs text-muted-foreground">{item.code}</p>
                         </div>
                       </div>
@@ -231,9 +216,6 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
                       ) : (
                         item.warehouses.map((entry) => entry.name).join(", ")
                       )}
-                    </td>
-                    <td className={bodyCell}>
-                      <ItemStatusBadge status={item.status} />
                     </td>
                     <td className={cn(bodyCell, "text-right")}>
                       <span className="inline-flex items-center gap-0.5 text-sm font-medium text-primary">
@@ -273,9 +255,13 @@ export function ItemsView({ items, categories, warehouses, today }: ItemsViewPro
             </ul>
             <Pagination
               page={page}
-              pageSize={PAGE_SIZE}
+              pageSize={pageSize}
               total={filtered.length}
               onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
               noun="barang"
             />
           </>
@@ -355,7 +341,7 @@ export function ItemFormDialog({
       </div>
       <div className="grid gap-fib-2 sm:grid-cols-2">
         <Field label="Kategori" htmlFor="item-category">
-          <NativeSelect
+          <Select
             id="item-category"
             name="categoryId"
             defaultValue={item?.categoryId ?? ""}
@@ -369,7 +355,7 @@ export function ItemFormDialog({
                 {category.name}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field
           label="Satuan"
@@ -381,7 +367,7 @@ export function ItemFormDialog({
           }
         >
           {/* Select yang dinonaktifkan tidak ikut terkirim, jadi nilainya dikirim lewat input tersembunyi. */}
-          <NativeSelect
+          <Select
             id="item-unit"
             name={unitLocked ? undefined : "unit"}
             defaultValue={item?.unit ?? ""}
@@ -396,7 +382,7 @@ export function ItemFormDialog({
                 {formatUnit(unit)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
           {unitLocked && item ? <input type="hidden" name="unit" value={item.unit} /> : null}
         </Field>
       </div>
@@ -417,10 +403,6 @@ export function ItemFormDialog({
               </label>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Barang muncul di stok dan rekap stok gudang yang dicentang. Stok minimum bisa diatur di
-            rincian barang.
-          </p>
         </fieldset>
       )}
       {item ? null : (
@@ -464,7 +446,6 @@ export function PriceDialog({
         if (!open) onClose();
       }}
       title={item ? `Harga ${item.name}` : "Harga"}
-      description="Harga baru ditambahkan dengan tanggal berlaku. Harga lama tidak diubah, jadi laporan bulan lalu tetap memakai harga lamanya."
       action={addPriceAction}
       submitLabel="Tambah harga"
       successMessage="Harga baru disimpan."
@@ -524,7 +505,6 @@ export function WarehousesDialog({
       open={item !== null}
       onOpenChange={(open) => !open && onClose()}
       title={item ? `Gudang untuk ${item.name}` : "Gudang"}
-      description="Barang yang terdaftar muncul di daftar stok dan rekap stok gudang itu. Stok di bawah minimum akan ditandai."
       action={setWarehouseItemsAction}
       submitLabel="Simpan"
       successMessage="Gudang barang disimpan."
@@ -589,7 +569,7 @@ function WarehouseRow({
             onBlur={() => setMinStock(rewriteQuantity(minStock))}
             disabled={!checked}
             aria-invalid={checked && parsed.kind === "invalid"}
-            className="h-11 pr-14 text-right tabular-nums"
+            className="h-11 pr-14 text-right"
           />
           <span className="pointer-events-none absolute top-1/2 right-fib-2 -translate-y-1/2 text-sm text-muted-foreground">
             {formatUnit(unit)}

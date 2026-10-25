@@ -1,14 +1,16 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { CalendarDays, Store } from "lucide-react";
 
 import { Brand } from "@/components/layout/brand";
 import { MobileNav, MobileNavList } from "@/components/layout/mobile-nav";
+import { NotificationBell, NotificationBellSlot } from "@/components/layout/notification-bell";
 import { SidebarNav, SidebarNavList } from "@/components/layout/sidebar-nav";
 import { UserMenu } from "@/components/layout/user-menu";
-import { formatLongDate } from "@/lib/format";
 import type { Role } from "@/generated/prisma/client";
 import { requirePageUser } from "@/server/auth/current-user";
+import { db } from "@/server/db";
+import { getAttentionItems } from "@/server/services/attention";
+import { todayKey } from "@/server/time";
 
 type AppShellProps = { role: Role; children: React.ReactNode };
 
@@ -16,35 +18,26 @@ type AppShellProps = { role: Role; children: React.ReactNode };
 // Pengguna yang belum login atau berbeda peran dialihkan dari sini.
 async function UserSlot({ role, variant }: { role: Role; variant: "sidebar" | "avatar" }) {
   const user = await requirePageUser(role);
-  const subtitle = role === "super_admin" ? "Super Admin" : "Admin outlet";
+  // Admin outlet melihat nama outletnya di kartu profil.
+  const subtitle = role === "super_admin" ? "Super Admin" : `Admin outlet · ${user.warehouseName}`;
   return <UserMenu user={{ name: user.name, subtitle }} variant={variant} />;
 }
 
-// Nama outlet di header admin outlet, di posisi kotak cari milik Super Admin.
-async function OutletHeading() {
-  const user = await requirePageUser("outlet_admin");
-  return (
-    <span className={headerPill}>
-      <Store className="size-4 text-primary" aria-hidden />
-      {user.warehouseName}
-    </span>
-  );
-}
-
-// Tanggal hari ini (WIB) di header Super Admin, dengan bentuk yang sama seperti nama outlet.
-async function TodayHeading() {
+// Lonceng Super Admin: dihitung saat halaman diminta karena bergantung pada tanggal hari ini.
+async function SuperBell() {
+  const user = await requirePageUser("super_admin");
   await connection();
+  const items = await getAttentionItems(db, user, todayKey());
   return (
-    <span className={headerPill}>
-      <CalendarDays className="size-4 text-primary" aria-hidden />
-      {formatLongDate(new Date())}
-    </span>
+    <>
+      {/* HP: di header atas. Laptop: di baris judul halaman. */}
+      <NotificationBell items={items} />
+      <NotificationBellSlot items={items} />
+    </>
   );
 }
 
-const headerPill =
-  "inline-flex h-11 items-center gap-fib-1 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs";
-
+const bellSkeleton = <span className="size-11 rounded-lg bg-black/5" aria-hidden />;
 const avatarSkeleton = <span className="size-10 rounded-full bg-black/5" aria-hidden />;
 const cardSkeleton = <span className="h-14 rounded-lg bg-black/5" aria-hidden />;
 
@@ -72,16 +65,16 @@ export function AppShell({ role, children }: AppShellProps) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-fib-2 border-b bg-canvas/95 px-fib-2 backdrop-blur sm:px-fib-3 lg:h-[4.5rem] lg:px-fib-4">
-          <div className="lg:hidden">
-            <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
-          </div>
-          {/* Laptop: Super Admin melihat tanggal hari ini, admin outlet melihat nama outletnya. */}
-          <div className="hidden lg:block">
-            <Suspense fallback={null}>{isSuper ? <TodayHeading /> : <OutletHeading />}</Suspense>
-          </div>
-          {/* HP tidak punya sidebar, jadi profil tampil sebagai bulatan di header. */}
-          <div className="lg:hidden">
+        {/* Header hanya di HP. Di laptop, lonceng berada di baris judul halaman. */}
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-fib-2 border-b bg-canvas/95 px-fib-2 backdrop-blur sm:px-fib-3 lg:hidden">
+          <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
+          <div className="flex items-center gap-fib-1">
+            {isSuper ? (
+              <Suspense fallback={bellSkeleton}>
+                <SuperBell />
+              </Suspense>
+            ) : null}
+            {/* HP tidak punya sidebar, jadi profil tampil sebagai bulatan di header. */}
             <Suspense fallback={avatarSkeleton}>
               <UserSlot role={role} variant="avatar" />
             </Suspense>

@@ -1,33 +1,23 @@
 import Link from "next/link";
-import { ArrowRight, Download, Plus, ReceiptText } from "lucide-react";
+import { Download, Plus, ReceiptText, ChevronRight } from "lucide-react";
 
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { MonthForm } from "@/features/finance/components/month-form";
 import { formatDateKey, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PurchaseListRow } from "@/server/services/purchase-queries";
-
-const headCell =
-  "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-[4.25rem] px-fib-2 text-sm";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { headCell, bodyCell } from "@/components/shared/table-styles";
+import { PageHeader } from "@/components/layout/page-header";
 
 export function ReimburseBadge({ reimbursed }: { reimbursed: boolean }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full px-fib-2 text-xs font-medium whitespace-nowrap",
-        reimbursed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700",
-      )}
-    >
-      <span
-        className={cn("size-1.5 rounded-full", reimbursed ? "bg-emerald-600" : "bg-amber-500")}
-        aria-hidden
-      />
-      {reimbursed ? "Sudah dibayar" : "Belum dibayar"}
-    </span>
+  return reimbursed ? (
+    <StatusBadge tone="done" label="Sudah dibayar" />
+  ) : (
+    <StatusBadge tone="pending" label="Belum dibayar" />
   );
 }
 
@@ -55,25 +45,22 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
 
   return (
     <>
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-xl">Pembelian</h1>
-        <div className="flex flex-wrap gap-fib-1">
-          <a
-            href={`/api/export?type=purchases&month=${month}`}
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-          >
-            <Download className="size-4" aria-hidden />
-            Unduh rekap {monthLabel}
-          </a>
-          <Link
-            href="/super/stock/purchases/new"
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-          >
-            <Plus className="size-4" aria-hidden />
-            Catat pembelian
-          </Link>
-        </div>
-      </div>
+      <PageHeader title="Pembelian">
+        <a
+          href={`/api/export?type=purchases&month=${month}`}
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+        >
+          <Download className="size-4" aria-hidden />
+          Unduh rekap {monthLabel}
+        </a>
+        <Link
+          href="/super/stock/purchases/new"
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+        >
+          <Plus className="size-4" aria-hidden />
+          Catat pembelian
+        </Link>
+      </PageHeader>
 
       <section
         aria-label="Ringkasan pembelian"
@@ -81,14 +68,13 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
       >
         <div className="flex flex-col gap-1 p-fib-3">
           <p className="text-sm text-muted-foreground">Total nota {monthLabel}</p>
-          <p className="text-xl font-semibold tabular-nums">{formatRupiah(total)}</p>
+          <p className="text-xl font-semibold">{formatRupiah(total)}</p>
           <p className="text-xs text-muted-foreground">{rows.length} pembelian</p>
         </div>
         {unpaid.map((person) => (
           <div key={person.name} className="flex flex-col gap-1 p-fib-3">
             <p className="text-sm text-muted-foreground">Reimburse belum dibayar · {person.name}</p>
-            <p className="text-xl font-semibold tabular-nums">{formatRupiah(person.amount)}</p>
-            <p className="text-xs text-muted-foreground">Dari pembelian {monthLabel}</p>
+            <p className="text-xl font-semibold">{formatRupiah(person.amount)}</p>
           </div>
         ))}
       </section>
@@ -102,7 +88,7 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
           />
           <AutoSubmitForm action="/super/stock/purchases" className="sm:ml-auto">
             <input type="hidden" name="month" value={month} />
-            <NativeSelect
+            <Select
               name="payer"
               defaultValue={payer}
               aria-label="Saring menurut yang membayar"
@@ -114,7 +100,7 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
                   {person.name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </AutoSubmitForm>
         </div>
 
@@ -129,7 +115,7 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[13, 29, 16, 12, 14, 13, 3].map((width, index) => (
+                {[12, 26, 15, 12, 13, 12, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -154,7 +140,7 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
                     Reimburse
                   </th>
                   <th scope="col" className={headCell}>
-                    <span className="sr-only">Detail</span>
+                    <span className="sr-only">Rincian</span>
                   </th>
                 </tr>
               </thead>
@@ -177,14 +163,15 @@ export function PurchaseList({ rows, month, monthLabel, payers, payer }: Purchas
                     <td className={bodyCell}>
                       <ReimburseBadge reimbursed={row.reimbursed} />
                     </td>
-                    <td className={bodyCell}>
+                    <td className={cn(bodyCell, "text-right")}>
                       {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
                       <Link
                         href={`/super/stock/purchases/${row.id}`}
-                        aria-label={`Detail pembelian ${formatDateKey(row.date)}`}
-                        className="after:absolute after:inset-0"
+                        aria-label={`Rincian pembelian ${formatDateKey(row.date)}`}
+                        className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
                       >
-                        <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
+                        Rincian
+                        <ChevronRight className="size-4" aria-hidden />
                       </Link>
                     </td>
                   </tr>

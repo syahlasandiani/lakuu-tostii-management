@@ -211,11 +211,11 @@ describe("gaji dan insentif", () => {
       });
       await submitDailyRevenue(tx, admin, {
         date: today,
-        amounts: { cash: "850000", qris: "420000" },
+        amounts: { cash: "850000", qris: "420000", gofood: "0", grabfood: "0", shopeefood: "0" },
       });
       await submitDailyRevenue(tx, admin, {
         date: yesterday,
-        amounts: { cash: "300000", qris: "0" },
+        amounts: { cash: "300000", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
       });
       const [row] = await computePayroll(tx, boss, {
         from: yesterday,
@@ -249,7 +249,7 @@ describe("gaji dan insentif", () => {
       await clockOut(tx, admin, NEAR, at("14:00"));
       await submitDailyRevenue(tx, admin, {
         date: today,
-        amounts: { cash: "2000000", qris: "0" },
+        amounts: { cash: "2000000", qris: "0", gofood: "0", grabfood: "0", shopeefood: "0" },
       });
       await addPayRate(tx, boss, {
         effectiveFrom: today,

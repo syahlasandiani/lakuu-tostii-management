@@ -11,7 +11,7 @@ import { fromDbDate, monthFromParam, toDbDate, type DateKey } from "@/server/tim
 //   laba kotor  = pemasukan − bahan terpakai
 //   laba bersih = laba kotor − gaji − insentif − operasional
 // Bahan terpakai = mutasi "pemakaian" di outlet × harga master pada tanggal mutasinya, dibulatkan
-// per baris. Penyesuaian, rusak, dan stok Pusat tidak masuk. Barang tanpa harga dinilai Rp0.
+// per baris. Penyesuaian dan stok Pusat tidak masuk. Barang tanpa harga dinilai Rp0.
 
 const D = (value: Prisma.Decimal | string | number) => new Prisma.Decimal(value);
 const zero = () => new Prisma.Decimal(0);
@@ -20,7 +20,14 @@ export type ProfitLoss = {
   warehouseId: number;
   outlet: string;
   month: string;
-  revenue: { cash: string; qris: string; other: string; total: string };
+  revenue: {
+    cash: string;
+    qris: string;
+    gofood: string;
+    grabfood: string;
+    shopeefood: string;
+    total: string;
+  };
   materials: string;
   // Barang terpakai yang belum punya harga pada tanggalnya (dinilai Rp0).
   missingPrices: string[];
@@ -53,9 +60,10 @@ export async function computeProfitLoss(
     revenues.find((row) => row.source === source)?._sum.amount ?? zero();
   const cash = revenueOf("cash");
   const qris = revenueOf("qris");
-  // Transfer dan online hanya ada di data lama, tetap dihitung sebagai pemasukan.
-  const other = revenueOf("transfer").add(revenueOf("online"));
-  const revenueTotal = cash.add(qris).add(other);
+  const gofood = revenueOf("gofood");
+  const grabfood = revenueOf("grabfood");
+  const shopeefood = revenueOf("shopeefood");
+  const revenueTotal = cash.add(qris).add(gofood).add(grabfood).add(shopeefood);
 
   const usages = await tx.stockMovement.findMany({
     where: { warehouseId: outlet.id, type: "usage", date: range },
@@ -136,7 +144,9 @@ export async function computeProfitLoss(
     revenue: {
       cash: cash.toString(),
       qris: qris.toString(),
-      other: other.toString(),
+      gofood: gofood.toString(),
+      grabfood: grabfood.toString(),
+      shopeefood: shopeefood.toString(),
       total: revenueTotal.toString(),
     },
     materials: materials.toString(),

@@ -5,10 +5,12 @@ import { FileDown, PackageSearch, Search } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ItemIcon } from "@/components/shared/item-icon";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { Pagination } from "@/components/shared/pagination";
 import { SectionCard } from "@/components/shared/section-card";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Input } from "@/components/ui/input";
+import { headCell, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
 import { stockStatusLabel } from "@/features/stock/lib/stock-status";
 import type { StockRow, StockStatus } from "@/features/stock/types";
@@ -26,14 +28,6 @@ const statusFilters: { value: StatusFilter; label: string }[] = [
   { value: "low_stock", label: stockStatusLabel.low_stock },
   { value: "out_of_stock", label: stockStatusLabel.out_of_stock },
 ];
-
-const PAGE_SIZE = 25;
-
-const headCell =
-  "h-11 px-fib-2 text-left text-xs font-medium text-muted-foreground first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-14 px-fib-2 text-sm";
-// Angka rata kanan dengan lebar angka seragam (spesifikasi 5.5).
-const numberCell = "text-right tabular-nums";
 
 type StockTableProps = {
   rows: StockRow[];
@@ -56,7 +50,17 @@ export function StockTable({
 }: StockTableProps) {
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState<StatusFilter>(initialStatus);
+  const [category, setCategory] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of rows) {
+      if (r.category) set.add(r.category);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "id"));
+  }, [rows]);
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -65,13 +69,14 @@ export function StockTable({
         (status === "all" ||
           row.status === status ||
           (status === "restock" && row.status !== "in_stock")) &&
+        (category === "all" || row.category === category) &&
         (keyword === "" ||
           row.name.toLowerCase().includes(keyword) ||
           row.code.toLowerCase().includes(keyword)),
     );
-  }, [rows, query, status]);
+  }, [rows, query, status, category]);
 
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   // Mengekspor barang yang sedang tampil menurut pencarian dan filter.
   function handleExport() {
@@ -102,41 +107,60 @@ export function StockTable({
   return (
     <SectionCard>
       <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1 sm:max-w-md">
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Cari nama atau kode barang"
-            aria-label="Cari barang"
-            className="h-11 pr-10"
-          />
-          <Search
-            className="pointer-events-none absolute top-1/2 right-fib-2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-        </div>
-        <div className="flex gap-fib-1 sm:ml-auto">
-          {opened ? (
-            <NativeSelect
+        {opened ? (
+          <>
+            <Select
               aria-label="Saring status stok"
               value={status}
               onChange={(event) => {
                 setStatus(event.target.value as StatusFilter);
                 setPage(1);
               }}
-              wrapperClassName="min-w-0 flex-1 sm:w-56 sm:flex-none"
+              wrapperClassName="sm:w-52"
             >
               {statusFilters.map((filter) => (
                 <option key={filter.value} value={filter.value}>
                   {filter.label}
                 </option>
               ))}
-            </NativeSelect>
-          ) : null}
+            </Select>
+
+            <Select
+              aria-label="Saring kategori barang"
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value);
+                setPage(1);
+              }}
+              wrapperClassName="sm:w-48"
+            >
+              <option value="all">Semua kategori</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </Select>
+          </>
+        ) : null}
+        <div className="flex gap-fib-1 sm:ml-auto">
+          <div className="relative min-w-0 flex-1 sm:w-80 sm:flex-none">
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Cari nama atau kode barang"
+              aria-label="Cari barang"
+              className="h-11 pr-10"
+            />
+            <Search
+              className="pointer-events-none absolute top-1/2 right-fib-2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+          </div>
           <button
             type="button"
             onClick={handleExport}
@@ -150,12 +174,7 @@ export function StockTable({
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState
-          plain
-          icon={PackageSearch}
-          title="Tidak ada barang yang cocok"
-          description="Coba kata kunci lain atau ganti saringan status."
-        />
+        <EmptyState plain icon={PackageSearch} title="Tidak ada barang yang cocok" />
       ) : (
         <>
           {/* Laptop: tabel */}
@@ -213,10 +232,9 @@ export function StockTable({
                     {opened ? (
                       <StockStatusBadge status={row.status} />
                     ) : (
-                      // Sebelum stok awal diisi status belum bermakna; keterangannya ada di atas tabel.
-                      <span className="text-muted-foreground" aria-label="Belum ada stok awal">
-                        –
-                      </span>
+                      // Sebelum stok awal diisi, status Tersedia, Stok Rendah, atau Habis belum bisa
+                      // dihitung; keterangannya ada di atas tabel.
+                      <StatusBadge tone="idle" label="Belum diatur" />
                     )}
                   </td>
                   {showValue ? (
@@ -253,10 +271,12 @@ export function StockTable({
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-fib-1">
-                  <p className="font-medium tabular-nums">
-                    {formatQuantity(row.quantity, row.baseUnit)}
-                  </p>
-                  {opened ? <StockStatusBadge status={row.status} /> : null}
+                  <p className="font-medium">{formatQuantity(row.quantity, row.baseUnit)}</p>
+                  {opened ? (
+                    <StockStatusBadge status={row.status} />
+                  ) : (
+                    <StatusBadge tone="idle" label="Belum diatur" />
+                  )}
                 </div>
               </li>
             ))}
@@ -264,9 +284,13 @@ export function StockTable({
 
           <Pagination
             page={page}
-            pageSize={PAGE_SIZE}
+            pageSize={pageSize}
             total={filtered.length}
             onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
             noun="barang"
           />
         </>

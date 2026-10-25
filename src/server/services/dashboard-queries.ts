@@ -127,3 +127,14 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
 }
 
 export type Dashboard = Awaited<ReturnType<typeof getDashboard>>;
+
+// Total pemasukan semua outlet dari tanggal sampai tanggal (inklusif), untuk perbandingan dengan
+// periode yang sama bulan lalu di Dashboard.
+export async function revenueBetween(tx: Tx, user: UserContext, from: DateKey, to: DateKey) {
+  assertSuperAdmin(user);
+  const sum = await tx.dailyRevenue.aggregate({
+    where: { date: { gte: toDbDate(from), lte: toDbDate(to) } },
+    _sum: { amount: true },
+  });
+  return Number(sum._sum.amount ?? 0);
+}

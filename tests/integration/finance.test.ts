@@ -352,7 +352,7 @@ describe("impor master barang (spesifikasi 6.4)", () => {
       expect(checked.valid).toBe(false);
       expect(checked.rows[0]).toMatchObject({ status: "new", errors: [], warnings: [] });
       expect(checked.rows[1].errors).toEqual([
-        'Kategori "Sirup" belum ada. Tambahkan dulu di Master data.',
+        'Kategori "Sirup" belum ada. Tambahkan dulu di menu Barang › Kategori.',
         "Satuan harus liter, ml, kg, gram, pcs, atau pack.",
       ]);
       expect(checked.rows[2].errors).toEqual([

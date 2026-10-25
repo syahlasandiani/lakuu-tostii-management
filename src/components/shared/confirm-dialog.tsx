@@ -67,7 +67,10 @@ export function ConfirmDialog({
                 if (result.ok) {
                   if (successMessage) toast.success(successMessage);
                   onOpenChange(false);
-                } else setError(result.message);
+                } else {
+                  setError(result.message);
+                  toast.error(result.message);
+                }
               })
             }
           >

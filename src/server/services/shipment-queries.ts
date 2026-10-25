@@ -57,7 +57,6 @@ export type ShipmentDetail = {
   destination: string;
   createdBy: string;
   note: string | null;
-  fromRequest: boolean;
   items: {
     itemId: number;
     code: string;
@@ -112,7 +111,6 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
     destination: shipment.toWarehouse.name,
     createdBy: shipment.createdBy.name,
     note: shipment.note,
-    fromRequest: shipment.stockRequestId !== null,
     items,
     totalMasterValue: total.toFixed(0),
   };

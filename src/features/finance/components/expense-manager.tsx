@@ -7,7 +7,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { MoneyInput } from "@/components/shared/money-input";
-import { NativeSelect } from "@/components/shared/native-select";
+import { Select } from "@/components/shared/select";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -158,7 +158,7 @@ export function ExpenseManager({
     >
       {lines.length === 0 ? (
         <p className="rounded-lg border border-dashed p-fib-3 text-center text-sm text-muted-foreground">
-          Belum ada biaya operasional bulan ini. Tekan Catat biaya untuk menambahkan.
+          Belum ada biaya operasional bulan ini.
         </p>
       ) : (
         <ul className="flex flex-col">
@@ -178,7 +178,7 @@ export function ExpenseManager({
                     tetap, pemasukan {formatRupiah(Number(line.row.revenue))}
                   </span>
                 </span>
-                <span className="font-medium tabular-nums sm:text-right">
+                <span className="font-medium sm:text-right">
                   {formatRupiah(Number(line.row.amount))}
                 </span>
                 <span className="hidden sm:block" aria-hidden />
@@ -211,7 +211,7 @@ export function ExpenseManager({
       )}
 
       <Dialog open={draft !== null} onOpenChange={(value) => !value && setDraft(null)}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto p-fib-3 sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-lg">
               {editing ? "Ubah biaya operasional" : "Catat biaya operasional"}
@@ -232,7 +232,7 @@ export function ExpenseManager({
                   />
                 </Field>
                 <Field label="Outlet" htmlFor="expense-outlet">
-                  <NativeSelect
+                  <Select
                     id="expense-outlet"
                     value={draft.warehouseId}
                     onChange={(event) =>
@@ -244,12 +244,12 @@ export function ExpenseManager({
                         {outlet.name}
                       </option>
                     ))}
-                  </NativeSelect>
+                  </Select>
                 </Field>
               </div>
               <div className="grid grid-cols-2 gap-fib-2">
                 <Field label="Kategori" htmlFor="expense-category">
-                  <NativeSelect
+                  <Select
                     id="expense-category"
                     value={draft.category}
                     onChange={(event) =>
@@ -261,10 +261,10 @@ export function ExpenseManager({
                         {label}
                       </option>
                     ))}
-                  </NativeSelect>
+                  </Select>
                 </Field>
                 <Field label="Dibayar oleh" htmlFor="expense-payer">
-                  <NativeSelect
+                  <Select
                     id="expense-payer"
                     value={draft.paidById}
                     onChange={(event) =>
@@ -276,7 +276,7 @@ export function ExpenseManager({
                         {payer.name}
                       </option>
                     ))}
-                  </NativeSelect>
+                  </Select>
                 </Field>
               </div>
               <Field
@@ -314,7 +314,7 @@ export function ExpenseManager({
       </Dialog>
 
       <Dialog open={removing !== null} onOpenChange={(value) => !value && setRemoving(null)}>
-        <DialogContent className="p-fib-3 sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-lg">Hapus biaya ini?</DialogTitle>
             <DialogDescription>
@@ -372,9 +372,7 @@ function ExpenseLine({
           {formatDateKey(row.date)} · {row.outlet} · dibayar {row.paidBy}
         </span>
       </span>
-      <span className="font-medium tabular-nums sm:text-right">
-        {formatRupiah(Number(row.amount))}
-      </span>
+      <span className="font-medium sm:text-right">{formatRupiah(Number(row.amount))}</span>
       {readOnly ? (
         <span className="hidden sm:block" aria-hidden />
       ) : (

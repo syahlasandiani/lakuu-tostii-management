@@ -60,7 +60,7 @@ export function CountInput({
         aria-describedby={`${countInputId(item)}-unit`}
         onChange={(event) => onChange({ text: event.target.value })}
         onBlur={() => onChange({ text: rewriteQuantity(entry.text) })}
-        className="h-11 pr-16 text-right tabular-nums"
+        className="h-11 pr-16 text-right"
       />
       <span
         id={`${countInputId(item)}-unit`}

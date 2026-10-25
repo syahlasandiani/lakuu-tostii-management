@@ -8,7 +8,11 @@ import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom, type StockPair } from "@/server/services/recalc";
-import { assertCentralNotNegative, lockPairs } from "@/server/services/stock-guard";
+import {
+  assertCentralNotNegative,
+  lockPairs,
+  assertNotBeforeOpening,
+} from "@/server/services/stock-guard";
 import { fromDbDate, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type ReceiptInput = {
@@ -35,6 +39,11 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
   if (input.items.length === 0) throw new BusinessError("ITEMS_REQUIRED");
   if (input.date > todayKey()) throw new BusinessError("FUTURE_DATE");
   if (await isMonthClosed(tx, input.date)) throw new BusinessError("MONTH_CLOSED");
+  await assertNotBeforeOpening(
+    tx,
+    input.items.map((line) => line.warehouseId),
+    input.date,
+  );
   if (input.note && input.note.length > 500) {
     throw new BusinessError("INVALID_INPUT", "Catatan maksimal 500 karakter.");
   }
@@ -62,7 +71,7 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
       ]);
       throw new BusinessError(
         "ITEM_NOT_REGISTERED",
-        `${item?.name ?? "Barang"} belum terdaftar di ${warehouse?.name ?? "gudang itu"}. Daftarkan dulu di Master data.`,
+        `${item?.name ?? "Barang"} belum terdaftar di ${warehouse?.name ?? "gudang itu"}. Daftarkan dulu di rincian barang (menu Barang).`,
       );
     }
     if (registration.item.status !== "active") {

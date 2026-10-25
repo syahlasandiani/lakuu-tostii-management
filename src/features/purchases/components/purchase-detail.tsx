@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { ArrowLeft, CircleCheck, FileText, Lock, Pencil } from "lucide-react";
+
+import { FlashToast } from "@/components/shared/flash-toast";
+import { ArrowLeft, FileText, Lock, Pencil } from "lucide-react";
 
 import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { headCell, bodyCell } from "@/components/shared/table-styles";
 import { ReimburseBadge } from "@/features/purchases/components/purchase-list";
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PurchaseDetail as Detail } from "@/server/services/purchase-queries";
-
-const headCell =
-  "h-[3.4375rem] px-fib-2 text-left text-xs font-medium first:rounded-l-lg last:rounded-r-lg";
-const bodyCell = "h-14 px-fib-2 text-sm";
+import { PageHeader } from "@/components/layout/page-header";
 
 export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; justSaved: boolean }) {
   const difference = Number(purchase.totalAmount) - Number(purchase.totalMasterValue);
@@ -24,23 +24,13 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
         Semua pembelian
       </Link>
       {justSaved ? (
-        <p
-          role="status"
-          className="flex items-center gap-fib-1 rounded-xl bg-emerald-50 p-fib-2 text-sm font-medium text-emerald-800"
-        >
-          <CircleCheck className="size-5 shrink-0" aria-hidden />
-          Pembelian tersimpan. Stok gudang tujuan sudah bertambah.
-        </p>
+        <FlashToast message="Pembelian tersimpan. Stok gudang tujuan sudah bertambah." />
       ) : null}
 
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl">Pembelian {formatDateKey(purchase.date)}</h1>
-          <p className="text-sm text-muted-foreground">
-            Ditalangi {purchase.paidBy} · dicatat {purchase.createdBy}
-            {purchase.note ? ` · ${purchase.note}` : ""}
-          </p>
-        </div>
+      <PageHeader
+        title={`Pembelian ${formatDateKey(purchase.date)}`}
+        description={`Ditalangi ${purchase.paidBy} · dicatat ${purchase.createdBy}${purchase.note ? ` · ${purchase.note}` : ""}`}
+      >
         {purchase.reimbursed ? (
           <p className="inline-flex items-center gap-1.5 self-start rounded-lg bg-surface px-fib-2 py-fib-1 text-sm text-muted-foreground">
             <Lock className="size-4" aria-hidden />
@@ -55,7 +45,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
             Ubah pembelian
           </Link>
         )}
-      </div>
+      </PageHeader>
 
       <section aria-label="Ringkasan" className="grid gap-fib-2 sm:grid-cols-3">
         <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
@@ -66,16 +56,12 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
         <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
           <p className="text-sm text-muted-foreground">Nilai menurut harga master</p>
           <p className="text-xl font-semibold">{formatRupiah(Number(purchase.totalMasterValue))}</p>
-          <p className="text-xs text-muted-foreground">Dipakai untuk nilai stok</p>
         </div>
         <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
           <p className="text-sm text-muted-foreground">Selisih nota dan master</p>
           <p className="text-xl font-semibold">
             {difference > 0 ? "+" : ""}
             {formatRupiah(difference)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Bila sering lebih mahal, harga master perlu diperbarui
           </p>
         </div>
       </section>

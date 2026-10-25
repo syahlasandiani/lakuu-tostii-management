@@ -35,7 +35,7 @@ export default function EditPurchasePage({
 }: PageProps<"/super/stock/purchases/[id]/edit">) {
   return (
     <>
-      <PageHeader title="Ubah Pembelian" description="Stok dihitung ulang sesuai isian baru." />
+      <PageHeader title="Ubah Pembelian" />
       <Suspense fallback={<PageSkeleton />}>
         <EditPurchase params={params} />
       </Suspense>

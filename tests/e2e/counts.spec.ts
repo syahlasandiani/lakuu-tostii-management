@@ -17,13 +17,24 @@ test("Super Admin mengatur stok awal outlet baru", async ({ page }, testInfo) =>
   await expect(page.getByRole("heading", { name: `Atur stok awal ${outlet.name}` })).toBeVisible();
   await page.getByLabel("Sisa UHT").fill("5");
   await page.getByLabel("Sisa Gula pasir").fill("3");
-  // Belum semua diisi: ditolak dengan nama barangnya.
+  // Isian yang tidak bisa dibaca ditolak dengan nama barangnya, dan pesannya terlihat.
+  await page.getByLabel("Sisa Cup 12").fill("1/2");
   await page.getByRole("button", { name: "Simpan stok awal" }).click();
-  await expect(page.getByText("Cup 12 belum diisi")).toBeVisible();
-  await page.getByRole("button", { name: "Isi 0 untuk yang kosong" }).click();
+  await expect(page.getByText(/^Cup 12: /).first()).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+
+  // Meninggalkan halaman dengan isian belum disimpan memunculkan peringatan.
+  await page.getByRole("link", { name: "Stok", exact: true }).first().click();
+  const leave = page.getByRole("alertdialog");
+  await expect(leave).toContainText("belum disimpan");
+  await leave.getByRole("button", { name: "Batal" }).click();
+
+  // Kolom kosong dihitung 0, jadi cukup perbaiki isian yang salah.
   await page.getByLabel("Sisa Cup 12").fill("40");
   await page.getByRole("button", { name: "Simpan stok awal" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, simpan" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("3 barang diisi");
+  await confirm.getByRole("button", { name: "Ya, simpan" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/super/stock\\?warehouse=${outlet.id}$`));
   await expect(page.getByRole("heading", { name: "Stok", exact: true })).toBeVisible();

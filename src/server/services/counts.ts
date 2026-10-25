@@ -10,7 +10,7 @@ import { formatClock } from "@/lib/format";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom } from "@/server/services/recalc";
-import { lockPairs } from "@/server/services/stock-guard";
+import { lockPairs, assertNotBeforeOpening } from "@/server/services/stock-guard";
 import { fromDbDate, previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type CountEntryInput = { itemId: number; physicalQuantity: string };
@@ -39,6 +39,7 @@ export function assertOutletAdmin(user: UserContext) {
 async function assertDateOpen(tx: Tx, warehouseId: number, date: DateKey) {
   if (!allowedCountDates().includes(date)) throw new BusinessError("COUNT_DATE_NOT_ALLOWED");
   if (await isMonthClosed(tx, date)) throw new BusinessError("MONTH_CLOSED");
+  await assertNotBeforeOpening(tx, [warehouseId], date);
   const session = await tx.countSession.findUnique({
     where: { date_warehouseId_type: { date: toDbDate(date), warehouseId, type: "daily" } },
     select: { id: true, status: true, completedAt: true, completedBy: { select: { name: true } } },
@@ -82,6 +83,41 @@ export async function cancelHolidayForReport(
   });
 }
 
+// Super Admin membatalkan status libur suatu outlet pada tanggal tertentu dengan alasan.
+export async function cancelHoliday(
+  tx: Tx,
+  user: UserContext,
+  warehouseId: number,
+  date: DateKey,
+  reason: string,
+) {
+  assertSuperAdmin(user);
+  await lockPairs(tx, [dayLock(warehouseId)]);
+  if (await isMonthClosed(tx, date)) throw new BusinessError("MONTH_CLOSED");
+  const holiday = await tx.countSession.findUnique({
+    where: {
+      date_warehouseId_type: {
+        date: toDbDate(date),
+        warehouseId,
+        type: "daily",
+      },
+    },
+    select: { id: true, status: true },
+  });
+  if (holiday?.status !== "holiday") {
+    throw new BusinessError("NOT_FOUND", "Tanggal ini tidak ditandai libur.");
+  }
+  await tx.countSession.delete({ where: { id: holiday.id } });
+  await writeAudit(tx, {
+    tableName: "count_sessions",
+    recordId: holiday.id,
+    action: "delete",
+    oldValues: { date, warehouseId, status: "holiday" },
+    reason: reason.trim() || "Status libur dibatalkan oleh Super Admin",
+    userId: user.userId,
+  });
+}
+
 // "Seharusnya ada" per barang pada akhir tanggal itu, sebelum hitung fisik tanggal itu sendiri.
 export async function expectedQuantities(
   tx: Tx,
@@ -96,7 +132,7 @@ export async function expectedQuantities(
       date: { lte: toDbDate(date) },
       ...(itemIds ? { itemId: { in: itemIds } } : {}),
       // Stok awal pada tanggal yang sama tetap dihitung: rekap harian dihitung sesudahnya.
-      NOT: { stockCount: { date: toDbDate(date), type: { in: ["daily", "full"] } } },
+      NOT: { stockCount: { date: toDbDate(date), type: "daily" } },
     },
     _sum: { quantity: true },
   });
@@ -128,7 +164,7 @@ async function validateEntries(tx: Tx, warehouseId: number, entries: CountEntryI
       });
       throw new BusinessError(
         "ITEM_NOT_REGISTERED",
-        `${other?.name ?? "Barang"} belum terdaftar di ${warehouse?.name ?? "gudang ini"}. Daftarkan dulu di Master data.`,
+        `${other?.name ?? "Barang"} belum terdaftar di ${warehouse?.name ?? "gudang ini"}. Daftarkan dulu di rincian barang (menu Barang).`,
       );
     }
     if (item.status !== "active") {
@@ -374,6 +410,7 @@ export async function correctDailyCount(
   if (!outlet || outlet.type !== "outlet") throw new BusinessError("NOT_FOUND");
   if (input.date > todayKey()) throw new BusinessError("FUTURE_DATE");
   if (await isMonthClosed(tx, input.date)) throw new BusinessError("MONTH_CLOSED");
+  await assertNotBeforeOpening(tx, [input.warehouseId], input.date);
 
   const pairs = input.entries.map((entry) => ({
     warehouseId: input.warehouseId,

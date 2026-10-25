@@ -8,7 +8,8 @@ export const errorMessages = {
   PRICE_DATE_TAKEN: "Sudah ada harga yang berlaku mulai tanggal itu. Pilih tanggal lain.",
   FUTURE_DATE: "Tanggal tidak boleh lebih dari hari ini.",
   INVALID_QUANTITY: "Jumlah harus berupa angka lebih dari 0.",
-  ITEM_NOT_REGISTERED: "Barang belum terdaftar di gudang ini. Daftarkan dulu di Master data.",
+  ITEM_NOT_REGISTERED:
+    "Barang belum terdaftar di gudang ini. Daftarkan dulu di rincian barang (menu Barang).",
   ITEM_INACTIVE: "Barang ini sudah tidak aktif.",
   UNIT_LOCKED:
     "Satuan tidak bisa diubah karena barang ini sudah punya riwayat stok. Nonaktifkan lalu buat barang baru.",
@@ -50,6 +51,9 @@ export const errorMessages = {
   ALREADY_CLOCKED_IN: "Anda sudah absen masuk hari ini. Tekan Absen pulang saat selesai kerja.",
   NOT_CLOCKED_IN: "Anda belum absen masuk hari ini.",
   NOT_EMPLOYEE: "Akun ini tidak terhubung ke data karyawan.",
+  BEFORE_OPENING: "Tanggal ini sebelum stok awal gudang. Pilih tanggal stok awal atau sesudahnya.",
+  PAY_RATE_LOCKED:
+    "Tarif ini sudah dipakai di bulan yang diakhiri, jadi tidak bisa diubah atau dihapus. Tambahkan tarif baru.",
   PAY_RATE_DATE_TAKEN: "Sudah ada tarif yang berlaku mulai tanggal itu.",
   EXPENSE_DESCRIPTION_REQUIRED: "Tulis keterangan untuk biaya lain-lain.",
   NOTHING_TO_REIMBURSE: "Pilih minimal satu pembelian yang belum dibayar.",
@@ -61,6 +65,8 @@ export const errorMessages = {
   FILE_UNREADABLE: "Berkas tidak bisa dibaca. Unggah berkas Excel (.xlsx) sesuai format.",
   TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit.",
   EMPLOYEE_HAS_ACCOUNT: "Karyawan ini sudah punya akun.",
+  SUPER_ADMIN_RESET:
+    "Kata sandi akun Super Admin hanya bisa diganti oleh pemiliknya lewat menu Ganti kata sandi.",
   EMPLOYEE_INACTIVE: "Aktifkan karyawan ini dulu sebelum mengatur akunnya.",
   REIMBURSE_CONFLICT: "Sebagian pembelian baru saja dibayar. Muat ulang halaman.",
   INVALID_INPUT: "Periksa lagi isian Anda.",

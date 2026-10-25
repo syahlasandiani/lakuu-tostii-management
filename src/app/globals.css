@@ -148,6 +148,10 @@
   html {
     @apply font-sans;
   }
+  /* Notifikasi (sonner) membawa huruf sistemnya sendiri; disamakan ke Inter. */
+  :root [data-sonner-toaster] {
+    font-family: var(--font-sans);
+  }
   h1,
   h2,
   h3 {

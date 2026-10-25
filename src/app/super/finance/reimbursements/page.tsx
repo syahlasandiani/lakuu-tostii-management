@@ -20,10 +20,7 @@ async function Reimbursements({
   const data = await getReimbursementMonth(db, user, month);
   return (
     <>
-      <PageHeader
-        title="Reimburse"
-        description={`Pembelian ${data.label} per orang yang membayar dengan uang pribadi.`}
-      >
+      <PageHeader title="Reimburse">
         <MonthForm action="/super/finance/reimbursements" month={month} />
       </PageHeader>
       <ReimbursementBoard key={month} {...data} today={todayKey()} />

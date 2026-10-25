@@ -1,24 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
-import {
-  CalendarOff,
-  ChevronDown,
-  CircleCheck,
-  Clock,
-  Lock,
-  PackageSearch,
-  Search,
-  TriangleAlert,
-} from "lucide-react";
+import { CalendarOff, CircleCheck, Clock, Lock, PackageSearch, TriangleAlert } from "lucide-react";
 
 import { DayTabs } from "@/components/shared/day-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FormError } from "@/components/shared/form-error";
-import { NativeSelect } from "@/components/shared/native-select";
 import { SectionCard } from "@/components/shared/section-card";
-import { SwitchField } from "@/components/shared/switch-field";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -29,23 +18,23 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { markHolidayAction, submitCountAction } from "@/features/stock/actions";
 import {
   emptyEntry,
   resolveEntry,
   type CountEntry,
 } from "@/features/stock/components/count/count-fields";
-import { countGrid, CountRow } from "@/features/stock/components/count/count-row";
+import {
+  CountGroups,
+  CountToolbar,
+  groupCountItems,
+} from "@/features/stock/components/count/count-list";
+import { CountRow } from "@/features/stock/components/count/count-row";
 import type { CountItem } from "@/features/stock/types";
 import { formatClock, formatDateKey, formatQuantity } from "@/lib/format";
 import { roundQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import type { CountDayStatus, CountSheet } from "@/server/dto/counts";
-
-const chipClass =
-  "h-11 rounded-lg border bg-card px-fib-2 text-sm font-medium whitespace-nowrap shadow-xs transition-colors";
 
 const dayStatusLabel: Record<CountDayStatus, string> = {
   open: "Belum dikirim",
@@ -76,8 +65,53 @@ type CountFormProps = {
   warehouseName: string;
 };
 
+const DRAFT_PREFIX = "lt_daily_count_draft_";
+const countDraftKey = (date: string) => `${DRAFT_PREFIX}${date}`;
+
+type CountDraft = Record<string, CountEntry>;
+
+function readCountDraft(date: string): CountDraft | null {
+  try {
+    const raw = window.localStorage.getItem(countDraftKey(date));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed as CountDraft;
+  } catch {
+    return null;
+  }
+}
+
+function writeCountDraft(date: string, draft: CountDraft | null) {
+  try {
+    if (draft && Object.values(draft).some((e) => (e.text ?? "").trim() !== "")) {
+      window.localStorage.setItem(countDraftKey(date), JSON.stringify(draft));
+    } else {
+      window.localStorage.removeItem(countDraftKey(date));
+    }
+  } catch {}
+}
+
+function clearCountDraft(date: string) {
+  try {
+    window.localStorage.removeItem(countDraftKey(date));
+  } catch {}
+}
+
+const subscribeNothing = () => () => {};
+
+export function CountForm(props: CountFormProps) {
+  const inBrowser = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
+  if (!inBrowser) return <div className="h-96 animate-pulse rounded-xl bg-black/5" aria-hidden />;
+  return <CountFormBody {...props} draft={readCountDraft(props.date)} />;
+}
+
 // Rekap stok dikirim sekali per tanggal lalu terkunci. Hanya barang yang berubah yang perlu diisi.
-export function CountForm({
+function CountFormBody({
   date,
   today,
   late,
@@ -85,26 +119,41 @@ export function CountForm({
   days,
   items,
   warehouseName,
-}: CountFormProps) {
+  draft,
+}: CountFormProps & { draft: CountDraft | null }) {
   // Tanggal libur tetap bisa diisi; mengirim laporan membatalkan status libur.
   const holiday = session?.status === "holiday";
   const locked = session !== null && !holiday;
-  const [entries, setEntries] = useState<Record<string, CountEntry>>(() =>
-    Object.fromEntries(
-      items
-        .filter((item) => item.submitted !== null)
-        .map((item) => [item.code, { text: String(item.submitted).replace(".", ",") }]),
-    ),
+  const initialSubmitted = useMemo(
+    () =>
+      Object.fromEntries(
+        items
+          .filter((item) => item.submitted !== null)
+          .map((item) => [item.code, { text: String(item.submitted).replace(".", ",") }]),
+      ),
+    [items],
   );
+  const [entries, setEntries] = useState<Record<string, CountEntry>>(() => {
+    if (locked) return initialSubmitted;
+    return { ...initialSubmitted, ...(draft ?? {}) };
+  });
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   // Kode barang yang disembunyikan oleh "Sembunyikan yang sudah diisi". Dicatat saat sakelar dinyalakan,
   // supaya baris yang sedang diketik tidak hilang di tengah pengisian.
   const [hiddenCodes, setHiddenCodes] = useState<Set<string> | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const hasDraft =
+    !locked && draft !== null && Object.values(draft).some((e) => (e.text ?? "").trim() !== "");
+
+  useEffect(() => {
+    if (!locked) {
+      writeCountDraft(date, entries);
+    }
+  }, [date, entries, locked]);
 
   const results = useMemo(
     () =>
@@ -123,20 +172,11 @@ export function CountForm({
 
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
 
-  const groups = useMemo(() => {
-    const keyword = query.trim().toLowerCase();
-    const visible = items.filter(
-      (item) =>
-        (category === "all" || item.category === category) &&
-        !hiddenCodes?.has(item.code) &&
-        (keyword === "" ||
-          item.name.toLowerCase().includes(keyword) ||
-          item.code.toLowerCase().includes(keyword)),
-    );
-    return categories
-      .map((name) => ({ name, items: visible.filter((item) => item.category === name) }))
-      .filter((group) => group.items.length > 0);
-  }, [items, categories, category, hiddenCodes, query]);
+  const groups = useMemo(
+    () =>
+      groupCountItems(items, { query, category, hide: (item) => !!hiddenCodes?.has(item.code) }),
+    [items, category, hiddenCodes, query],
+  );
 
   const getEntry = (code: string) => entries[code] ?? emptyEntry;
   const setEntry = (code: string, entry: CountEntry) =>
@@ -164,6 +204,7 @@ export function CountForm({
         ...flags,
       });
       if (result.ok) {
+        clearCountDraft(date);
         toast.success("Rekap stok berhasil dikirim.");
         return;
       }
@@ -187,11 +228,15 @@ export function CountForm({
         return;
       }
       setError(result.message);
+      toast.error(result.message);
     });
   }
 
   function handleSubmit() {
-    if (blockedCount > 0) return;
+    if (blockedCount > 0) {
+      toast.error("Masih ada isian yang perlu diperbaiki.");
+      return;
+    }
     const ready = readyEntries();
     if (ready.length === 0) {
       setConfirm({ kind: "no_change" });
@@ -219,15 +264,6 @@ export function CountForm({
     });
   }
 
-  function toggleGroup(name: string) {
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  }
-
   return (
     <>
       <DayTabs
@@ -237,6 +273,23 @@ export function CountForm({
         basePath="/outlet/count"
         label="Tanggal rekap stok"
       />
+
+      {hasDraft && !locked ? (
+        <div className="flex items-center justify-between gap-fib-2 rounded-lg border border-amber-200 bg-amber-50 px-fib-2 py-2 text-xs text-amber-900">
+          <span>Melanjutkan isian draf sebelumnya yang belum dikirim.</span>
+          <button
+            type="button"
+            onClick={() => {
+              clearCountDraft(date);
+              setEntries(initialSubmitted);
+              toast.info("Draf isian dibersihkan.");
+            }}
+            className="font-medium underline hover:text-amber-950"
+          >
+            Bersihkan draf
+          </button>
+        </div>
+      ) : null}
 
       {session ? (
         <div
@@ -306,74 +359,23 @@ export function CountForm({
           />
         </div>
 
-        <div className="md:max-w-md">
-          <div className="flex flex-col gap-fib-1">
-            <Label htmlFor="count-search">Cari barang</Label>
-            <div className="relative">
-              <Input
-                id="count-search"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Nama atau kode barang"
-                className="h-11 pr-10"
-              />
-              <Search
-                className="pointer-events-none absolute top-1/2 right-fib-2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between sm:gap-fib-2">
-          {/* HP: kategori dalam satu pilihan, supaya tidak perlu digeser ke samping. */}
-          <NativeSelect
-            aria-label="Filter kategori"
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            wrapperClassName="sm:hidden"
-          >
-            <option value="all">Semua kategori</option>
-            {categories.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </NativeSelect>
-          {/* Layar lebih lebar: tombol kategori berjajar. */}
-          <div
-            className="hidden flex-wrap gap-fib-1 sm:flex"
-            role="group"
-            aria-label="Filter kategori"
-          >
-            {["all", ...categories].map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={category === name}
-                onClick={() => setCategory(name)}
-                className={cn(
-                  chipClass,
-                  category === name ? "border-primary text-primary" : "hover:bg-surface",
-                )}
-              >
-                {name === "all" ? "Semua" : name}
-              </button>
-            ))}
-          </div>
-          <SwitchField
-            label="Sembunyikan yang sudah diisi"
-            checked={hiddenCodes !== null}
-            onChange={(checked) =>
+        <CountToolbar
+          query={query}
+          onQueryChange={setQuery}
+          categories={categories}
+          category={category}
+          onCategoryChange={setCategory}
+          toggle={{
+            label: "Sembunyikan yang sudah diisi",
+            checked: hiddenCodes !== null,
+            onChange: (checked) =>
               setHiddenCodes(
                 checked
                   ? new Set(items.filter((item) => isReady(item.code)).map((item) => item.code))
                   : null,
-              )
-            }
-          />
-        </div>
+              ),
+          }}
+        />
 
         {groups.length === 0 ? (
           <EmptyState
@@ -389,61 +391,19 @@ export function CountForm({
             }
           />
         ) : (
-          <div className="flex flex-col gap-fib-2">
-            {/* Judul kolom, hanya di laptop */}
-            <div
-              className={cn(
-                "hidden h-[3.4375rem] rounded-lg bg-surface text-xs font-medium",
-                countGrid,
-              )}
-              aria-hidden
-            >
-              <span>Barang</span>
-              <span>Tercatat</span>
-              <span>Sisa di gudang</span>
-              <span>Hasil</span>
-            </div>
-
-            {groups.map((group) => {
-              const open = !collapsed.has(group.name);
-              const filled = group.items.filter((item) => isReady(item.code)).length;
-              return (
-                <section key={group.name} aria-label={group.name}>
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() => toggleGroup(group.name)}
-                    className="flex h-11 w-full items-center gap-fib-1 border-b text-left md:px-fib-2"
-                  >
-                    <ChevronDown
-                      className={cn(
-                        "size-4 text-muted-foreground transition-transform",
-                        !open && "-rotate-90",
-                      )}
-                      aria-hidden
-                    />
-                    <span className="font-semibold">{group.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {filled} dari {group.items.length} diisi
-                    </span>
-                  </button>
-                  {open ? (
-                    <ul className="flex flex-col">
-                      {group.items.map((item) => (
-                        <CountRow
-                          key={item.code}
-                          item={item}
-                          entry={getEntry(item.code)}
-                          disabled={locked || pending}
-                          onChange={(entry) => setEntry(item.code, entry)}
-                        />
-                      ))}
-                    </ul>
-                  ) : null}
-                </section>
-              );
-            })}
-          </div>
+          <CountGroups
+            groups={groups}
+            isFilled={(item) => isReady(item.code)}
+            renderRow={(item) => (
+              <CountRow
+                key={item.code}
+                item={item}
+                entry={getEntry(item.code)}
+                disabled={locked || pending}
+                onChange={(entry) => setEntry(item.code, entry)}
+              />
+            )}
+          />
         )}
       </SectionCard>
 
@@ -455,7 +415,7 @@ export function CountForm({
           <p className="px-fib-1 text-xs text-muted-foreground">
             {blockedCount > 0
               ? `${blockedCount} isian perlu diperbaiki sebelum bisa dikirim.`
-              : "Isi hanya barang yang berubah. Setelah dikirim, isian terkunci. Batas pukul 23.00."}
+              : "Isi hanya barang yang berubah. Batas pukul 23.00."}
           </p>
           <div
             className={cn("gap-fib-1 sm:flex", holiday ? "flex" : "grid grid-cols-[38.2fr_61.8fr]")}
@@ -513,7 +473,7 @@ export function CountForm({
                 ))}
               </ul>
               <AlertDialogFooter>
-                <AlertDialogCancel>Periksa lagi</AlertDialogCancel>
+                <AlertDialogCancel>Batal</AlertDialogCancel>
                 <Button onClick={() => send({ confirmSurplus: true })}>Ya, sudah benar</Button>
               </AlertDialogFooter>
             </>
@@ -527,7 +487,7 @@ export function CountForm({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Kembali</AlertDialogCancel>
+                <AlertDialogCancel>Batal</AlertDialogCancel>
                 <Button onClick={() => send({ ...confirm.flags, confirmCancelHoliday: true })}>
                   Ya, kirim laporan
                 </Button>
@@ -548,7 +508,7 @@ export function CountForm({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Kembali</AlertDialogCancel>
+                <AlertDialogCancel>Batal</AlertDialogCancel>
                 <Button
                   onClick={() =>
                     confirm?.kind === "holiday" ? handleHoliday() : send({ confirmNoChange: true })

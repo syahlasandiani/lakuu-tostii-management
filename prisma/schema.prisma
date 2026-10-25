@@ -35,9 +35,7 @@ enum Unit {
 
 enum ItemStatus {
   active // aktif
-  proposed // diajukan
-  rejected // ditolak
-  inactive // nonaktif
+  inactive // nonaktif: dihapus tetapi punya riwayat
 }
 
 enum EmployeeStatus {
@@ -50,25 +48,9 @@ enum EmployeeType {
   intern // magang
 }
 
-enum ApprovalStatus {
-  pending // menunggu
-  approved // disetujui
-  rejected // ditolak
-}
-
-enum DamageReason {
-  damaged // rusak
-  expired // kedaluwarsa
-  spilled // tumpah
-  failed_production // gagal produksi
-  lost // hilang
-  other // lainnya
-}
-
 enum CountType {
-  daily // hitung harian (Cek Stok)
-  full // opname
-  opening // stok awal saat go-live (sekali per gudang)
+  daily // rekap stok harian
+  opening // stok awal (sekali per gudang)
 }
 
 enum CountStatus {
@@ -80,9 +62,6 @@ enum MovementType {
   purchase // pembelian
   shipment_out // kirim keluar
   shipment_in // kirim masuk
-  return_out // retur keluar
-  return_in // retur masuk
-  damaged // rusak
   usage // pemakaian
   adjustment // penyesuaian
   opening_stock // stok awal
@@ -91,8 +70,9 @@ enum MovementType {
 enum RevenueSource {
   cash // tunai
   qris
-  transfer
-  online
+  gofood
+  grabfood
+  shopeefood
 }
 
 enum ExpenseCategory {
@@ -145,9 +125,6 @@ model Warehouse {
   warehouseItems WarehouseItem[]
   purchaseItems  PurchaseItem[]
   shipments      Shipment[]
-  stockRequests  StockRequest[]
-  stockReturns   StockReturn[]
-  damagedItems   DamagedItem[]
   countSessions  CountSession[]
   stockCounts    StockCount[]
   stockMovements StockMovement[]
@@ -174,25 +151,18 @@ model User {
   employee Employee?
   sessions Session[]
 
-  proposedItems          Item[]             @relation("ItemProposedBy")
   paidPurchases          Purchase[]         @relation("PurchasePaidBy")
   createdPurchases       Purchase[]         @relation("PurchaseCreatedBy")
   reimbursements         Reimbursement[]
   createdShipments       Shipment[]
-  createdStockRequests   StockRequest[]     @relation("StockRequestCreatedBy")
-  processedStockRequests StockRequest[]     @relation("StockRequestProcessedBy")
-  createdStockReturns    StockReturn[]      @relation("StockReturnCreatedBy")
-  approvedStockReturns   StockReturn[]      @relation("StockReturnApprovedBy")
-  damagedItems           DamagedItem[]
   completedCountSessions CountSession[]
   stockCounts            StockCount[]
-  reviewedMovements      StockMovement[]
   dailyRevenues          DailyRevenue[]
   attendances            Attendance[]
   paidExpenses           OperatingExpense[] @relation("ExpensePaidBy")
   createdExpenses        OperatingExpense[] @relation("ExpenseCreatedBy")
   closedPeriods          Period[]
-  notifications          Notification[]
+  reviewedMovements      StockMovement[]
   auditLogs              AuditLog[]
 
   @@map("users")
@@ -212,7 +182,7 @@ model Employee {
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   warehouse   Warehouse    @relation(fields: [warehouseId], references: [id])
-  user        User?        @relation(fields: [userId], references: [id])
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
   attendances Attendance[]
 
   @@map("employees")
@@ -230,29 +200,25 @@ model Category {
   @@map("categories")
 }
 
-// barang. Tidak dihapus, hanya dinonaktifkan. Satuan terkunci setelah punya mutasi.
+// barang. Yang sudah punya riwayat tidak dihapus, hanya dinonaktifkan. Satuan terkunci setelah
+// punya mutasi.
 model Item {
-  id           Int        @id @default(autoincrement())
-  code         String     @unique
-  name         String
-  categoryId   Int        @map("category_id")
-  unit         Unit
-  status       ItemStatus @default(active)
-  proposedById Int?       @map("proposed_by_id")
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  id         Int        @id @default(autoincrement())
+  code       String     @unique
+  name       String
+  categoryId Int        @map("category_id")
+  unit       Unit
+  status     ItemStatus @default(active)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
-  category          Category           @relation(fields: [categoryId], references: [id])
-  proposedBy        User?              @relation("ItemProposedBy", fields: [proposedById], references: [id])
-  warehouseItems    WarehouseItem[]
-  prices            ItemPrice[]
-  purchaseItems     PurchaseItem[]
-  shipmentItems     ShipmentItem[]
-  stockRequestItems StockRequestItem[]
-  stockReturnItems  StockReturnItem[]
-  damagedItems      DamagedItem[]
-  stockCounts       StockCount[]
-  stockMovements    StockMovement[]
+  category       Category        @relation(fields: [categoryId], references: [id])
+  warehouseItems WarehouseItem[]
+  prices         ItemPrice[]
+  purchaseItems  PurchaseItem[]
+  shipmentItems  ShipmentItem[]
+  stockCounts    StockCount[]
+  stockMovements StockMovement[]
 
   @@map("items")
 }
@@ -366,24 +332,22 @@ model Reimbursement {
   @@map("reimbursements")
 }
 
-// ───────────────────────── Distribusi ─────────────────────────
+// ───────────────────────── Pengiriman ─────────────────────────
 
-// pengiriman: gudang asal selalu Pusat. Keluar Pusat dan masuk outlet pada tanggal yang sama.
+// pengiriman: dari Pusat ke outlet. Keluar Pusat dan masuk outlet pada tanggal yang sama.
 // Pengiriman yang dibatalkan dihapus; isinya tetap di log (spesifikasi 3.7).
 model Shipment {
-  id             Int       @id @default(autoincrement())
-  date           DateTime  @db.Date
-  toWarehouseId  Int       @map("to_warehouse_id")
-  createdById    Int       @map("created_by_id")
-  stockRequestId Int?      @unique @map("stock_request_id") // kosong bila inisiatif Super Admin
-  note           String?
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  id            Int      @id @default(autoincrement())
+  date          DateTime @db.Date
+  toWarehouseId Int      @map("to_warehouse_id")
+  createdById   Int      @map("created_by_id")
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  toWarehouse  Warehouse      @relation(fields: [toWarehouseId], references: [id])
-  createdBy    User           @relation(fields: [createdById], references: [id])
-  stockRequest StockRequest?  @relation(fields: [stockRequestId], references: [id])
-  items        ShipmentItem[]
+  toWarehouse Warehouse      @relation(fields: [toWarehouseId], references: [id])
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  items       ShipmentItem[]
 
   @@index([toWarehouseId, date])
   @@map("shipments")
@@ -405,104 +369,7 @@ model ShipmentItem {
   @@map("shipment_items")
 }
 
-// permintaan barang dari outlet.
-model StockRequest {
-  id            Int            @id @default(autoincrement())
-  date          DateTime       @db.Date
-  warehouseId   Int            @map("warehouse_id")
-  status        ApprovalStatus @default(pending)
-  createdById   Int            @map("created_by_id")
-  processedById Int?           @map("processed_by_id")
-  note          String?
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz
-
-  warehouse   Warehouse          @relation(fields: [warehouseId], references: [id])
-  createdBy   User               @relation("StockRequestCreatedBy", fields: [createdById], references: [id])
-  processedBy User?              @relation("StockRequestProcessedBy", fields: [processedById], references: [id])
-  items       StockRequestItem[]
-  shipment    Shipment?
-
-  @@index([status])
-  @@map("stock_requests")
-}
-
-model StockRequestItem {
-  id                Int      @id @default(autoincrement())
-  stockRequestId    Int      @map("stock_request_id")
-  itemId            Int      @map("item_id")
-  requestedQuantity Decimal  @map("requested_quantity") @db.Decimal(14, 3)
-  approvedQuantity  Decimal? @map("approved_quantity") @db.Decimal(14, 3)
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  stockRequest StockRequest @relation(fields: [stockRequestId], references: [id], onDelete: Cascade)
-  item         Item         @relation(fields: [itemId], references: [id])
-
-  @@index([stockRequestId])
-  @@map("stock_request_items")
-}
-
-// retur dari outlet ke Pusat.
-model StockReturn {
-  id              Int            @id @default(autoincrement())
-  date            DateTime       @db.Date
-  fromWarehouseId Int            @map("from_warehouse_id")
-  status          ApprovalStatus @default(pending)
-  createdById     Int            @map("created_by_id")
-  approvedById    Int?           @map("approved_by_id")
-  note            String?
-  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz
-
-  fromWarehouse Warehouse         @relation(fields: [fromWarehouseId], references: [id])
-  createdBy     User              @relation("StockReturnCreatedBy", fields: [createdById], references: [id])
-  approvedBy    User?             @relation("StockReturnApprovedBy", fields: [approvedById], references: [id])
-  items         StockReturnItem[]
-
-  @@index([status])
-  @@map("stock_returns")
-}
-
-model StockReturnItem {
-  id            Int      @id @default(autoincrement())
-  stockReturnId Int      @map("stock_return_id")
-  itemId        Int      @map("item_id")
-  quantity      Decimal  @db.Decimal(14, 3)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  stockReturn    StockReturn     @relation(fields: [stockReturnId], references: [id], onDelete: Cascade)
-  item           Item            @relation(fields: [itemId], references: [id])
-  stockMovements StockMovement[]
-
-  @@index([stockReturnId])
-  @@map("stock_return_items")
-}
-
-// ───────────────────────── Stok harian dan buku mutasi ─────────────────────────
-
-// barang rusak: tanpa persetujuan.
-model DamagedItem {
-  id          Int          @id @default(autoincrement())
-  date        DateTime     @db.Date
-  warehouseId Int          @map("warehouse_id")
-  itemId      Int          @map("item_id")
-  quantity    Decimal      @db.Decimal(14, 3)
-  reason      DamageReason
-  note        String?
-  createdById Int          @map("created_by_id")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz
-
-  warehouse      Warehouse       @relation(fields: [warehouseId], references: [id])
-  item           Item            @relation(fields: [itemId], references: [id])
-  createdBy      User            @relation(fields: [createdById], references: [id])
-  stockMovements StockMovement[]
-
-  @@index([warehouseId, itemId, date])
-  @@map("damaged_items")
-}
+// ───────────────────────── Rekap stok dan buku mutasi ─────────────────────────
 
 // sesi_hitung: satu per tanggal, gudang, dan jenis. Siapa saja boleh menekan Selesai.
 model CountSession {
@@ -549,32 +416,28 @@ model StockCount {
 // mutasi_stok: stok = jumlah semua baris untuk barang dan gudang itu sampai tanggal tertentu.
 // quantity bertanda (plus = masuk, minus = keluar). Tepat satu kolom asal terisi (CHECK di migrasi).
 model StockMovement {
-  id                Int          @id @default(autoincrement())
-  date              DateTime     @db.Date
-  warehouseId       Int          @map("warehouse_id")
-  itemId            Int          @map("item_id")
-  quantity          Decimal      @db.Decimal(14, 3)
-  type              MovementType
-  needsReview       Boolean      @default(false) @map("needs_review") // tanda kuning
-  reviewedById      Int?         @map("reviewed_by_id")
-  reviewedAt        DateTime?    @map("reviewed_at") @db.Timestamptz
-  reviewNote        String?      @map("review_note")
-  purchaseItemId    Int?         @map("purchase_item_id")
-  shipmentItemId    Int?         @map("shipment_item_id")
-  stockReturnItemId Int?         @map("stock_return_item_id")
-  damagedItemId     Int?         @map("damaged_item_id")
-  stockCountId      Int?         @map("stock_count_id")
-  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  id             Int          @id @default(autoincrement())
+  date           DateTime     @db.Date
+  warehouseId    Int          @map("warehouse_id")
+  itemId         Int          @map("item_id")
+  quantity       Decimal      @db.Decimal(14, 3)
+  type           MovementType
+  needsReview    Boolean      @default(false) @map("needs_review") // tanda kuning
+  reviewedById   Int?         @map("reviewed_by_id")
+  reviewedAt     DateTime?    @map("reviewed_at") @db.Timestamptz
+  reviewNote     String?      @map("review_note")
+  purchaseItemId Int?         @map("purchase_item_id")
+  shipmentItemId Int?         @map("shipment_item_id")
+  stockCountId   Int?         @map("stock_count_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
-  warehouse       Warehouse        @relation(fields: [warehouseId], references: [id])
-  item            Item             @relation(fields: [itemId], references: [id])
-  reviewedBy      User?            @relation(fields: [reviewedById], references: [id])
-  purchaseItem    PurchaseItem?    @relation(fields: [purchaseItemId], references: [id], onDelete: Cascade)
-  shipmentItem    ShipmentItem?    @relation(fields: [shipmentItemId], references: [id], onDelete: Cascade)
-  stockReturnItem StockReturnItem? @relation(fields: [stockReturnItemId], references: [id], onDelete: Cascade)
-  damagedItem     DamagedItem?     @relation(fields: [damagedItemId], references: [id], onDelete: Cascade)
-  stockCount      StockCount?      @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  warehouse    Warehouse     @relation(fields: [warehouseId], references: [id])
+  item         Item          @relation(fields: [itemId], references: [id])
+  reviewedBy   User?         @relation(fields: [reviewedById], references: [id])
+  purchaseItem PurchaseItem? @relation(fields: [purchaseItemId], references: [id], onDelete: Cascade)
+  shipmentItem ShipmentItem? @relation(fields: [shipmentItemId], references: [id], onDelete: Cascade)
+  stockCount   StockCount?   @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
 
   @@index([warehouseId, itemId, date])
   @@index([needsReview])
@@ -677,31 +540,12 @@ model Period {
   status     PeriodStatus @default(open)
   closedById Int?         @map("closed_by_id")
   closedAt   DateTime?    @map("closed_at") @db.Timestamptz
-  revised    Boolean      @default(false)
-  revisedAt  DateTime?    @map("revised_at") @db.Timestamptz
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
   closedBy User? @relation(fields: [closedById], references: [id])
 
   @@map("periods")
-}
-
-// notifikasi dalam aplikasi. Tanpa angka rupiah untuk admin outlet.
-model Notification {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @map("user_id")
-  type      String
-  message   String
-  link      String?
-  isRead    Boolean  @default(false) @map("is_read")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, isRead])
-  @@map("notifications")
 }
 
 // log_perubahan: satu tabel untuk semua perubahan. Tidak pernah diubah atau dihapus.

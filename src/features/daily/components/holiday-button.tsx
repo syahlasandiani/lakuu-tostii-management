@@ -58,7 +58,7 @@ export function HolidayButton({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Kembali</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button
               onClick={() => {
                 setOpen(false);

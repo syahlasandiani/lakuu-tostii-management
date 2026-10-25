@@ -1,0 +1,99 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { Bell, CircleCheck } from "lucide-react";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toActionItem } from "@/features/dashboard/lib/attention";
+import type { AttentionItem } from "@/server/services/attention";
+
+// Lonceng di bilah atas: hal yang perlu ditindaklanjuti, sama dengan daftar di Dashboard.
+export function NotificationBell({ items }: { items: AttentionItem[] }) {
+  const actions = items.map(toActionItem);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={
+            actions.length > 0
+              ? `Notifikasi, ${actions.length} perlu ditindaklanjuti`
+              : "Notifikasi"
+          }
+          className="relative flex size-11 items-center justify-center rounded-lg border bg-card text-muted-foreground shadow-xs transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/30"
+        >
+          <Bell className="size-5" aria-hidden />
+          {actions.length > 0 ? (
+            <span
+              className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-medium text-primary-foreground"
+              aria-hidden
+            >
+              {actions.length}
+            </span>
+          ) : null}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-96 p-1">
+        <DropdownMenuLabel className="px-fib-2 py-fib-1 text-sm font-semibold text-foreground">
+          Perlu Ditindaklanjuti
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {actions.length === 0 ? (
+          <p className="flex items-center gap-fib-1 px-fib-2 py-fib-2 text-sm text-muted-foreground">
+            <CircleCheck className="size-4 text-emerald-600" aria-hidden />
+            Semua laporan dan absensi sudah lengkap.
+          </p>
+        ) : (
+          actions.map((item) => (
+            <DropdownMenuItem
+              key={item.key}
+              asChild
+              className="items-start gap-fib-2 px-fib-2 py-fib-1"
+            >
+              <Link href={item.href}>
+                <span
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800"
+                  aria-hidden
+                >
+                  <item.icon className="size-4" />
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-medium whitespace-normal">{item.title}</span>
+                  {item.detail ? (
+                    <span className="text-xs text-muted-foreground">{item.detail}</span>
+                  ) : null}
+                </span>
+              </Link>
+            </DropdownMenuItem>
+          ))
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// Mencari tempat lonceng di baris judul halaman. Judul bisa muncul belakangan (dimuat bertahap)
+// dan berganti saat pindah halaman, jadi perubahan halaman diamati terus.
+function subscribeSlot(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => observer.disconnect();
+}
+const findSlot = () => document.querySelector<HTMLElement>("[data-header-slot]");
+
+// Laptop: lonceng di ujung kanan baris judul halaman, sejajar dengan tombol halaman itu.
+export function NotificationBellSlot({ items }: { items: AttentionItem[] }) {
+  // Snapshot server null, jadi portal baru dipasang setelah hidrasi.
+  const slot = useSyncExternalStore(subscribeSlot, findSlot, () => null);
+  if (!slot) return null;
+  return createPortal(<NotificationBell items={items} />, slot);
+}

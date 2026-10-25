@@ -159,6 +159,19 @@ describe("akun dan karyawan", () => {
     });
   });
 
+  it("Super Admin tidak bisa mereset kata sandi Super Admin, termasuk akunnya sendiri", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      const admins = await tx.user.findMany({ where: { role: "super_admin" } });
+      expect(admins.length).toBeGreaterThan(1);
+      for (const admin of admins) {
+        await expect(resetPassword(tx, user, admin.id)).rejects.toMatchObject({
+          code: "SUPER_ADMIN_RESET",
+        });
+      }
+    });
+  });
+
   it("login ditolak setelah 5 kali gagal dalam 15 menit per email dan IP", async () => {
     await inRollback(async (tx) => {
       const attempt = { email: "Uji.Batas@example.com", ip: "10.0.0.9" };

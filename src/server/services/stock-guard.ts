@@ -1,7 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
-import { formatQuantity } from "@/lib/format";
+import { formatDateKey, formatQuantity } from "@/lib/format";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import type { StockPair } from "@/server/services/recalc";
@@ -14,6 +14,23 @@ export async function lockPairs(tx: Tx, pairs: StockPair[]) {
   for (const pair of sorted) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${pair.warehouseId}::int, ${pair.itemId}::int)`;
   }
+}
+
+// Stok dihitung mulai stok awal gudang: hitung fisik itu menjadi saldo pada tanggalnya, jadi
+// mutasi yang bertanggal sebelumnya akan tertelan tanpa terlihat. Mutasi seperti itu ditolak.
+export async function assertNotBeforeOpening(tx: Tx, warehouseIds: number[], date: DateKey) {
+  const opening = await tx.countSession.findFirst({
+    where: { type: "opening", warehouseId: { in: warehouseIds }, date: { gt: toDbDate(date) } },
+    orderBy: { date: "desc" },
+    select: { date: true, warehouse: { select: { name: true } } },
+  });
+  if (!opening) return;
+  const openedOn = formatDateKey(fromDbDate(opening.date));
+  throw new BusinessError(
+    "BEFORE_OPENING",
+    `Stok awal ${opening.warehouse.name} tercatat ${openedOn}, jadi tanggal ${formatDateKey(date)} tidak bisa dipakai. Pilih ${openedOn} atau sesudahnya.`,
+    { openingDate: fromDbDate(opening.date) },
+  );
 }
 
 // Saldo terendah sejak tanggal tertentu (termasuk semua mutasi yang sudah tercatat), beserta

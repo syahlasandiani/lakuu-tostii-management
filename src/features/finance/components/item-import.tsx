@@ -71,10 +71,7 @@ export function ItemImport({ today }: { today: string }) {
 
   return (
     <>
-      <PageHeader
-        title="Impor Excel"
-        description="Periksa berkas lebih dulu. Tidak ada yang disimpan sampai Anda menekan Simpan impor, dan satu baris salah membatalkan seluruh impor."
-      />
+      <PageHeader title="Impor Excel" />
 
       <SectionCard>
         <h2 className="text-base font-semibold">Format berkas</h2>
@@ -86,7 +83,7 @@ export function ItemImport({ today }: { today: string }) {
           <li>
             Kode yang sudah ada berarti memperbarui barang itu (nama, kategori, harga, gudang).
           </li>
-          <li>Kategori harus sudah ada di tab Kategori.</li>
+          <li>Kategori harus sudah ada di menu Barang › Kategori.</li>
           <li>Satuan: liter, ml, kg, gram, pcs, atau pack.</li>
           <li>Harga boleh kosong. Harga baru ditambahkan mulai tanggal di bawah.</li>
           <li>Gudang: nama gudang dipisah koma, atau &ldquo;semua&rdquo;.</li>
