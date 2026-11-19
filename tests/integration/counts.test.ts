@@ -8,7 +8,7 @@ import {
   warehousesWithoutHistory,
 } from "@/server/services/counts";
 import { recalculateFrom } from "@/server/services/recalc";
-import { cancelShipment, createShipment } from "@/server/services/shipments";
+import { cancelShipment, createShipment, receiveShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
 import { previousDateKey, todayKey, toDbDate } from "@/server/time";
 import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
@@ -244,7 +244,7 @@ describe("hitung ulang mutasi dari hitung fisik", () => {
     });
   });
 
-  it("membatalkan pengiriman membuat pemakaian yang sudah dihitung menjadi penyesuaian kuning", async () => {
+  it("rekap ditolak selama ada kiriman yang belum diterima, lalu kiriman ikut dihitung", async () => {
     await inRollback(async (tx) => {
       const { admin, boss, outlet, pusat, gula } = await setup(tx);
       await addPurchaseMovement(tx, {
@@ -260,6 +260,17 @@ describe("hitung ulang mutasi dari hitung fisik", () => {
         note: null,
         items: [{ itemId: gula.id, quantity: "10" }],
       });
+      await expect(
+        submitDailyCount(tx, admin, {
+          date: today,
+          entries: [{ itemId: gula.id, physicalQuantity: "6" }],
+        }),
+      ).rejects.toMatchObject({ code: "SHIPMENT_PENDING" });
+
+      await receiveShipment(tx, admin, shipment.id, {
+        items: [{ itemId: gula.id, receivedQuantity: "10" }],
+        note: null,
+      });
       await submitDailyCount(tx, admin, {
         date: today,
         entries: [{ itemId: gula.id, physicalQuantity: "6" }],
@@ -267,10 +278,10 @@ describe("hitung ulang mutasi dari hitung fisik", () => {
       expect(await movementsOf(tx, outlet.id, gula.id)).toEqual([
         { type: "usage", quantity: "-4", needsReview: false },
       ]);
-      await cancelShipment(tx, boss, shipment.id, "Salah outlet");
-      expect(await movementsOf(tx, outlet.id, gula.id)).toEqual([
-        { type: "adjustment", quantity: "6", needsReview: true },
-      ]);
+      // Sesudah diterima, kiriman terkunci: tidak bisa dibatalkan lagi.
+      await expect(cancelShipment(tx, boss, shipment.id, "Salah outlet")).rejects.toMatchObject({
+        code: "SHIPMENT_RECEIVED",
+      });
     });
   });
 });

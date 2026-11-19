@@ -72,6 +72,32 @@ export async function closeMonth(
       }
     }
   }
+  // Kiriman yang belum diterima atau selisihnya belum diputuskan masih akan mengubah stok bulan
+  // ini, jadi harus selesai sebelum bulan dikunci.
+  const range = { gte: toDbDate(from), lte: toDbDate(to) };
+  const openShipments = await tx.shipment.count({
+    where: {
+      date: range,
+      OR: [
+        { status: "in_transit" },
+        {
+          items: {
+            some: {
+              shortfallAction: null,
+              receivedQuantity: { not: null },
+              quantity: { gt: tx.shipmentItem.fields.receivedQuantity },
+            },
+          },
+        },
+      ],
+    },
+  });
+  if (openShipments > 0) {
+    throw new BusinessError(
+      "MONTH_HAS_OPEN_SHIPMENTS",
+      `Masih ada ${openShipments} kiriman di bulan ${label} yang belum diterima outlet atau selisihnya belum diputuskan. Selesaikan dulu di menu Pengiriman.`,
+    );
+  }
 
   const report = await computeProfitLossAll(tx, user, month);
   await tx.period.upsert({

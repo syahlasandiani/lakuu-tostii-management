@@ -28,7 +28,7 @@ const tableLabel: Record<string, string> = {
   warehouse_items: "Barang per gudang",
   warehouses: "Gudang/outlet",
   purchases: "Pembelian",
-  shipments: "Pengiriman",
+  shipments: "Pengiriman dan penerimaan",
   operating_expenses: "Operasional",
   reimbursements: "Reimburse",
   pay_rates: "Tarif gaji",

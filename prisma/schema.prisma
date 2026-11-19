@@ -87,6 +87,19 @@ enum PeriodStatus {
   closed // ditutup
 }
 
+// Status pengiriman: barang sudah keluar Gudang Pusat tetapi belum diterima outlet ("diantar"),
+// atau sudah diperiksa dan diterima admin outlet ("diterima").
+enum ShipmentStatus {
+  in_transit // diantar
+  received // diterima
+}
+
+// Keputusan Super Admin atas barang kiriman yang kurang saat diterima outlet.
+enum ShortfallAction {
+  returned // dibawa kembali ke Gudang Pusat
+  lost // hilang atau rusak di jalan
+}
+
 // Spesifikasi 4.4 (log_aksi_valid): buat, ubah, hapus.
 enum AuditAction {
   create
@@ -155,6 +168,8 @@ model User {
   createdPurchases       Purchase[]         @relation("PurchaseCreatedBy")
   reimbursements         Reimbursement[]
   createdShipments       Shipment[]
+  receivedShipments      Shipment[]         @relation("ShipmentReceivedBy")
+  resolvedShipmentItems  ShipmentItem[]     @relation("ShipmentItemResolvedBy")
   completedCountSessions CountSession[]
   stockCounts            StockCount[]
   dailyRevenues          DailyRevenue[]
@@ -271,6 +286,7 @@ model Purchase {
   reimbursement Reimbursement?    @relation(fields: [reimbursementId], references: [id])
   receipts      PurchaseReceipt[]
   items         PurchaseItem[]
+  shipments     Shipment[]
 
   @@index([date])
   @@index([paidById, reimbursementId])
@@ -307,6 +323,8 @@ model PurchaseItem {
   item           Item            @relation(fields: [itemId], references: [id])
   warehouse      Warehouse       @relation(fields: [warehouseId], references: [id])
   stockMovements StockMovement[]
+  // Barang yang dibeli untuk outlet diantar sebagai kiriman (lihat Shipment.purchaseId).
+  shipmentItem   ShipmentItem?
 
   @@index([purchaseId])
   @@map("purchase_items")
@@ -334,35 +352,59 @@ model Reimbursement {
 
 // ───────────────────────── Pengiriman ─────────────────────────
 
-// pengiriman: dari Pusat ke outlet. Keluar Pusat dan masuk outlet pada tanggal yang sama.
-// Pengiriman yang dibatalkan dihapus; isinya tetap di log (spesifikasi 3.7).
+// pengiriman: dari Gudang Pusat ke outlet. Stok Pusat berkurang saat kiriman dicatat (status
+// diantar); stok outlet bertambah setelah admin outlet memeriksa dan menekan Diterima. Mutasi
+// masuk outlet bertanggal tanggal kirim, atau besoknya bila rekap outlet tanggal itu sudah dikirim.
+// Hanya kiriman yang masih diantar yang boleh diubah atau dibatalkan. Pengiriman yang dibatalkan
+// dihapus; isinya tetap di log (spesifikasi 3.7).
 model Shipment {
-  id            Int      @id @default(autoincrement())
-  date          DateTime @db.Date
-  toWarehouseId Int      @map("to_warehouse_id")
-  createdById   Int      @map("created_by_id")
+  id            Int            @id @default(autoincrement())
+  date          DateTime       @db.Date
+  toWarehouseId Int            @map("to_warehouse_id")
+  createdById   Int            @map("created_by_id")
   note          String?
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  status        ShipmentStatus @default(in_transit)
+  receivedById  Int?           @map("received_by_id")
+  receivedAt    DateTime?      @map("received_at") @db.Timestamptz
+  // Alasan dari admin outlet bila ada barang yang diterima kurang dari yang dikirim.
+  receiptNote   String?        @map("receipt_note")
+  // Terisi bila kiriman dibuat otomatis dari pembelian langsung ke outlet. Kiriman seperti ini
+  // tidak mengurangi Gudang Pusat, dan hanya bisa diubah lewat pembeliannya.
+  purchaseId    Int?           @map("purchase_id")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
+  purchase    Purchase?      @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   toWarehouse Warehouse      @relation(fields: [toWarehouseId], references: [id])
   createdBy   User           @relation(fields: [createdById], references: [id])
+  receivedBy  User?          @relation("ShipmentReceivedBy", fields: [receivedById], references: [id])
   items       ShipmentItem[]
 
+  @@unique([purchaseId, toWarehouseId]) // satu kiriman per outlet per pembelian
   @@index([toWarehouseId, date])
+  @@index([status])
   @@map("shipments")
 }
 
 model ShipmentItem {
-  id         Int      @id @default(autoincrement())
-  shipmentId Int      @map("shipment_id")
-  itemId     Int      @map("item_id")
-  quantity   Decimal  @db.Decimal(14, 3)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id               Int              @id @default(autoincrement())
+  shipmentId       Int              @map("shipment_id")
+  itemId           Int              @map("item_id")
+  quantity         Decimal          @db.Decimal(14, 3) // jumlah dikirim
+  receivedQuantity Decimal?         @map("received_quantity") @db.Decimal(14, 3) // diisi outlet
+  // Selisih (dikirim − diterima) diputuskan Super Admin: kembali ke Pusat atau hilang.
+  shortfallAction  ShortfallAction? @map("shortfall_action")
+  shortfallNote    String?          @map("shortfall_note")
+  resolvedById     Int?             @map("resolved_by_id")
+  resolvedAt       DateTime?        @map("resolved_at") @db.Timestamptz
+  purchaseItemId   Int?             @unique @map("purchase_item_id") // asal barang, untuk kiriman dari pembelian
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
   shipment       Shipment        @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
   item           Item            @relation(fields: [itemId], references: [id])
+  resolvedBy     User?           @relation("ShipmentItemResolvedBy", fields: [resolvedById], references: [id])
+  purchaseItem   PurchaseItem?   @relation(fields: [purchaseItemId], references: [id], onDelete: Cascade)
   stockMovements StockMovement[]
 
   @@index([shipmentId])

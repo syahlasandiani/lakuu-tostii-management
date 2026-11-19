@@ -20,7 +20,7 @@ test("karyawan absen dengan tombol, hanya di sekitar outlet, tanpa angka upah", 
   await page.waitForLoadState("networkidle");
 
   await page.getByRole("button", { name: "Absen masuk" }).click();
-  await expect(page.getByText(/Anda sekitar \d+ m dari/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Anda sekitar \d+ m dari/)).toBeVisible();
 
   await context.setGeolocation(NEAR);
   await page.getByRole("button", { name: "Absen masuk" }).click();

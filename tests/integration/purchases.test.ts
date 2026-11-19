@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Tx } from "@/server/db";
 import { createPurchase, updatePurchase, type PurchaseInput } from "@/server/services/purchases";
+import { receiveShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
 import { contextFor, inRollback, SUPER_EMAIL, TOSTII_ADMIN_EMAIL } from "../support/db";
 
@@ -29,7 +30,7 @@ describe("pembelian", () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
       const { gula, uht, pusat, tostii, fasya } = await ids(tx);
-      await createPurchase(tx, user, {
+      const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
         paidById: fasya.id,
         note: null,
@@ -40,7 +41,16 @@ describe("pembelian", () => {
         ],
       });
       expect((await getStockLevels(tx, pusat.id, "2026-10-10")).get(gula.id)).toBe("50");
-      expect((await getStockLevels(tx, tostii.id, "2026-10-10")).get(uht.id)).toBe("12");
+      // Barang untuk Tostii menjadi kiriman yang menunggu diterima outlet.
+      const before = (await getStockLevels(tx, tostii.id, "2026-10-10")).get(uht.id) ?? "0";
+      const shipment = await tx.shipment.findFirstOrThrow({ where: { purchaseId: purchase.id } });
+      await receiveShipment(tx, await contextFor(tx, TOSTII_ADMIN_EMAIL), shipment.id, {
+        items: [{ itemId: uht.id, receivedQuantity: "12" }],
+        note: null,
+      });
+      expect(
+        Number((await getStockLevels(tx, tostii.id, "2026-10-10")).get(uht.id)) - Number(before),
+      ).toBe(12);
       // Sebelum tanggal pembelian, stok belum bertambah.
       expect((await getStockLevels(tx, pusat.id, "2026-10-09")).get(gula.id)).toBeUndefined();
     });

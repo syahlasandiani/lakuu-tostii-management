@@ -1,14 +1,36 @@
 import "server-only";
 
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type ShipmentStatus, type ShortfallAction } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
+import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { getPriceOn } from "@/server/services/prices";
 import { getStockLevels } from "@/server/services/stock";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
 // Data halaman pengiriman. Hanya Super Admin.
+
+// Status tampilan: diantar, diterima, atau diterima dengan selisih yang belum/sudah diputuskan.
+export type ShipmentDisplayStatus = "in_transit" | "received" | "shortfall_open" | "shortfall_done";
+
+type StatusSource = {
+  status: ShipmentStatus;
+  items: {
+    quantity: Prisma.Decimal;
+    receivedQuantity: Prisma.Decimal | null;
+    shortfallAction: ShortfallAction | null;
+  }[];
+};
+
+export function displayStatus(shipment: StatusSource): ShipmentDisplayStatus {
+  if (shipment.status === "in_transit") return "in_transit";
+  const short = shipment.items.filter(
+    (line) => line.receivedQuantity !== null && line.quantity.greaterThan(line.receivedQuantity),
+  );
+  if (short.length === 0) return "received";
+  return short.some((line) => line.shortfallAction === null) ? "shortfall_open" : "shortfall_done";
+}
 
 export type ShipmentListRow = {
   id: number;
@@ -17,6 +39,8 @@ export type ShipmentListRow = {
   itemSummary: string;
   itemCount: number;
   createdBy: string;
+  purchaseId: number | null;
+  status: ShipmentDisplayStatus;
 };
 
 export async function listShipments(
@@ -34,10 +58,19 @@ export async function listShipments(
     include: {
       toWarehouse: { select: { name: true } },
       createdBy: { select: { name: true } },
-      items: { select: { item: { select: { name: true } } }, orderBy: { id: "asc" } },
+      items: {
+        select: {
+          quantity: true,
+          receivedQuantity: true,
+          shortfallAction: true,
+          item: { select: { name: true } },
+        },
+        orderBy: { id: "asc" },
+      },
     },
   });
   return shipments.map((shipment): ShipmentListRow => ({
+    status: displayStatus(shipment),
     id: shipment.id,
     date: fromDbDate(shipment.date),
     destination: shipment.toWarehouse.name,
@@ -47,6 +80,7 @@ export async function listShipments(
       .join(", "),
     itemCount: shipment.items.length,
     createdBy: shipment.createdBy.name,
+    purchaseId: shipment.purchaseId,
   }));
 }
 
@@ -56,13 +90,26 @@ export type ShipmentDetail = {
   toWarehouseId: number;
   destination: string;
   createdBy: string;
+  // Terisi bila kiriman berasal dari pembelian langsung ke outlet (tanpa lewat Gudang Pusat).
+  purchaseId: number | null;
   note: string | null;
+  status: ShipmentDisplayStatus;
+  receivedBy: string | null;
+  receivedAt: Date | null;
+  receiptNote: string | null;
   items: {
+    shipmentItemId: number;
     itemId: number;
     code: string;
     name: string;
     unit: string;
     quantity: string;
+    receivedQuantity: string | null;
+    // Dikirim − diterima; null bila belum diterima atau tidak ada selisih.
+    shortfall: string | null;
+    shortfallAction: ShortfallAction | null;
+    shortfallNote: string | null;
+    resolvedBy: string | null;
     masterValue: string | null;
   }[];
   totalMasterValue: string;
@@ -75,9 +122,13 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
     include: {
       toWarehouse: { select: { name: true } },
       createdBy: { select: { name: true } },
+      receivedBy: { select: { name: true } },
       items: {
         orderBy: { id: "asc" },
-        include: { item: { select: { code: true, name: true, unit: true } } },
+        include: {
+          item: { select: { code: true, name: true, unit: true } },
+          resolvedBy: { select: { name: true } },
+        },
       },
     },
   });
@@ -94,12 +145,22 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
       ? price.pricePerUnit.mul(line.quantity).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
       : null;
     if (value) total = total.add(value);
+    const shortfall =
+      line.receivedQuantity !== null && line.quantity.greaterThan(line.receivedQuantity)
+        ? line.quantity.sub(line.receivedQuantity).toString()
+        : null;
     items.push({
+      shipmentItemId: line.id,
       itemId: line.itemId,
       code: line.item.code,
       name: line.item.name,
       unit: line.item.unit,
       quantity: line.quantity.toString(),
+      receivedQuantity: line.receivedQuantity?.toString() ?? null,
+      shortfall,
+      shortfallAction: line.shortfallAction,
+      shortfallNote: line.shortfallNote,
+      resolvedBy: line.resolvedBy?.name ?? null,
       masterValue: value?.toFixed(0) ?? null,
     });
   }
@@ -110,7 +171,13 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
     toWarehouseId: shipment.toWarehouseId,
     destination: shipment.toWarehouse.name,
     createdBy: shipment.createdBy.name,
+    purchaseId: shipment.purchaseId,
     note: shipment.note,
+    status: displayStatus(shipment),
+    // Kiriman lama (sebelum ada konfirmasi penerimaan) tidak punya nama penerima.
+    receivedBy: shipment.receivedBy?.name ?? null,
+    receivedAt: shipment.receivedAt,
+    receiptNote: shipment.receiptNote,
     items,
     totalMasterValue: total.toFixed(0),
   };
@@ -163,24 +230,115 @@ export async function getShipmentFormOptions(tx: Tx, user: UserContext, today: D
 
 export type ShipmentFormOptions = Awaited<ReturnType<typeof getShipmentFormOptions>>;
 
-// Barang yang masuk ke outlet pada tanggal tertentu, untuk beranda admin outlet (jumlah saja).
-export async function getIncomingToday(tx: Tx, warehouseId: number, date: DateKey) {
-  const rows = await tx.stockMovement.groupBy({
-    by: ["itemId"],
-    where: { warehouseId, date: toDbDate(date), type: "shipment_in" },
-    _sum: { quantity: true },
+// ───────────── Untuk admin outlet: jumlah saja, tanpa harga ─────────────
+
+function assertOutlet(user: UserContext) {
+  if (user.role !== "outlet_admin" || !user.warehouseId) throw new BusinessError("UNAUTHORIZED");
+  return user.warehouseId;
+}
+
+export type IncomingShipmentRow = {
+  id: number;
+  purchaseId: number | null;
+  date: DateKey;
+  status: ShipmentDisplayStatus;
+  itemSummary: string;
+  itemCount: number;
+  receivedAt: Date | null;
+  receivedBy: string | null;
+};
+
+// Kiriman masuk outlet: semua yang masih diantar, ditambah yang diterima 14 hari terakhir.
+export async function listIncomingShipments(tx: Tx, user: UserContext, today: DateKey) {
+  const warehouseId = assertOutlet(user);
+  const since = new Date(toDbDate(today).getTime() - 14 * 24 * 60 * 60 * 1000);
+  const shipments = await tx.shipment.findMany({
+    where: {
+      toWarehouseId: warehouseId,
+      OR: [{ status: "in_transit" }, { date: { gte: since } }],
+    },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+    include: {
+      receivedBy: { select: { name: true } },
+      items: {
+        orderBy: { id: "asc" },
+        select: {
+          quantity: true,
+          receivedQuantity: true,
+          shortfallAction: true,
+          item: { select: { name: true } },
+        },
+      },
+    },
   });
-  if (rows.length === 0) return [];
-  const items = await tx.item.findMany({
-    where: { id: { in: rows.map((row) => row.itemId) } },
-    select: { id: true, name: true, unit: true },
+  return shipments.map((shipment): IncomingShipmentRow => ({
+    id: shipment.id,
+    date: fromDbDate(shipment.date),
+    status: displayStatus(shipment),
+    purchaseId: shipment.purchaseId,
+    itemSummary: shipment.items
+      .slice(0, 2)
+      .map((line) => line.item.name)
+      .join(", "),
+    itemCount: shipment.items.length,
+    receivedAt: shipment.receivedAt,
+    receivedBy: shipment.receivedBy?.name ?? null,
+  }));
+}
+
+export type IncomingShipmentDetail = {
+  id: number;
+  date: DateKey;
+  status: ShipmentDisplayStatus;
+  createdBy: string;
+  // Terisi bila kiriman berasal dari pembelian langsung ke outlet.
+  purchaseId: number | null;
+  note: string | null;
+  receivedBy: string | null;
+  receivedAt: Date | null;
+  receiptNote: string | null;
+  items: {
+    itemId: number;
+    code: string;
+    name: string;
+    unit: string;
+    quantity: string;
+    receivedQuantity: string | null;
+  }[];
+};
+
+export async function getIncomingShipment(tx: Tx, user: UserContext, shipmentId: number) {
+  const warehouseId = assertOutlet(user);
+  const shipment = await tx.shipment.findFirst({
+    where: { id: shipmentId, toWarehouseId: warehouseId },
+    include: {
+      createdBy: { select: { name: true } },
+      receivedBy: { select: { name: true } },
+      items: {
+        orderBy: { id: "asc" },
+        include: { item: { select: { code: true, name: true, unit: true } } },
+      },
+    },
   });
-  const byId = new Map(items.map((item) => [item.id, item]));
-  return rows
-    .map((row) => ({
-      name: byId.get(row.itemId)?.name ?? "",
-      unit: byId.get(row.itemId)?.unit ?? "",
-      quantity: row._sum.quantity?.toString() ?? "0",
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  if (!shipment) return null;
+  const detail: IncomingShipmentDetail = {
+    id: shipment.id,
+    date: fromDbDate(shipment.date),
+    status: displayStatus(shipment),
+    createdBy: shipment.createdBy.name,
+    purchaseId: shipment.purchaseId,
+    note: shipment.note,
+    receivedBy: shipment.receivedBy?.name ?? null,
+    receivedAt: shipment.receivedAt,
+    receiptNote: shipment.receiptNote,
+    items: shipment.items.map((line) => ({
+      itemId: line.itemId,
+      code: line.item.code,
+      name: line.item.name,
+      unit: line.item.unit,
+      quantity: line.quantity.toString(),
+      receivedQuantity: line.receivedQuantity?.toString() ?? null,
+    })),
+  };
+  return detail;
 }

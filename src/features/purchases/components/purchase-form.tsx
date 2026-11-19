@@ -451,7 +451,8 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
               {initial ? "Simpan perubahan pembelian?" : "Simpan pembelian?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Stok gudang tujuan langsung bertambah setelah disimpan.
+              Stok Gudang Pusat langsung bertambah setelah disimpan. Barang ke outlet dicatat
+              sebagai kiriman dan baru menambah stok outlet setelah outlet menekan Diterima.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex flex-col gap-fib-2 text-sm">

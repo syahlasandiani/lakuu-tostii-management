@@ -7,6 +7,7 @@ import { Select } from "@/components/shared/select";
 import { SectionCard } from "@/components/shared/section-card";
 import { headCell, bodyCell } from "@/components/shared/table-styles";
 import { MonthForm } from "@/features/finance/components/month-form";
+import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ShipmentListRow } from "@/server/services/shipment-queries";
@@ -74,7 +75,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[16, 36, 18, 18, 12].map((width, index) => (
+                {[14, 30, 15, 15, 16, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -93,6 +94,9 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     Dicatat oleh
                   </th>
                   <th scope="col" className={headCell}>
+                    Status
+                  </th>
+                  <th scope="col" className={headCell}>
                     <span className="sr-only">Rincian</span>
                   </th>
                 </tr>
@@ -105,8 +109,16 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                   >
                     <td className={bodyCell}>{formatDateKey(row.date)}</td>
                     <td className={cn(bodyCell, "truncate")}>{itemsLabel(row)}</td>
-                    <td className={bodyCell}>{row.destination}</td>
+                    <td className={bodyCell}>
+                      <p>{row.destination}</p>
+                      {row.purchaseId ? (
+                        <p className="text-xs text-muted-foreground">Dari pembelian</p>
+                      ) : null}
+                    </td>
                     <td className={bodyCell}>{row.createdBy}</td>
+                    <td className={bodyCell}>
+                      <ShipmentStatusBadge status={row.status} />
+                    </td>
                     <td className={cn(bodyCell, "text-right")}>
                       {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
                       <Link
@@ -130,11 +142,13 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     href={`/super/stock/shipments/${row.id}`}
                     className="flex items-start justify-between gap-fib-2 py-fib-2"
                   >
-                    <span className="flex min-w-0 flex-col gap-0.5 leading-tight">
+                    <span className="flex min-w-0 flex-col gap-1 leading-tight">
                       <span className="truncate font-medium">{itemsLabel(row)}</span>
                       <span className="text-xs text-muted-foreground">
                         {formatDateKey(row.date)} · ke {row.destination}
+                        {row.purchaseId ? " · dari pembelian" : ""}
                       </span>
+                      <ShipmentStatusBadge status={row.status} />
                     </span>
                     <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                   </Link>

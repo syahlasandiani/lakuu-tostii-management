@@ -6,11 +6,12 @@ import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { TodayPill } from "@/components/shared/today-pill";
 import { Button } from "@/components/ui/button";
 import { HolidayButton } from "@/features/daily/components/holiday-button";
-import { formatClock, formatQuantity, formatUnit } from "@/lib/format";
+import { formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { getIncomingToday } from "@/server/services/shipment-queries";
+import { IncomingShipmentCard } from "@/features/shipments/components/incoming-shipments";
+import { listIncomingShipments } from "@/server/services/shipment-queries";
 import { previousDateKey, todayKey, toDbDate } from "@/server/time";
 
 type TaskStatus = "done" | "holiday" | "pending";
@@ -85,7 +86,7 @@ function LateReminder({ tasks }: { tasks: { href: string; title: string }[] }) {
   );
 }
 
-// Dashboard karyawan (spesifikasi 5.4): tiga tugas hari ini dan barang yang masuk hari ini.
+// Dashboard karyawan (spesifikasi 5.4): tiga tugas hari ini dan kiriman yang menunggu diterima.
 export async function OutletHome() {
   const user = await requirePageUser("outlet_admin");
   const warehouseId = user.warehouseId!;
@@ -125,7 +126,7 @@ export async function OutletHome() {
         })
       : null,
     // Jumlah saja; admin outlet tidak menerima harga.
-    getIncomingToday(db, warehouseId, today),
+    listIncomingShipments(db, user, today),
   ]);
   const holiday = session?.status === "holiday";
 
@@ -215,25 +216,7 @@ export async function OutletHome() {
         </SectionCard>
       )}
 
-      <SectionCard title="Barang masuk hari ini">
-        {incoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Belum ada barang masuk hari ini.</p>
-        ) : (
-          <ul className="flex flex-col">
-            {incoming.map((line) => (
-              <li
-                key={line.name}
-                className="flex justify-between gap-fib-2 border-b py-fib-1 text-sm last:border-0"
-              >
-                <span>{line.name}</span>
-                <span className="font-medium">
-                  {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionCard>
+      <IncomingShipmentCard rows={incoming} />
     </>
   );
 }

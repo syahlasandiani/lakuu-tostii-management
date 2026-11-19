@@ -14,7 +14,7 @@ async function fillShipment(page: Page, outlet: string, quantity: string) {
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
 }
 
-test("Super Admin mengirim gula ke Lakuu dan admin Lakuu melihatnya sebagai barang masuk", async ({
+test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Diterima", async ({
   browser,
   page,
 }, testInfo) => {
@@ -22,14 +22,28 @@ test("Super Admin mengirim gula ke Lakuu dan admin Lakuu melihatnya sebagai bara
   await signIn(page, SUPER);
   await fillShipment(page, "Lakuu", "2");
   await expect(
-    page.getByText("Pengiriman tersimpan. Stok sudah berpindah dari Pusat ke Lakuu."),
+    page.getByText(
+      "Pengiriman tersimpan. Stok Gudang Pusat sudah berkurang; stok Lakuu bertambah setelah outlet menekan Diterima.",
+    ),
   ).toBeVisible();
-  await expect(page.getByRole("cell", { name: "2 kg" })).toBeVisible();
+  await expect(page.locator("h1").getByText("Diantar", { exact: true })).toBeVisible();
+  const shipmentPath = new URL(page.url()).pathname;
+  const shipmentId = shipmentPath.split("/").pop();
 
   const lakuu = await (await browser.newContext()).newPage();
   await signIn(lakuu, { email: "admin.lakuu@example.com", password: "password123" });
-  const incoming = lakuu.locator("section", { hasText: "Barang masuk hari ini" });
-  await expect(incoming).toContainText("Gula pasir");
+  const incoming = lakuu.locator("section", { hasText: "Kiriman masuk" });
+  await expect(incoming).toContainText("menunggu diperiksa");
+  await lakuu.goto(`/outlet/shipments/${shipmentId}`);
+  await expect(lakuu.getByText("Dikirim 2 kg")).toBeVisible();
+  await expect(lakuu.getByLabel("Jumlah Gula pasir yang diterima")).toHaveValue("2");
+  await lakuu.getByRole("button", { name: "Diterima" }).click();
+  await expect(lakuu).toHaveURL(/\/outlet\/shipments$/);
+
+  // Kiriman yang sudah diterima terkunci: tombol Ubah dan Batalkan hilang.
+  await page.reload();
+  await expect(page.locator("h1").getByText("Diterima", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ubah" })).toHaveCount(0);
 });
 
 test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({
@@ -38,7 +52,9 @@ test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({
   test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
   await fillShipment(page, "Tostii", "999999");
-  await expect(page.getByText(/Stok Pusat tidak cukup untuk Gula pasir\. Tersedia/)).toBeVisible();
+  await expect(
+    page.locator("main").getByText(/Stok Pusat tidak cukup untuk Gula pasir\. Tersedia/),
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/super\/stock\/shipments\/new$/);
 });
 

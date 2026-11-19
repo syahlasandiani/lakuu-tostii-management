@@ -175,6 +175,20 @@ async function validateEntries(tx: Tx, warehouseId: number, entries: CountEntryI
   return byId;
 }
 
+// Kiriman yang bertanggal sampai hari rekap harus sudah diterima dulu: barangnya ikut terhitung di
+// "seharusnya ada", jadi rekap tanpa barang itu akan salah menghitung pemakaian.
+export async function pendingShipmentsUntil(tx: Tx, warehouseId: number, date: DateKey) {
+  return tx.shipment.count({
+    where: { toWarehouseId: warehouseId, status: "in_transit", date: { lte: toDbDate(date) } },
+  });
+}
+
+async function assertNoPendingShipment(tx: Tx, warehouseId: number, date: DateKey) {
+  if ((await pendingShipmentsUntil(tx, warehouseId, date)) > 0) {
+    throw new BusinessError("SHIPMENT_PENDING");
+  }
+}
+
 // Cek Stok harian: dikirim sekali per outlet per tanggal lalu terkunci untuk semua admin outlet.
 // Barang yang tidak diisi dianggap tidak berubah. Pemakaian dan penyesuaian dibuat oleh hitung ulang.
 export async function submitDailyCount(
@@ -192,6 +206,7 @@ export async function submitDailyCount(
   const pairs = input.entries.map((entry) => ({ warehouseId, itemId: entry.itemId }));
   await lockPairs(tx, [dayLock(warehouseId), ...pairs]);
   await assertDateOpen(tx, warehouseId, input.date);
+  await assertNoPendingShipment(tx, warehouseId, input.date);
   await cancelHolidayForReport(tx, user, {
     warehouseId,
     date: input.date,

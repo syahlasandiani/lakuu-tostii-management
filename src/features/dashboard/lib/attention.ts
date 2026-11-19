@@ -1,4 +1,4 @@
-import { CalendarX, UserX } from "lucide-react";
+import { CalendarX, PackageX, Truck, UserX } from "lucide-react";
 
 import type { ActionItem } from "@/features/dashboard/components/action-list";
 import { formatDateKey } from "@/lib/format";
@@ -18,6 +18,26 @@ export function toActionItem(item: AttentionItem): ActionItem {
       detail: formatDateKey(item.date),
       href: `/super/stock/correction/${item.outletId}?date=${item.date}`,
       actionLabel: "Periksa",
+    };
+  }
+  if (item.kind === "shipment_pending") {
+    return {
+      key: `shipment-${item.shipmentId}`,
+      icon: Truck,
+      title: `Kiriman ke ${item.outletName} belum diterima outlet`,
+      detail: `Dikirim ${formatDateKey(item.date)}`,
+      href: `/super/stock/shipments/${item.shipmentId}`,
+      actionLabel: "Periksa",
+    };
+  }
+  if (item.kind === "shipment_shortfall") {
+    return {
+      key: `shortfall-${item.shipmentId}`,
+      icon: PackageX,
+      title: `Kiriman ke ${item.outletName} diterima kurang`,
+      detail: `Dikirim ${formatDateKey(item.date)} · putuskan selisihnya`,
+      href: `/super/stock/shipments/${item.shipmentId}`,
+      actionLabel: "Putuskan",
     };
   }
   return {

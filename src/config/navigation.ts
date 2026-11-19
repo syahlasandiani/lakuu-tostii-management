@@ -1,6 +1,7 @@
 import {
   Boxes,
   ClipboardCheck,
+  Truck,
   Clock,
   House,
   ChartPie,
@@ -98,7 +99,7 @@ export const superNav: NavGroup[] = [
   },
 ];
 
-// Menu karyawan (admin outlet): dashboard dan tiga laporan harian.
+// Menu karyawan (admin outlet): dashboard, tiga laporan harian, dan kiriman masuk dari Gudang Pusat.
 export const outletNav: NavGroup[] = [
   {
     label: "Menu",
@@ -117,6 +118,7 @@ export const outletNav: NavGroup[] = [
         icon: ClipboardCheck,
       },
       { title: "Absensi", shortTitle: "Absensi", href: "/outlet/attendance", icon: Clock },
+      { title: "Kiriman Masuk", shortTitle: "Kiriman", href: "/outlet/shipments", icon: Truck },
     ],
   },
 ];

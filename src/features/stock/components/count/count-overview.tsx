@@ -1,17 +1,23 @@
+import Link from "next/link";
+import { Truck } from "lucide-react";
+
 import { PageHeader } from "@/components/layout/page-header";
 import { CountForm } from "@/features/stock/components/count/count-form";
 import { formatDateKey, formatUnit } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCountSheet } from "@/server/dto/counts";
-import { allowedCountDates } from "@/server/services/counts";
+import { allowedCountDates, pendingShipmentsUntil } from "@/server/services/counts";
 
 // Rekap stok harian untuk gudang outlet milik admin yang login: hari ini, atau kemarin bila belum dikirim.
 export async function CountOverview({ date: requested }: { date: string | undefined }) {
   const user = await requirePageUser("outlet_admin");
   const [today] = allowedCountDates();
   const date = requested && allowedCountDates().includes(requested) ? requested : today;
-  const sheet = await getCountSheet(db, user, date);
+  const [sheet, pendingShipments] = await Promise.all([
+    getCountSheet(db, user, date),
+    pendingShipmentsUntil(db, user.warehouseId!, date),
+  ]);
   const items = sheet.items.map((row) => ({
     itemId: row.itemId,
     code: row.code,
@@ -26,6 +32,22 @@ export async function CountOverview({ date: requested }: { date: string | undefi
   return (
     <>
       <PageHeader title={`Rekap Stok · ${formatDateKey(date)}`} />
+      {pendingShipments > 0 && !sheet.session ? (
+        <div
+          role="status"
+          className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-900"
+        >
+          <Truck className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>
+            Ada {pendingShipments} kiriman yang belum diterima. Barangnya ikut dihitung di rekap,
+            jadi{" "}
+            <Link href="/outlet/shipments" className="font-medium underline underline-offset-2">
+              periksa dan tekan Diterima
+            </Link>{" "}
+            dulu sebelum mengirim rekap.
+          </p>
+        </div>
+      ) : null}
       <CountForm
         key={date}
         date={date}

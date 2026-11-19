@@ -5,6 +5,7 @@ import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
 import { getPriceOn } from "@/server/services/prices";
+import { displayStatus, type ShipmentDisplayStatus } from "@/server/services/shipment-queries";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
 // Data halaman pembelian. Hanya Super Admin; semua angka dikirim sebagai teks desimal.
@@ -80,6 +81,8 @@ export type PurchaseDetail = {
     pricePerUnit: string | null;
     masterValue: string | null;
   }[];
+  // Kiriman ke outlet yang dibuat dari pembelian ini, beserta statusnya.
+  shipments: { id: number; destination: string; status: ShipmentDisplayStatus }[];
   totalAmount: string;
   totalMasterValue: string;
 };
@@ -97,6 +100,13 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
         include: {
           item: { select: { code: true, name: true, unit: true } },
           warehouse: { select: { name: true } },
+        },
+      },
+      shipments: {
+        orderBy: { id: "asc" },
+        include: {
+          toWarehouse: { select: { name: true } },
+          items: { select: { quantity: true, receivedQuantity: true, shortfallAction: true } },
         },
       },
     },
@@ -142,6 +152,11 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
       isPdf: receipt.fileId.endsWith(".pdf"),
     })),
     items,
+    shipments: purchase.shipments.map((shipment) => ({
+      id: shipment.id,
+      destination: shipment.toWarehouse.name,
+      status: displayStatus(shipment),
+    })),
     totalAmount: purchase.receipts
       .reduce((sum, receipt) => sum.add(receipt.amount), new Prisma.Decimal(0))
       .toFixed(0),

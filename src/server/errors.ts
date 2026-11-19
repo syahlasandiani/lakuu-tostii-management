@@ -23,6 +23,19 @@ export const errorMessages = {
   INVALID_PAYER: "Dibayar oleh harus akun Super Admin yang aktif.",
   CENTRAL_STOCK_SHORT: "Stok Pusat tidak cukup.",
   NOT_OUTLET: "Gudang tujuan harus gudang outlet.",
+  SHIPMENT_RECEIVED:
+    "Kiriman ini sudah diterima outlet, jadi tidak bisa diubah atau dibatalkan. Untuk barang yang kurang, putuskan selisihnya di rincian kiriman.",
+  SHIPMENT_FROM_PURCHASE:
+    "Kiriman ini dibuat dari pembelian langsung ke outlet. Ubah atau batalkan lewat pembeliannya.",
+  PURCHASE_ITEMS_RECEIVED:
+    "Barang pembelian ini sudah diterima outlet, jadi barang dan jumlahnya tidak bisa diubah.",
+  SHIPMENT_ALREADY_RECEIVED: "Kiriman ini sudah diterima sebelumnya.",
+  SHIPMENT_PENDING:
+    "Ada kiriman yang belum diterima. Periksa dan tekan Diterima dulu di menu Kiriman sebelum mengirim rekap stok.",
+  SHORTFALL_NOTE_REQUIRED: "Ada barang yang diterima kurang. Tulis alasannya.",
+  SHORTFALL_RESOLVED: "Selisih barang ini sudah diputuskan.",
+  MONTH_HAS_OPEN_SHIPMENTS:
+    "Masih ada kiriman yang belum diterima outlet atau selisih kiriman yang belum diputuskan di bulan ini.",
   EMPLOYEE_NOT_OUTLET: "Karyawan hanya bisa ditempatkan di outlet, bukan di Pusat.",
   FILE_INVALID: "Foto nota harus berupa gambar JPG, PNG, atau WEBP, maksimal 5 MB.",
   QUANTITY_MUST_BE_WHOLE: "Jumlah barang ini harus bilangan bulat karena satuannya pcs.",

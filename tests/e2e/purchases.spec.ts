@@ -17,6 +17,7 @@ test.describe.configure({ mode: "serial" });
 
 // Kasus uji wajib 8 lewat layar: satu nota berisi barang untuk Pusat dan Tostii.
 test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async ({
+  browser,
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
@@ -43,7 +44,9 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await confirm.getByRole("button", { name: "Ya, simpan" }).click();
 
   await expect(
-    page.getByText("Pembelian tersimpan. Stok gudang tujuan sudah bertambah."),
+    page.getByText(
+      "Pembelian tersimpan. Barang untuk outlet dicatat sebagai kiriman dan menunggu diterima outlet.",
+    ),
   ).toBeVisible();
   await expect(page.getByText("Rp1.250.000").first()).toBeVisible();
   // Foto nota bisa dibuka Super Admin.
@@ -53,6 +56,19 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   const response = await page.request.get(src!);
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toMatch(/^image\//);
+
+  // Barang untuk Tostii menjadi kiriman diantar; admin Tostii memeriksa lalu menekan Diterima.
+  const delivery = page.getByRole("link", { name: /Ke Tostii/ });
+  await expect(delivery).toContainText("Diantar");
+  const href = await delivery.getAttribute("href");
+  const tostii = await (await browser.newContext()).newPage();
+  await signIn(tostii, { email: "admin.tostii@example.com", password: "password123" });
+  await tostii.goto(`/outlet/shipments/${href!.split("/").pop()}`);
+  await expect(tostii.getByText("Langsung dari belanja", { exact: false })).toBeVisible();
+  await tostii.getByRole("button", { name: "Diterima" }).click();
+  await expect(tostii).toHaveURL(/\/outlet\/shipments$/);
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Ke Tostii/ })).toContainText("Diterima");
 });
 
 test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo) => {
@@ -63,7 +79,7 @@ test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo)
   await chooseOption(page.getByLabel("Gudang tujuan baris 1"), "Pusat");
   await page.getByLabel("Jumlah baris 1").fill("30");
   await page.getByRole("button", { name: "Simpan pembelian" }).click();
-  await expect(page.getByText("Tambahkan minimal satu foto nota.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Tambahkan minimal satu foto nota.")).toBeVisible();
   await expect(page.getByRole("alertdialog")).toBeHidden();
 });
 

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { ShipmentForm } from "@/features/shipments/components/shipment-form";
@@ -21,6 +21,10 @@ async function EditShipment({
     ? await getShipmentDetail(db, user, Number(id))
     : null;
   if (!shipment) notFound();
+  // Kiriman yang sudah diterima outlet terkunci, dan kiriman dari pembelian diubah lewat
+  // pembeliannya; kembali ke rinciannya.
+  if (shipment.status !== "in_transit" || shipment.purchaseId !== null)
+    redirect(`/super/stock/shipments/${shipment.id}`);
   const today = todayKey();
   const options = await getShipmentFormOptions(db, user, today);
   return <ShipmentForm options={options} initial={shipment} today={today} />;

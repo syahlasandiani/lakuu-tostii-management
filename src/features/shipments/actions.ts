@@ -8,7 +8,13 @@ import { parseQuantity } from "@/lib/quantity";
 import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { BusinessError, runAction, type ActionResult } from "@/server/errors";
-import { cancelShipment, createShipment, updateShipment } from "@/server/services/shipments";
+import {
+  cancelShipment,
+  createShipment,
+  receiveShipment,
+  resolveShortfall,
+  updateShipment,
+} from "@/server/services/shipments";
 import { isValidDateKey } from "@/server/time";
 
 const id = z.coerce.number().int().positive();
@@ -85,5 +91,61 @@ export async function cancelShipmentAction(
     revalidatePath("/", "layout");
     redirect("/super/stock/shipments");
   }
+  return result;
+}
+
+// Admin outlet menekan Diterima. Jumlah diterima per barang dikirim sebagai teks desimal baku.
+export async function receiveShipmentAction(
+  shipmentId: number,
+  items: { itemId: number; receivedQuantity: string }[],
+  note: string,
+): Promise<ActionResult> {
+  for (const [index, line] of items.entries()) {
+    const quantity = parseQuantity(line.receivedQuantity);
+    if (quantity.kind === "empty") return fail(`Isi jumlah diterima di baris ${index + 1}.`);
+    if (quantity.kind === "invalid") return fail(`Baris ${index + 1}: ${quantity.message}`);
+  }
+  const result = await runAction(async () => {
+    const user = await requireActionUser("outlet_admin");
+    await db.$transaction(
+      (tx) =>
+        receiveShipment(tx, user, shipmentId, {
+          items: items.map((line) => ({
+            itemId: line.itemId,
+            receivedQuantity: (parseQuantity(line.receivedQuantity) as { text: string }).text,
+          })),
+          note: note.trim() || null,
+        }),
+      { timeout: 20_000 },
+    );
+    return undefined;
+  });
+  if (result.ok) revalidatePath("/outlet", "layout");
+  return result;
+}
+
+const shortfallAction = z.enum(["returned", "lost"]);
+
+// Super Admin memutuskan selisih satu barang kiriman: kembali ke Pusat atau hilang.
+export async function resolveShortfallAction(
+  shipmentItemId: number,
+  action: string,
+  note: string,
+): Promise<ActionResult> {
+  const parsed = shortfallAction.safeParse(action);
+  if (!parsed.success) return fail("Pilih keputusan untuk selisih ini.");
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    await db.$transaction(
+      (tx) =>
+        resolveShortfall(tx, user, shipmentItemId, {
+          action: parsed.data,
+          note: note.trim() || null,
+        }),
+      { timeout: 20_000 },
+    );
+    return undefined;
+  });
+  if (result.ok) revalidatePath("/super", "layout");
   return result;
 }

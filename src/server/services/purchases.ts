@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -102,13 +103,22 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
   }
 }
 
-// Setiap barang pembelian menghasilkan satu mutasi "purchase" bertanda plus di gudang tujuannya.
+// Barang untuk Gudang Pusat langsung menambah stok Pusat (mutasi "purchase"). Barang untuk outlet
+// diantar sendiri oleh pemilik, jadi dibuatkan satu kiriman per outlet berstatus diantar; stok
+// outlet baru bertambah setelah admin outlet menekan Diterima (receiveShipment).
 async function createItemsWithMovements(
   tx: Tx,
   purchaseId: number,
   date: DateKey,
   items: PurchaseItemInput[],
+  userId: number,
 ) {
+  const warehouses = await tx.warehouse.findMany({
+    where: { id: { in: [...new Set(items.map((line) => line.warehouseId))] } },
+    select: { id: true, type: true },
+  });
+  const typeOf = new Map(warehouses.map((warehouse) => [warehouse.id, warehouse.type]));
+  const shipmentFor = new Map<number, number>();
   for (const line of items) {
     const created = await tx.purchaseItem.create({
       data: {
@@ -118,17 +128,74 @@ async function createItemsWithMovements(
         quantity: line.quantity,
       },
     });
-    await tx.stockMovement.create({
+    if (typeOf.get(line.warehouseId) === "central") {
+      await tx.stockMovement.create({
+        data: {
+          date: toDbDate(date),
+          warehouseId: line.warehouseId,
+          itemId: line.itemId,
+          quantity: line.quantity,
+          type: "purchase",
+          purchaseItemId: created.id,
+        },
+      });
+      continue;
+    }
+    let shipmentId = shipmentFor.get(line.warehouseId);
+    if (!shipmentId) {
+      const shipment = await tx.shipment.create({
+        data: {
+          date: toDbDate(date),
+          toWarehouseId: line.warehouseId,
+          createdById: userId,
+          purchaseId,
+        },
+      });
+      shipmentId = shipment.id;
+      shipmentFor.set(line.warehouseId, shipmentId);
+    }
+    await tx.shipmentItem.create({
       data: {
-        date: toDbDate(date),
-        warehouseId: line.warehouseId,
+        shipmentId,
         itemId: line.itemId,
         quantity: line.quantity,
-        type: "purchase",
         purchaseItemId: created.id,
       },
     });
   }
+}
+
+// Outlet yang barangnya sudah masuk stok: kiriman dari pembelian ini sudah diterima, atau pembelian
+// lama (sebelum ada konfirmasi penerimaan) yang langsung menambah stok outlet tanpa kiriman.
+// Barang ke outlet seperti ini tidak boleh berubah lagi lewat ubah pembelian.
+async function receivedOutlets(tx: Tx, purchaseId: number) {
+  const lines = await tx.purchaseItem.findMany({
+    where: { purchaseId, warehouse: { type: "outlet" } },
+    select: {
+      warehouseId: true,
+      warehouse: { select: { name: true } },
+      shipmentItem: { select: { shipment: { select: { status: true } } } },
+    },
+  });
+  const locked = new Map<number, string>();
+  for (const line of lines) {
+    if (!line.shipmentItem || line.shipmentItem.shipment.status === "received") {
+      locked.set(line.warehouseId, line.warehouse.name);
+    }
+  }
+  return locked;
+}
+
+function sameLines(
+  before: { itemId: number; quantity: Prisma.Decimal }[],
+  after: PurchaseItemInput[],
+) {
+  if (before.length !== after.length) return false;
+  const wanted = new Map(after.map((line) => [line.itemId, line.quantity]));
+  return before.every((line) => {
+    const quantity = wanted.get(line.itemId);
+    return quantity !== undefined && line.quantity.equals(quantity);
+  });
 }
 
 function pairsOf(items: { itemId: number; warehouseId: number }[]): StockPair[] {
@@ -146,7 +213,8 @@ function snapshot(input: PurchaseInput) {
   };
 }
 
-// Stok langsung bertambah saat pembelian disimpan; tidak ada persetujuan (briefing: Pembelian dan reimburse).
+// Stok Gudang Pusat langsung bertambah saat pembelian disimpan; tidak ada persetujuan (briefing:
+// Pembelian dan reimburse). Barang untuk outlet menunggu diterima outlet.
 export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseInput) {
   assertSuperAdmin(user);
   await validate(tx, input);
@@ -167,7 +235,7 @@ export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseI
       },
     },
   });
-  await createItemsWithMovements(tx, purchase.id, input.date, input.items);
+  await createItemsWithMovements(tx, purchase.id, input.date, input.items, user.userId);
   await recalculateFrom(tx, pairsOf(input.items), input.date);
   await writeAudit(tx, {
     tableName: "purchases",
@@ -179,7 +247,9 @@ export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseI
   return purchase;
 }
 
-// Mengubah pembelian: barang dan mutasinya dibuat ulang. Ditolak bila sudah direimburse.
+// Mengubah pembelian: barang dan mutasinya dibuat ulang. Ditolak bila sudah direimburse. Barang ke
+// outlet yang sudah diterima tetap seperti semula (jumlah tidak boleh berubah); kiriman yang masih
+// diantar dibuat ulang mengikuti isian baru.
 export async function updatePurchase(
   tx: Tx,
   user: UserContext,
@@ -187,6 +257,8 @@ export async function updatePurchase(
   input: PurchaseInput,
 ) {
   assertSuperAdmin(user);
+  // Kunci kirimannya dulu, supaya outlet tidak menekan Diterima di tengah perubahan.
+  await tx.$queryRaw`SELECT id FROM shipments WHERE purchase_id = ${purchaseId} FOR UPDATE`;
   const before = await tx.purchase.findUnique({
     where: { id: purchaseId },
     include: { items: true, receipts: true },
@@ -198,6 +270,20 @@ export async function updatePurchase(
   await lockPairs(tx, pairs);
   // Bulan pembelian lama juga harus masih terbuka.
   if (await isMonthClosed(tx, fromDbDate(before.date))) throw new BusinessError("MONTH_CLOSED");
+
+  const locked = await receivedOutlets(tx, purchaseId);
+  for (const [warehouseId, name] of locked) {
+    const unchanged = sameLines(
+      before.items.filter((line) => line.warehouseId === warehouseId),
+      input.items.filter((line) => line.warehouseId === warehouseId),
+    );
+    if (!unchanged) {
+      throw new BusinessError(
+        "PURCHASE_ITEMS_RECEIVED",
+        `Barang ke ${name} sudah diterima outlet, jadi barang dan jumlahnya tidak bisa diubah. Barang yang kurang diputuskan di rincian kirimannya.`,
+      );
+    }
+  }
 
   const keptIds = new Set(input.receipts.flatMap((receipt) => (receipt.id ? [receipt.id] : [])));
   for (const id of keptIds) {
@@ -227,9 +313,18 @@ export async function updatePurchase(
     }
   }
 
-  // Menghapus barang lama ikut menghapus mutasinya (relasi cascade).
-  await tx.purchaseItem.deleteMany({ where: { purchaseId } });
-  await createItemsWithMovements(tx, purchaseId, input.date, input.items);
+  // Kiriman yang masih diantar dibuat ulang. Menghapus barang lama ikut menghapus mutasi dan barang
+  // kirimannya (relasi cascade). Barang ke outlet yang sudah diterima tidak disentuh.
+  const lockedIds = [...locked.keys()];
+  await tx.shipment.deleteMany({ where: { purchaseId, status: "in_transit" } });
+  await tx.purchaseItem.deleteMany({ where: { purchaseId, warehouseId: { notIn: lockedIds } } });
+  await createItemsWithMovements(
+    tx,
+    purchaseId,
+    input.date,
+    input.items.filter((line) => !locked.has(line.warehouseId)),
+    user.userId,
+  );
 
   const oldDate = fromDbDate(before.date);
   const fromDate = oldDate < input.date ? oldDate : input.date;

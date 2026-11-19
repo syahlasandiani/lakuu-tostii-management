@@ -1,11 +1,12 @@
 import Link from "next/link";
 
 import { FlashToast } from "@/components/shared/flash-toast";
-import { ArrowLeft, FileText, Lock, Pencil } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileText, Lock, Pencil } from "lucide-react";
 
 import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { headCell, bodyCell } from "@/components/shared/table-styles";
 import { ReimburseBadge } from "@/features/purchases/components/purchase-list";
+import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PurchaseDetail as Detail } from "@/server/services/purchase-queries";
@@ -24,7 +25,13 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
         Semua pembelian
       </Link>
       {justSaved ? (
-        <FlashToast message="Pembelian tersimpan. Stok gudang tujuan sudah bertambah." />
+        <FlashToast
+          message={
+            purchase.shipments.length > 0
+              ? "Pembelian tersimpan. Barang untuk outlet dicatat sebagai kiriman dan menunggu diterima outlet."
+              : "Pembelian tersimpan. Stok gudang tujuan sudah bertambah."
+          }
+        />
       ) : null}
 
       <PageHeader
@@ -65,6 +72,32 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
           </p>
         </div>
       </section>
+
+      {purchase.shipments.length > 0 ? (
+        <SectionCard title="Kiriman ke outlet">
+          <p className="text-sm text-muted-foreground">
+            Barang untuk outlet diantar sebagai kiriman. Stok outlet bertambah setelah outlet
+            memeriksa dan menekan Diterima. Barang yang sudah diterima tidak bisa diubah lagi lewat
+            pembelian ini.
+          </p>
+          <ul className="flex flex-col">
+            {purchase.shipments.map((shipment) => (
+              <li key={shipment.id} className="border-b last:border-0">
+                <Link
+                  href={`/super/stock/shipments/${shipment.id}`}
+                  className="flex items-center justify-between gap-fib-2 py-fib-2"
+                >
+                  <span className="flex flex-wrap items-center gap-fib-1">
+                    <span className="font-medium">Ke {shipment.destination}</span>
+                    <ShipmentStatusBadge status={shipment.status} />
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      ) : null}
 
       <SectionCard title="Nota">
         <ul className="grid gap-fib-2 sm:grid-cols-2 xl:grid-cols-3">

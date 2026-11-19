@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { db, type Tx } from "@/server/db";
-import { cancelShipment, createShipment, updateShipment } from "@/server/services/shipments";
+import {
+  cancelShipment,
+  createShipment,
+  receiveShipment,
+  updateShipment,
+} from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
 import { fromDbDate, todayKey } from "@/server/time";
 import {
@@ -53,7 +58,14 @@ describe("pengiriman Pusat ke outlet", () => {
         items: [{ itemId: gula.id, quantity: "10" }],
       });
 
+      // Saat dicatat (diantar), hanya stok Pusat yang berkurang.
       expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("30");
+      expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBeUndefined();
+      const admin = await contextFor(tx, TOSTII_ADMIN_EMAIL);
+      await receiveShipment(tx, admin, shipment.id, {
+        items: [{ itemId: gula.id, receivedQuantity: "10" }],
+        note: null,
+      });
       expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBe("10");
       const movements = await tx.stockMovement.findMany({
         where: { shipmentItem: { shipmentId: shipment.id } },
@@ -172,7 +184,7 @@ describe("pengiriman Pusat ke outlet", () => {
     });
   });
 
-  it("keluar Pusat dan masuk outlet pada tanggal yang sama (spesifikasi 3.7)", async () => {
+  it("setelah diterima, keluar Pusat dan masuk outlet bertanggal sama (spesifikasi 3.7)", async () => {
     await inRollback(async (tx) => {
       const { user, pusat, tostii, gula } = await setup(tx);
       const today = todayKey();
@@ -183,11 +195,15 @@ describe("pengiriman Pusat ke outlet", () => {
         quantity: "40",
         date: today,
       });
-      await createShipment(tx, user, {
+      const shipment = await createShipment(tx, user, {
         date: today,
         toWarehouseId: tostii.id,
         note: null,
         items: [{ itemId: gula.id, quantity: "3" }],
+      });
+      await receiveShipment(tx, await contextFor(tx, TOSTII_ADMIN_EMAIL), shipment.id, {
+        items: [{ itemId: gula.id, receivedQuantity: "3" }],
+        note: null,
       });
       const movements = await tx.stockMovement.findMany({
         where: { itemId: gula.id, shipmentItemId: { not: null } },
@@ -199,7 +215,7 @@ describe("pengiriman Pusat ke outlet", () => {
     });
   });
 
-  it("mengubah dan membatalkan pengiriman memindahkan stok kembali", async () => {
+  it("mengubah dan membatalkan kiriman yang masih diantar memindahkan stok Pusat kembali", async () => {
     await inRollback(async (tx) => {
       const { user, pusat, tostii, gula } = await setup(tx);
       await addPurchaseMovement(tx, {
@@ -223,7 +239,8 @@ describe("pengiriman Pusat ke outlet", () => {
         items: [{ itemId: gula.id, quantity: "15" }],
       });
       expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("25");
-      expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBe("15");
+      // Belum diterima, jadi stok outlet belum bertambah.
+      expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBeUndefined();
 
       await cancelShipment(tx, user, shipment.id, "Salah outlet");
       expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("40");
