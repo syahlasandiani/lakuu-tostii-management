@@ -7,20 +7,23 @@ import { Button } from "@/components/ui/button";
 import { StockComparison } from "@/features/stock/components/stock-comparison";
 import { StockSummary } from "@/features/stock/components/stock-summary";
 import { StockTable } from "@/features/stock/components/stock-table";
+import { StockUsage } from "@/features/stock/components/stock-usage";
+import { MonthForm } from "@/features/finance/components/month-form";
 import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { getStockComparison, getSuperStock } from "@/server/dto/stock";
+import { getStockComparison, getStockUsage, getSuperStock } from "@/server/dto/stock";
 import { warehousesWithoutHistory } from "@/server/services/counts";
-import { todayKey } from "@/server/time";
+import { monthFromParam, todayKey, type DateKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // Tab Stok untuk Super Admin (spesifikasi 5.3): stok per lokasi beserta nilai rupiahnya.
 export async function SuperStockOverview({ searchParams }: { searchParams: SearchParams }) {
   const user = await requirePageUser("super_admin");
-  const { warehouse, q, view, status } = await searchParams;
+  const { warehouse, q, view, status, month: monthParam } = await searchParams;
   const compare = view === "compare";
+  const usage = view === "usage";
   // Kata kunci dari pencarian di bilah atas.
   const initialQuery = typeof q === "string" ? q : "";
   // ?status=restock dari Dashboard: langsung tampilkan barang menipis dan habis.
@@ -43,9 +46,17 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   );
   const activeWithoutHistory = withoutHistory.some((item) => item.id === active.id);
 
-  const viewKey = compare ? "compare" : "now";
+  const viewKey = compare ? "compare" : usage ? "usage" : "now";
+  // Laporan pemakaian per bulan; bulan berjalan dihitung sampai hari ini.
+  const period = monthFromParam(monthParam);
+  const usageTo = (period.to < today ? period.to : today) as DateKey;
+  const keepView: Record<string, string> = compare
+    ? { view: "compare" }
+    : usage
+      ? { view: "usage", month: period.month }
+      : {};
   const locationHref = (id: number) =>
-    `/super/stock?${new URLSearchParams({ warehouse: String(id), ...(compare ? { view: "compare" } : {}) })}`;
+    `/super/stock?${new URLSearchParams({ warehouse: String(id), ...keepView })}`;
 
   return (
     <>
@@ -91,9 +102,22 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
               label: "Perbandingan 3 hari",
               href: `/super/stock?warehouse=${active.id}&view=compare`,
             },
+            {
+              key: "usage",
+              label: "Pemakaian",
+              href: `/super/stock?warehouse=${active.id}&view=usage`,
+            },
           ]}
         />
       </div>
+
+      {usage ? (
+        <MonthForm
+          action="/super/stock"
+          month={period.month}
+          hidden={{ warehouse: String(active.id), view: "usage" }}
+        />
+      ) : null}
 
       {activeWithoutHistory ? (
         <div className="flex flex-col gap-fib-2 rounded-xl bg-primary-soft p-fib-3 sm:flex-row sm:items-center sm:justify-between">
@@ -111,7 +135,14 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
         </div>
       ) : null}
 
-      {compare ? (
+      {usage ? (
+        <StockUsage
+          {...await getStockUsage(db, user, active.id, period.from as DateKey, usageTo)}
+          warehouseName={active.name}
+          central={active.type === "central"}
+          periodLabel={period.label}
+        />
+      ) : compare ? (
         <StockComparison {...await getStockComparison(db, user, active.id, today)} />
       ) : (
         <>
