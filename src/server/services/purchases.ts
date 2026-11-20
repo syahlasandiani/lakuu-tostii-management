@@ -28,7 +28,6 @@ export type PurchaseItemInput = { itemId: number; warehouseId: number; quantity:
 
 export type PurchaseInput = {
   date: DateKey;
-  paidById: number;
   note: string | null;
   receipts: ReceiptInput[];
   items: PurchaseItemInput[];
@@ -48,13 +47,6 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
   if (input.note && input.note.length > 500) {
     throw new BusinessError("INVALID_INPUT", "Catatan maksimal 500 karakter.");
   }
-
-  const payer = await tx.user.findUnique({
-    where: { id: input.paidById },
-    select: { role: true, isActive: true },
-  });
-  if (!payer || payer.role !== "super_admin" || !payer.isActive)
-    throw new BusinessError("INVALID_PAYER");
 
   const seen = new Set<string>();
   for (const line of input.items) {
@@ -206,15 +198,14 @@ function pairsOf(items: { itemId: number; warehouseId: number }[]): StockPair[] 
 function snapshot(input: PurchaseInput) {
   return {
     date: input.date,
-    paidById: input.paidById,
     note: input.note,
     receipts: input.receipts.map(({ fileName, amount }) => ({ fileName, amount })),
     items: input.items,
   };
 }
 
-// Stok Gudang Pusat langsung bertambah saat pembelian disimpan; tidak ada persetujuan (briefing:
-// Pembelian dan reimburse). Barang untuk outlet menunggu diterima outlet.
+// Stok Gudang Pusat langsung bertambah saat pembelian disimpan; tidak ada persetujuan. Barang untuk
+// outlet menunggu diterima outlet.
 export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseInput) {
   assertSuperAdmin(user);
   await validate(tx, input);
@@ -223,7 +214,6 @@ export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseI
   const purchase = await tx.purchase.create({
     data: {
       date: toDbDate(input.date),
-      paidById: input.paidById,
       createdById: user.userId,
       note: input.note,
       receipts: {
@@ -247,9 +237,9 @@ export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseI
   return purchase;
 }
 
-// Mengubah pembelian: barang dan mutasinya dibuat ulang. Ditolak bila sudah direimburse. Barang ke
-// outlet yang sudah diterima tetap seperti semula (jumlah tidak boleh berubah); kiriman yang masih
-// diantar dibuat ulang mengikuti isian baru.
+// Mengubah pembelian: barang dan mutasinya dibuat ulang. Barang ke outlet yang sudah diterima tetap
+// seperti semula (jumlah tidak boleh berubah); kiriman yang masih diantar dibuat ulang mengikuti
+// isian baru.
 export async function updatePurchase(
   tx: Tx,
   user: UserContext,
@@ -264,7 +254,6 @@ export async function updatePurchase(
     include: { items: true, receipts: true },
   });
   if (!before) throw new BusinessError("NOT_FOUND");
-  if (before.reimbursementId !== null) throw new BusinessError("PURCHASE_LOCKED");
   await validate(tx, input, purchaseId);
   const pairs = pairsOf([...before.items, ...input.items]);
   await lockPairs(tx, pairs);
@@ -292,7 +281,7 @@ export async function updatePurchase(
 
   await tx.purchase.update({
     where: { id: purchaseId },
-    data: { date: toDbDate(input.date), paidById: input.paidById, note: input.note },
+    data: { date: toDbDate(input.date), note: input.note },
   });
   await tx.purchaseReceipt.deleteMany({ where: { purchaseId, id: { notIn: [...keptIds] } } });
   for (const receipt of input.receipts) {
@@ -346,7 +335,6 @@ export async function updatePurchase(
     action: "update",
     oldValues: {
       date: oldDate,
-      paidById: before.paidById,
       note: before.note,
       receipts: before.receipts.map(({ fileName, amount }) => ({ fileName, amount })),
       items: before.items.map(({ itemId, warehouseId, quantity }) => ({

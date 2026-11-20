@@ -26,7 +26,6 @@ async function movementsOf(tx: Tx, warehouseId: number, itemId: number) {
   return rows.map((row) => ({
     type: row.type,
     quantity: row.quantity.toString(),
-    needsReview: row.needsReview,
   }));
 }
 
@@ -62,13 +61,13 @@ describe("Cek Stok harian", () => {
         entries: [{ itemId: gula.id, physicalQuantity: "5" }],
       });
       expect(await movementsOf(tx, outlet.id, gula.id)).toEqual([
-        { type: "usage", quantity: "-7", needsReview: false },
+        { type: "usage", quantity: "-7" },
       ]);
       expect((await getStockLevels(tx, outlet.id, today)).get(gula.id)).toBe("5");
     });
   });
 
-  it("sisa fisik lebih besar butuh konfirmasi lalu menjadi penyesuaian bertanda kuning", async () => {
+  it("sisa fisik lebih besar butuh konfirmasi lalu menjadi penyesuaian", async () => {
     await inRollback(async (tx) => {
       const { admin, outlet, gula } = await setup(tx);
       const input = { date: today, entries: [{ itemId: gula.id, physicalQuantity: "2.5" }] };
@@ -78,7 +77,7 @@ describe("Cek Stok harian", () => {
       });
       await submitDailyCount(tx, admin, { ...input, confirmSurplus: true });
       expect(await movementsOf(tx, outlet.id, gula.id)).toEqual([
-        { type: "adjustment", quantity: "2.5", needsReview: true },
+        { type: "adjustment", quantity: "2.5" },
       ]);
     });
   });
@@ -159,7 +158,7 @@ describe("Cek Stok harian", () => {
         entries: [{ itemId: gula.id, physicalQuantity: "4" }],
       });
       expect(await movementsOf(tx, outlet.id, gula.id)).toEqual([
-        { type: "usage", quantity: "-6", needsReview: false },
+        { type: "usage", quantity: "-6" },
       ]);
       await submitDailyCount(tx, admin, {
         date: yesterday,
@@ -167,8 +166,8 @@ describe("Cek Stok harian", () => {
       });
       // Kemarin terpakai 3, hari ini tinggal 3 (dari 7 ke 4).
       expect(await movementsOf(tx, outlet.id, gula.id)).toEqual([
-        { type: "usage", quantity: "-3", needsReview: false },
-        { type: "usage", quantity: "-3", needsReview: false },
+        { type: "usage", quantity: "-3" },
+        { type: "usage", quantity: "-3" },
       ]);
       expect((await getStockLevels(tx, outlet.id, today)).get(gula.id)).toBe("4");
     });
@@ -276,7 +275,7 @@ describe("hitung ulang mutasi dari hitung fisik", () => {
         entries: [{ itemId: gula.id, physicalQuantity: "6" }],
       });
       expect(await movementsOf(tx, outlet.id, gula.id)).toEqual([
-        { type: "usage", quantity: "-4", needsReview: false },
+        { type: "usage", quantity: "-4" },
       ]);
       // Sesudah diterima, kiriman terkunci: tidak bisa dibatalkan lagi.
       await expect(cancelShipment(tx, boss, shipment.id, "Salah outlet")).rejects.toMatchObject({
@@ -313,14 +312,15 @@ describe("hari libur", () => {
 
   it("libur ditolak bila tanggal itu sudah ada data", async () => {
     await inRollback(async (tx) => {
-      const { admin, outlet } = await setup(tx);
+      const { admin, outlet, gula } = await setup(tx);
 
-      await tx.dailyRevenue.create({
+      // Baris hitung yang sudah tersimpan untuk tanggal itu.
+      await tx.stockCount.create({
         data: {
           date: toDbDate(yesterday),
           warehouseId: outlet.id,
-          source: "cash",
-          amount: "100000",
+          itemId: gula.id,
+          physicalQuantity: "1",
           createdById: admin.userId,
         },
       });
@@ -394,8 +394,8 @@ describe("stok awal go-live", () => {
         entries: [{ itemId: gula.id, physicalQuantity: "1" }],
       });
       expect(await movementsOf(tx, outlet.id, gula.id)).toEqual([
-        { type: "opening_stock", quantity: "3", needsReview: false },
-        { type: "usage", quantity: "-2", needsReview: false },
+        { type: "opening_stock", quantity: "3" },
+        { type: "usage", quantity: "-2" },
       ]);
     });
   });

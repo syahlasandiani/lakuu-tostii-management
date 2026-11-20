@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { ItemImport } from "@/features/finance/components/item-import";
+import { ItemImport } from "@/features/master/components/item-import";
 import { requirePageUser } from "@/server/auth/current-user";
 import { todayKey } from "@/server/time";
 import { PageSkeleton } from "@/components/shared/page-skeleton";

@@ -456,8 +456,8 @@ function CountFormBody({
                   Selisih terdeteksi
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Sisa di gudang barang berikut lebih banyak dari catatan. Bila memang benar,
-                  selisihnya disimpan dan ditandai untuk ditinjau Super Admin.
+                  Sisa di gudang barang berikut lebih banyak dari catatan. Periksa lagi hitungannya.
+                  Bila memang benar, selisihnya disimpan sebagai penyesuaian.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <ul className="flex flex-col text-sm">
@@ -503,7 +503,7 @@ function CountFormBody({
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {confirm?.kind === "holiday"
-                    ? "Rekap stok dan laporan pemasukan tanggal ini tidak perlu diisi. Isian yang sudah diketik tidak disimpan."
+                    ? "Rekap stok tanggal ini tidak perlu diisi. Isian yang sudah diketik tidak disimpan."
                     : "Anda belum mengubah stok apa pun hari ini. Semua stok dianggap sama dengan catatan, lalu laporan terkunci."}
                 </AlertDialogDescription>
               </AlertDialogHeader>

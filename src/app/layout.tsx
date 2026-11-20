@@ -4,6 +4,7 @@ import "./globals.css";
 
 import { Toaster } from "@/components/shared/toaster";
 import { siteConfig } from "@/config/site";
+import { sidebarInitScript } from "@/lib/sidebar";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -20,7 +21,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${inter.variable} h-full antialiased`}>
+    // suppressHydrationWarning: atribut data-sidebar diisi skrip di bawah sebelum React berjalan.
+    <html lang="id" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: sidebarInitScript }} />
+      </head>
       <body className="min-h-full flex flex-col">
         {children}
         <Toaster />

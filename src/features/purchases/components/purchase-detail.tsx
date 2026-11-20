@@ -1,11 +1,10 @@
 import Link from "next/link";
 
 import { FlashToast } from "@/components/shared/flash-toast";
-import { ArrowLeft, ChevronRight, FileText, Lock, Pencil } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileText, Pencil } from "lucide-react";
 
 import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { headCell, bodyCell } from "@/components/shared/table-styles";
-import { ReimburseBadge } from "@/features/purchases/components/purchase-list";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -36,29 +35,21 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
 
       <PageHeader
         title={`Pembelian ${formatDateKey(purchase.date)}`}
-        description={`Ditalangi ${purchase.paidBy} · dicatat ${purchase.createdBy}${purchase.note ? ` · ${purchase.note}` : ""}`}
+        description={`Dicatat ${purchase.createdBy}${purchase.note ? ` · ${purchase.note}` : ""}`}
       >
-        {purchase.reimbursed ? (
-          <p className="inline-flex items-center gap-1.5 self-start rounded-lg bg-surface px-fib-2 py-fib-1 text-sm text-muted-foreground">
-            <Lock className="size-4" aria-hidden />
-            Terkunci karena reimburse sudah dibayar
-          </p>
-        ) : (
-          <Link
-            href={`/super/stock/purchases/${purchase.id}/edit`}
-            className="inline-flex h-11 items-center gap-1.5 self-start rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
-          >
-            <Pencil className="size-4" aria-hidden />
-            Ubah pembelian
-          </Link>
-        )}
+        <Link
+          href={`/super/stock/purchases/${purchase.id}/edit`}
+          className="inline-flex h-11 items-center gap-1.5 self-start rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+        >
+          <Pencil className="size-4" aria-hidden />
+          Ubah pembelian
+        </Link>
       </PageHeader>
 
       <section aria-label="Ringkasan" className="grid gap-fib-2 sm:grid-cols-3">
         <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
           <p className="text-sm text-muted-foreground">Total nota (uang keluar)</p>
           <p className="text-xl font-semibold">{formatRupiah(Number(purchase.totalAmount))}</p>
-          <ReimburseBadge reimbursed={purchase.reimbursed} />
         </div>
         <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
           <p className="text-sm text-muted-foreground">Nilai menurut harga master</p>

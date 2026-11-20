@@ -13,29 +13,27 @@ import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 export type PurchaseListRow = {
   id: number;
   date: DateKey;
-  paidBy: string;
+  createdBy: string;
   itemSummary: string;
   itemCount: number;
   warehouses: string[];
   receiptCount: number;
   totalAmount: string;
-  reimbursed: boolean;
 };
 
 export async function listPurchases(
   tx: Tx,
   user: UserContext,
-  filter: { from: DateKey; to: DateKey; paidById?: number },
+  filter: { from: DateKey; to: DateKey },
 ) {
   assertSuperAdmin(user);
   const purchases = await tx.purchase.findMany({
     where: {
       date: { gte: toDbDate(filter.from), lte: toDbDate(filter.to) },
-      ...(filter.paidById ? { paidById: filter.paidById } : {}),
     },
     orderBy: [{ date: "desc" }, { id: "desc" }],
     include: {
-      paidBy: { select: { name: true } },
+      createdBy: { select: { name: true } },
       receipts: { select: { amount: true } },
       items: {
         select: { item: { select: { name: true } }, warehouse: { select: { name: true } } },
@@ -46,7 +44,7 @@ export async function listPurchases(
   return purchases.map((purchase): PurchaseListRow => ({
     id: purchase.id,
     date: fromDbDate(purchase.date),
-    paidBy: purchase.paidBy.name,
+    createdBy: purchase.createdBy.name,
     itemSummary: purchase.items
       .slice(0, 2)
       .map((line) => line.item.name)
@@ -57,18 +55,14 @@ export async function listPurchases(
     totalAmount: purchase.receipts
       .reduce((sum, receipt) => sum.add(receipt.amount), new Prisma.Decimal(0))
       .toFixed(0),
-    reimbursed: purchase.reimbursementId !== null,
   }));
 }
 
 export type PurchaseDetail = {
   id: number;
   date: DateKey;
-  paidById: number;
-  paidBy: string;
   createdBy: string;
   note: string | null;
-  reimbursed: boolean;
   receipts: { id: number; fileName: string; amount: string; isPdf: boolean }[];
   items: {
     itemId: number;
@@ -92,7 +86,6 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
   const purchase = await tx.purchase.findUnique({
     where: { id: purchaseId },
     include: {
-      paidBy: { select: { name: true } },
       createdBy: { select: { name: true } },
       receipts: { orderBy: { id: "asc" } },
       items: {
@@ -140,11 +133,8 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
   const detail: PurchaseDetail = {
     id: purchase.id,
     date,
-    paidById: purchase.paidById,
-    paidBy: purchase.paidBy.name,
     createdBy: purchase.createdBy.name,
     note: purchase.note,
-    reimbursed: purchase.reimbursementId !== null,
     receipts: purchase.receipts.map((receipt) => ({
       id: receipt.id,
       fileName: receipt.fileName,
@@ -165,16 +155,11 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
   return detail;
 }
 
-// Pilihan untuk form pembelian: penalang (Super Admin aktif), barang aktif beserta gudang
-// tempat barang itu terdaftar, dan harga terkini untuk perbandingan dengan nominal nota.
+// Pilihan untuk form pembelian: barang aktif beserta gudang tempat barang itu terdaftar, dan harga
+// terkini untuk perbandingan dengan nominal nota.
 export async function getPurchaseFormOptions(tx: Tx, user: UserContext, date: DateKey) {
   assertSuperAdmin(user);
-  const [payers, items, warehouses] = await Promise.all([
-    tx.user.findMany({
-      where: { role: "super_admin", isActive: true },
-      orderBy: { id: "asc" },
-      select: { id: true, name: true },
-    }),
+  const [items, warehouses] = await Promise.all([
     tx.item.findMany({
       where: { status: "active" },
       orderBy: { name: "asc" },
@@ -201,7 +186,7 @@ export async function getPurchaseFormOptions(tx: Tx, user: UserContext, date: Da
       pricePerUnit: (await getPriceOn(tx, item.id, date))?.pricePerUnit.toString() ?? null,
     })),
   );
-  return { payers, items: withPrices, warehouses };
+  return { items: withPrices, warehouses };
 }
 
 export type PurchaseFormOptions = Awaited<ReturnType<typeof getPurchaseFormOptions>>;

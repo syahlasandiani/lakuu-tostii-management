@@ -46,7 +46,6 @@ type ItemRow = { key: string; itemId: string; warehouseId: string; quantity: Qua
 type PurchaseFormProps = {
   options: PurchaseFormOptions;
   initial: PurchaseDetail | null;
-  currentUserId: number;
   today: string;
 };
 
@@ -62,9 +61,8 @@ function newItemRow(): ItemRow {
   return { key: nextKey(), itemId: "", warehouseId: "", quantity: emptyQuantityEntry };
 }
 
-export function PurchaseForm({ options, initial, currentUserId, today }: PurchaseFormProps) {
+export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   const [date, setDate] = useState(initial?.date ?? today);
-  const [paidById, setPaidById] = useState(String(initial?.paidById ?? currentUserId));
   const [note, setNote] = useState(initial?.note ?? "");
   const [receipts, setReceipts] = useState<ReceiptRow[]>(
     initial?.receipts.map((receipt, index) => ({
@@ -169,7 +167,6 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
     const form = new FormData();
     if (initial) form.set("purchaseId", String(initial.id));
     form.set("date", date);
-    form.set("paidById", paidById);
     form.set("note", note);
     for (const receipt of receipts) {
       if (receipt.kind === "existing") {
@@ -207,7 +204,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
   return (
     <>
       <SectionCard title="Data pembelian">
-        <div className="grid gap-fib-2 md:grid-cols-3">
+        <div className="grid gap-fib-2 md:grid-cols-2">
           <Field label="Tanggal belanja" htmlFor="purchase-date">
             <Input
               id="purchase-date"
@@ -217,19 +214,6 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
               onChange={(event) => setDate(event.target.value)}
               className="h-11"
             />
-          </Field>
-          <Field label="Dibayar oleh" htmlFor="purchase-payer">
-            <Select
-              id="purchase-payer"
-              value={paidById}
-              onChange={(event) => setPaidById(event.target.value)}
-            >
-              {options.payers.map((payer) => (
-                <option key={payer.id} value={payer.id}>
-                  {payer.name}
-                </option>
-              ))}
-            </Select>
           </Field>
           <Field label="Catatan (opsional)" htmlFor="purchase-note">
             <Input
@@ -467,11 +451,7 @@ export function PurchaseForm({ options, initial, currentUserId, today }: Purchas
               </div>
             ))}
             <p>
-              Dibayar oleh{" "}
-              <span className="font-medium">
-                {options.payers.find((payer) => String(payer.id) === paidById)?.name}
-              </span>
-              , total nota <span className="font-medium">{formatRupiah(totalAmount)}</span>
+              Total nota <span className="font-medium">{formatRupiah(totalAmount)}</span>
             </p>
             {farFromMaster ? (
               <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-fib-1 text-amber-800">

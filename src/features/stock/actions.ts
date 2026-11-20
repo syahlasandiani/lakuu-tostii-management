@@ -13,6 +13,7 @@ import {
   setOpeningStock,
   submitDailyCount,
 } from "@/server/services/counts";
+import { closeMonth } from "@/server/services/periods";
 import { isValidDateKey } from "@/server/time";
 
 const dateKey = z.string().refine(isValidDateKey, "Tanggal belum benar.");
@@ -41,11 +42,9 @@ function invalid(error: z.ZodError): Extract<ActionResult, { ok: false }> {
 function refreshOutlet() {
   revalidatePath("/outlet/count");
   revalidatePath("/outlet/home");
-  revalidatePath("/outlet/revenue");
   // Stok, koreksi rekap stok, dan stok awal.
   revalidatePath("/super/stock", "layout");
   revalidatePath("/super/dashboard");
-  revalidatePath("/super/finance", "layout");
 }
 
 export async function submitCountAction(input: z.input<typeof countSchema>): Promise<ActionResult> {
@@ -141,5 +140,28 @@ export async function correctCountAction(
     return { changed };
   });
   if (result.ok) refreshOutlet();
+  return result;
+}
+
+// ───────── Akhiri bulan ─────────
+
+export async function closeMonthAction(input: {
+  month: string;
+  confirmation: string;
+}): Promise<ActionResult> {
+  const parsed = z
+    .object({
+      month: z.string().regex(/^\d{4}-\d{2}$/, "Bulan belum benar."),
+      confirmation: z.string().max(40),
+    })
+    .safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    await db.$transaction((tx) => closeMonth(tx, user, parsed.data), { timeout: 60_000 });
+    return undefined;
+  });
+  // Semua halaman yang memakai data bulan itu menjadi terkunci.
+  if (result.ok) revalidatePath("/", "layout");
   return result;
 }

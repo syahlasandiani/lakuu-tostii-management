@@ -15,11 +15,10 @@ import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCorrectionCountSheet } from "@/server/dto/counts";
-import { getRevenueDay } from "@/server/dto/revenues";
 import { isValidDateKey, todayKey } from "@/server/time";
 
 // Koreksi rekap stok satu outlet pada satu tanggal oleh Super Admin (spesifikasi 3.8 dan 5.3).
-// Dibuka dari Dashboard. Koreksi pemasukan ada di Laporan Keuangan › Pemasukan.
+// Dibuka dari Dashboard.
 export async function CorrectionOverview({
   params,
   searchParams,
@@ -38,10 +37,7 @@ export async function CorrectionOverview({
   });
   const outlet = outlets.find((item) => String(item.id) === warehouseId);
   if (!outlet) notFound();
-  const [sheet, revenue] = await Promise.all([
-    getCorrectionCountSheet(db, user, outlet.id, date),
-    getRevenueDay(db, user, outlet.id, date),
-  ]);
+  const sheet = await getCorrectionCountSheet(db, user, outlet.id, date);
   const session = sheet.session;
   const holiday = session?.status === "holiday";
   const StatusIcon = holiday ? CalendarOff : session ? CircleCheck : CircleDashed;
@@ -85,7 +81,7 @@ export async function CorrectionOverview({
               className="h-11 w-52"
             />
           </AutoSubmitForm>
-          {session || revenue.submitted ? null : (
+          {session ? null : (
             <HolidayButton outletId={outlet.id} outletName={outlet.name} date={date} />
           )}
         </div>

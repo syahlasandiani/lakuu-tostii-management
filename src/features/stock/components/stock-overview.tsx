@@ -1,19 +1,21 @@
 import Link from "next/link";
-import { Info, PackagePlus, Store, Truck, Warehouse as WarehouseIcon } from "lucide-react";
+import { Info, Lock, PackagePlus, Store, Truck, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Button } from "@/components/ui/button";
+import { CloseMonthButton } from "@/features/stock/components/close-month-button";
 import { StockComparison } from "@/features/stock/components/stock-comparison";
 import { StockSummary } from "@/features/stock/components/stock-summary";
 import { StockTable } from "@/features/stock/components/stock-table";
 import { StockUsage } from "@/features/stock/components/stock-usage";
-import { MonthForm } from "@/features/finance/components/month-form";
+import { MonthForm } from "@/components/shared/month-form";
 import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getStockComparison, getStockUsage, getSuperStock } from "@/server/dto/stock";
 import { warehousesWithoutHistory } from "@/server/services/counts";
+import { isMonthClosed } from "@/server/services/periods";
 import { monthFromParam, todayKey, type DateKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -50,6 +52,9 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   // Laporan pemakaian per bulan; bulan berjalan dihitung sampai hari ini.
   const period = monthFromParam(monthParam);
   const usageTo = (period.to < today ? period.to : today) as DateKey;
+  // Akhiri bulan mengunci data stok bulan itu; tombolnya muncul mulai hari terakhir bulan.
+  const monthClosed = usage ? await isMonthClosed(db, period.from as DateKey) : false;
+  const canClose = usage && !monthClosed && today >= period.to;
   const keepView: Record<string, string> = compare
     ? { view: "compare" }
     : usage
@@ -112,11 +117,21 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
       </div>
 
       {usage ? (
-        <MonthForm
-          action="/super/stock"
-          month={period.month}
-          hidden={{ warehouse: String(active.id), view: "usage" }}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-fib-2">
+          <MonthForm
+            action="/super/stock"
+            month={period.month}
+            hidden={{ warehouse: String(active.id), view: "usage" }}
+          />
+          {monthClosed ? (
+            <p className="inline-flex items-center gap-1.5 rounded-lg bg-surface px-fib-2 py-fib-1 text-sm text-muted-foreground">
+              <Lock className="size-4" aria-hidden />
+              {period.label} sudah diakhiri
+            </p>
+          ) : canClose ? (
+            <CloseMonthButton month={period.month} label={period.label} />
+          ) : null}
+        </div>
       ) : null}
 
       {activeWithoutHistory ? (

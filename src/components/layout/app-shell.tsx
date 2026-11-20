@@ -5,6 +5,7 @@ import { Brand } from "@/components/layout/brand";
 import { MobileNav, MobileNavList } from "@/components/layout/mobile-nav";
 import { NotificationBell, NotificationBellSlot } from "@/components/layout/notification-bell";
 import { SidebarNav, SidebarNavList } from "@/components/layout/sidebar-nav";
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import type { Role } from "@/generated/prisma/client";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -42,13 +43,20 @@ const avatarSkeleton = <span className="size-10 rounded-full bg-black/5" aria-hi
 const cardSkeleton = <span className="h-14 rounded-lg bg-black/5" aria-hidden />;
 
 // Kerangka semua halaman setelah login: latar abu muda dengan kartu putih di atasnya.
-// Laptop: sidebar di kiri. HP: header di atas, navigasi di bawah.
+// Laptop: sidebar di kiri, bisa dikecilkan sampai hanya ikon. HP: header di atas, navigasi di bawah.
 export function AppShell({ role, children }: AppShellProps) {
   const isSuper = role === "super_admin";
   return (
     <div className="flex min-h-svh bg-canvas">
-      <aside className="sticky top-0 hidden h-svh w-[17rem] shrink-0 flex-col gap-fib-3 border-r px-fib-3 py-fib-3 lg:flex">
-        <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
+      <aside
+        id="app-sidebar"
+        data-sidebar-panel
+        className="sticky top-0 hidden h-svh w-[17rem] shrink-0 flex-col gap-fib-3 overflow-x-hidden border-r px-fib-3 py-fib-3 transition-[width,padding] duration-200 ease-out lg:flex collapsed:w-[4.5rem] collapsed:px-fib-2"
+      >
+        <div className="flex items-center justify-between gap-fib-1 collapsed:flex-col">
+          <Brand href={isSuper ? "/super/dashboard" : "/outlet/home"} />
+          <SidebarToggle controls="app-sidebar" />
+        </div>
         {/* Bagian bawah memudar sebagai tanda menu masih bisa digulir di layar pendek. */}
         <div className="-mx-fib-1 flex-1 overflow-y-auto px-fib-1 pb-fib-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]">
           {/* Alamat halaman dibaca di browser; halaman beralamat dinamis membutuhkan batas Suspense. */}

@@ -32,7 +32,9 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
 
   const lakuu = await (await browser.newContext()).newPage();
   await signIn(lakuu, { email: "admin.lakuu@example.com", password: "password123" });
-  const incoming = lakuu.locator("section", { hasText: "Kiriman masuk" });
+  const incoming = lakuu.locator("section", {
+    has: lakuu.getByRole("heading", { name: "Kiriman masuk", exact: true }),
+  });
   await expect(incoming).toContainText("menunggu diperiksa");
   await lakuu.goto(`/outlet/shipments/${shipmentId}`);
   await expect(lakuu.getByText("Dikirim 2 kg")).toBeVisible();

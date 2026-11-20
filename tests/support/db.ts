@@ -2,7 +2,6 @@ import { expect } from "vitest";
 
 import type { UserContext } from "@/server/auth/current-user";
 import { db, type Tx } from "@/server/db";
-import { toDbDate } from "@/server/time";
 
 class Rollback extends Error {}
 
@@ -22,9 +21,9 @@ export async function inRollback(fn: (tx: Tx) => Promise<void>) {
 export async function contextFor(tx: Tx, email: string): Promise<UserContext> {
   const user = await tx.user.findUniqueOrThrow({
     where: { email },
-    include: { employee: { include: { warehouse: { include: { business: true } } } } },
+    include: { warehouse: { include: { business: true } } },
   });
-  const warehouse = user.employee?.warehouse ?? null;
+  const warehouse = user.warehouse;
   const business = warehouse?.business ?? null;
   return {
     userId: user.id,
@@ -49,7 +48,7 @@ export async function addPurchaseMovement(
 ) {
   const date = new Date(`${input.date}T00:00:00.000Z`);
   const purchase = await tx.purchase.create({
-    data: { date, paidById: input.userId, createdById: input.userId },
+    data: { date, createdById: input.userId },
   });
   const line = await tx.purchaseItem.create({
     data: {
@@ -85,15 +84,7 @@ export async function createTestOutlet(tx: Tx) {
       email: "admin.uji@example.com",
       passwordHash: "x",
       role: "outlet_admin",
-    },
-  });
-  await tx.employee.create({
-    data: {
-      name: "Admin uji",
       warehouseId: outlet.id,
-      position: "Barista",
-      startDate: toDbDate("2026-01-01"),
-      userId: account.id,
     },
   });
   const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan" } });

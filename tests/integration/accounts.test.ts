@@ -4,18 +4,17 @@ import {
   assertLoginAllowed,
   authenticate,
   changeOwnPassword,
+  createOutletAccount,
+  deactivateOutletAccount,
+  deleteOutletAccount,
   LOGIN_MAX_FAILURES,
   recordLoginAttempt,
-} from "@/server/services/accounts";
-import {
-  createEmployee,
-  createEmployeeAccount,
   resetPassword,
-  setEmployeeActive,
-} from "@/server/services/employees";
+  updateOutletAccount,
+} from "@/server/services/accounts";
 import { contextFor, inRollback, SUPER_EMAIL } from "../support/db";
 
-describe("akun dan karyawan", () => {
+describe("akun", () => {
   it("login berhasil dengan kata sandi benar dan gagal dengan yang salah", async () => {
     await inRollback(async (tx) => {
       expect((await authenticate(tx, "FASYA@example.com", "password123")).role).toBe("super_admin");
@@ -28,126 +27,132 @@ describe("akun dan karyawan", () => {
     });
   });
 
-  it("karyawan baru dibuat bersama akun yang wajib ganti kata sandi", async () => {
+  it("akun admin outlet baru wajib ganti kata sandi saat login pertama", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
       const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } });
-      const { employee, issued } = await createEmployee(tx, user, {
+      const issued = await createOutletAccount(tx, user, {
         name: "Salma",
         warehouseId: tostii.id,
-        position: "Barista",
-        type: "permanent",
-        startDate: "2026-10-01",
         email: "Salma@Example.com",
       });
       // Kata sandi sementara dibuat sistem: 12 karakter, tanpa huruf yang mirip.
-      expect(issued!.temporaryPassword).toMatch(/^[a-km-np-zA-HJ-NP-Z2-9]{12}$/);
-      expect(issued!.email).toBe("salma@example.com");
-      const account = await tx.user.findUniqueOrThrow({ where: { id: employee.userId! } });
+      expect(issued.temporaryPassword).toMatch(/^[a-km-np-zA-HJ-NP-Z2-9]{12}$/);
+      expect(issued.email).toBe("salma@example.com");
+      const account = await tx.user.findUniqueOrThrow({ where: { email: issued.email } });
       expect(account).toMatchObject({
         role: "outlet_admin",
+        warehouseId: tostii.id,
         mustChangePassword: true,
         isActive: true,
       });
       await changeOwnPassword(tx, account.id, {
-        currentPassword: issued!.temporaryPassword,
+        currentPassword: issued.temporaryPassword,
         newPassword: "kataSandiBaru",
       });
       expect(
         (await tx.user.findUniqueOrThrow({ where: { id: account.id } })).mustChangePassword,
       ).toBe(false);
-    });
-  });
-
-  it("karyawan boleh tanpa akun; akun dibuat belakangan lewat Buat akun", async () => {
-    await inRollback(async (tx) => {
-      const user = await contextFor(tx, SUPER_EMAIL);
-      const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } });
-      const { employee, issued } = await createEmployee(tx, user, {
-        name: "Rani",
-        warehouseId: tostii.id,
-        position: null,
-        type: "intern",
-        startDate: null,
-        email: null,
-      });
-      expect(issued).toBeNull();
-      expect(employee).toMatchObject({ userId: null, position: null, startDate: null });
-      const account = await createEmployeeAccount(tx, user, employee.id, "rani@example.com");
-      expect(account.temporaryPassword).toHaveLength(12);
       await expect(
-        createEmployeeAccount(tx, user, employee.id, "rani2@example.com"),
-      ).rejects.toMatchObject({ code: "EMPLOYEE_HAS_ACCOUNT" });
-      await expect(
-        createEmployee(tx, user, {
-          name: "Rani Kembar",
+        createOutletAccount(tx, user, {
+          name: "Salma Kembar",
           warehouseId: tostii.id,
-          position: null,
-          type: "intern",
-          startDate: null,
-          email: "rani@example.com",
+          email: "salma@example.com",
         }),
-      ).rejects.toMatchObject({ message: "Email rani@example.com sudah dipakai akun lain." });
+      ).rejects.toMatchObject({ message: "Email salma@example.com sudah dipakai akun lain." });
     });
   });
 
-  it("karyawan tidak bisa ditempatkan di Pusat, baik lewat layanan maupun langsung ke database", async () => {
+  it("admin outlet tidak bisa ditempatkan di Pusat, baik lewat layanan maupun langsung ke database", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
       const pusat = await tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } });
       await expect(
-        createEmployee(tx, user, {
+        createOutletAccount(tx, user, {
           name: "Dimas",
           warehouseId: pusat.id,
-          position: "Gudang",
-          type: "permanent",
-          startDate: "2026-10-01",
           email: "dimas@example.com",
         }),
-      ).rejects.toMatchObject({ code: "EMPLOYEE_NOT_OUTLET" });
-      const employee = await tx.employee.findFirstOrThrow();
+      ).rejects.toMatchObject({ code: "ACCOUNT_NOT_OUTLET" });
+      const admin = await tx.user.findFirstOrThrow({ where: { role: "outlet_admin" } });
       await expect(
-        tx.employee.update({ where: { id: employee.id }, data: { warehouseId: pusat.id } }),
+        updateOutletAccount(tx, user, admin.id, { name: admin.name, warehouseId: pusat.id }),
+      ).rejects.toMatchObject({ code: "ACCOUNT_NOT_OUTLET" });
+      await expect(
+        tx.user.update({ where: { id: admin.id }, data: { warehouseId: pusat.id } }),
       ).rejects.toThrow(/hanya boleh menunjuk gudang outlet/);
     });
   });
 
-  it("menonaktifkan karyawan langsung mengakhiri sesinya dan menolak login", async () => {
+  it("admin outlet wajib punya outlet, Super Admin tidak boleh punya", async () => {
+    await inRollback(async (tx) => {
+      const admin = await tx.user.findFirstOrThrow({ where: { role: "outlet_admin" } });
+      await expect(
+        tx.user.update({ where: { id: admin.id }, data: { warehouseId: null } }),
+      ).rejects.toThrow(/users_outlet_matches_role/);
+    });
+  });
+
+  it("menonaktifkan akun langsung mengakhiri sesinya; reset kata sandi mengaktifkannya lagi", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const employee = await tx.employee.findFirstOrThrow({
-        where: { userId: { not: null } },
-        include: { user: true },
+      const account = await tx.user.findFirstOrThrow({
+        where: { role: "outlet_admin", isActive: true },
       });
-      const userId = employee.userId!;
       await tx.session.create({
         data: {
-          userId,
+          userId: account.id,
           tokenHash: "contoh-hash",
           expiresAt: new Date(Date.now() + 3_600_000),
         },
       });
 
-      await setEmployeeActive(tx, user, employee.id, false);
+      await deactivateOutletAccount(tx, user, account.id);
 
-      expect(await tx.session.count({ where: { userId } })).toBe(0);
-      await expect(authenticate(tx, employee.user!.email, "password123")).rejects.toMatchObject({
+      expect(await tx.session.count({ where: { userId: account.id } })).toBe(0);
+      await expect(authenticate(tx, account.email, "password123")).rejects.toMatchObject({
         code: "ACCOUNT_INACTIVE",
       });
-      // Diaktifkan lagi: akunnya tetap nonaktif sampai kata sandinya direset (spesifikasi 3.17).
-      await setEmployeeActive(tx, user, employee.id, true);
-      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).isActive).toBe(false);
-      await resetPassword(tx, user, userId);
-      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).isActive).toBe(true);
+      const issued = await resetPassword(tx, user, account.id);
+      expect((await tx.user.findUniqueOrThrow({ where: { id: account.id } })).isActive).toBe(true);
+      expect((await authenticate(tx, account.email, issued.temporaryPassword)).id).toBe(account.id);
+    });
+  });
+
+  it("hapus akun: permanen bila belum punya riwayat, dinonaktifkan bila sudah", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      const tostii = await tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } });
+      const issued = await createOutletAccount(tx, user, {
+        name: "Baru",
+        warehouseId: tostii.id,
+        email: "baru@example.com",
+      });
+      const fresh = await tx.user.findUniqueOrThrow({ where: { email: issued.email } });
+      expect(await deleteOutletAccount(tx, user, fresh.id)).toBe("deleted");
+      expect(await tx.user.findUnique({ where: { id: fresh.id } })).toBeNull();
+
+      // Akun yang pernah mengirim rekap stok punya riwayat, jadi hanya dinonaktifkan.
+      const used = await tx.user.findFirstOrThrow({ where: { role: "outlet_admin" } });
+      await tx.auditLog.create({
+        data: {
+          tableName: "count_sessions",
+          recordId: "uji",
+          action: "create",
+          changedById: used.id,
+        },
+      });
+      expect(await deleteOutletAccount(tx, user, used.id)).toBe("deactivated");
+      expect((await tx.user.findUniqueOrThrow({ where: { id: used.id } })).isActive).toBe(false);
     });
   });
 
   it("reset kata sandi oleh Super Admin mewajibkan ganti kata sandi", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const employee = await tx.employee.findFirstOrThrow({ where: { userId: { not: null } } });
-      const issued = await resetPassword(tx, user, employee.userId!);
-      const account = await tx.user.findUniqueOrThrow({ where: { id: employee.userId! } });
+      const admin = await tx.user.findFirstOrThrow({ where: { role: "outlet_admin" } });
+      const issued = await resetPassword(tx, user, admin.id);
+      const account = await tx.user.findUniqueOrThrow({ where: { id: admin.id } });
       expect(account.mustChangePassword).toBe(true);
       expect(issued.email).toBe(account.email);
       expect((await authenticate(tx, account.email, issued.temporaryPassword)).id).toBe(account.id);
@@ -166,7 +171,7 @@ describe("akun dan karyawan", () => {
       expect(admins.length).toBeGreaterThan(1);
       for (const admin of admins) {
         await expect(resetPassword(tx, user, admin.id)).rejects.toMatchObject({
-          code: "SUPER_ADMIN_RESET",
+          code: "SUPER_ADMIN_ACCOUNT",
         });
       }
     });

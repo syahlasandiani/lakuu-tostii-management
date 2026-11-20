@@ -19,8 +19,6 @@ export const errorMessages = {
   NOT_FOUND: "Data tidak ditemukan.",
   RECEIPT_REQUIRED: "Tambahkan minimal satu foto nota.",
   ITEMS_REQUIRED: "Tambahkan minimal satu barang.",
-  PURCHASE_LOCKED: "Pembelian ini sudah direimburse. Batalkan pembayaran dulu untuk mengubahnya.",
-  INVALID_PAYER: "Dibayar oleh harus akun Super Admin yang aktif.",
   CENTRAL_STOCK_SHORT: "Stok Pusat tidak cukup.",
   NOT_OUTLET: "Gudang tujuan harus gudang outlet.",
   SHIPMENT_RECEIVED:
@@ -36,7 +34,7 @@ export const errorMessages = {
   SHORTFALL_RESOLVED: "Selisih barang ini sudah diputuskan.",
   MONTH_HAS_OPEN_SHIPMENTS:
     "Masih ada kiriman yang belum diterima outlet atau selisih kiriman yang belum diputuskan di bulan ini.",
-  EMPLOYEE_NOT_OUTLET: "Karyawan hanya bisa ditempatkan di outlet, bukan di Pusat.",
+  ACCOUNT_NOT_OUTLET: "Admin outlet hanya bisa ditempatkan di outlet, bukan di Gudang Pusat.",
   FILE_INVALID: "Foto nota harus berupa gambar JPG, PNG, atau WEBP, maksimal 5 MB.",
   QUANTITY_MUST_BE_WHOLE: "Jumlah barang ini harus bilangan bulat karena satuannya pcs.",
   COUNT_LOCKED: "Laporan stok tanggal ini sudah dikirim. Hubungi Super Admin untuk mengoreksi.",
@@ -49,39 +47,18 @@ export const errorMessages = {
   OPENING_INCOMPLETE: "Hitung semua barang sebelum menyimpan stok awal.",
   WAREHOUSE_HAS_HISTORY:
     "Gudang ini sudah punya riwayat stok sebelum tanggal tersebut, jadi tidak bisa dijadikan stok awal.",
-  REVENUE_LOCKED:
-    "Laporan pemasukan tanggal ini sudah dikirim. Hubungi Super Admin untuk mengoreksi.",
   DAY_IS_HOLIDAY: "Tanggal ini ditandai libur, jadi tidak ada isian yang perlu dikirim.",
   CONFIRM_CANCEL_HOLIDAY: "Tanggal ini ditandai libur. Simpan tetap dan batalkan status libur?",
-  CONFIRM_ZERO_REVENUE: "Total pemasukan hari ini Rp0. Yakin?",
   REASON_REQUIRED: "Tulis alasan singkat. Perubahan ini tercatat di log.",
-  INVALID_AMOUNT: "Nominal harus berupa angka rupiah bulat, 0 atau lebih.",
-  ATTENDANCE_LOCKED: "Absensi tanggal ini sudah diisi. Hubungi Super Admin untuk mengoreksi.",
-  INVALID_HOURS: "Jam pulang harus setelah jam masuk, di hari yang sama.",
-  OUTLET_LOCATION_NOT_SET: "Lokasi outlet belum diatur Super Admin, jadi absen belum bisa dipakai.",
-  OUTSIDE_GEOFENCE: "Anda berada di luar area outlet, jadi belum bisa absen.",
-  LOCATION_INACCURATE: "Lokasi HP kurang akurat. Coba lagi.",
-  ALREADY_CLOCKED_IN: "Anda sudah absen masuk hari ini. Tekan Absen pulang saat selesai kerja.",
-  NOT_CLOCKED_IN: "Anda belum absen masuk hari ini.",
-  NOT_EMPLOYEE: "Akun ini tidak terhubung ke data karyawan.",
   BEFORE_OPENING: "Tanggal ini sebelum stok awal gudang. Pilih tanggal stok awal atau sesudahnya.",
-  PAY_RATE_LOCKED:
-    "Tarif ini sudah dipakai di bulan yang diakhiri, jadi tidak bisa diubah atau dihapus. Tambahkan tarif baru.",
-  PAY_RATE_DATE_TAKEN: "Sudah ada tarif yang berlaku mulai tanggal itu.",
-  EXPENSE_DESCRIPTION_REQUIRED: "Tulis keterangan untuk biaya lain-lain.",
-  NOTHING_TO_REIMBURSE: "Pilih minimal satu pembelian yang belum dibayar.",
-  REIMBURSEMENT_CANCELLED: "Pembayaran ini sudah dibatalkan.",
   MONTH_NOT_ENDED: "Bulan ini belum berakhir.",
   MONTH_ORDER: "Akhiri dulu bulan sebelumnya.",
   MONTH_CONFIRM_MISMATCH: "Ketik nama bulan untuk mengakhiri bulan.",
   IMPORT_INVALID: "Berkas impor masih punya baris yang salah. Perbaiki lalu unggah lagi.",
   FILE_UNREADABLE: "Berkas tidak bisa dibaca. Unggah berkas Excel (.xlsx) sesuai format.",
   TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit.",
-  EMPLOYEE_HAS_ACCOUNT: "Karyawan ini sudah punya akun.",
-  SUPER_ADMIN_RESET:
-    "Kata sandi akun Super Admin hanya bisa diganti oleh pemiliknya lewat menu Ganti kata sandi.",
-  EMPLOYEE_INACTIVE: "Aktifkan karyawan ini dulu sebelum mengatur akunnya.",
-  REIMBURSE_CONFLICT: "Sebagian pembelian baru saja dibayar. Muat ulang halaman.",
+  SUPER_ADMIN_ACCOUNT:
+    "Akun Super Admin hanya bisa diubah oleh pemiliknya. Kata sandinya diganti lewat menu Ganti kata sandi.",
   INVALID_INPUT: "Periksa lagi isian Anda.",
 } as const;
 

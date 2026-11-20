@@ -66,7 +66,7 @@ export function CancelHolidayButton({
             <AlertDialogTitle>Batalkan libur {outletName}?</AlertDialogTitle>
             <AlertDialogDescription>
               Status libur pada {formatDateKey(date)} akan dihapus. Anda dapat mengisi rekap stok
-              dan laporan pemasukan setelahnya.
+              setelahnya.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex flex-col gap-fib-2 py-fib-1">

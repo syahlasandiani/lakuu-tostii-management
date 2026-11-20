@@ -120,66 +120,52 @@ export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, t
 
 export type MasterItemDetail = NonNullable<Awaited<ReturnType<typeof getMasterItem>>>;
 
-// Akun boleh belum ada (spesifikasi 4.3): userId, email, dan status akun kosong.
-export type MasterEmployee = {
-  id: number;
-  userId: number | null;
+// Akun admin outlet beserta outletnya, dan akun Super Admin (hanya dibuat lewat seed).
+export type OutletAccount = {
+  userId: number;
   name: string;
-  email: string | null;
+  email: string;
   warehouseId: number;
   outlet: string;
-  position: string | null;
-  type: "permanent" | "intern";
-  startDate: DateKey | null;
-  status: "active" | "inactive";
+  active: boolean;
   mustChangePassword: boolean;
-  accountActive: boolean;
 };
 
-export async function getMasterEmployees(tx: Tx, user: UserContext) {
+export async function getAccounts(tx: Tx, user: UserContext) {
   assertSuperAdmin(user);
-  const [employees, outlets, superAdmins] = await Promise.all([
-    tx.employee.findMany({
-      orderBy: [{ status: "asc" }, { name: "asc" }],
-      include: {
-        warehouse: { select: { name: true } },
-        user: { select: { email: true, mustChangePassword: true, isActive: true } },
-      },
+  const [accounts, outlets, superAdmins] = await Promise.all([
+    tx.user.findMany({
+      where: { role: "outlet_admin" },
+      orderBy: [{ isActive: "desc" }, { name: "asc" }],
+      include: { warehouse: { select: { id: true, name: true } } },
     }),
     tx.warehouse.findMany({
       where: { type: "outlet" },
       orderBy: { id: "asc" },
       select: { id: true, name: true },
     }),
-    // Akun super admin hanya dibuat lewat seed; di layar hanya bisa direset kata sandinya.
     tx.user.findMany({
       where: { role: "super_admin" },
       orderBy: { id: "asc" },
-      select: { id: true, name: true, email: true, mustChangePassword: true },
+      select: { id: true, name: true, email: true },
     }),
   ]);
-  const rows: MasterEmployee[] = employees.map((employee) => ({
-    id: employee.id,
-    userId: employee.userId,
-    name: employee.name,
-    email: employee.user?.email ?? null,
-    warehouseId: employee.warehouseId,
-    outlet: employee.warehouse.name,
-    position: employee.position,
-    type: employee.type,
-    startDate: employee.startDate ? fromDbDate(employee.startDate) : null,
-    status: employee.status,
-    mustChangePassword: employee.user?.mustChangePassword ?? false,
-    accountActive: employee.user?.isActive ?? false,
-  }));
   return {
-    employees: rows,
+    accounts: accounts.map((account): OutletAccount => ({
+      userId: account.id,
+      name: account.name,
+      email: account.email,
+      // Admin outlet selalu punya outlet (CHECK users_outlet_matches_role).
+      warehouseId: account.warehouse!.id,
+      outlet: account.warehouse!.name,
+      active: account.isActive,
+      mustChangePassword: account.mustChangePassword,
+    })),
     outlets,
     superAdmins: superAdmins.map((admin) => ({
       userId: admin.id,
       name: admin.name,
       email: admin.email,
-      mustChangePassword: admin.mustChangePassword,
     })),
   };
 }

@@ -136,8 +136,6 @@ export type StockUsageRow = {
   usage: string;
   // Jumlah bersih penyesuaian (bisa plus atau minus).
   adjustment: string;
-  // Penyesuaian yang masih bertanda kuning (belum ditinjau).
-  needsReview: number;
 };
 
 // Laporan pemakaian: total mutasi pemakaian dan penyesuaian per barang di satu lokasi dalam
@@ -156,7 +154,7 @@ export async function getStockUsage(
   // Berurutan: di dalam transaksi semua query memakai satu koneksi.
   const movements = await tx.stockMovement.findMany({
     where: { warehouseId, date: range, type: { in: ["usage", "adjustment"] } },
-    select: { itemId: true, type: true, quantity: true, needsReview: true, reviewedAt: true },
+    select: { itemId: true, type: true, quantity: true },
   });
   const sessions = await tx.countSession.groupBy({
     by: ["status"],
@@ -179,15 +177,11 @@ export async function getStockUsage(
   });
 
   const zero = new Prisma.Decimal(0);
-  const totals = new Map<
-    number,
-    { usage: Prisma.Decimal; adjustment: Prisma.Decimal; review: number }
-  >();
+  const totals = new Map<number, { usage: Prisma.Decimal; adjustment: Prisma.Decimal }>();
   for (const row of movements) {
-    const total = totals.get(row.itemId) ?? { usage: zero, adjustment: zero, review: 0 };
+    const total = totals.get(row.itemId) ?? { usage: zero, adjustment: zero };
     if (row.type === "usage") total.usage = total.usage.sub(row.quantity);
     else total.adjustment = total.adjustment.add(row.quantity);
-    if (row.needsReview && !row.reviewedAt) total.review += 1;
     totals.set(row.itemId, total);
   }
 
@@ -209,7 +203,6 @@ export async function getStockUsage(
         unit: item.unit,
         usage: (total?.usage ?? zero).toString(),
         adjustment: (total?.adjustment ?? zero).toString(),
-        needsReview: total?.review ?? 0,
       };
     }),
   };

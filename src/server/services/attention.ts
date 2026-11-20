@@ -10,19 +10,17 @@ export type AttentionItem =
       kind: "late_report";
       outletId: number;
       outletName: string;
+      // Rekap stok kemarin yang belum dikirim.
       date: DateKey;
-      // Laporan kemarin yang belum dikirim.
-      missing: ("count" | "revenue")[];
     }
-  | { kind: "open_attendance"; employeeId: number; name: string; date: DateKey }
   // Kiriman sebelum hari ini yang belum ditekan Diterima oleh outlet.
   | { kind: "shipment_pending"; shipmentId: number; outletName: string; date: DateKey }
   // Barang kiriman yang diterima kurang dan belum diputuskan (kembali ke Pusat atau hilang).
   | { kind: "shipment_shortfall"; shipmentId: number; outletName: string; date: DateKey };
 
-// Hal yang perlu ditindaklanjuti Super Admin (Dashboard dan lonceng notifikasi): laporan outlet
-// kemarin yang belum dikirim (bukan libur), absen yang belum ditutup sebelum hari ini, kiriman yang
-// belum diterima outlet sejak sebelum hari ini, dan selisih kiriman yang belum diputuskan.
+// Hal yang perlu ditindaklanjuti Super Admin (Dashboard dan lonceng notifikasi): rekap stok outlet
+// kemarin yang belum dikirim (bukan libur), kiriman yang belum diterima outlet sejak sebelum hari
+// ini, dan selisih kiriman yang belum diputuskan.
 export async function getAttentionItems(
   tx: Tx,
   user: UserContext,
@@ -31,7 +29,7 @@ export async function getAttentionItems(
   assertSuperAdmin(user);
   const yesterday = previousDateKey(today);
   const date = toDbDate(yesterday);
-  const [outlets, sessions, revenues, attendances, pending, short] = await Promise.all([
+  const [outlets, sessions, pending, short] = await Promise.all([
     tx.warehouse.findMany({
       where: { type: "outlet" },
       orderBy: { id: "asc" },
@@ -39,14 +37,7 @@ export async function getAttentionItems(
     }),
     tx.countSession.findMany({
       where: { type: "daily", date },
-      select: { warehouseId: true, status: true },
-    }),
-    tx.dailyRevenue.findMany({ where: { date }, select: { warehouseId: true } }),
-    tx.attendance.findMany({
-      where: { checkOutAt: null, date: { lt: toDbDate(today) } },
-      orderBy: { date: "desc" },
-      take: 20,
-      select: { date: true, employee: { select: { id: true, name: true } } },
+      select: { warehouseId: true },
     }),
     tx.shipment.findMany({
       where: { status: "in_transit", date: { lt: toDbDate(today) } },
@@ -71,30 +62,15 @@ export async function getAttentionItems(
     }),
   ]);
 
-  const late = outlets.flatMap((outlet): AttentionItem[] => {
-    const session = sessions.find((row) => row.warehouseId === outlet.id);
-    if (session?.status === "holiday") return [];
-    const missing: ("count" | "revenue")[] = [];
-    if (!session) missing.push("count");
-    if (!revenues.some((row) => row.warehouseId === outlet.id)) missing.push("revenue");
-    return missing.length === 0
-      ? []
-      : [
-          {
-            kind: "late_report",
-            outletId: outlet.id,
-            outletName: outlet.name,
-            date: yesterday,
-            missing,
-          },
-        ];
-  });
-  const open = attendances.map((row): AttentionItem => ({
-    kind: "open_attendance",
-    employeeId: row.employee.id,
-    name: row.employee.name,
-    date: fromDbDate(row.date),
-  }));
+  // Sesi libur juga dihitung: outlet yang libur tidak perlu mengirim rekap.
+  const late = outlets
+    .filter((outlet) => !sessions.some((row) => row.warehouseId === outlet.id))
+    .map((outlet): AttentionItem => ({
+      kind: "late_report",
+      outletId: outlet.id,
+      outletName: outlet.name,
+      date: yesterday,
+    }));
   const shipments = [
     ...short.map((row): AttentionItem => ({
       kind: "shipment_shortfall",
@@ -109,5 +85,5 @@ export async function getAttentionItems(
       date: fromDbDate(row.date),
     })),
   ];
-  return [...late, ...shipments, ...open];
+  return [...late, ...shipments];
 }

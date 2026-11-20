@@ -54,7 +54,7 @@ export function HolidayButton({
               Tandai {outletName} libur {formatDateKey(date)}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Rekap stok dan laporan pemasukan tanggal ini tidak perlu diisi.
+              Rekap stok tanggal ini tidak perlu diisi.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

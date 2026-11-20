@@ -97,8 +97,8 @@ export function CountFeedback({ item, entry }: Omit<CountRowProps, "disabled" | 
         ) : (
           <p className="flex items-start gap-1.5 text-amber-700">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Lebih {formatQuantity(-usage, item.baseUnit)} dari catatan. Tetap disimpan dan ditandai
-            untuk ditinjau Super Admin.
+            Lebih {formatQuantity(-usage, item.baseUnit)} dari catatan. Tetap disimpan sebagai
+            penyesuaian.
           </p>
         )}
       </div>

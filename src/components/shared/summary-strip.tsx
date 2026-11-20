@@ -9,8 +9,8 @@ export type SummaryItem = {
   tone?: "warning" | "danger";
 };
 
-// Ringkasan angka dalam satu kartu bersekat (bukan kartu terpisah per angka), dipakai di Stok,
-// Pembelian, Gaji, dan rincian karyawan supaya bentuknya sama di semua halaman.
+// Ringkasan angka dalam satu kartu bersekat (bukan kartu terpisah per angka), supaya bentuknya sama
+// di semua halaman.
 export function SummaryStrip({ label, items }: { label: string; items: SummaryItem[] }) {
   return (
     <section

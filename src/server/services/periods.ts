@@ -7,12 +7,6 @@ import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import {
-  computeProfitLossAll,
-  earliestDataDate,
-  monthHasData,
-  type ProfitLossMonth,
-} from "@/server/services/profit-loss";
-import {
   fromDbDate,
   monthFromParam,
   monthStartKey,
@@ -30,6 +24,32 @@ export async function isMonthClosed(tx: Tx, dateKey: DateKey) {
   return period?.status === "closed";
 }
 
+// Data stok yang dikunci saat bulan diakhiri: mutasi, rekap (termasuk hari libur), pembelian, dan
+// pengiriman.
+async function monthHasData(tx: Tx, from: DateKey, to: DateKey) {
+  const where = { date: { gte: toDbDate(from), lte: toDbDate(to) } };
+  const counts = [
+    await tx.stockMovement.count({ where, take: 1 }),
+    await tx.countSession.count({ where, take: 1 }),
+    await tx.purchase.count({ where, take: 1 }),
+    await tx.shipment.count({ where, take: 1 }),
+  ];
+  return counts.some((count) => count > 0);
+}
+
+async function earliestDataDate(tx: Tx) {
+  const select = { date: true } as const;
+  const orderBy = { date: "asc" } as const;
+  const candidates = [
+    await tx.stockMovement.findFirst({ orderBy, select }),
+    await tx.countSession.findFirst({ orderBy, select }),
+    await tx.purchase.findFirst({ orderBy, select }),
+    await tx.shipment.findFirst({ orderBy, select }),
+  ];
+  const dates = candidates.flatMap((row) => (row ? [fromDbDate(row.date)] : []));
+  return dates.sort()[0] ?? null;
+}
+
 const nextMonth = (month: string) => {
   const [year, number] = month.split("-").map(Number);
   const date = new Date(Date.UTC(year, number, 1));
@@ -38,7 +58,7 @@ const nextMonth = (month: string) => {
 
 // Akhiri bulan (spesifikasi KF-41, 5.10): mulai hari terakhir bulan itu (WIB), berurutan sejak
 // bulan pertama yang punya data, konfirmasi dengan mengetik nama bulan, dan tidak bisa dibatalkan.
-// Laporan final disimpan sebagai potret JSON di log perubahan.
+// Setelah diakhiri, data stok bulan itu tidak bisa diubah lagi.
 export async function closeMonth(
   tx: Tx,
   user: UserContext,
@@ -99,7 +119,6 @@ export async function closeMonth(
     );
   }
 
-  const report = await computeProfitLossAll(tx, user, month);
   await tx.period.upsert({
     where: { month: toDbDate(from) },
     update: { status: "closed", closedById: user.userId, closedAt: new Date() },
@@ -110,53 +129,14 @@ export async function closeMonth(
       closedAt: new Date(),
     },
   });
-  // Spesifikasi 3.16 dan 4.3: id baris periode = bulan, alasan "Akhiri bulan", dan potret laporan
-  // final disimpan sebagai teks JSON di laporan_final.
+  // Spesifikasi 3.16 dan 4.3: id baris periode = bulan, alasan "Akhiri bulan".
   await writeAudit(tx, {
     tableName: "periods",
     recordId: month,
     action: "update",
     oldValues: { status: "open" },
-    newValues: { status: "closed", laporanFinal: JSON.stringify(report) },
+    newValues: { status: "closed" },
     reason: "Akhiri bulan",
     userId: user.userId,
   });
-  return report;
-}
-
-// Laporan final bulan yang sudah diakhiri (potret saat ditutup), atau null bila masih terbuka.
-export async function getFinalReport(tx: Tx, user: UserContext, month: string) {
-  assertSuperAdmin(user);
-  const { from } = monthFromParam(month);
-  const period = await tx.period.findUnique({
-    where: { month: toDbDate(from) },
-    include: { closedBy: { select: { name: true } } },
-  });
-  if (period?.status !== "closed") return null;
-  const log = await tx.auditLog.findFirst({
-    where: {
-      tableName: "periods",
-      // Log lama memakai id periode; log baru memakai bulan.
-      recordId: { in: [month, String(period.id)] },
-      action: "update",
-    },
-    orderBy: { id: "desc" },
-  });
-  const values = log?.newValues as { laporan_final?: string; report?: ProfitLossMonth } | null;
-  const report = values?.laporan_final
-    ? (JSON.parse(values.laporan_final) as ProfitLossMonth)
-    : (values?.report ?? null);
-  if (!report) return null;
-  return {
-    report,
-    closedAt: period.closedAt?.toISOString() ?? null,
-    closedBy: period.closedBy?.name ?? null,
-  };
-}
-
-// Daftar bulan untuk halaman laporan: terbuka/ditutup.
-export async function listPeriods(tx: Tx, user: UserContext) {
-  assertSuperAdmin(user);
-  const rows = await tx.period.findMany({ orderBy: { month: "desc" } });
-  return rows.map((row) => ({ month: fromDbDate(row.month).slice(0, 7), status: row.status }));
 }

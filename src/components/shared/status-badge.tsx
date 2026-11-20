@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// Satu gaya status untuk laporan harian (rekap stok, pemasukan): hijau = sudah, kuning = belum,
+// Satu gaya status untuk laporan harian (rekap stok) dan kiriman: hijau = sudah, kuning = belum,
 // merah = lewat batas, abu = libur atau belum waktunya. Pil bertitik dengan teks, tidak hanya warna.
 export type StatusTone = "done" | "pending" | "late" | "holiday" | "idle";
 

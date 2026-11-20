@@ -35,8 +35,6 @@ export async function savePurchaseAction(
 
   const date = String(form.get("date") ?? "");
   if (!isValidDateKey(date)) return fail("Tanggal belum benar.");
-  const paidById = id.safeParse(form.get("paidById"));
-  if (!paidById.success) return fail("Pilih siapa yang membayar.");
   const note = String(form.get("note") ?? "").trim() || null;
 
   const itemIds = form.getAll("itemId");
@@ -85,7 +83,7 @@ export async function savePurchaseAction(
       const saved = await saveReceipt(file, date.slice(0, 7));
       receipts.push({ ...saved, amount: money(amounts[index])! });
     }
-    const input = { date, paidById: paidById.data, note, receipts, items };
+    const input = { date, note, receipts, items };
     if (purchaseId) {
       await db.$transaction((tx) => updatePurchase(tx, user, purchaseId.data, input), {
         timeout: 20_000,

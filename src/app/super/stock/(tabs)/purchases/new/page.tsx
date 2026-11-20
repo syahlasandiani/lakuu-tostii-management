@@ -15,9 +15,7 @@ async function NewPurchase() {
   const user = await requirePageUser("super_admin");
   const today = todayKey();
   const options = await getPurchaseFormOptions(db, user, today);
-  return (
-    <PurchaseForm options={options} initial={null} currentUserId={user.userId} today={today} />
-  );
+  return <PurchaseForm options={options} initial={null} today={today} />;
 }
 
 export default function NewPurchasePage() {

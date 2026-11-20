@@ -16,24 +16,8 @@ async function Purchases({
   const user = await requirePageUser("super_admin");
   const params = await searchParams;
   const { month, from, to, label } = monthFromParam(params.month);
-  const payer = typeof params.payer === "string" ? params.payer : "";
-
-  const [rows, payers] = await Promise.all([
-    listPurchases(db, user, {
-      from,
-      to,
-      paidById: payer ? Number(payer) : undefined,
-    }),
-    db.user.findMany({
-      where: { role: "super_admin" },
-      orderBy: { id: "asc" },
-      select: { id: true, name: true },
-    }),
-  ]);
-
-  return (
-    <PurchaseList rows={rows} month={month} monthLabel={label} payers={payers} payer={payer} />
-  );
+  const rows = await listPurchases(db, user, { from, to });
+  return <PurchaseList rows={rows} month={month} monthLabel={label} />;
 }
 
 export default function PurchasesPage({ searchParams }: PageProps<"/super/stock/purchases">) {

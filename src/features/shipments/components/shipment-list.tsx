@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Select } from "@/components/shared/select";
 import { SectionCard } from "@/components/shared/section-card";
 import { headCell, bodyCell } from "@/components/shared/table-styles";
-import { MonthForm } from "@/features/finance/components/month-form";
+import { MonthForm } from "@/components/shared/month-form";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";

@@ -6,7 +6,6 @@ import { cardClass, SectionCard } from "@/components/shared/section-card";
 import { TodayPill } from "@/components/shared/today-pill";
 import { Button } from "@/components/ui/button";
 import { HolidayButton } from "@/features/daily/components/holiday-button";
-import { formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -86,26 +85,15 @@ function LateReminder({ tasks }: { tasks: { href: string; title: string }[] }) {
   );
 }
 
-// Dashboard karyawan (spesifikasi 5.4): tiga tugas hari ini dan kiriman yang menunggu diterima.
+// Dashboard karyawan (spesifikasi 5.4): tugas hari ini (menerima kiriman, lalu mengirim rekap stok)
+// dan kiriman yang menunggu diterima.
 export async function OutletHome() {
   const user = await requirePageUser("outlet_admin");
   const warehouseId = user.warehouseId!;
   const today = todayKey();
   const date = toDbDate(today);
   const yesterday = previousDateKey(today);
-  const employee = await db.employee.findUnique({
-    where: { userId: user.userId },
-    select: { id: true },
-  });
-  const [
-    session,
-    filledItems,
-    yesterdaySession,
-    revenueRows,
-    yesterdayRevenue,
-    attendance,
-    incoming,
-  ] = await Promise.all([
+  const [session, filledItems, yesterdaySession, incoming] = await Promise.all([
     db.countSession.findUnique({
       where: { date_warehouseId_type: { date, warehouseId, type: "daily" } },
       select: { status: true, noChange: true },
@@ -117,29 +105,22 @@ export async function OutletHome() {
       },
       select: { status: true },
     }),
-    db.dailyRevenue.count({ where: { date, warehouseId } }),
-    db.dailyRevenue.count({ where: { date: toDbDate(yesterday), warehouseId } }),
-    employee
-      ? db.attendance.findUnique({
-          where: { employeeId_date: { employeeId: employee.id, date } },
-          select: { checkInAt: true, checkOutAt: true },
-        })
-      : null,
     // Jumlah saja; admin outlet tidak menerima harga.
     listIncomingShipments(db, user, today),
   ]);
   const holiday = session?.status === "holiday";
+  const waiting = incoming.filter((row) => row.status === "in_transit").length;
 
+  // Kiriman diterima dulu, karena rekap stok ditolak selama masih ada kiriman yang belum diterima.
   const tasks: Task[] = [
     {
-      title: "Absensi saya",
-      href: "/outlet/attendance",
-      status: attendance?.checkOutAt ? "done" : "pending",
-      description: attendance?.checkOutAt
-        ? `Masuk ${formatClock(attendance.checkInAt)}, pulang ${formatClock(attendance.checkOutAt)}.`
-        : attendance
-          ? `Sudah absen masuk pukul ${formatClock(attendance.checkInAt)}. Jangan lupa absen pulang.`
-          : "Tekan Absen masuk saat datang dan Absen pulang saat selesai.",
+      title: "Kiriman Masuk",
+      href: "/outlet/shipments",
+      status: waiting > 0 ? "pending" : "done",
+      description:
+        waiting > 0
+          ? `${waiting} kiriman menunggu diperiksa. Cocokkan barangnya, lalu tekan Diterima.`
+          : "Tidak ada kiriman yang menunggu diterima.",
     },
     {
       title: "Rekap Stok",
@@ -151,17 +132,7 @@ export async function OutletHome() {
           ? session.noChange
             ? "Sudah dikirim, tanpa perubahan."
             : `Sudah dikirim, ${filledItems} barang diisi.`
-          : "Isi sisa barang yang terpakai hari ini. Cukup satu orang per cabang.",
-    },
-    {
-      title: "Laporan Pemasukan",
-      href: "/outlet/revenue",
-      status: holiday ? "holiday" : revenueRows > 0 ? "done" : "pending",
-      description: holiday
-        ? "Hari ini libur."
-        : revenueRows > 0
-          ? "Sudah dikirim."
-          : "Salin total tunai dan QRIS dari laporan kasir.",
+          : "Isi sisa barang di gudang saat outlet tutup. Cukup satu orang per cabang.",
     },
   ];
   const doneCount = tasks.filter((task) => task.status !== "pending").length;
@@ -181,14 +152,9 @@ export async function OutletHome() {
       </GreetingHeader>
 
       <LateReminder
-        tasks={[
-          ...(yesterdaySession
-            ? []
-            : [{ href: `/outlet/count?date=${yesterday}`, title: "Rekap Stok" }]),
-          ...(yesterdaySession?.status === "holiday" || yesterdayRevenue > 0
-            ? []
-            : [{ href: `/outlet/revenue?date=${yesterday}`, title: "Laporan Pemasukan" }]),
-        ]}
+        tasks={
+          yesterdaySession ? [] : [{ href: `/outlet/count?date=${yesterday}`, title: "Rekap Stok" }]
+        }
       />
 
       <section aria-label="Tugas hari ini" className="flex flex-col gap-fib-2">
@@ -200,12 +166,11 @@ export async function OutletHome() {
         </ol>
       </section>
 
-      {session || revenueRows > 0 ? null : (
+      {session ? null : (
         <SectionCard>
           <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">
-              Cabang tidak buka hari ini? Tandai libur supaya rekap stok dan pemasukan tidak perlu
-              diisi.
+              Cabang tidak buka hari ini? Tandai libur supaya rekap stok tidak perlu diisi.
             </p>
             <HolidayButton
               outletName={user.warehouseName ?? "Outlet"}

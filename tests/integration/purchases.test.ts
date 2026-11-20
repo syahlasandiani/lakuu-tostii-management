@@ -29,10 +29,9 @@ describe("pembelian", () => {
   it("kasus uji 8: satu nota untuk dua gudang menaikkan stok kedua gudang", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const { gula, uht, pusat, tostii, fasya } = await ids(tx);
+      const { gula, uht, pusat, tostii } = await ids(tx);
       const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
-        paidById: fasya.id,
         note: null,
         receipts: [receipt("1250000")],
         items: [
@@ -59,10 +58,9 @@ describe("pembelian", () => {
   it("satu mutasi per barang, bertanda plus, terhubung ke barang pembeliannya", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const { gula, pusat, fasya } = await ids(tx);
+      const { gula, pusat } = await ids(tx);
       const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
-        paidById: fasya.id,
         note: "Pasar induk",
         receipts: [receipt("900000")],
         items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "50" }],
@@ -84,10 +82,9 @@ describe("pembelian", () => {
   it("menolak pembelian tanpa nota, tanpa barang, atau bertanggal masa depan", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const { gula, pusat, fasya } = await ids(tx);
+      const { gula, pusat } = await ids(tx);
       const base: PurchaseInput = {
         date: "2026-10-10",
-        paidById: fasya.id,
         note: null,
         receipts: [receipt("100000")],
         items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5" }],
@@ -109,14 +106,13 @@ describe("pembelian", () => {
   it("menolak barang yang belum terdaftar di gudang tujuan", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const { gula, tostii, fasya } = await ids(tx);
+      const { gula, tostii } = await ids(tx);
       await tx.warehouseItem.delete({
         where: { itemId_warehouseId: { itemId: gula.id, warehouseId: tostii.id } },
       });
       await expect(
         createPurchase(tx, user, {
           date: "2026-10-10",
-          paidById: fasya.id,
           note: null,
           receipts: [receipt("100000")],
           items: [{ itemId: gula.id, warehouseId: tostii.id, quantity: "5" }],
@@ -128,24 +124,17 @@ describe("pembelian", () => {
     });
   });
 
-  it("penalang harus Super Admin, dan admin outlet tidak boleh mencatat pembelian", async () => {
+  it("admin outlet tidak boleh mencatat pembelian", async () => {
     await inRollback(async (tx) => {
-      const user = await contextFor(tx, SUPER_EMAIL);
       const admin = await contextFor(tx, TOSTII_ADMIN_EMAIL);
-      const { gula, pusat, fasya } = await ids(tx);
+      const { gula, pusat } = await ids(tx);
       const input: PurchaseInput = {
         date: "2026-10-10",
-        paidById: admin.userId,
         note: null,
         receipts: [receipt("100000")],
         items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5" }],
       };
-      await expect(createPurchase(tx, user, input)).rejects.toMatchObject({
-        code: "INVALID_PAYER",
-      });
-      await expect(
-        createPurchase(tx, admin, { ...input, paidById: fasya.id }),
-      ).rejects.toMatchObject({
+      await expect(createPurchase(tx, admin, input)).rejects.toMatchObject({
         code: "UNAUTHORIZED",
       });
     });
@@ -154,10 +143,9 @@ describe("pembelian", () => {
   it("mengubah pembelian membuat ulang mutasinya", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const { gula, uht, pusat, fasya, ninuk } = await ids(tx);
+      const { gula, uht, pusat } = await ids(tx);
       const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
-        paidById: fasya.id,
         note: null,
         receipts: [receipt("900000")],
         items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "50" }],
@@ -165,7 +153,6 @@ describe("pembelian", () => {
       const [kept] = await tx.purchaseReceipt.findMany({ where: { purchaseId: purchase.id } });
       await updatePurchase(tx, user, purchase.id, {
         date: "2026-10-11",
-        paidById: ninuk.id,
         note: "Koreksi jumlah",
         receipts: [{ ...receipt("950000"), id: kept.id }],
         items: [
@@ -181,39 +168,7 @@ describe("pembelian", () => {
         where: { id: purchase.id },
         include: { receipts: true },
       });
-      expect(after.paidById).toBe(ninuk.id);
       expect(after.receipts.map((r) => r.amount.toString())).toEqual(["950000"]);
-    });
-  });
-
-  // Kasus uji wajib 14: pembelian yang sudah direimburse ditolak saat diubah.
-  it("kasus uji 14: pembelian yang sudah direimburse terkunci", async () => {
-    await inRollback(async (tx) => {
-      const user = await contextFor(tx, SUPER_EMAIL);
-      const { gula, pusat, fasya } = await ids(tx);
-      const input: PurchaseInput = {
-        date: "2026-10-10",
-        paidById: fasya.id,
-        note: null,
-        receipts: [receipt("900000")],
-        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "50" }],
-      };
-      const purchase = await createPurchase(tx, user, input);
-      const reimbursement = await tx.reimbursement.create({
-        data: {
-          payeeId: fasya.id,
-          month: new Date("2026-10-01T00:00:00.000Z"),
-          paidOn: new Date("2026-10-31T00:00:00.000Z"),
-          total: "900000",
-        },
-      });
-      await tx.purchase.update({
-        where: { id: purchase.id },
-        data: { reimbursementId: reimbursement.id },
-      });
-      await expect(updatePurchase(tx, user, purchase.id, input)).rejects.toMatchObject({
-        code: "PURCHASE_LOCKED",
-      });
     });
   });
 
@@ -256,7 +211,6 @@ describe("pembelian", () => {
       // Catat pembelian 50 gula pada tanggal yang sama
       await createPurchase(tx, user, {
         date: "2026-10-10",
-        paidById: fasya.id,
         note: null,
         receipts: [receipt("900000")],
         items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "50" }],

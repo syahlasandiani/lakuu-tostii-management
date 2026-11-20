@@ -40,12 +40,10 @@ describe("Laporan pemakaian", () => {
       expect(report.rows.find((row) => row.itemId === gula.id)).toMatchObject({
         usage: "6",
         adjustment: "0",
-        needsReview: 0,
       });
       expect(report.rows.find((row) => row.itemId === cup.id)).toMatchObject({
         usage: "0",
         adjustment: "5",
-        needsReview: 1,
       });
     });
   });

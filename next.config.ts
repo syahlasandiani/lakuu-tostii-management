@@ -26,20 +26,26 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/", destination: "/login", permanent: false },
-      // Alamat lama sebelum menu disusun ulang sesuai spesifikasi 21 Okt 2026.
+      // Alamat lama sebelum menu disusun ulang sesuai spesifikasi 21 Okt 2026, dan alamat modul
+      // keuangan, absensi, dan gaji yang dihapus dari versi skripsi (hanya modul stok).
       ...[
         ["/super/purchases/:path*", "/super/stock/purchases/:path*"],
         ["/super/shipments/:path*", "/super/stock/shipments/:path*"],
-        ["/super/master/employees/:path*", "/super/employees/:path*"],
+        ["/super/master/employees/:path*", "/super/accounts"],
         ["/super/master/items/:path*", "/super/items/:path*"],
-        ["/super/master/outlets", "/super/employees"],
-        ["/super/profit-loss", "/super/finance/profit-loss"],
-        ["/super/revenue", "/super/finance/revenue"],
-        ["/super/reimbursements", "/super/finance/reimbursements"],
-        ["/super/payroll", "/super/finance/payroll"],
-        ["/super/audit", "/super/finance/audit"],
+        ["/super/master/outlets", "/super/accounts"],
+        ["/super/employees/:path*", "/super/accounts"],
+        ["/super/finance/audit", "/super/audit"],
+        ["/super/finance/:path*", "/super/dashboard"],
+        ["/super/expenses", "/super/dashboard"],
+        ["/super/profit-loss", "/super/dashboard"],
+        ["/super/revenue", "/super/dashboard"],
+        ["/super/reimbursements", "/super/dashboard"],
+        ["/super/payroll", "/super/dashboard"],
         ["/super/stock/review", "/super/dashboard"],
         ["/outlet/stock", "/outlet/home"],
+        ["/outlet/revenue", "/outlet/home"],
+        ["/outlet/attendance", "/outlet/home"],
       ].map(([source, destination]) => ({ source, destination, permanent: false })),
       {
         source: "/super/daily",

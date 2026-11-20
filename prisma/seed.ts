@@ -63,6 +63,8 @@ async function upsertUser(input: {
   email: string;
   password: string;
   role: "super_admin" | "outlet_admin";
+  // Outlet tempat admin outlet bertugas; Super Admin tidak punya.
+  warehouseId?: number;
 }) {
   const email = input.email.toLowerCase();
   return db.user.upsert({
@@ -73,6 +75,7 @@ async function upsertUser(input: {
       email,
       passwordHash: await hash(input.password),
       role: input.role,
+      warehouseId: input.warehouseId ?? null,
       // Akun dari seed wajib ganti kata sandi saat masuk pertama (spesifikasi 3.19). Database uji
       // (barang contoh) dikecualikan supaya pengujian otomatis bisa langsung masuk.
       mustChangePassword: !demo,
@@ -183,24 +186,14 @@ async function main() {
     });
   }
 
-  // Satu karyawan contoh per outlet, masing-masing dengan akun admin outlet.
+  // Satu akun admin outlet contoh per outlet.
   for (const [index, outlet] of outletList.entries()) {
-    const user = await upsertUser({
+    await upsertUser({
       name: `Admin ${outlet.name}`,
       email: outlet.admin,
       password: env("SEED_OUTLET_ADMIN_PASSWORD", "password123"),
       role: "outlet_admin",
-    });
-    await db.employee.upsert({
-      where: { userId: user.id },
-      update: {},
-      create: {
-        name: user.name,
-        warehouseId: outlets[index].id,
-        position: "Barista",
-        startDate: new Date("2026-01-01T00:00:00.000Z"),
-        userId: user.id,
-      },
+      warehouseId: outlets[index].id,
     });
   }
 

@@ -11,7 +11,7 @@ import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom } from "@/server/services/recalc";
 import { lockPairs, assertNotBeforeOpening } from "@/server/services/stock-guard";
-import { fromDbDate, previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
+import { previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type CountEntryInput = { itemId: number; physicalQuantity: string };
 
@@ -25,8 +25,8 @@ export function lateReason(user: UserContext, date: DateKey) {
   return user.role === "outlet_admin" && date < todayKey() ? "Isian terlambat (H-1)" : null;
 }
 
-// Kunci per outlet per hari (barang 0), dipakai Cek Stok, libur, dan pemasukan, supaya dua isian
-// bersamaan (misalnya libur dan pemasukan) tidak sama-sama lolos.
+// Kunci per outlet per hari (barang 0), dipakai Cek Stok, libur, dan penerimaan kiriman, supaya dua
+// isian bersamaan (misalnya libur dan rekap stok) tidak sama-sama lolos.
 export const dayLock = (warehouseId: number) => ({ warehouseId, itemId: 0 });
 
 export function assertOutletAdmin(user: UserContext) {
@@ -53,12 +53,12 @@ async function assertDateOpen(tx: Tx, warehouseId: number, date: DateKey) {
   return session;
 }
 
-// Mengirim laporan stok atau pemasukan pada tanggal libur (spesifikasi 3.8): minta konfirmasi dulu;
-// bila disetujui, status libur dihapus (tercatat di log beserta alasannya) lalu laporan disimpan.
-export async function cancelHolidayForReport(
+// Mengirim laporan stok pada tanggal libur (spesifikasi 3.8): minta konfirmasi dulu; bila disetujui,
+// status libur dihapus (tercatat di log beserta alasannya) lalu laporan disimpan.
+async function cancelHolidayForReport(
   tx: Tx,
   user: UserContext,
-  input: { warehouseId: number; date: DateKey; report: "stok" | "pemasukan"; confirm?: boolean },
+  input: { warehouseId: number; date: DateKey; confirm?: boolean },
 ) {
   const holiday = await tx.countSession.findUnique({
     where: {
@@ -78,7 +78,7 @@ export async function cancelHolidayForReport(
     recordId: holiday.id,
     action: "delete",
     oldValues: { date: input.date, warehouseId: input.warehouseId, status: "holiday" },
-    reason: `Libur dibatalkan karena laporan ${input.report} dikirim`,
+    reason: "Libur dibatalkan karena laporan stok dikirim",
     userId: user.userId,
   });
 }
@@ -210,7 +210,6 @@ export async function submitDailyCount(
   await cancelHolidayForReport(tx, user, {
     warehouseId,
     date: input.date,
-    report: "stok",
     confirm: input.confirmCancelHoliday,
   });
   const items = await validateEntries(tx, warehouseId, input.entries);
@@ -279,7 +278,7 @@ export async function submitDailyCount(
   return session;
 }
 
-// "Hari ini libur" berlaku untuk rekap stok dan pemasukan sekaligus; ditolak bila sudah ada data.
+// "Hari ini libur": rekap stok tanggal itu tidak perlu dikirim; ditolak bila sudah ada data.
 // Admin outlet: outletnya sendiri, hari ini atau kemarin. Super Admin: outlet mana pun, tanggal
 // berapa pun sampai hari ini selama bulannya belum ditutup. Menandai libur dua kali tidak
 // mengubah apa pun.
@@ -304,12 +303,11 @@ export async function markHoliday(tx: Tx, user: UserContext, date: DateKey, outl
   });
   // Menandai libur dua kali tidak mengubah apa pun.
   if (existing?.status === "holiday") return existing;
-  // Ditolak bila sudah ada laporan stok terkirim, baris hitung, atau pemasukan (spesifikasi 3.8).
+  // Ditolak bila sudah ada laporan stok terkirim atau baris hitung (spesifikasi 3.8).
   const filled =
     existing !== null ||
     (await tx.stockCount.count({ where: { date: toDbDate(date), warehouseId, type: "daily" } })) >
-      0 ||
-    (await tx.dailyRevenue.count({ where: { date: toDbDate(date), warehouseId } })) > 0;
+      0;
   if (filled) throw new BusinessError("HOLIDAY_REJECTED");
 
   const session = await tx.countSession.create({
@@ -393,8 +391,8 @@ export async function setOpeningStock(
       createdById: user.userId,
     })),
   });
-  // Selisih sisa dengan stok tercatat: positif menjadi stok awal, negatif menjadi penyesuaian
-  // bertanda kuning, nol tanpa mutasi (spesifikasi 3.5).
+  // Selisih sisa dengan stok tercatat: positif menjadi stok awal, negatif menjadi penyesuaian,
+  // nol tanpa mutasi (spesifikasi 3.5).
   await recalculateFrom(tx, pairs, input.date);
   await writeAudit(tx, {
     tableName: "count_sessions",
@@ -500,54 +498,4 @@ export async function correctDailyCount(
     userId: user.userId,
   });
   return true;
-}
-
-// Daftar penyesuaian plus (tanda kuning) yang belum ditinjau Super Admin.
-export async function listPendingAdjustments(tx: Tx, user: UserContext) {
-  assertSuperAdmin(user);
-  const rows = await tx.stockMovement.findMany({
-    where: { needsReview: true, reviewedAt: null },
-    orderBy: [{ date: "desc" }, { id: "desc" }],
-    take: 100,
-    select: {
-      id: true,
-      date: true,
-      quantity: true,
-      warehouse: { select: { id: true, name: true } },
-      item: { select: { code: true, name: true, unit: true } },
-    },
-  });
-  return rows.map((row) => ({
-    id: row.id,
-    date: fromDbDate(row.date),
-    quantity: row.quantity.toString(),
-    warehouseId: row.warehouse.id,
-    warehouse: row.warehouse.name,
-    code: row.item.code,
-    name: row.item.name,
-    unit: row.item.unit,
-  }));
-}
-
-// Menandai penyesuaian sudah ditinjau. Bila angkanya berubah lewat hitung ulang, tanda kuning muncul lagi.
-export async function reviewAdjustment(
-  tx: Tx,
-  user: UserContext,
-  movementId: number,
-  note: string | null,
-) {
-  assertSuperAdmin(user);
-  const movement = await tx.stockMovement.findUnique({ where: { id: movementId } });
-  if (!movement || !movement.needsReview) throw new BusinessError("NOT_FOUND");
-  await tx.stockMovement.update({
-    where: { id: movementId },
-    data: { reviewedById: user.userId, reviewedAt: new Date(), reviewNote: note },
-  });
-  await writeAudit(tx, {
-    tableName: "stock_movements",
-    recordId: movementId,
-    action: "update",
-    newValues: { reviewed: true, note },
-    userId: user.userId,
-  });
 }

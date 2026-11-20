@@ -38,16 +38,6 @@ enum ItemStatus {
   inactive // nonaktif: dihapus tetapi punya riwayat
 }
 
-enum EmployeeStatus {
-  active
-  inactive
-}
-
-enum EmployeeType {
-  permanent // tetap
-  intern // magang
-}
-
 enum CountType {
   daily // rekap stok harian
   opening // stok awal (sekali per gudang)
@@ -65,21 +55,6 @@ enum MovementType {
   usage // pemakaian
   adjustment // penyesuaian
   opening_stock // stok awal
-}
-
-enum RevenueSource {
-  cash // tunai
-  qris
-  gofood
-  grabfood
-  shopeefood
-}
-
-enum ExpenseCategory {
-  electricity // listrik
-  dues // iuran
-  internet
-  other // lainnya (keterangan wajib)
 }
 
 enum PeriodStatus {
@@ -123,27 +98,22 @@ model Business {
 
 // gudang. Pusat tidak punya usaha; outlet wajib punya (dijaga CHECK di migrasi).
 model Warehouse {
-  id             Int           @id @default(autoincrement())
-  name           String        @unique
-  type           WarehouseType
-  businessId     Int?          @map("business_id")
-  // Lokasi outlet untuk absensi (radius dalam meter). Pusat tidak memakai.
-  latitude       Decimal?      @db.Decimal(9, 6)
-  longitude      Decimal?      @db.Decimal(9, 6)
-  geofenceRadius Int           @default(150) @map("geofence_radius")
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  id         Int           @id @default(autoincrement())
+  name       String        @unique
+  type       WarehouseType
+  businessId Int?          @map("business_id")
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
-  business       Business?          @relation(fields: [businessId], references: [id])
+  business       Business?       @relation(fields: [businessId], references: [id])
   warehouseItems WarehouseItem[]
   purchaseItems  PurchaseItem[]
   shipments      Shipment[]
   countSessions  CountSession[]
   stockCounts    StockCount[]
   stockMovements StockMovement[]
-  employees      Employee[]
-  dailyRevenues  DailyRevenue[]
-  expenses       OperatingExpense[]
+  // Admin outlet yang bertugas di outlet ini.
+  users          User[]
 
   @@map("warehouses")
 }
@@ -157,50 +127,24 @@ model User {
   role               Role
   isActive           Boolean  @default(true) @map("is_active")
   mustChangePassword Boolean  @default(false) @map("must_change_password")
+  // Outlet tempat admin outlet bertugas. Super Admin tidak punya outlet (dijaga CHECK di migrasi).
+  warehouseId        Int?     @map("warehouse_id")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  // Fasya dan Ninuk (Super Admin) tidak punya data karyawan.
-  employee Employee?
-  sessions Session[]
+  warehouse Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  sessions  Session[]
 
-  paidPurchases          Purchase[]         @relation("PurchasePaidBy")
-  createdPurchases       Purchase[]         @relation("PurchaseCreatedBy")
-  reimbursements         Reimbursement[]
+  createdPurchases       Purchase[]     @relation("PurchaseCreatedBy")
   createdShipments       Shipment[]
-  receivedShipments      Shipment[]         @relation("ShipmentReceivedBy")
-  resolvedShipmentItems  ShipmentItem[]     @relation("ShipmentItemResolvedBy")
+  receivedShipments      Shipment[]     @relation("ShipmentReceivedBy")
+  resolvedShipmentItems  ShipmentItem[] @relation("ShipmentItemResolvedBy")
   completedCountSessions CountSession[]
   stockCounts            StockCount[]
-  dailyRevenues          DailyRevenue[]
-  attendances            Attendance[]
-  paidExpenses           OperatingExpense[] @relation("ExpensePaidBy")
-  createdExpenses        OperatingExpense[] @relation("ExpenseCreatedBy")
   closedPeriods          Period[]
-  reviewedMovements      StockMovement[]
   auditLogs              AuditLog[]
 
   @@map("users")
-}
-
-// karyawan. Akun admin outlet opsional (spesifikasi 4.3). Tidak ada karyawan Pusat.
-model Employee {
-  id          Int            @id @default(autoincrement())
-  name        String
-  warehouseId Int            @map("warehouse_id") // outlet tempat bekerja
-  position    String?
-  type        EmployeeType   @default(permanent)
-  startDate   DateTime?      @map("start_date") @db.Date
-  status      EmployeeStatus @default(active)
-  userId      Int?           @unique @map("user_id")
-  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz
-
-  warehouse   Warehouse    @relation(fields: [warehouseId], references: [id])
-  user        User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  attendances Attendance[]
-
-  @@map("employees")
 }
 
 // kategori barang.
@@ -268,28 +212,23 @@ model ItemPrice {
   @@map("item_prices")
 }
 
-// ───────────────────────── Pembelian dan reimburse ─────────────────────────
+// ───────────────────────── Pembelian ─────────────────────────
 
 // pembelian: hanya oleh Fasya atau Ninuk, tanpa persetujuan.
 model Purchase {
-  id              Int      @id @default(autoincrement())
-  date            DateTime @db.Date
-  paidById        Int      @map("paid_by_id") // penalang
-  createdById     Int      @map("created_by_id")
-  reimbursementId Int?     @map("reimbursement_id") // kosong sampai dibayar
-  note            String?
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id          Int      @id @default(autoincrement())
+  date        DateTime @db.Date
+  createdById Int      @map("created_by_id")
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  paidBy        User              @relation("PurchasePaidBy", fields: [paidById], references: [id])
-  createdBy     User              @relation("PurchaseCreatedBy", fields: [createdById], references: [id])
-  reimbursement Reimbursement?    @relation(fields: [reimbursementId], references: [id])
-  receipts      PurchaseReceipt[]
-  items         PurchaseItem[]
-  shipments     Shipment[]
+  createdBy User              @relation("PurchaseCreatedBy", fields: [createdById], references: [id])
+  receipts  PurchaseReceipt[]
+  items     PurchaseItem[]
+  shipments Shipment[]
 
   @@index([date])
-  @@index([paidById, reimbursementId])
   @@map("purchases")
 }
 
@@ -328,26 +267,6 @@ model PurchaseItem {
 
   @@index([purchaseId])
   @@map("purchase_items")
-}
-
-// reimburse: satu pembayaran ke satu penalang. Total disimpan saat dibayar.
-model Reimbursement {
-  id          Int       @id @default(autoincrement())
-  payeeId     Int       @map("payee_id")
-  // Bulan pembelian yang dibayar (tanggal 1).
-  month       DateTime  @db.Date
-  paidOn      DateTime  @map("paid_on") @db.Date
-  total       Decimal   @db.Decimal(16, 0)
-  note        String?
-  // Pembayaran yang dibatalkan tetap disimpan; pembeliannya dibuka kembali.
-  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-
-  payee     User       @relation(fields: [payeeId], references: [id])
-  purchases Purchase[]
-
-  @@map("reimbursements")
 }
 
 // ───────────────────────── Pengiriman ─────────────────────────
@@ -464,10 +383,6 @@ model StockMovement {
   itemId         Int          @map("item_id")
   quantity       Decimal      @db.Decimal(14, 3)
   type           MovementType
-  needsReview    Boolean      @default(false) @map("needs_review") // tanda kuning
-  reviewedById   Int?         @map("reviewed_by_id")
-  reviewedAt     DateTime?    @map("reviewed_at") @db.Timestamptz
-  reviewNote     String?      @map("review_note")
   purchaseItemId Int?         @map("purchase_item_id")
   shipmentItemId Int?         @map("shipment_item_id")
   stockCountId   Int?         @map("stock_count_id")
@@ -476,106 +391,17 @@ model StockMovement {
 
   warehouse    Warehouse     @relation(fields: [warehouseId], references: [id])
   item         Item          @relation(fields: [itemId], references: [id])
-  reviewedBy   User?         @relation(fields: [reviewedById], references: [id])
   purchaseItem PurchaseItem? @relation(fields: [purchaseItemId], references: [id], onDelete: Cascade)
   shipmentItem ShipmentItem? @relation(fields: [shipmentItemId], references: [id], onDelete: Cascade)
   stockCount   StockCount?   @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
 
   @@index([warehouseId, itemId, date])
-  @@index([needsReview])
   @@map("stock_movements")
-}
-
-// ───────────────────────── Pemasukan ─────────────────────────
-
-// pemasukan_harian: satu baris per tanggal, outlet, dan sumber (seperti tab OMZET per outlet).
-model DailyRevenue {
-  id          Int           @id @default(autoincrement())
-  date        DateTime      @db.Date
-  warehouseId Int           @map("warehouse_id")
-  source      RevenueSource
-  amount      Decimal       @db.Decimal(16, 0)
-  createdById Int           @map("created_by_id")
-  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
-
-  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
-  createdBy User      @relation(fields: [createdById], references: [id])
-
-  @@unique([date, warehouseId, source])
-  @@map("daily_revenues")
-}
-
-// operasional: biaya per outlet (listrik, iuran, internet, lainnya). Dicatat Super Admin tanpa nota,
-// tidak masuk reimburse.
-model OperatingExpense {
-  id          Int             @id @default(autoincrement())
-  date        DateTime        @db.Date
-  warehouseId Int             @map("warehouse_id")
-  category    ExpenseCategory
-  description String?
-  amount      Decimal         @db.Decimal(16, 0)
-  paidById    Int             @map("paid_by_id")
-  createdById Int             @map("created_by_id")
-  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz
-
-  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
-  paidBy    User      @relation("ExpensePaidBy", fields: [paidById], references: [id])
-  createdBy User      @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
-
-  @@index([warehouseId, date])
-  @@map("operating_expenses")
-}
-
-// ───────────────────────── SDM ─────────────────────────
-
-// absensi: satu baris per karyawan per tanggal. Waktu dari jam server saat tombol absen ditekan,
-// beserta lokasi HP (bukti). Absen pulang kosong sampai ditekan; tanpa shift lewat tengah malam.
-model Attendance {
-  id                Int       @id @default(autoincrement())
-  employeeId        Int       @map("employee_id")
-  date              DateTime  @db.Date
-  checkInAt         DateTime  @map("check_in_at") @db.Timestamptz
-  checkOutAt        DateTime? @map("check_out_at") @db.Timestamptz
-  checkInLatitude   Decimal?  @map("check_in_latitude") @db.Decimal(9, 6)
-  checkInLongitude  Decimal?  @map("check_in_longitude") @db.Decimal(9, 6)
-  checkInAccuracy   Int?      @map("check_in_accuracy") // meter
-  checkInDistance   Int?      @map("check_in_distance") // meter dari titik outlet
-  checkOutLatitude  Decimal?  @map("check_out_latitude") @db.Decimal(9, 6)
-  checkOutLongitude Decimal?  @map("check_out_longitude") @db.Decimal(9, 6)
-  checkOutAccuracy  Int?      @map("check_out_accuracy")
-  checkOutDistance  Int?      @map("check_out_distance")
-  createdById       Int       @map("created_by_id")
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-
-  employee  Employee @relation(fields: [employeeId], references: [id])
-  createdBy User     @relation(fields: [createdById], references: [id])
-
-  @@unique([employeeId, date])
-  @@index([date])
-  @@map("attendances")
-}
-
-// tarif_gaji: berlaku mulai tanggal tertentu; tarif baru = baris baru. Hanya untuk Super Admin.
-// Gaji dan insentif tidak disimpan, selalu dihitung dari absensi, pemasukan, dan tarif ini.
-model PayRate {
-  id                 Int      @id @default(autoincrement())
-  effectiveFrom      DateTime @unique @map("effective_from") @db.Date
-  permanentRate      Decimal  @map("permanent_rate") @db.Decimal(16, 0) // per jam, karyawan tetap
-  internRate         Decimal  @map("intern_rate") @db.Decimal(16, 0) // per jam, magang
-  incentive          Decimal  @db.Decimal(16, 0) // per hari masuk
-  incentiveThreshold Decimal  @map("incentive_threshold") @db.Decimal(16, 0) // omset outlet minimal
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  @@map("pay_rates")
 }
 
 // ───────────────────────── Sistem ─────────────────────────
 
-// periode: satu baris per bulan (tanggal 1), dipakai bersama semua modul untuk tutup bulan.
+// periode: satu baris per bulan (tanggal 1). Bulan yang diakhiri mengunci data stok bulan itu.
 model Period {
   id         Int          @id @default(autoincrement())
   month      DateTime     @unique @db.Date

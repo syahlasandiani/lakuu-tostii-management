@@ -14,7 +14,7 @@ export type UserContext = {
   email: string;
   role: Role;
   mustChangePassword: boolean;
-  // Hanya untuk admin outlet: outlet dari data karyawannya, usaha dari outletnya.
+  // Hanya untuk admin outlet: outlet tempat akunnya bertugas, usaha dari outletnya.
   businessId: number | null;
   businessName: string | null;
   warehouseId: number | null;
@@ -26,7 +26,7 @@ export const getCurrentUser = cache(async (): Promise<UserContext | null> => {
   const session = await readSession();
   if (!session) return null;
   const { user } = session;
-  const warehouse = user.employee?.warehouse ?? null;
+  const warehouse = user.warehouse;
   const business = warehouse?.business ?? null;
   return {
     userId: user.id,

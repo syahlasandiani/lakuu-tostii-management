@@ -9,13 +9,20 @@ import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { BusinessError, runAction, type ActionResult } from "@/server/errors";
 import {
-  deleteEmployee,
-  setEmployeeActive,
-  createEmployee,
-  createEmployeeAccount,
+  createOutletAccount,
+  deactivateOutletAccount,
+  deleteOutletAccount,
   resetPassword,
-  updateEmployee,
-} from "@/server/services/employees";
+  updateOutletAccount,
+} from "@/server/services/accounts";
+import {
+  checkImport,
+  importItems,
+  MAX_IMPORT_BYTES,
+  parseItemWorkbook,
+  type CheckedRow,
+  type ImportRow,
+} from "@/server/services/item-import";
 import {
   createCategory,
   createItem,
@@ -26,10 +33,10 @@ import {
   updateItem,
 } from "@/server/services/items";
 import { addPrice } from "@/server/services/prices";
-import { isValidDateKey, todayKey } from "@/server/time";
+import { isValidDateKey } from "@/server/time";
 
 const ITEMS_PATH = "/super/items";
-const EMPLOYEES_PATH = "/super/employees";
+const ACCOUNTS_PATH = "/super/accounts";
 
 const units = ["liter", "ml", "kg", "gram", "pcs", "pack"] as const;
 
@@ -222,84 +229,40 @@ export async function renameCategoryAction(
   });
 }
 
-// ───────── Karyawan dan akun ─────────
+// ───────── Akun admin outlet ─────────
 
-// Jabatan dan tanggal masuk opsional (spesifikasi 4.3).
-const optionalText = (label: string, max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `${label} maksimal ${max} karakter.`)
-    .transform((value) => value || null);
-const employeeSchema = z.object({
-  name: text("Nama", 120),
-  warehouseId: id,
-  position: optionalText("Jabatan", 80),
-  type: z.enum(["permanent", "intern"], { message: "Pilih tipe karyawan." }),
-  startDate: z
-    .string()
-    .refine((value) => value === "" || isValidDateKey(value), "Tanggal belum benar.")
-    .transform((value) => value || null),
-});
+const accountSchema = z.object({ name: text("Nama", 120), warehouseId: id });
 const emailSchema = z.string().trim().toLowerCase().email("Format email belum benar.");
 export type IssuedPassword = { email: string; temporaryPassword: string };
 
-// Email opsional: bila diisi, akun dibuat dengan kata sandi sementara (spesifikasi 5.3).
-export async function createEmployeeAction(
-  _prev: ActionResult | null,
-  form: FormData,
-): Promise<ActionResult<IssuedPassword | undefined>> {
-  const parsed = employeeSchema
-    .extend({
-      email: z.union([z.literal("").transform(() => null), emailSchema]),
-    })
-    .safeParse(Object.fromEntries(form));
-  if (!parsed.success) return invalid(parsed.error);
-  if (parsed.data.startDate && parsed.data.startDate > todayKey()) {
-    return { ok: false, code: "FUTURE_DATE", message: "Tanggal tidak boleh lebih dari hari ini." };
-  }
-  return superAction(EMPLOYEES_PATH, async (user) => {
-    const created = await db.$transaction((tx) => createEmployee(tx, user, parsed.data));
-    // Satu-satunya kesempatan kata sandi sementara terlihat; tidak disimpan di mana pun selain hash.
-    return created.issued ?? undefined;
-  });
-}
-
-// Buat akun untuk karyawan yang belum punya akun.
-export async function createEmployeeAccountAction(
+export async function createAccountAction(
   _prev: ActionResult | null,
   form: FormData,
 ): Promise<ActionResult<IssuedPassword>> {
-  const parsed = z
-    .object({ employeeId: id, email: emailSchema })
-    .safeParse(Object.fromEntries(form));
+  const parsed = accountSchema.extend({ email: emailSchema }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
-  return superAction(EMPLOYEES_PATH, async (user) =>
-    db.$transaction((tx) =>
-      createEmployeeAccount(tx, user, parsed.data.employeeId, parsed.data.email),
-    ),
+  // Satu-satunya kesempatan kata sandi sementara terlihat; yang disimpan hanya hash-nya.
+  return superAction(ACCOUNTS_PATH, async (user) =>
+    db.$transaction((tx) => createOutletAccount(tx, user, parsed.data)),
   );
 }
 
-export async function updateEmployeeAction(
+export async function updateAccountAction(
   _prev: ActionResult | null,
   form: FormData,
 ): Promise<ActionResult> {
-  const parsed = employeeSchema.extend({ employeeId: id }).safeParse(Object.fromEntries(form));
+  const parsed = accountSchema.extend({ userId: id }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
-  const { employeeId, ...fields } = parsed.data;
-  return superAction(EMPLOYEES_PATH, async (user) => {
-    await db.$transaction((tx) => updateEmployee(tx, user, employeeId, fields));
+  const { userId, ...fields } = parsed.data;
+  return superAction(ACCOUNTS_PATH, async (user) => {
+    await db.$transaction((tx) => updateOutletAccount(tx, user, userId, fields));
     return undefined;
   });
 }
 
-export async function setEmployeeActiveAction(
-  employeeId: number,
-  active: boolean,
-): Promise<ActionResult> {
-  return superAction(EMPLOYEES_PATH, async (user) => {
-    await db.$transaction((tx) => setEmployeeActive(tx, user, employeeId, active));
+export async function deactivateAccountAction(userId: number): Promise<ActionResult> {
+  return superAction(ACCOUNTS_PATH, async (user) => {
+    await db.$transaction((tx) => deactivateOutletAccount(tx, user, userId));
     return undefined;
   });
 }
@@ -310,7 +273,7 @@ export async function resetPasswordAction(
 ): Promise<ActionResult<IssuedPassword>> {
   const parsed = z.object({ userId: id }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
-  return superAction(EMPLOYEES_PATH, async (user) => {
+  return superAction(ACCOUNTS_PATH, async (user) => {
     if (parsed.data.userId === user.userId) {
       throw new BusinessError("INVALID_INPUT", "Ganti kata sandi Anda sendiri lewat menu akun.");
     }
@@ -318,10 +281,64 @@ export async function resetPasswordAction(
   });
 }
 
-export async function deleteEmployeeAction(
-  employeeId: number,
+export async function deleteAccountAction(
+  userId: number,
 ): Promise<ActionResult<{ outcome: "deleted" | "deactivated" }>> {
-  return superAction(EMPLOYEES_PATH, async (user) => ({
-    outcome: await db.$transaction((tx) => deleteEmployee(tx, user, employeeId)),
+  return superAction(ACCOUNTS_PATH, async (user) => ({
+    outcome: await db.$transaction((tx) => deleteOutletAccount(tx, user, userId)),
+  }));
+}
+
+// ───────── Impor master barang ─────────
+
+// Pratinjau impor (spesifikasi 6.4): berkas .xlsx maksimal 1 MB; satu "Harga berlaku mulai"
+// untuk seluruh berkas.
+export async function previewImportAction(
+  form: FormData,
+): Promise<ActionResult<{ rows: CheckedRow[]; valid: boolean }>> {
+  const file = form.get("file");
+  const effectiveFrom = String(form.get("effectiveFrom") ?? "");
+  if (!isValidDateKey(effectiveFrom)) {
+    return { ok: false, code: "INVALID_INPUT", message: "Isi tanggal harga berlaku mulai." };
+  }
+  if (!(file instanceof File) || file.size === 0 || file.size > MAX_IMPORT_BYTES) {
+    return {
+      ok: false,
+      code: "FILE_UNREADABLE",
+      message:
+        "Berkas tidak bisa dibaca. Unggah berkas Excel (.xlsx) sesuai format, maksimal 1 MB.",
+    };
+  }
+  return runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    const rows = await parseItemWorkbook(await file.arrayBuffer());
+    return checkImport(db, user, rows, effectiveFrom);
+  });
+}
+
+const importRow = z.object({
+  row: z.number().int(),
+  code: z.string().max(40),
+  name: z.string().max(200),
+  category: z.string().max(100),
+  unit: z.string().max(40),
+  price: z.string().max(40),
+  priceIsNumber: z.boolean(),
+  warehouses: z.string().max(500),
+});
+
+export async function importItemsAction(
+  rows: ImportRow[],
+  effectiveFrom: string,
+): Promise<ActionResult<{ count: number }>> {
+  const parsed = z.array(importRow).min(1).max(2000).safeParse(rows);
+  if (!parsed.success) return invalid(parsed.error);
+  if (!isValidDateKey(effectiveFrom)) {
+    return { ok: false, code: "INVALID_INPUT", message: "Isi tanggal harga berlaku mulai." };
+  }
+  return superAction(ITEMS_PATH, async (user) => ({
+    count: await db.$transaction((tx) => importItems(tx, user, parsed.data, effectiveFrom), {
+      timeout: 120_000,
+    }),
   }));
 }

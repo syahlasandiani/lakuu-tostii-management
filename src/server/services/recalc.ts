@@ -14,8 +14,8 @@ const ANCHOR_TYPES = ["daily", "opening"] as const;
 // bertanggal D berubah. Semua hitung fisik pada atau setelah D dihitung ulang berurutan:
 //   seharusnya ada = saldo sebelumnya + mutasi lain pada tanggal itu
 //   selisih        = sisa fisik − seharusnya ada; 0 → tanpa mutasi
-//   harian (3.8)   : selisih < 0 → pemakaian; selisih > 0 → penyesuaian bertanda kuning
-//   stok awal (3.5): selisih > 0 → stok awal; selisih < 0 → penyesuaian bertanda kuning
+//   harian (3.8)   : selisih < 0 → pemakaian; selisih > 0 → penyesuaian
+//   stok awal (3.5): selisih > 0 → stok awal; selisih < 0 → penyesuaian
 // Baris yang tidak berubah tidak disentuh, jadi hitung ulang dua kali tidak mengubah apa pun.
 // Pasangan gudang-barang harus sudah dikunci pemanggil (lockPairs).
 export async function recalculateFrom(tx: Tx, pairs: StockPair[], fromDate: DateKey) {
@@ -97,15 +97,7 @@ async function syncCountMovement(tx: Tx, count: CountWithMovements, difference: 
         : "adjustment";
   if (existing && existing.type === type && existing.quantity.equals(difference)) return;
 
-  const data = {
-    quantity: difference,
-    type,
-    // Penyesuaian selalu ditinjau ulang bila angkanya berubah.
-    needsReview: type === "adjustment",
-    reviewedById: null,
-    reviewedAt: null,
-    reviewNote: null,
-  } as const;
+  const data = { quantity: difference, type } as const;
   if (existing) {
     await tx.stockMovement.update({ where: { id: existing.id }, data });
   } else {

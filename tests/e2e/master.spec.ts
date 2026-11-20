@@ -66,59 +66,52 @@ test("Super Admin menambah dan mengganti nama kategori", async ({ page }, testIn
   await expect(page.getByText(`${name} baru`, { exact: true })).toBeVisible();
 });
 
-test("Super Admin menambah karyawan, karyawan wajib ganti kata sandi saat login pertama", async ({
+test("Super Admin membuat akun admin outlet yang wajib ganti kata sandi saat login pertama", async ({
   browser,
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
   const id = unique();
+  const name = `Admin ${id}`;
   const email = `uji.${id}@example.com`;
 
   await signIn(page, SUPER);
-  await page.goto("/super/employees");
-  await page.getByRole("button", { name: "Tambah karyawan" }).click();
+  await page.goto("/super/accounts");
+  await page.getByRole("button", { name: "Tambah akun" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Nama").fill(`Karyawan ${id}`);
+  await dialog.getByLabel("Nama").fill(name);
   await chooseOption(dialog.getByLabel("Outlet"), "Lakuu");
-  await dialog.getByLabel("Jabatan").fill("Kasir");
-  await dialog.getByLabel("Email untuk akun").fill(email);
-  await dialog.getByRole("button", { name: "Simpan karyawan" }).click();
+  await dialog.getByLabel("Email").fill(email);
+  await dialog.getByRole("button", { name: "Buat akun" }).click();
 
   // Kata sandi sementara dibuat sistem dan hanya tampil sekali.
-  const issued = page.getByRole("dialog", { name: "Akun karyawan dibuat" });
+  const issued = page.getByRole("dialog", { name: "Akun dibuat" });
   const password = (await issued.getByLabel("Kata sandi sementara").textContent()) ?? "";
   expect(password).toMatch(/^[A-Za-z2-9]{12}$/);
   await issued.getByRole("button", { name: "Sudah dicatat" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.getByRole("row", { name: new RegExp(`Karyawan ${id}`) })).toContainText(
-    "Sandi sementara",
-  );
+  const row = page.getByRole("row", { name: new RegExp(name) });
+  await expect(row).toContainText("Sandi sementara");
 
-  // Login pertama karyawan baru di browser terpisah.
-  const employee = await (await browser.newContext()).newPage();
-  await login(employee, { email, password });
-  await expect(employee).toHaveURL(/\/change-password$/);
-  await employee.getByLabel("Kata sandi lama").fill(password);
-  await employee.getByLabel("Kata sandi baru (minimal 8 karakter)").fill("kataSandiBaru1");
-  await employee.getByLabel("Ulangi kata sandi baru").fill("kataSandiBaru1");
-  await employee.getByRole("button", { name: "Simpan kata sandi" }).click();
-  await expect(employee).toHaveURL(/\/outlet\/home$/);
-  await expect(employee.getByRole("heading", { name: `Halo, Karyawan ${id}` })).toBeVisible();
+  // Login pertama admin outlet baru di browser terpisah.
+  const outletAdmin = await (await browser.newContext()).newPage();
+  await login(outletAdmin, { email, password });
+  await expect(outletAdmin).toHaveURL(/\/change-password$/);
+  await outletAdmin.getByLabel("Kata sandi lama").fill(password);
+  await outletAdmin.getByLabel("Kata sandi baru (minimal 8 karakter)").fill("kataSandiBaru1");
+  await outletAdmin.getByLabel("Ulangi kata sandi baru").fill("kataSandiBaru1");
+  await outletAdmin.getByRole("button", { name: "Simpan kata sandi" }).click();
+  await expect(outletAdmin).toHaveURL(/\/outlet\/home$/);
+  await expect(outletAdmin.getByRole("heading", { name: `Halo, ${name}` })).toBeVisible();
 
-  // Dinonaktifkan Super Admin dari rincian karyawan: sesi karyawan langsung berakhir.
-  await page.reload();
-  await page
-    .getByRole("link", { name: `Karyawan ${id}` })
-    .first()
-    .click();
-  await expect(page.getByRole("heading", { level: 1, name: `Karyawan ${id}` })).toBeVisible();
-  await page.getByRole("button", { name: "Nonaktifkan" }).click();
+  // Dinonaktifkan Super Admin: sesi admin outlet langsung berakhir.
+  await row.getByRole("button", { name: `Nonaktifkan ${name}` }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Nonaktifkan" }).click();
   await expect(page.getByRole("alertdialog")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Aktifkan kembali" })).toBeVisible();
+  await expect(row).toBeHidden();
 
-  await employee.goto("/outlet/home");
-  await expect(employee).toHaveURL(/\/login$/);
+  await outletAdmin.goto("/outlet/home");
+  await expect(outletAdmin).toHaveURL(/\/login$/);
 });
 
 test("halaman master tidak bisa digeser ke samping", async ({ page }) => {
@@ -126,7 +119,7 @@ test("halaman master tidak bisa digeser ke samping", async ({ page }) => {
   for (const path of [
     "/super/items",
     "/super/items/categories",
-    "/super/employees",
+    "/super/accounts",
     "/super/stock",
   ]) {
     await page.goto(path);

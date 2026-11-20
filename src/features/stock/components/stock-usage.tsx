@@ -50,7 +50,7 @@ export function StockUsage({
   }
 
   const used = rows.filter((row) => Number(row.usage) > 0).length;
-  const review = rows.reduce((sum, row) => sum + row.needsReview, 0);
+  const adjusted = rows.filter((row) => Number(row.adjustment) !== 0).length;
   // Barang yang terpakai lebih dulu, dari yang paling banyak (dibandingkan per satuan barang).
   const sorted = [...rows].sort(
     (a, b) => Number(b.usage) - Number(a.usage) || a.code.localeCompare(b.code),
@@ -68,10 +68,9 @@ export function StockUsage({
           },
           { label: "Barang terpakai", value: `${used} dari ${rows.length}` },
           {
-            label: "Perlu ditinjau",
-            value: `${review} penyesuaian`,
-            note: "Sisa fisik lebih banyak dari catatan",
-            tone: review > 0 ? "warning" : undefined,
+            label: "Ada penyesuaian",
+            value: `${adjusted} barang`,
+            note: "Sisa fisik berbeda dari catatan di luar pemakaian",
           },
         ]}
       />
@@ -113,13 +112,7 @@ export function StockUsage({
                     <td className={cn(bodyCell, "text-right text-muted-foreground")}>
                       {usage > 0 && countDays > 0 ? formatQuantity(usage / countDays, unit) : "–"}
                     </td>
-                    <td
-                      className={cn(
-                        bodyCell,
-                        "text-right",
-                        row.needsReview > 0 && "font-medium text-amber-700",
-                      )}
-                    >
+                    <td className={cn(bodyCell, "text-right", adjustment !== 0 && "font-medium")}>
                       {signed(adjustment, unit)}
                     </td>
                   </tr>
@@ -130,7 +123,8 @@ export function StockUsage({
         </div>
         <p className="text-xs text-muted-foreground">
           Pemakaian dihitung dari selisih rekap stok harian dan ikut berubah bila ada pembelian,
-          pengiriman, atau koreksi bertanggal mundur. Penyesuaian berwarna oranye belum ditinjau.
+          pengiriman, atau koreksi bertanggal mundur. Bila penyesuaian terjadi karena salah hitung,
+          betulkan lewat koreksi rekap stok.
         </p>
       </SectionCard>
     </>

@@ -50,7 +50,7 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
         {actions.length === 0 ? (
           <p className="flex items-center gap-fib-1 px-fib-2 py-fib-2 text-sm text-muted-foreground">
             <CircleCheck className="size-4 text-emerald-600" aria-hidden />
-            Semua laporan dan absensi sudah lengkap.
+            Semua rekap dan kiriman sudah beres.
           </p>
         ) : (
           actions.map((item) => (

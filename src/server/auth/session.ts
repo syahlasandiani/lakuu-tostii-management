@@ -48,13 +48,8 @@ export async function readSession() {
           role: true,
           isActive: true,
           mustChangePassword: true,
-          employee: {
-            select: {
-              status: true,
-              warehouse: {
-                select: { id: true, name: true, business: { select: { id: true, name: true } } },
-              },
-            },
+          warehouse: {
+            select: { id: true, name: true, business: { select: { id: true, name: true } } },
           },
         },
       },
@@ -63,9 +58,7 @@ export async function readSession() {
   if (!session) return null;
 
   const user = session.user;
-  // Akun karyawan hanya berlaku bila data karyawannya ada dan aktif (spesifikasi 2.4).
-  const employeeInactive = user.role === "outlet_admin" && user.employee?.status !== "active";
-  if (session.expiresAt <= new Date() || !user.isActive || employeeInactive) {
+  if (session.expiresAt <= new Date() || !user.isActive) {
     await db.session.delete({ where: { id: session.id } }).catch(() => undefined);
     return null;
   }

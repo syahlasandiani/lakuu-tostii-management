@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Sidebar laptop yang dikecilkan (hanya ikon). Berlaku untuk sidebar itu sendiri dan isinya, tidak
+   untuk laci menu di HP yang memakai daftar menu yang sama. */
+@custom-variant collapsed (&:where([data-sidebar="collapsed"] [data-sidebar-panel], [data-sidebar="collapsed"] [data-sidebar-panel] *));
 
 @theme inline {
   --color-background: var(--background);
