@@ -22,7 +22,7 @@ function TabIcon({ active, children }: { active: boolean; children: React.ReactN
     <span
       className={cn(
         "flex h-8 w-[3.4375rem] items-center justify-center rounded-full transition-colors",
-        active && "bg-primary-soft",
+        active && "bg-latte",
       )}
     >
       {children}
@@ -55,7 +55,8 @@ export function MobileNavList({
       aria-label="Navigasi bawah"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <ul className="grid grid-cols-4 px-fib-1">
+      {/* Super Admin: tiga menu + Menu. Admin outlet: kelima menunya langsung. */}
+      <ul className={cn("grid px-fib-1", area === "super" ? "grid-cols-4" : "grid-cols-5")}>
         {items.map((item) => {
           const active = item.href === current;
           return (
@@ -84,13 +85,13 @@ export function MobileNavList({
               </DialogPrimitive.Trigger>
               <DialogPrimitive.Portal>
                 <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/20 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
-                <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85svh] flex-col gap-fib-2 rounded-t-2xl bg-canvas px-fib-2 pt-fib-2 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-xl outline-none data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom">
+                <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85svh] flex-col gap-fib-2 rounded-t-2xl bg-sidebar px-fib-2 pt-fib-2 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-xl outline-none ease-drawer data-open:animate-in data-open:duration-300 data-open:slide-in-from-bottom data-closed:animate-out data-closed:duration-200 data-closed:slide-out-to-bottom">
                   <div className="flex items-center justify-between">
-                    <DialogPrimitive.Title className="text-lg font-semibold">
+                    <DialogPrimitive.Title className="text-lg font-semibold text-sidebar-foreground">
                       Menu
                     </DialogPrimitive.Title>
                     <DialogPrimitive.Close
-                      className="flex size-11 items-center justify-center rounded-lg hover:bg-surface"
+                      className="flex size-11 items-center justify-center rounded-lg text-sidebar-foreground outline-none hover:bg-sidebar-foreground/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
                       aria-label="Tutup menu"
                     >
                       <X className="size-5" aria-hidden />

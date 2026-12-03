@@ -12,7 +12,7 @@ export function ItemIcon({ category }: { category: string }) {
   const Icon = categoryIcon[category] ?? Box;
   return (
     <span
-      className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"
+      className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-latte text-latte-foreground"
       aria-hidden
     >
       <Icon className="size-5" />

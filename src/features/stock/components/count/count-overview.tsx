@@ -3,7 +3,7 @@ import { Truck } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { CountForm } from "@/features/stock/components/count/count-form";
-import { formatDateKey, formatUnit } from "@/lib/format";
+import { formatDateKey, formatUnit, weekdayOfKey } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCountSheet } from "@/server/dto/counts";
@@ -31,7 +31,11 @@ export async function CountOverview({ date: requested }: { date: string | undefi
 
   return (
     <>
-      <PageHeader title={`Rekap Stok · ${formatDateKey(date)}`} />
+      {/* Judul sama dengan nama menu; tanggal di bawahnya, supaya judul tidak patah dua baris di HP. */}
+      <PageHeader
+        title="Rekap Stok"
+        description={`${weekdayOfKey(date)}, ${formatDateKey(date)}`}
+      />
       {pendingShipments > 0 && !sheet.session ? (
         <div
           role="status"
@@ -39,12 +43,10 @@ export async function CountOverview({ date: requested }: { date: string | undefi
         >
           <Truck className="mt-0.5 size-4 shrink-0" aria-hidden />
           <p>
-            Ada {pendingShipments} kiriman yang belum diterima. Barangnya ikut dihitung di rekap,
-            jadi{" "}
             <Link href="/outlet/shipments" className="font-medium underline underline-offset-2">
-              periksa dan tekan Diterima
-            </Link>{" "}
-            dulu sebelum mengirim rekap.
+              {pendingShipments} kiriman belum diterima
+            </Link>
+            . Terima dulu sebelum mengirim rekap.
           </p>
         </div>
       ) : null}

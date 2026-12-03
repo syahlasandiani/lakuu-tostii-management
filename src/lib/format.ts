@@ -59,6 +59,17 @@ export function formatLongDate(date: Date) {
   return `${DAY_NAMES[weekday]}, ${formatDateKey(key)}`;
 }
 
+// Nama hari dari tanggal bisnis "2026-10-16", misalnya "Jumat".
+export function weekdayOfKey(key: string) {
+  return DAY_NAMES[new Date(`${key}T00:00:00.000Z`).getUTCDay()];
+}
+
+// Tanggal bisnis tanpa tahun, misalnya "16 Oktober". Untuk daftar yang semuanya di tahun berjalan.
+export function formatDayMonthKey(key: string) {
+  const { month, day } = partsOf(key);
+  return `${day} ${MONTH_NAMES[month - 1]}`;
+}
+
 // Angka bulat dengan titik ribuan, tanpa "Rp". Dipakai di kolom isian nominal.
 const thousandsFormatter = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,

@@ -32,12 +32,15 @@ export const errorMessages = {
     "Ada kiriman yang belum diterima. Periksa dan tekan Diterima dulu di menu Kiriman sebelum mengirim rekap stok.",
   SHORTFALL_NOTE_REQUIRED: "Ada barang yang diterima kurang. Tulis alasannya.",
   SHORTFALL_RESOLVED: "Selisih barang ini sudah diputuskan.",
+  REQUEST_DECIDED:
+    "Permintaan ini sudah diputuskan atau dibatalkan. Muat ulang halaman untuk melihat statusnya.",
   MONTH_HAS_OPEN_SHIPMENTS:
     "Masih ada kiriman yang belum diterima outlet atau selisih kiriman yang belum diputuskan di bulan ini.",
   ACCOUNT_NOT_OUTLET: "Admin outlet hanya bisa ditempatkan di outlet, bukan di Gudang Pusat.",
   FILE_INVALID: "Foto nota harus berupa gambar JPG, PNG, atau WEBP, maksimal 5 MB.",
   QUANTITY_MUST_BE_WHOLE: "Jumlah barang ini harus bilangan bulat karena satuannya pcs.",
   COUNT_LOCKED: "Laporan stok tanggal ini sudah dikirim. Hubungi Super Admin untuk mengoreksi.",
+  COUNT_NOT_SENT: "Laporan stok tanggal ini belum dikirim, jadi belum ada yang bisa dikoreksi.",
   COUNT_DATE_NOT_ALLOWED:
     "Laporan hanya bisa dikirim untuk hari ini atau kemarin. Hubungi Super Admin.",
   CONFIRM_NO_CHANGE: "Anda belum mengubah stok apa pun hari ini. Yakin tidak ada perubahan?",
@@ -54,8 +57,6 @@ export const errorMessages = {
   MONTH_NOT_ENDED: "Bulan ini belum berakhir.",
   MONTH_ORDER: "Akhiri dulu bulan sebelumnya.",
   MONTH_CONFIRM_MISMATCH: "Ketik nama bulan untuk mengakhiri bulan.",
-  IMPORT_INVALID: "Berkas impor masih punya baris yang salah. Perbaiki lalu unggah lagi.",
-  FILE_UNREADABLE: "Berkas tidak bisa dibaca. Unggah berkas Excel (.xlsx) sesuai format.",
   TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit.",
   SUPER_ADMIN_ACCOUNT:
     "Akun Super Admin hanya bisa diubah oleh pemiliknya. Kata sandinya diganti lewat menu Ganti kata sandi.",

@@ -19,7 +19,7 @@ export function EmptyState({ icon: Icon, title, description, plain }: EmptyState
         !plain && cardClass,
       )}
     >
-      <span className="flex size-[3.4375rem] items-center justify-center rounded-full bg-primary-soft text-primary">
+      <span className="flex size-[3.4375rem] items-center justify-center rounded-full bg-latte text-latte-foreground">
         <Icon className="size-5" aria-hidden />
       </span>
       <div className="flex flex-col gap-1">

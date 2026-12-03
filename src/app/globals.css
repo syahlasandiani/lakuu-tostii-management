@@ -7,21 +7,31 @@
    untuk laci menu di HP yang memakai daftar menu yang sama. */
 @custom-variant collapsed (&:where([data-sidebar="collapsed"] [data-sidebar-panel], [data-sidebar="collapsed"] [data-sidebar-panel] *));
 
+/* Kurva gerak sebagai token tema: ease-out (dipakai semua transisi UI) dan ease-drawer (laci). */
+@theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 @theme inline {
   --color-background: var(--background);
-  /* Gerak: satu kurva dan durasi pendek yang sama di seluruh aplikasi. */
-  --animate-rise: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  --animate-fade: fade-in 0.6s ease-out backwards;
-  --animate-grow-x: grow-x 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  --animate-draw: draw-line 1.1s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  --animate-float: float 16s ease-in-out infinite;
-  --animate-float-slow: float 24s ease-in-out infinite reverse;
-  --animate-drift: drift 28s ease-in-out infinite;
+  /* Gerak. rise: kartu login. page: isi halaman saat pindah menu utama. pop: centang yang muncul
+     saat sesuatu selesai (sedikit memantul). spinner: ikon putar di tombol, baru tampil setelah
+     200 ms supaya tidak berkedip pada simpan yang cepat. */
+  --animate-rise: rise-in 0.3s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-page: fade-in 0.15s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-pop: pop-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  --animate-spinner: spinner-turn 0.7s linear infinite, fade-in 0.15s ease-out 0.2s backwards;
+  /* Hiasan panel login (satu-satunya gerak yang berulang): biji kopi kecil naik turun pelan dan
+     cahaya yang bergeser. Durasi dan jeda tiap elemen diatur di komponennya. */
+  --animate-bean: bean-float 13s ease-in-out infinite;
+  --animate-glow: glow-drift 21s ease-in-out infinite;
 
   --color-surface: var(--surface);
   --color-canvas: var(--canvas);
   --color-primary-hover: var(--primary-hover);
-  --color-primary-soft: var(--primary-soft);
+  --color-latte: var(--latte);
+  --color-latte-foreground: var(--latte-foreground);
   --color-cream: var(--cream);
   --color-cream-deep: var(--cream-deep);
 
@@ -117,18 +127,21 @@
   --chart-3: #1baf7a;
   --chart-4: #eda100;
   --chart-5: #e87ba4;
-  --radius: 0.8125rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #1f1f1f;
-  --sidebar-primary: #5d010c;
-  --sidebar-primary-foreground: #fefcef;
-  --sidebar-accent: #fefcef;
+  --radius: 0.5rem;
+  /* Sidebar laptop dan laci menu HP: latar marun, teks putih, menu aktif putih bertulisan marun. */
+  --sidebar: #5d010c;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #5d010c;
+  --sidebar-accent: #ffffff;
   --sidebar-accent-foreground: #5d010c;
-  --sidebar-border: #e8e8e6;
-  --sidebar-ring: #5d010c;
+  --sidebar-border: rgb(255 255 255 / 0.16);
+  --sidebar-ring: #ffffff;
   /* Turunan dari dua warna aksen */
   --primary-hover: #7a1622;
-  --primary-soft: #f7ecec;
+  /* Cokelat latte untuk penanda lembut (kepala tabel, latar ikon, info); marun tetap untuk aksi. */
+  --latte: #f3ebe1;
+  --latte-foreground: #5a3a22;
   --cream: #fefcef;
   --cream-deep: #f3edd3;
   /* Abu muda: baris judul tabel dan latar halus */
@@ -150,16 +163,61 @@
   }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
-  /* Notifikasi (sonner) membawa huruf sistemnya sendiri; disamakan ke Inter. */
-  :root [data-sonner-toaster] {
-    font-family: var(--font-sans);
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
   }
   h1,
   h2,
   h3 {
     @apply font-semibold;
   }
+  /* Tracking mengikuti ukuran, seperti judul iOS: judul besar dirapatkan, isi tetap 0. */
+  h1 {
+    letter-spacing: -0.022em;
+  }
+  h2,
+  h3 {
+    letter-spacing: -0.012em;
+  }
+  /* Permukaan bawaan browser ikut warna aplikasi: blok teks, kursor ketik, kotak centang. */
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 18%, transparent);
+  }
+  /* Bagian tanggal yang sedang diketik (hari, bulan, tahun) disorot seperti blok teks, bukan biru
+     bawaan Chrome. */
+  input::-webkit-datetime-edit-day-field:focus,
+  input::-webkit-datetime-edit-month-field:focus,
+  input::-webkit-datetime-edit-year-field:focus {
+    background: color-mix(in oklch, var(--primary) 18%, transparent);
+    color: var(--foreground);
+    border-radius: 0.25rem;
+  }
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+  :root {
+    accent-color: var(--primary);
+  }
+}
+
+/* Di luar @layer: CSS sonner disisipkan tanpa layer, jadi aturan di dalam layer selalu kalah.
+   Semua huruf, termasuk kolom isian, tombol, dan blok kode, memakai Inter. */
+[data-sonner-toaster][data-sonner-toaster],
+input,
+select,
+textarea,
+button,
+pre,
+code,
+kbd,
+samp {
+  font-family: var(--font-inter), sans-serif;
 }
 
 /* HP: seluruh tampilan diperkecil ke 87,5% (dasar 14 px, bukan 16 px). Karena ukuran huruf dan
@@ -178,8 +236,9 @@
 }
 
 /* ───────── Gerak ─────────
-   Aturannya: gerak hanya saat sesuatu muncul atau disentuh, selalu singkat, dan tidak berulang
-   kecuali hiasan di halaman login. */
+   Aturannya: gerak hanya saat sesuatu muncul atau disentuh, selalu singkat, dan tidak berulang.
+   Pengecualian: hiasan panel login (bean-float, glow-drift), yang dilihat sekali sebelum masuk.
+   Pindah halaman di dalam aplikasi tidak beranimasi, karena dilakukan puluhan kali sehari. */
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -193,54 +252,45 @@
   }
 }
 
-@keyframes grow-x {
+/* Tidak pernah dari scale(0): mulai dari 0,9 supaya terasa muncul, bukan datang dari ketiadaan. */
+@keyframes pop-in {
   from {
-    transform: scaleX(0);
+    opacity: 0;
+    transform: scale(0.9);
   }
 }
 
-/* Dipakai pada garis grafik dengan pathLength 1. */
-@keyframes draw-line {
-  from {
-    stroke-dashoffset: 1;
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-@keyframes float {
+/* Biji kopi di panel login. --tilt: kemiringan dasar tiap biji. */
+@keyframes bean-float {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) rotate(var(--float-rotate, 0deg));
+    transform: translateY(0) rotate(var(--tilt, 0deg));
   }
   50% {
-    transform: translate3d(0, -1.3125rem, 0) rotate(calc(var(--float-rotate, 0deg) + 6deg));
+    transform: translateY(-1.3125rem) rotate(calc(var(--tilt, 0deg) + 8deg));
   }
 }
 
-@keyframes drift {
+@keyframes glow-drift {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate(0, 0) scale(1);
   }
   50% {
-    transform: translate3d(2.125rem, 1.3125rem, 0) scale(1.08);
+    transform: translate(-3.4375rem, 2.125rem) scale(1.1);
   }
 }
 
-/* Isi halaman muncul berurutan dari atas: tiap bagian menyusul 60 ms setelah yang sebelumnya. */
-.stagger > * {
-  animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-.stagger > *:nth-child(2) {
-  animation-delay: 60ms;
-}
-.stagger > *:nth-child(3) {
-  animation-delay: 120ms;
-}
-.stagger > *:nth-child(4) {
-  animation-delay: 180ms;
-}
-.stagger > *:nth-child(n + 5) {
-  animation-delay: 240ms;
+/* Cetak (surat jalan): kertas A4 dengan margin 15 mm. */
+@page {
+  size: A4;
+  margin: 15mm;
 }
 
 /* Isian otomatis browser tidak lagi mewarnai kolom dengan biru. */

@@ -2,6 +2,7 @@ export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 
 // Satu baris di daftar stok: satu barang di satu gudang.
 export type StockRow = {
+  itemId: number;
   code: string;
   name: string;
   category: string;

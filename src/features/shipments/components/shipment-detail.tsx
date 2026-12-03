@@ -1,10 +1,12 @@
 import Link from "next/link";
 
+import { BackLink } from "@/components/shared/back-link";
 import { FlashToast } from "@/components/shared/flash-toast";
-import { ArrowLeft, ArrowRight, Lock, Pencil, ShoppingCart } from "lucide-react";
+import { ArrowRight, PackagePlus, FileText, Lock, Pencil, ShoppingCart } from "lucide-react";
 
-import { cardClass, SectionCard } from "@/components/shared/section-card";
-import { headCell, bodyCell } from "@/components/shared/table-styles";
+import { SectionCard } from "@/components/shared/section-card";
+import { cn } from "@/lib/utils";
+import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { CancelShipmentButton } from "@/features/shipments/components/cancel-shipment-button";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { ShortfallResolver } from "@/features/shipments/components/shortfall-resolver";
@@ -15,22 +17,35 @@ import {
   formatRupiah,
   formatUnit,
 } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import type { ShipmentDetail as Detail } from "@/server/services/shipment-queries";
 import { PageHeader } from "@/components/layout/page-header";
+import { ReceiverArchiveCard } from "@/features/shipments/components/receipt-signature";
+import { SummaryStrip } from "@/components/shared/summary-strip";
 
 type Line = Detail["items"][number];
 
 const qty = (value: string, unit: string) => formatQuantity(Number(value), formatUnit(unit));
 
 // Kolom "Diterima": jumlah dari outlet, selisihnya, dan keputusan Super Admin atas selisih itu.
-function ReceivedCell({ line, waiting }: { line: Line; waiting: boolean }) {
+// Di HP tidak ada kepala kolom, jadi jumlahnya diberi label "Diterima".
+function ReceivedCell({
+  line,
+  waiting,
+  labelled = false,
+}: {
+  line: Line;
+  waiting: boolean;
+  labelled?: boolean;
+}) {
   if (waiting || line.receivedQuantity === null) {
     return <span className="text-muted-foreground">Belum diterima</span>;
   }
   return (
-    <div className="flex flex-col gap-fib-1">
-      <span>{qty(line.receivedQuantity, line.unit)}</span>
+    <div className={cn("flex flex-col gap-fib-1", !labelled && "items-end")}>
+      <span>
+        {labelled ? <span className="text-muted-foreground">Diterima </span> : null}
+        {qty(line.receivedQuantity, line.unit)}
+      </span>
       {line.shortfall ? (
         <>
           <span className="text-sm font-medium text-amber-800">
@@ -62,18 +77,8 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
   const fromPurchase = shipment.purchaseId !== null;
   return (
     <>
-      <Link
-        href="/super/stock/shipments"
-        className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Semua pengiriman
-      </Link>
-      {justSaved ? (
-        <FlashToast
-          message={`Pengiriman tersimpan. Stok Gudang Pusat sudah berkurang; stok ${shipment.destination} bertambah setelah outlet menekan Diterima.`}
-        />
-      ) : null}
+      <BackLink href="/super/stock/shipments">Semua pengiriman</BackLink>
+      {justSaved ? <FlashToast message="Pengiriman tersimpan." /> : null}
 
       <PageHeader
         title={
@@ -83,12 +88,36 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
             {shipment.destination} <ShipmentStatusBadge status={shipment.status} />
           </>
         }
-        description={`Dikirim ${formatDateKey(shipment.date)} · dicatat ${shipment.createdBy}${shipment.note ? ` · ${shipment.note}` : ""}`}
+        description={[
+          shipment.number,
+          `Dikirim ${formatDateKey(shipment.date)}`,
+          shipment.carrierName ? `dibawa ${shipment.carrierName}` : null,
+          `dicatat ${shipment.createdBy}`,
+          shipment.note,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       >
+        <Link
+          href={`/delivery-notes/${shipment.id}`}
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
+        >
+          <FileText className="size-4" aria-hidden />
+          Surat jalan
+        </Link>
+        {shipment.request ? (
+          <Link
+            href={`/super/stock/requests/${shipment.request.id}`}
+            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
+          >
+            <PackagePlus className="size-4" aria-hidden />
+            Permintaan {shipment.request.number}
+          </Link>
+        ) : null}
         {fromPurchase ? (
           <Link
             href={`/super/stock/purchases/${shipment.purchaseId}`}
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
           >
             <ShoppingCart className="size-4" aria-hidden />
             Lihat pembelian
@@ -97,7 +126,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
           <>
             <Link
               href={`/super/stock/shipments/${shipment.id}/edit`}
-              className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
             >
               <Pencil className="size-4" aria-hidden />
               Ubah
@@ -107,43 +136,45 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
         ) : null}
       </PageHeader>
 
-      <section aria-label="Ringkasan" className="grid gap-fib-2 sm:grid-cols-2">
-        <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
-          <p className="text-sm text-muted-foreground">
-            {waiting ? `Sedang diantar ke ${shipment.destination}` : "Diterima"}
-          </p>
-          <p className="text-xl font-semibold">
-            {waiting
-              ? "Menunggu outlet menekan Diterima"
-              : shipment.receivedAt
-                ? formatDateTime(shipment.receivedAt)
-                : formatDateKey(shipment.date)}
-          </p>
-          {!waiting && shipment.receivedBy ? (
-            <p className="text-sm text-muted-foreground">oleh {shipment.receivedBy}</p>
-          ) : null}
-          {shipment.receiptNote ? (
-            <p className="text-sm">Alasan kurang dari outlet: {shipment.receiptNote}</p>
-          ) : null}
-        </div>
-        <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
-          <p className="text-sm text-muted-foreground">Nilai dikirim menurut harga master</p>
-          <p className="text-xl font-semibold">{formatRupiah(Number(shipment.totalMasterValue))}</p>
-        </div>
-      </section>
+      <SummaryStrip
+        label="Ringkasan"
+        items={[
+          waiting
+            ? {
+                label: `Sedang diantar ke ${shipment.destination}`,
+                value: "Menunggu outlet menekan Diterima",
+              }
+            : {
+                label: "Diterima",
+                value: shipment.receivedAt
+                  ? formatDateTime(shipment.receivedAt)
+                  : formatDateKey(shipment.date),
+                note: [
+                  shipment.receivedBy ? `oleh ${shipment.receivedBy}` : null,
+                  shipment.receiptNote
+                    ? `Alasan kurang dari outlet: ${shipment.receiptNote}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              },
+          {
+            label: "Nilai dikirim menurut harga master",
+            value: formatRupiah(Number(shipment.totalMasterValue)),
+          },
+        ]}
+      />
 
       {fromPurchase ? (
         <p className="text-sm text-muted-foreground">
-          Kiriman ini dibuat otomatis dari pembelian langsung ke {shipment.destination}, jadi tidak
-          mengurangi stok Gudang Pusat.{" "}
-          {waiting ? "Untuk mengubah atau membatalkannya, ubah pembeliannya." : ""}
+          {waiting ? "Dibuat dari pembelian. Ubah lewat pembeliannya." : "Dibuat dari pembelian."}
         </p>
       ) : null}
+      {shipment.receiver ? <ReceiverArchiveCard receiver={shipment.receiver} /> : null}
       {!waiting ? (
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Lock className="size-4" aria-hidden />
-          Kiriman yang sudah diterima tidak bisa diubah. Barang yang kurang diputuskan per barang di
-          bawah.
+        <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+          <Lock className="mt-[0.3em] size-4 shrink-0" aria-hidden />
+          Sudah diterima, tidak bisa diubah.
         </p>
       ) : null}
 
@@ -155,17 +186,17 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
             ))}
           </colgroup>
           <thead>
-            <tr className="bg-surface">
+            <tr className={headRow}>
               <th scope="col" className={headCell}>
                 Barang
               </th>
-              <th scope="col" className={headCell}>
+              <th scope="col" className={cn(headCell, numberCell)}>
                 Dikirim
               </th>
-              <th scope="col" className={headCell}>
+              <th scope="col" className={cn(headCell, numberCell)}>
                 Diterima
               </th>
-              <th scope="col" className={headCell}>
+              <th scope="col" className={cn(headCell, numberCell)}>
                 Nilai
               </th>
             </tr>
@@ -177,12 +208,12 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
                   <p className="font-medium">{line.name}</p>
                   <p className="text-xs text-muted-foreground">{line.code}</p>
                 </td>
-                <td className={bodyCell}>{qty(line.quantity, line.unit)}</td>
-                <td className={bodyCell}>
+                <td className={cn(bodyCell, numberCell)}>{qty(line.quantity, line.unit)}</td>
+                <td className={cn(bodyCell, numberCell)}>
                   <ReceivedCell line={line} waiting={waiting} />
                 </td>
-                <td className={bodyCell}>
-                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "-"}
+                <td className={cn(bodyCell, numberCell)}>
+                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "–"}
                 </td>
               </tr>
             ))}
@@ -196,9 +227,11 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
             >
               <div className="flex items-start justify-between gap-fib-2">
                 <span className="font-medium">{line.name}</span>
-                <span className="font-medium">Dikirim {qty(line.quantity, line.unit)}</span>
+                <span className="shrink-0 text-sm text-muted-foreground">
+                  Dikirim {qty(line.quantity, line.unit)}
+                </span>
               </div>
-              <ReceivedCell line={line} waiting={waiting} />
+              <ReceivedCell line={line} waiting={waiting} labelled />
             </li>
           ))}
         </ul>

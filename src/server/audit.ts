@@ -11,6 +11,8 @@ type AuditInput = {
   newValues?: Record<string, unknown> | null;
   reason?: string | null;
   userId: number | null;
+  // Outlet yang bersangkutan; log ini lalu tampil di Riwayat Aktivitas admin outlet itu.
+  warehouseId?: number | null;
 };
 
 const snakeCase = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
@@ -49,6 +51,7 @@ export async function writeAudit(tx: Tx, input: AuditInput) {
       newValues: serialize(input.newValues),
       reason: input.reason ?? null,
       changedById: input.userId,
+      warehouseId: input.warehouseId ?? null,
     },
   });
 }

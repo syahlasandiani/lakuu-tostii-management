@@ -1,0 +1,246 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { actionBarClass } from "@/components/shared/action-bar";
+import { ButtonStatus } from "@/components/shared/button-status";
+import { Field } from "@/components/shared/field";
+import { FormError } from "@/components/shared/form-error";
+import { ItemCombobox } from "@/components/shared/item-combobox";
+import { QuantityField } from "@/components/shared/quantity-field";
+import { SectionCard } from "@/components/shared/section-card";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { createStockRequestAction } from "@/features/requests/actions";
+import { formatQuantity, formatUnit } from "@/lib/format";
+import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
+import { cn } from "@/lib/utils";
+import type { RequestFormItem } from "@/server/services/stock-request-queries";
+
+type ItemRow = { key: string; itemId: string; quantity: QuantityEntry };
+
+// Kunci baris yang ditambahkan setelah halaman tampil; baris pertama memakai kunci tetap supaya
+// hasil render server dan peramban sama.
+let counter = 0;
+const newRow = (): ItemRow => ({
+  key: `row-${++counter}`,
+  itemId: "",
+  quantity: emptyQuantityEntry,
+});
+
+// Form permintaan stok admin outlet: barang dan jumlah yang dibutuhkan, dengan stok outlet sekarang
+// sebagai panduan. Stok Gudang Pusat tidak ditampilkan; Super Admin yang menyesuaikan.
+export function RequestForm({
+  items: options,
+  outlet,
+}: {
+  items: RequestFormItem[];
+  outlet: string;
+}) {
+  const [rows, setRows] = useState<ItemRow[]>([{ ...newRow(), key: "item-0" }]);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  const itemById = useMemo(
+    () => new Map(options.map((item) => [String(item.id), item])),
+    [options],
+  );
+
+  function updateRow(key: string, patch: Partial<ItemRow>) {
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  function check(): string | null {
+    const used = new Set<string>();
+    for (const [index, row] of rows.entries()) {
+      if (!row.itemId) return `Pilih barang di baris ${index + 1}.`;
+      if (used.has(row.itemId)) return `Barang di baris ${index + 1} sudah ada di baris lain.`;
+      used.add(row.itemId);
+      const quantity = resolveQuantityEntry(row.quantity, {
+        wholeOnly: itemById.get(row.itemId)?.unit === "pcs",
+      });
+      if (quantity.kind === "invalid") return `Baris ${index + 1}: ${quantity.message}`;
+      if (quantity.kind !== "ready" || quantity.value <= 0) {
+        return `Jumlah di baris ${index + 1} harus lebih dari 0.`;
+      }
+    }
+    return null;
+  }
+
+  function submit() {
+    setConfirming(false);
+    startTransition(async () => {
+      const result = await createStockRequestAction(
+        rows.map((row) => {
+          const quantity = resolveQuantityEntry(row.quantity);
+          return {
+            itemId: Number(row.itemId),
+            quantity: quantity.kind === "ready" ? quantity.text : "",
+          };
+        }),
+        note,
+      );
+      // Bila berhasil, aksi langsung pindah ke halaman rincian permintaan.
+      if (result && !result.ok) {
+        setError(result.message);
+        toast.error(result.message);
+      }
+    });
+  }
+
+  const filled = rows.filter((row) => row.itemId).length;
+
+  return (
+    <>
+      <SectionCard title="Barang yang diminta">
+        <div
+          className="hidden grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] gap-fib-2 text-sm font-medium md:grid"
+          aria-hidden
+        >
+          <span>Barang</span>
+          <span>Stok {outlet} sekarang</span>
+          <span>Jumlah diminta</span>
+          <span className="w-11" />
+        </div>
+        <ul className="flex flex-col gap-fib-2 md:gap-fib-1">
+          {rows.map((row, index) => {
+            const item = itemById.get(row.itemId);
+            return (
+              <li
+                key={row.key}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 max-md:border-b max-md:pb-fib-2 md:grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] md:gap-fib-2"
+              >
+                <ItemCombobox
+                  aria-label={`Barang baris ${index + 1}`}
+                  value={row.itemId}
+                  placeholder="Cari nama atau kode barang"
+                  options={options.map((option) => ({
+                    value: String(option.id),
+                    label: option.name,
+                    hint: `${option.code} · ${formatUnit(option.unit)}`,
+                    keywords: option.code,
+                  }))}
+                  onChange={(itemId) => updateRow(row.key, { itemId })}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  className="size-11 md:order-last"
+                  aria-label={`Hapus barang baris ${index + 1}`}
+                  disabled={rows.length === 1}
+                  onClick={() =>
+                    setRows((current) => current.filter((other) => other.key !== row.key))
+                  }
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+                <p className="col-span-2 text-sm text-muted-foreground md:col-span-1 md:flex md:h-11 md:items-center md:text-foreground">
+                  <span className="md:hidden">Stok {outlet} sekarang: </span>
+                  {item ? formatQuantity(Number(item.stock), formatUnit(item.unit)) : "–"}
+                </p>
+                <div className="col-span-2 md:col-span-1">
+                  <QuantityField
+                    id={`request-quantity-${row.key}`}
+                    label={`Jumlah baris ${index + 1}`}
+                    entry={row.quantity}
+                    unit={item?.unit ?? ""}
+                    disabled={!item}
+                    onChange={(entry) => updateRow(row.key, { quantity: entry })}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 self-start px-fib-2"
+          onClick={() => setRows((current) => [...current, newRow()])}
+        >
+          <Plus aria-hidden />
+          Tambah barang
+        </Button>
+      </SectionCard>
+
+      <SectionCard>
+        <Field label="Catatan untuk Super Admin (opsional)" htmlFor="request-note">
+          <Input
+            id="request-note"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Misalnya untuk acara hari Sabtu"
+            autoComplete="off"
+            maxLength={300}
+            className="h-11"
+          />
+        </Field>
+      </SectionCard>
+
+      <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>
+        <FormError message={error} />
+        <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
+          <p className="px-fib-1 text-sm text-muted-foreground">{filled} barang diminta</p>
+          <Button
+            className="h-11 px-fib-3"
+            disabled={pending}
+            onClick={() => {
+              const problem = check();
+              setError(problem);
+              if (problem) toast.error(problem);
+              else setConfirming(true);
+            }}
+          >
+            <ButtonStatus pending={pending} pendingLabel="Mengirim...">
+              Kirim permintaan
+            </ButtonStatus>
+          </Button>
+        </div>
+      </div>
+
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Kirim permintaan ke Super Admin?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Stok belum berubah. Barang masuk stok {outlet} setelah kirimannya datang dan Anda
+              menekan Diterima.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="list-disc pl-fib-3 text-sm">
+            {rows.map((row) => {
+              const item = itemById.get(row.itemId);
+              const quantity = resolveQuantityEntry(row.quantity);
+              return (
+                <li key={row.key}>
+                  {item?.name}{" "}
+                  {quantity.kind === "ready"
+                    ? formatQuantity(quantity.value, formatUnit(item?.unit ?? ""))
+                    : ""}
+                </li>
+              );
+            })}
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <Button onClick={submit}>Ya, kirim</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

@@ -1,24 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 
 import { useSidebarCollapsed } from "@/components/layout/sidebar-toggle";
+import { useSlidingIndicator } from "@/components/shared/use-sliding-indicator";
 import { outletNav, superNav, type NavItem } from "@/config/navigation";
 import { activeHref } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-// Menu aktif tampil sebagai kartu putih di atas latar abu.
-const activeCard = "bg-card font-medium text-foreground shadow-sm ring-1 ring-black/5";
-// Saat sidebar dikecilkan, nama kelompok dan nama menu disembunyikan (tetap terbaca pembaca layar)
-// dan ikon berada di tengah.
+// Warna mengikuti token sidebar (marun, teks putih); menu aktif bertulisan marun di atas sorotan
+// putih. Sorotan itu satu elemen yang bergeser antarmenu (useSlidingIndicator); latar putih milik
+// menu sendiri hanya dipakai sampai sorotan terpasang.
+const activeCard =
+  "bg-sidebar-accent font-medium text-sidebar-accent-foreground group-data-[indicator=on]/nav:bg-transparent";
+const idleRow =
+  "text-sidebar-foreground/75 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground";
+const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/50";
+// Saat sidebar dikecilkan, ikon tidak berpindah ke samping: jarak kiri baris tetap, hanya lebar
+// sidebar yang menyusut dan tulisan memudar (tetap terbaca pembaca layar). Nama kelompok memudar
+// sambil tingginya menyusut (grid 1fr → 0fr), jadi ikon bergeser naik dengan halus, tidak melompat.
+const fade = "transition-opacity duration-200 ease-out collapsed:opacity-0";
+const groupLabelWrap =
+  "grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-250 ease-out motion-reduce:transition-none collapsed:grid-rows-[0fr] collapsed:opacity-0";
 const groupLabel =
-  "px-fib-2 text-xs tracking-wide whitespace-nowrap text-muted-foreground uppercase collapsed:sr-only";
-const rowClass =
-  "flex h-10 items-center gap-fib-2 rounded-lg px-fib-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/30 collapsed:justify-center collapsed:px-0";
-const labelClass = "truncate collapsed:sr-only";
+  "px-2.5 pb-fib-1 text-xs tracking-wide whitespace-nowrap text-sidebar-foreground/55 uppercase";
+const rowClass = cn(
+  "relative flex h-10 items-center gap-fib-2 overflow-hidden rounded-lg px-2.5 text-sm transition-colors duration-200",
+  focusRing,
+);
+const labelClass = cn("overflow-hidden whitespace-nowrap", fade);
 
 // Menerima nama wilayah, bukan daftar menu: ikon tidak bisa dikirim dari server ke komponen browser.
 export function SidebarNav({ area }: { area: "super" | "outlet" }) {
@@ -39,9 +52,25 @@ export function SidebarNavList({
   const groups = area === "super" ? superNav : outletNav;
   // Nama menu muncul sebagai keterangan saat ikon disorot di sidebar yang dikecilkan.
   const collapsed = useSidebarCollapsed();
+  // Menu yang baru ditekan langsung tersorot, tanpa menunggu halamannya selesai dimuat.
+  const [pending, setPending] = useState<{ href: string; from: string | null } | null>(null);
+  const path = pending && pending.from === pathname ? pending.href : pathname;
+  const go = (href: string) => {
+    setPending({ href, from: pathname });
+    onNavigate?.();
+  };
+  const nav = useRef<HTMLElement>(null);
+  const highlight = useRef<HTMLSpanElement>(null);
+  // Sidebar lebar: sorotan di submenu yang aktif. Sidebar kecil: di ikon menu induknya.
+  useSlidingIndicator(
+    nav,
+    highlight,
+    collapsed ? "[data-nav-target-collapsed]" : "[data-nav-target]",
+    path ?? "",
+  );
   // Menu induk ikut aktif di semua halaman submenunya.
   const current = activeHref(
-    pathname,
+    path,
     groups.flatMap((group) =>
       group.items.map((item) => ({
         href: item.href,
@@ -51,10 +80,19 @@ export function SidebarNavList({
   );
 
   return (
-    <nav aria-label="Menu utama" className="flex flex-col gap-fib-3">
+    <nav ref={nav} aria-label="Menu utama" className="group/nav relative flex flex-col gap-fib-3">
+      <span
+        ref={highlight}
+        aria-hidden
+        className="pointer-events-none absolute top-0 left-0 rounded-lg bg-sidebar-accent opacity-0 transition-[transform,width,height,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+      />
       {groups.map((group) => (
-        <div key={group.label} className="flex flex-col gap-fib-1">
-          <p className={groupLabel}>{group.label}</p>
+        <div key={group.label} className="flex flex-col">
+          <div className={groupLabelWrap}>
+            <div className="min-h-0 overflow-hidden">
+              <p className={groupLabel}>{group.label}</p>
+            </div>
+          </div>
           <ul className="flex flex-col gap-1">
             {group.items.map((item) => (
               <li key={item.href}>
@@ -64,22 +102,19 @@ export function SidebarNavList({
                     key={String(item.href === current)}
                     item={item}
                     active={item.href === current}
-                    pathname={pathname}
-                    onNavigate={onNavigate}
+                    pathname={path}
+                    onNavigate={go}
                     collapsed={collapsed}
                   />
                 ) : (
                   <Link
                     href={item.href}
-                    onClick={onNavigate}
+                    onClick={() => go(item.href)}
                     aria-current={item.href === current ? "page" : undefined}
+                    data-nav-target={item.href === current || undefined}
+                    data-nav-target-collapsed={item.href === current || undefined}
                     title={collapsed ? item.title : undefined}
-                    className={cn(
-                      rowClass,
-                      item.href === current
-                        ? activeCard
-                        : "text-muted-foreground hover:bg-black/[0.03] hover:text-foreground",
-                    )}
+                    className={cn(rowClass, item.href === current ? activeCard : idleRow)}
                   >
                     <item.icon className="size-5 shrink-0" aria-hidden />
                     <span className={labelClass}>{item.title}</span>
@@ -107,7 +142,7 @@ function NavGroupItem({
   item: NavItem;
   active: boolean;
   pathname: string | null;
-  onNavigate?: () => void;
+  onNavigate: (href: string) => void;
   collapsed: boolean;
 }) {
   const [open, setOpen] = useState(active);
@@ -117,6 +152,8 @@ function NavGroupItem({
     children.map((child) => child.href),
   );
   const listId = `submenu-${item.href.replaceAll("/", "-")}`;
+  // Submenu aktif yang sedang ditutup: sorotan pindah ke menu induk.
+  const parentIsTarget = active && (!open || currentChild === null);
 
   return (
     <>
@@ -124,15 +161,19 @@ function NavGroupItem({
       <div className="relative">
         <Link
           href={item.href}
-          onClick={onNavigate}
+          onClick={() => onNavigate(item.href)}
           aria-current={active && collapsed ? "page" : undefined}
+          data-nav-target={parentIsTarget || undefined}
+          data-nav-target-collapsed={active || undefined}
           title={collapsed ? item.title : undefined}
           className={cn(
             rowClass,
             "pr-10 whitespace-nowrap collapsed:pr-0",
-            active
-              ? "font-medium text-foreground collapsed:bg-card collapsed:shadow-sm collapsed:ring-1 collapsed:ring-black/5"
-              : "text-muted-foreground hover:text-foreground collapsed:hover:bg-black/[0.03]",
+            !active
+              ? idleRow
+              : parentIsTarget
+                ? activeCard
+                : "font-medium text-sidebar-foreground hover:bg-sidebar-foreground/10 collapsed:bg-sidebar-accent collapsed:text-sidebar-accent-foreground collapsed:group-data-[indicator=on]/nav:bg-transparent",
           )}
         >
           <item.icon className="size-5 shrink-0" aria-hidden />
@@ -144,7 +185,10 @@ function NavGroupItem({
           aria-expanded={open}
           aria-controls={listId}
           aria-label={`${open ? "Tutup" : "Buka"} submenu ${item.title}`}
-          className="absolute top-1/2 right-1 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-black/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/30 collapsed:hidden"
+          className={cn(
+            "absolute top-1/2 right-1 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-sidebar-foreground/70 transition-[color,background-color,opacity,visibility] duration-200 ease-out hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground collapsed:invisible collapsed:opacity-0",
+            focusRing,
+          )}
         >
           <ChevronDown
             className={cn("size-4 transition-transform duration-200", open && "rotate-180")}
@@ -152,34 +196,43 @@ function NavGroupItem({
           />
         </button>
       </div>
-      {open ? (
-        // Garis tegak di kiri menandai submenu milik menu di atasnya.
-        <ul
-          id={listId}
-          className="mt-1 ml-[1.375rem] flex flex-col gap-0.5 border-l pl-fib-2 collapsed:hidden"
-        >
-          {children.map((child) => {
-            const isCurrent = child.href === currentChild;
-            return (
-              <li key={child.href}>
-                <Link
-                  href={child.href}
-                  onClick={onNavigate}
-                  aria-current={isCurrent ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-9 items-center rounded-lg px-fib-2 py-1.5 text-sm leading-snug transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
-                    isCurrent
-                      ? activeCard
-                      : "text-muted-foreground hover:bg-black/[0.03] hover:text-foreground",
-                  )}
-                >
-                  {child.title}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      {/* Submenu membuka dan menutup dengan tinggi yang bergerak (grid 0fr → 1fr), juga saat sidebar
+          dikecilkan. invisible: submenu yang tertutup tidak bisa difokus keyboard. */}
+      <div
+        className={cn(
+          "grid transition-[grid-template-rows,opacity,visibility] duration-250 ease-out motion-reduce:transition-none collapsed:invisible collapsed:grid-rows-[0fr] collapsed:opacity-0",
+          open ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          {/* Garis tegak di kiri menandai submenu milik menu di atasnya. */}
+          <ul
+            id={listId}
+            className="ml-5 flex flex-col gap-0.5 border-l border-sidebar-border pt-1 pl-fib-2"
+          >
+            {children.map((child) => {
+              const isCurrent = child.href === currentChild;
+              return (
+                <li key={child.href}>
+                  <Link
+                    href={child.href}
+                    onClick={() => onNavigate(child.href)}
+                    aria-current={isCurrent ? "page" : undefined}
+                    data-nav-target={(isCurrent && open) || undefined}
+                    className={cn(
+                      "relative flex min-h-9 items-center rounded-lg px-fib-2 py-1.5 text-sm leading-snug transition-colors duration-200",
+                      focusRing,
+                      isCurrent ? activeCard : idleRow,
+                    )}
+                  >
+                    {child.title}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
     </>
   );
 }

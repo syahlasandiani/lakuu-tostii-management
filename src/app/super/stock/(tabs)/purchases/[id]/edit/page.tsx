@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { BackLink } from "@/components/shared/back-link";
 import { PurchaseForm } from "@/features/purchases/components/purchase-form";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -23,7 +24,13 @@ async function EditPurchase({
   if (!purchase) notFound();
   const today = todayKey();
   const options = await getPurchaseFormOptions(db, user, purchase.date);
-  return <PurchaseForm options={options} initial={purchase} today={today} />;
+  return (
+    <>
+      <BackLink href={`/super/stock/purchases/${purchase.id}`}>Rincian pembelian</BackLink>
+      <PageHeader title="Ubah Pembelian" />
+      <PurchaseForm options={options} initial={purchase} today={today} />
+    </>
+  );
 }
 
 export default function EditPurchasePage({
@@ -31,7 +38,6 @@ export default function EditPurchasePage({
 }: PageProps<"/super/stock/purchases/[id]/edit">) {
   return (
     <>
-      <PageHeader title="Ubah Pembelian" />
       <Suspense fallback={<PageSkeleton />}>
         <EditPurchase params={params} />
       </Suspense>

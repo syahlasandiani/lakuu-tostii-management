@@ -34,7 +34,7 @@ export function MonthForm({
     <div className="flex items-center gap-fib-1">
       <nav
         aria-label="Pilih bulan"
-        className="inline-flex h-11 items-center overflow-hidden rounded-lg border bg-card shadow-xs"
+        className="inline-flex h-11 items-center overflow-hidden rounded-lg border bg-card"
       >
         <Link
           href={href(previous)}

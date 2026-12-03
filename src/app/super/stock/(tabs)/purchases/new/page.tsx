@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { BackLink } from "@/components/shared/back-link";
 import { PurchaseForm } from "@/features/purchases/components/purchase-form";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -21,6 +22,7 @@ async function NewPurchase() {
 export default function NewPurchasePage() {
   return (
     <>
+      <BackLink href="/super/stock/purchases">Semua pembelian</BackLink>
       <PageHeader title="Catat Pembelian" />
       <Suspense fallback={<PageSkeleton />}>
         <NewPurchase />

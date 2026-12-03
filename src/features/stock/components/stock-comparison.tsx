@@ -1,5 +1,6 @@
 import { SectionCard } from "@/components/shared/section-card";
 import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
+import { headRow } from "@/components/shared/table-styles";
 import { cn } from "@/lib/utils";
 
 type ComparisonProps = {
@@ -16,17 +17,17 @@ type ComparisonProps = {
 };
 
 const headCell =
-  "h-[3.4375rem] px-fib-2 text-xs font-medium text-muted-foreground first:rounded-l-lg last:rounded-r-lg";
+  "h-[3.4375rem] px-fib-2 text-xs font-semibold text-latte-foreground first:rounded-l-lg last:rounded-r-lg";
 const bodyCell = "h-[3.4375rem] px-fib-2 text-sm";
 
 // Stok akhir hari H-3, H-2, H-1, dan hari ini (KF-12). Angka di bawah stok minimum ditandai.
 export function StockComparison({ dates, rows }: ComparisonProps) {
   return (
-    <SectionCard title="Perbandingan 3 hari terakhir">
+    <SectionCard title="Perbandingan">
       <div className="relative -mx-fib-2 overflow-x-auto px-fib-2 sm:mx-0 sm:px-0">
         <table className="w-full min-w-[38rem] border-collapse">
           <thead>
-            <tr className="bg-surface">
+            <tr className={headRow}>
               <th scope="col" className={cn(headCell, "text-left")}>
                 Barang
               </th>
@@ -64,9 +65,7 @@ export function StockComparison({ dates, rows }: ComparisonProps) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Angka berwarna oranye berada di bawah stok minimum.
-      </p>
+      <p className="text-xs text-muted-foreground">Oranye: di bawah stok minimum.</p>
     </SectionCard>
   );
 }

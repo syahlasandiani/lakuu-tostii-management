@@ -4,6 +4,8 @@ import { useActionState, useEffect, useMemo, useRef, useState, startTransition }
 import { Camera, FileText, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import { cn } from "@/lib/utils";
+import { actionBarClass } from "@/components/shared/action-bar";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { MoneyInput } from "@/components/shared/money-input";
@@ -29,6 +31,7 @@ import { compressReceipt } from "@/lib/image";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import type { ActionResult } from "@/server/errors";
 import type { PurchaseDetail, PurchaseFormOptions } from "@/server/services/purchase-queries";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 type ReceiptRow =
   | {
@@ -301,7 +304,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
           />
           <Label
             htmlFor="receipt-files"
-            className="inline-flex h-11 cursor-pointer items-center gap-fib-1 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+            className="inline-flex h-11 cursor-pointer items-center gap-fib-1 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
           >
             <Camera className="size-4" aria-hidden />
             {compressing ? "Menyiapkan foto..." : "Tambah foto nota"}
@@ -399,7 +402,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
         </Button>
       </SectionCard>
 
-      <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-2 rounded-xl bg-card p-fib-2 shadow-lg ring-1 ring-black/10 lg:bottom-fib-2">
+      <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>
         <FormError message={localError ?? (state && !state.ok ? state.message : null)} />
         <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
           <div className="px-fib-1 text-sm">
@@ -423,7 +426,9 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               }
             }}
           >
-            {pending ? "Menyimpan..." : initial ? "Simpan perubahan" : "Simpan pembelian"}
+            <ButtonStatus pending={pending}>
+              {initial ? "Simpan perubahan" : "Simpan pembelian"}
+            </ButtonStatus>
           </Button>
         </div>
       </div>
@@ -434,34 +439,31 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
             <AlertDialogTitle>
               {initial ? "Simpan perubahan pembelian?" : "Simpan pembelian?"}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              Stok Gudang Pusat langsung bertambah setelah disimpan. Barang ke outlet dicatat
-              sebagai kiriman dan baru menambah stok outlet setelah outlet menekan Diterima.
-            </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="flex flex-col gap-fib-2 text-sm">
-            {perWarehouse.map((group) => (
-              <div key={group.name}>
-                <p className="font-medium">Masuk ke {group.name}</p>
-                <ul className="list-disc pl-fib-3 text-muted-foreground">
-                  {group.lines.map((line, index) => (
-                    <li key={index}>{line}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            <p>
-              Total nota <span className="font-medium">{formatRupiah(totalAmount)}</span>
-            </p>
-            {farFromMaster ? (
-              <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-fib-1 text-amber-800">
-                <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                Total nota berbeda lebih dari 20% dari nilai harga master (
-                {formatRupiah(Math.round(masterValue))}). Periksa nominal dan jumlahnya, atau
-                perbarui harga master.
+          <AlertDialogDescription asChild>
+            <div className="flex flex-col gap-fib-2 text-sm text-foreground">
+              {perWarehouse.map((group) => (
+                <div key={group.name}>
+                  <p className="font-medium">Masuk ke {group.name}</p>
+                  <ul className="list-disc pl-fib-3 text-muted-foreground">
+                    {group.lines.map((line, index) => (
+                      <li key={index}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <p>
+                Total nota <span className="font-medium">{formatRupiah(totalAmount)}</span>
               </p>
-            ) : null}
-          </div>
+              {farFromMaster ? (
+                <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-fib-1 text-amber-800">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  Selisih lebih dari 20% dari harga master ({formatRupiah(Math.round(masterValue))}
+                  ).
+                </p>
+              ) : null}
+            </div>
+          </AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button onClick={submit}>Ya, simpan</Button>

@@ -42,7 +42,7 @@ export const getCurrentUser = cache(async (): Promise<UserContext | null> => {
 });
 
 export function homePathFor(role: Role) {
-  return role === "super_admin" ? "/super/dashboard" : "/outlet/home";
+  return role === "super_admin" ? "/super/dashboard" : "/outlet/dashboard";
 }
 
 // Untuk halaman: belum login dialihkan ke /login, peran lain dialihkan ke berandanya sendiri.

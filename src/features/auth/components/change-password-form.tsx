@@ -7,6 +7,7 @@ import { PasswordInput } from "@/components/shared/password-input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { changePasswordAction } from "@/features/auth/actions";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 export function ChangePasswordForm() {
   const [state, action, pending] = useActionState(changePasswordAction, null);
@@ -27,7 +28,7 @@ export function ChangePasswordForm() {
       ))}
       <FormError message={state && !state.ok ? state.message : null} />
       <Button type="submit" size="lg" className="h-11 w-full" disabled={pending}>
-        {pending ? "Menyimpan..." : "Simpan kata sandi"}
+        <ButtonStatus pending={pending}>Simpan kata sandi</ButtonStatus>
       </Button>
     </form>
   );

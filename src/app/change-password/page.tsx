@@ -13,13 +13,9 @@ export const metadata: Metadata = { title: "Ganti Kata Sandi" };
 async function Intro() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  return (
-    <p className="text-sm text-muted-foreground">
-      {user.mustChangePassword
-        ? `Halo ${user.name}. Ini login pertama Anda, jadi ganti dulu kata sandi sementara dari Super Admin.`
-        : `Halo ${user.name}. Masukkan kata sandi lama, lalu kata sandi baru.`}
-    </p>
-  );
+  // Login pertama: kata sandi sementara dari Super Admin wajib diganti dulu.
+  if (!user.mustChangePassword) return null;
+  return <p className="text-sm text-muted-foreground">Ganti kata sandi sementara Anda.</p>;
 }
 
 export default function ChangePasswordPage() {
@@ -34,7 +30,7 @@ export default function ChangePasswordPage() {
         <BrandLogo />
         <div className="flex flex-col gap-1">
           <h1 className="text-xl">Ganti Kata Sandi</h1>
-          <Suspense fallback={<p className="h-10 rounded bg-black/5" />}>
+          <Suspense fallback={null}>
             <Intro />
           </Suspense>
         </div>

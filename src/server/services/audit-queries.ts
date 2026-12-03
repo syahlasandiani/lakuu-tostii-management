@@ -3,7 +3,9 @@ import "server-only";
 import type { AuditAction } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
-import { assertSuperAdmin } from "@/server/permissions";
+import { isRoutineAudit } from "@/features/audit/lib/describe";
+import { BusinessError } from "@/server/errors";
+import { isSuperAdmin } from "@/server/permissions";
 import { nextDateKey, zonedDateTime, type DateKey } from "@/server/time";
 
 export const AUDIT_PAGE_SIZE = 50;
@@ -17,12 +19,44 @@ export type AuditFilter = {
   page?: number;
 };
 
-// Riwayat Aktivitas (spesifikasi KF-47): semua log, terbaru dulu, dengan saringan.
+// Jenis data yang tampil di Riwayat Aktivitas admin outlet: semuanya tanpa harga atau nilai rupiah
+// (pembelian, harga, akun, dan data master tidak ikut).
+export const OUTLET_AUDIT_TABLES = [
+  "count_sessions",
+  "stock_counts",
+  "shipments",
+  "stock_requests",
+];
+
+// Riwayat Aktivitas (spesifikasi KF-47): log terbaru dulu, dengan saringan. Super Admin melihat
+// semua log. Admin outlet hanya melihat log yang menyangkut outletnya (rekap stok, kiriman, dan
+// permintaan stok), oleh siapa pun, termasuk tindakan Super Admin atas outlet itu.
 export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilter) {
-  assertSuperAdmin(user);
+  if (!isSuperAdmin(user) && !user.warehouseId) throw new BusinessError("UNAUTHORIZED");
+  const scope = isSuperAdmin(user)
+    ? {}
+    : { warehouseId: user.warehouseId!, tableName: { in: OUTLET_AUDIT_TABLES } };
   const page = Math.max(1, filter.page ?? 1);
+  // Log rutin (ganti kata sandi sendiri) tidak ditampilkan; isinya hanya bisa dikenali di aplikasi.
+  const accountUpdates = await tx.auditLog.findMany({
+    where: { tableName: "users", action: "update" },
+    select: {
+      id: true,
+      tableName: true,
+      recordId: true,
+      action: true,
+      oldValues: true,
+      newValues: true,
+      changedById: true,
+    },
+  });
+  const hidden = accountUpdates.filter(isRoutineAudit).map((row) => row.id);
   const where = {
-    ...(filter.table ? { tableName: filter.table } : {}),
+    ...scope,
+    ...(hidden.length > 0 ? { id: { notIn: hidden } } : {}),
+    ...(filter.table && (isSuperAdmin(user) || OUTLET_AUDIT_TABLES.includes(filter.table))
+      ? { tableName: filter.table }
+      : {}),
     ...(filter.action ? { action: filter.action } : {}),
     ...(filter.userId ? { changedById: filter.userId } : {}),
     ...(filter.from || filter.to
@@ -43,11 +77,14 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
     include: { changedBy: { select: { name: true } } },
   });
   const tables = await tx.auditLog.findMany({
+    where: scope,
     distinct: ["tableName"],
     select: { tableName: true },
     orderBy: { tableName: "asc" },
   });
+  // Admin outlet hanya bisa menyaring orang yang pernah tercatat di riwayat outletnya.
   const users = await tx.user.findMany({
+    where: isSuperAdmin(user) ? {} : { auditLogs: { some: scope } },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
@@ -65,6 +102,8 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
       oldValues: row.oldValues,
       newValues: row.newValues,
       reason: row.reason,
+      changedById: row.changedById,
+      warehouseId: row.warehouseId,
       changedBy: row.changedBy?.name ?? "Sistem",
       changedAt: row.changedAt.toISOString(),
     })),

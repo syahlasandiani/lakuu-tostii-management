@@ -2,19 +2,22 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowRight, Store, Warehouse as WarehouseIcon } from "lucide-react";
 
-import { GreetingHeader } from "@/components/layout/greeting-header";
+import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
-import { StatTile } from "@/components/shared/stat-tile";
+import { StatGroup, StatTile } from "@/components/shared/stat-tile";
 import { TodayPill } from "@/components/shared/today-pill";
-import { bodyCell, headCell } from "@/components/shared/table-styles";
-import { ActionList } from "@/features/dashboard/components/action-list";
-import { toActionItem } from "@/features/dashboard/lib/attention";
-import { formatClock, formatDateKey, formatRupiah } from "@/lib/format";
+import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
+import {
+  formatClock,
+  formatDateKey,
+  formatDayMonthKey,
+  formatRupiah,
+  weekdayOfKey,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { getAttentionItems } from "@/server/services/attention";
 import { getDashboard, type DayReport } from "@/server/services/dashboard-queries";
 import { clockKey, monthFromParam, todayKey } from "@/server/time";
 
@@ -46,8 +49,9 @@ function countTone(day: DayReport & { date: string }, today: string, pastDeadlin
     : { tone: "idle" as const, label: "Belum diisi" };
 }
 
-// Dashboard Super Admin (spesifikasi 5.3): sapaan beserta kemajuan rekap stok hari ini, hal yang
-// perlu ditindaklanjuti, angka stok bulan berjalan, stok rendah per lokasi, dan rekap per outlet.
+// Dashboard Super Admin (spesifikasi 5.3): judul beserta kemajuan rekap stok hari ini, angka stok
+// bulan berjalan, stok rendah per lokasi, dan rekap per outlet. Hal yang perlu ditindaklanjuti
+// cukup di lonceng notifikasi (permintaan pengguna 26 November 2026).
 export async function DashboardOverview() {
   const user = await requirePageUser("super_admin");
   // Tanggal hari ini harus dihitung saat halaman diminta, bukan saat disiapkan lebih dulu.
@@ -56,67 +60,76 @@ export async function DashboardOverview() {
   const today = todayKey(now);
   const pastDeadline = clockKey(now) >= DAILY_DEADLINE;
   const { label: monthLabel } = monthFromParam(today.slice(0, 7));
-  const [data, attention] = await Promise.all([
-    getDashboard(db, user, today),
-    getAttentionItems(db, user, today),
-  ]);
+  const data = await getDashboard(db, user, today);
   const lowTotal = data.lowStock.reduce((sum, row) => sum + row.count, 0);
   const lowFirst = data.lowStock.find((row) => row.count > 0);
+  const lowLocations = data.lowStock.filter((row) => row.count > 0).length;
+  // Angka bulan berjalan dihitung sampai hari ini, jadi periodenya ditulis lengkap: "1–21 November 2026".
+  const dayOfMonth = Number(today.slice(8, 10));
+  const period = dayOfMonth === 1 ? `1 ${monthLabel}` : `1–${dayOfMonth} ${monthLabel}`;
 
   // Kemajuan rekap stok hari ini (libur dihitung selesai).
   const reportsTotal = data.outlets.length;
   const reportsDone = data.outlets.filter((outlet) => outlet.days[0].count !== "open").length;
 
-  // Hal yang sudah lewat waktunya, masing-masing dengan tautan langsung (sama dengan lonceng).
-  const actions = attention.map(toActionItem);
-
   return (
     <>
-      <GreetingHeader
-        name={user.name}
-        description={
-          reportsDone === reportsTotal
-            ? "Semua rekap stok outlet hari ini sudah masuk."
-            : `${reportsDone} dari ${reportsTotal} rekap stok outlet hari ini sudah masuk.`
-        }
-        progress={{ done: reportsDone, total: reportsTotal, label: "Rekap stok hari ini" }}
+      <DashboardHeader
+        title="Dashboard"
+        progress={{
+          done: reportsDone,
+          total: reportsTotal,
+          label: "Rekap masuk hari ini",
+          memoryKey: `progress:rekap:${today}`,
+        }}
       >
         <TodayPill date={now} />
-      </GreetingHeader>
+      </DashboardHeader>
 
-      <ActionList items={actions} />
-
+      {/* Satu angka utama (stok rendah, yang paling perlu ditindaklanjuti) dan tiga angka pendukung. */}
       <section
-        aria-label={`Ringkasan ${monthLabel}`}
-        className="grid gap-fib-2 sm:grid-cols-2 xl:grid-cols-4"
+        aria-label={`Ringkasan ${period}`}
+        className="grid grid-cols-[minmax(0,1fr)] gap-fib-3 lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]"
       >
         <StatTile
+          size="hero"
           label="Stok rendah atau habis"
           value={`${lowTotal} barang`}
+          note={
+            lowTotal > 0
+              ? `Di ${lowLocations} dari ${data.lowStock.length} lokasi`
+              : `Semua ${data.lowStock.length} lokasi di atas minimum`
+          }
           tone={lowTotal > 0 ? "warning" : undefined}
           href={`/super/stock?status=restock${lowFirst ? `&warehouse=${lowFirst.warehouseId}` : ""}`}
         />
-        <StatTile
-          label="Kiriman belum diterima"
-          value={`${data.inTransit} kiriman`}
-          tone={data.inTransit > 0 ? "warning" : undefined}
-          href="/super/stock/shipments"
-        />
-        <StatTile
-          label={`Pembelian ${monthLabel}`}
-          value={formatRupiah(Number(data.month.purchaseTotal))}
-          note={`${data.month.purchases} pembelian`}
-          href="/super/stock/purchases"
-        />
-        <StatTile
-          label={`Pengiriman ${monthLabel}`}
-          value={`${data.month.shipments} kiriman`}
-          href="/super/stock/shipments"
-        />
+        <StatGroup>
+          <StatTile
+            grouped
+            label="Kiriman belum diterima"
+            value={`${data.inTransit} kiriman`}
+            tone={data.inTransit > 0 ? "warning" : undefined}
+            href="/super/stock/shipments"
+          />
+          <StatTile
+            grouped
+            label={`Pembelian ${period}`}
+            value={formatRupiah(Number(data.month.purchaseTotal))}
+            note={`${data.month.purchases} pembelian`}
+            href="/super/stock/purchases"
+          />
+          <StatTile
+            grouped
+            label={`Pengiriman ${period}`}
+            value={`${data.month.shipments} kiriman`}
+            href="/super/stock/shipments"
+          />
+        </StatGroup>
       </section>
 
-      {/* Golden ratio: stok rendah per lokasi (1,618) di kiri, rekap hari ini (1) di kanan. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-fib-3 xl:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
+      {/* Golden ratio: stok rendah per lokasi (1,618) di kiri, rekap hari ini (1) di kanan. Kolom dan
+          jaraknya sama dengan ringkasan di atas supaya tepinya segaris; kedua kartu sama tinggi. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-fib-3 lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
         <SectionCard
           title="Stok Rendah per Lokasi"
           action={
@@ -167,7 +180,7 @@ export async function DashboardOverview() {
                   <StatusBadge {...countToday(outlet.days[0])} />
                 </div>
                 <Link
-                  href={`/super/stock/correction/${outlet.id}`}
+                  href={`/super/stock/counts/${outlet.id}`}
                   aria-label={`Lihat rekap stok hari ini ${outlet.name}`}
                   className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline"
                 >
@@ -181,10 +194,44 @@ export async function DashboardOverview() {
       </div>
 
       <SectionCard title="Rekap Stok 7 Hari Terakhir">
-        <div className="overflow-x-auto">
+        {/* HP: satu baris per tanggal, outlet bertumpuk di kanan, supaya tidak perlu digeser. */}
+        <ul className="flex flex-col sm:hidden">
+          {data.dates.map((date, index) => (
+            <li
+              key={date}
+              className="flex items-start justify-between gap-fib-2 border-b py-fib-2 first:pt-0 last:border-0 last:pb-0"
+            >
+              <p className="flex flex-col">
+                <span className="text-sm font-medium">
+                  {date === today ? "Hari ini" : formatDayMonthKey(date)}
+                </span>
+                <span className="text-xs text-muted-foreground">{weekdayOfKey(date)}</span>
+              </p>
+              <ul className="flex flex-col items-end gap-fib-1">
+                {data.outlets.map((outlet) => {
+                  const day = { ...outlet.days[index], date };
+                  const status = countTone(day, today, pastDeadline && date === today);
+                  return (
+                    <li key={outlet.id}>
+                      <Link
+                        href={`/super/stock/counts/${outlet.id}?date=${date}`}
+                        className="relative flex items-center gap-fib-1 text-sm"
+                      >
+                        <span className="text-muted-foreground">{outlet.name}</span>
+                        <StatusBadge {...status} />
+                        <span className="sr-only">, rekap stok {formatDateKey(date)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[28rem] border-collapse">
             <thead>
-              <tr className="bg-surface">
+              <tr className={headRow}>
                 <th scope="col" className={headCell}>
                   Tanggal
                 </th>
@@ -198,19 +245,32 @@ export async function DashboardOverview() {
             <tbody>
               {data.dates.map((date, index) => (
                 <tr key={date} className="border-b last:border-0">
-                  <th scope="row" className={cn(bodyCell, "text-left font-medium")}>
-                    {date === today ? "Hari ini" : formatDateKey(date)}
+                  {/* Tanggal dan nama hari bertumpuk seperti di HP; tanpa patah baris, supaya
+                      "27 November" tidak terpotong saat kolom outlet banyak. */}
+                  <th
+                    scope="row"
+                    className={cn(bodyCell, "text-left font-medium whitespace-nowrap")}
+                  >
+                    {date === today ? "Hari ini" : formatDayMonthKey(date)}
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {weekdayOfKey(date)}
+                    </span>
                   </th>
                   {data.outlets.map((outlet) => {
                     const day = { ...outlet.days[index], date };
+                    const status = countTone(day, today, pastDeadline && date === today);
                     return (
                       <td key={outlet.id} className={bodyCell}>
+                        {/* relative: teks khusus pembaca layar tetap di dalam tabel yang bisa
+                            digeser, tidak melebarkan halaman. */}
                         <Link
-                          href={`/super/stock/correction/${outlet.id}?date=${date}`}
-                          aria-label={`Rekap stok ${outlet.name} ${formatDateKey(date)}`}
-                          className="inline-flex rounded-full transition-opacity hover:opacity-80"
+                          href={`/super/stock/counts/${outlet.id}?date=${date}`}
+                          className="relative inline-flex rounded-full transition-opacity hover:opacity-80"
                         >
-                          <StatusBadge {...countTone(day, today, pastDeadline && date === today)} />
+                          <StatusBadge {...status} />
+                          <span className="sr-only">
+                            , rekap stok {outlet.name} {formatDateKey(date)}
+                          </span>
                         </Link>
                       </td>
                     );

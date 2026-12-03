@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ActionResult } from "@/server/errors";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 // Hasil sebelumnya tidak dipakai di sini; tiap action punya bentuk data sendiri.
 type FormAction<T> = (previous: never, form: FormData) => Promise<ActionResult<T>>;
@@ -70,7 +71,7 @@ function DialogForm<T>({
           Batal
         </Button>
         <Button type="submit" className="h-11 px-fib-3" disabled={pending}>
-          {pending ? "Menyimpan..." : submitLabel}
+          <ButtonStatus pending={pending}>{submitLabel}</ButtonStatus>
         </Button>
       </DialogFooter>
     </form>

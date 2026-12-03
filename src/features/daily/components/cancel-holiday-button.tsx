@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelHolidayAction } from "@/features/stock/actions";
 import { formatDateKey } from "@/lib/format";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 export function CancelHolidayButton({
   warehouseId,
@@ -84,7 +85,9 @@ export function CancelHolidayButton({
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button disabled={pending || reason.trim().length < 3} onClick={submit}>
-              {pending ? "Membatalkan..." : "Ya, batalkan libur"}
+              <ButtonStatus pending={pending} pendingLabel="Membatalkan...">
+                Ya, batalkan libur
+              </ButtonStatus>
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

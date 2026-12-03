@@ -75,6 +75,14 @@ enum ShortfallAction {
   lost // hilang atau rusak di jalan
 }
 
+// Status permintaan stok dari admin outlet ke Gudang Pusat.
+enum StockRequestStatus {
+  pending // menunggu keputusan Super Admin
+  approved // disetujui, sudah dibuatkan kiriman
+  rejected // ditolak Super Admin (alasan wajib)
+  cancelled // dibatalkan admin outlet sebelum diputuskan
+}
+
 // Spesifikasi 4.4 (log_aksi_valid): buat, ubah, hapus.
 enum AuditAction {
   create
@@ -112,6 +120,8 @@ model Warehouse {
   countSessions  CountSession[]
   stockCounts    StockCount[]
   stockMovements StockMovement[]
+  stockRequests  StockRequest[]
+  auditLogs      AuditLog[]
   // Admin outlet yang bertugas di outlet ini.
   users          User[]
 
@@ -143,6 +153,8 @@ model User {
   stockCounts            StockCount[]
   closedPeriods          Period[]
   auditLogs              AuditLog[]
+  stockRequests          StockRequest[] @relation("StockRequestRequestedBy")
+  decidedStockRequests   StockRequest[] @relation("StockRequestDecidedBy")
 
   @@map("users")
 }
@@ -171,13 +183,14 @@ model Item {
   createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
-  category       Category        @relation(fields: [categoryId], references: [id])
+  category       Category           @relation(fields: [categoryId], references: [id])
   warehouseItems WarehouseItem[]
   prices         ItemPrice[]
   purchaseItems  PurchaseItem[]
   shipmentItems  ShipmentItem[]
   stockCounts    StockCount[]
   stockMovements StockMovement[]
+  requestItems   StockRequestItem[]
 
   @@map("items")
 }
@@ -232,7 +245,7 @@ model Purchase {
   @@map("purchases")
 }
 
-// pembelian_nota: foto di Google Drive, nominal dalam rupiah bulat.
+// pembelian_nota: foto disimpan di server (storage/receipts), nominal dalam rupiah bulat.
 model PurchaseReceipt {
   id         Int      @id @default(autoincrement())
   purchaseId Int      @map("purchase_id")
@@ -277,27 +290,37 @@ model PurchaseItem {
 // Hanya kiriman yang masih diantar yang boleh diubah atau dibatalkan. Pengiriman yang dibatalkan
 // dihapus; isinya tetap di log (spesifikasi 3.7).
 model Shipment {
-  id            Int            @id @default(autoincrement())
-  date          DateTime       @db.Date
-  toWarehouseId Int            @map("to_warehouse_id")
-  createdById   Int            @map("created_by_id")
-  note          String?
-  status        ShipmentStatus @default(in_transit)
-  receivedById  Int?           @map("received_by_id")
-  receivedAt    DateTime?      @map("received_at") @db.Timestamptz
+  id                Int            @id @default(autoincrement())
+  date              DateTime       @db.Date
+  toWarehouseId     Int            @map("to_warehouse_id")
+  createdById       Int            @map("created_by_id")
+  note              String?
+  // Nama orang yang membawa barang (pemilik, karyawan, atau kurir), tertulis di surat jalan.
+  // Kosong untuk kiriman yang dibuat otomatis dari pembelian.
+  carrierName       String?        @map("carrier_name")
+  status            ShipmentStatus @default(in_transit)
+  receivedById      Int?           @map("received_by_id")
+  receivedAt        DateTime?      @map("received_at") @db.Timestamptz
   // Alasan dari admin outlet bila ada barang yang diterima kurang dari yang dikirim.
-  receiptNote   String?        @map("receipt_note")
+  receiptNote       String?        @map("receipt_note")
+  // Arsip penerimaan, diisi admin outlet setelah kiriman diterima: nama orang yang menerima barang
+  // dan tanda tangannya (gambar PNG, data URL). Tidak bisa diubah setelah disimpan.
+  receiverName      String?        @map("receiver_name")
+  receiverSignature String?        @map("receiver_signature")
+  signedAt          DateTime?      @map("signed_at") @db.Timestamptz
   // Terisi bila kiriman dibuat otomatis dari pembelian langsung ke outlet. Kiriman seperti ini
   // tidak mengurangi Gudang Pusat, dan hanya bisa diubah lewat pembeliannya.
-  purchaseId    Int?           @map("purchase_id")
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  purchaseId        Int?           @map("purchase_id")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
   purchase    Purchase?      @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   toWarehouse Warehouse      @relation(fields: [toWarehouseId], references: [id])
   createdBy   User           @relation(fields: [createdById], references: [id])
   receivedBy  User?          @relation("ShipmentReceivedBy", fields: [receivedById], references: [id])
   items       ShipmentItem[]
+  // Permintaan outlet yang dipenuhi lewat kiriman ini (bila ada).
+  request     StockRequest?
 
   @@unique([purchaseId, toWarehouseId]) // satu kiriman per outlet per pembelian
   @@index([toWarehouseId, date])
@@ -328,6 +351,49 @@ model ShipmentItem {
 
   @@index([shipmentId])
   @@map("shipment_items")
+}
+
+// permintaan_stok: admin outlet meminta barang dari Gudang Pusat. Super Admin menyetujui (boleh
+// mengubah jumlah atau membuang barang, lalu terbentuk kiriman berstatus diantar) atau menolak
+// dengan alasan. Selama menunggu, admin outlet boleh membatalkan. Stok baru berubah lewat
+// kirimannya, saat outlet menekan Diterima.
+model StockRequest {
+  id            Int                @id @default(autoincrement())
+  warehouseId   Int                @map("warehouse_id")
+  requestedById Int                @map("requested_by_id")
+  note          String?
+  status        StockRequestStatus @default(pending)
+  // Super Admin yang menyetujui atau menolak, kapan, dan alasan penolakan.
+  decidedById   Int?               @map("decided_by_id")
+  decidedAt     DateTime?          @map("decided_at") @db.Timestamptz
+  decisionNote  String?            @map("decision_note")
+  // Kiriman yang dibuat dari permintaan ini. Bila kiriman dibatalkan, permintaan kembali menunggu.
+  shipmentId    Int?               @unique @map("shipment_id")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  warehouse   Warehouse          @relation(fields: [warehouseId], references: [id])
+  requestedBy User               @relation("StockRequestRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User?              @relation("StockRequestDecidedBy", fields: [decidedById], references: [id])
+  shipment    Shipment?          @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  items       StockRequestItem[]
+
+  @@index([status])
+  @@index([warehouseId, createdAt])
+  @@map("stock_requests")
+}
+
+model StockRequestItem {
+  id        Int     @id @default(autoincrement())
+  requestId Int     @map("request_id")
+  itemId    Int     @map("item_id")
+  quantity  Decimal @db.Decimal(14, 3) // jumlah yang diminta
+
+  request StockRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  item    Item         @relation(fields: [itemId], references: [id])
+
+  @@unique([requestId, itemId])
+  @@map("stock_request_items")
 }
 
 // ───────────────────────── Rekap stok dan buku mutasi ─────────────────────────
@@ -427,9 +493,14 @@ model AuditLog {
   reason      String?
   changedById Int?        @map("changed_by_id")
   changedAt   DateTime    @default(now()) @map("changed_at") @db.Timestamptz
+  // Outlet (gudang) yang bersangkutan, untuk Riwayat Aktivitas admin outlet: rekap stok, kiriman,
+  // dan permintaan stok outlet itu. Kosong untuk data yang tidak milik satu outlet.
+  warehouseId Int?        @map("warehouse_id")
 
-  changedBy User? @relation(fields: [changedById], references: [id])
+  changedBy User?      @relation(fields: [changedById], references: [id])
+  warehouse Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
 
+  @@index([warehouseId, changedAt])
   @@index([changedAt])
   @@index([tableName, recordId])
   @@map("audit_logs")

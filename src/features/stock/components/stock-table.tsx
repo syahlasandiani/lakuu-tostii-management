@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileDown, PackageSearch, Search } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, PackageSearch, Search } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ItemIcon } from "@/components/shared/item-icon";
@@ -10,11 +11,10 @@ import { Pagination } from "@/components/shared/pagination";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Input } from "@/components/ui/input";
-import { headCell, bodyCell, numberCell } from "@/components/shared/table-styles";
+import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
 import { stockStatusLabel } from "@/features/stock/lib/stock-status";
 import type { StockRow, StockStatus } from "@/features/stock/types";
-import { downloadCsv } from "@/lib/csv";
 import { formatQuantity, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +33,8 @@ type StockTableProps = {
   rows: StockRow[];
   initialQuery?: string;
   initialStatus?: StatusFilter;
-  warehouseName: string;
+  // Gudang yang tampil; "Rincian" membuka pergerakan barang itu di menu Pemakaian.
+  warehouseId: number;
   // Kolom Nilai hanya untuk Super Admin.
   showValue: boolean;
   // Gudang sudah punya stok awal. Sebelum itu status belum bermakna dan tidak ditampilkan.
@@ -44,7 +45,7 @@ export function StockTable({
   rows,
   initialQuery = "",
   initialStatus = "all",
-  warehouseName,
+  warehouseId,
   showValue,
   opened = true,
 }: StockTableProps) {
@@ -78,31 +79,8 @@ export function StockTable({
 
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
-  // Mengekspor barang yang sedang tampil menurut pencarian dan filter.
-  function handleExport() {
-    downloadCsv(`stok-${warehouseName.toLowerCase()}.csv`, [
-      [
-        "Kode",
-        "Barang",
-        "Kategori",
-        "Stok",
-        "Minimum",
-        "Satuan",
-        "Status",
-        ...(showValue ? ["Nilai"] : []),
-      ],
-      ...filtered.map((row) => [
-        row.code,
-        row.name,
-        row.category,
-        String(row.quantity).replace(".", ","),
-        String(row.minStock).replace(".", ","),
-        row.baseUnit,
-        stockStatusLabel[row.status],
-        ...(showValue ? [Math.round(row.value ?? 0)] : []),
-      ]),
-    ]);
-  }
+  const detailHref = (itemId: number) =>
+    `/super/stock/usage?${new URLSearchParams({ warehouse: String(warehouseId), item: String(itemId) })}`;
 
   return (
     <SectionCard>
@@ -161,15 +139,6 @@ export function StockTable({
               aria-hidden
             />
           </div>
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={filtered.length === 0}
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium whitespace-nowrap shadow-xs transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50"
-          >
-            <FileDown className="size-4" aria-hidden />
-            Ekspor CSV
-          </button>
         </div>
       </div>
 
@@ -181,12 +150,12 @@ export function StockTable({
           <table className="hidden w-full table-fixed border-collapse md:table">
             {/* Kolom terbagi rata dan semuanya rata kiri, supaya jarak antar kolom seragam. */}
             <colgroup>
-              {(showValue ? [34, 14, 13, 13, 13, 13] : [38, 16, 15, 15, 16]).map((width, index) => (
+              {(showValue ? [34, 16, 14, 14, 13, 9] : [40, 18, 15, 17, 10]).map((width, index) => (
                 <col key={index} style={{ width: `${width}%` }} />
               ))}
             </colgroup>
             <thead>
-              <tr className="bg-surface">
+              <tr className={headRow}>
                 <th scope="col" className={headCell}>
                   Barang
                 </th>
@@ -196,9 +165,6 @@ export function StockTable({
                 <th scope="col" className={cn(headCell, "text-right")}>
                   Stok
                 </th>
-                <th scope="col" className={cn(headCell, "text-right")}>
-                  Minimum
-                </th>
                 <th scope="col" className={headCell}>
                   Status
                 </th>
@@ -207,11 +173,17 @@ export function StockTable({
                     Nilai
                   </th>
                 ) : null}
+                <th scope="col" className={headCell}>
+                  <span className="sr-only">Rincian</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {visible.map((row) => (
-                <tr key={row.code} className="border-b transition-colors hover:bg-surface/60">
+                <tr
+                  key={row.code}
+                  className="relative border-b transition-colors hover:bg-surface/60"
+                >
                   <td className={bodyCell}>
                     <div className="flex items-center gap-fib-2">
                       <ItemIcon category={row.category} />
@@ -224,9 +196,6 @@ export function StockTable({
                   <td className={bodyCell}>{row.category}</td>
                   <td className={cn(bodyCell, numberCell, "font-medium")}>
                     {formatQuantity(row.quantity, row.baseUnit)}
-                  </td>
-                  <td className={cn(bodyCell, numberCell, "text-muted-foreground")}>
-                    {formatQuantity(row.minStock, row.baseUnit)}
                   </td>
                   <td className={bodyCell}>
                     {opened ? (
@@ -246,6 +215,17 @@ export function StockTable({
                       )}
                     </td>
                   ) : null}
+                  <td className={cn(bodyCell, "text-right")}>
+                    {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
+                    <Link
+                      href={detailHref(row.itemId)}
+                      aria-label={`Rincian ${row.name}`}
+                      className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
+                    >
+                      Rincian
+                      <ChevronRight className="size-4" aria-hidden />
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -254,30 +234,29 @@ export function StockTable({
           {/* HP: daftar */}
           <ul className="flex flex-col md:hidden">
             {visible.map((row) => (
-              <li
-                key={row.code}
-                className="flex items-start justify-between gap-fib-2 border-b py-fib-2 first:pt-0"
-              >
-                <div className="flex min-w-0 items-center gap-fib-2">
-                  <ItemIcon category={row.category} />
-                  <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                    <p className="truncate font-medium">{row.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {row.code} · {row.category}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Minimum {formatQuantity(row.minStock, row.baseUnit)}
-                    </p>
+              <li key={row.code} className="border-b first:pt-0">
+                <Link
+                  href={detailHref(row.itemId)}
+                  className="flex items-start justify-between gap-fib-2 py-fib-2"
+                >
+                  <div className="flex min-w-0 items-center gap-fib-2">
+                    <ItemIcon category={row.category} />
+                    <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
+                      <p className="truncate font-medium">{row.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {row.code} · {row.category}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-fib-1">
-                  <p className="font-medium">{formatQuantity(row.quantity, row.baseUnit)}</p>
-                  {opened ? (
-                    <StockStatusBadge status={row.status} />
-                  ) : (
-                    <StatusBadge tone="idle" label="Belum diatur" />
-                  )}
-                </div>
+                  <div className="flex shrink-0 flex-col items-end gap-fib-1">
+                    <p className="font-medium">{formatQuantity(row.quantity, row.baseUnit)}</p>
+                    {opened ? (
+                      <StockStatusBadge status={row.status} />
+                    ) : (
+                      <StatusBadge tone="idle" label="Belum diatur" />
+                    )}
+                  </div>
+                </Link>
               </li>
             ))}
           </ul>

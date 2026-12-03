@@ -1,23 +1,37 @@
-import Link from "next/link";
-import { History } from "lucide-react";
+import {
+  CalendarCheck,
+  ChevronDown,
+  ClipboardCheck,
+  PackagePlus,
+  History,
+  Package,
+  ShoppingCart,
+  Tag,
+  Truck,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
+import { LinkPagination } from "@/components/shared/pagination";
 import { Field } from "@/components/shared/field";
 import { Select } from "@/components/shared/select";
-import { SectionCard } from "@/components/shared/section-card";
+import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { formatDateTime } from "@/lib/format";
+import { describeAudit, type AuditLookups } from "@/features/audit/lib/describe";
+import { formatClock, formatDateKey, toDateKey } from "@/lib/format";
 import type { AuditAction } from "@/generated/prisma/enums";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { listAuditLogs } from "@/server/services/audit-queries";
-import { isValidDateKey } from "@/server/time";
+import { AUDIT_PAGE_SIZE, listAuditLogs } from "@/server/services/audit-queries";
+import { isValidDateKey, todayKey, previousDateKey } from "@/server/time";
 
 const tableLabel: Record<string, string> = {
   count_sessions: "Rekap Stok",
-  stock_counts: "Isian rekap stok",
+  stock_counts: "Koreksi rekap stok",
   stock_movements: "Mutasi stok",
   items: "Barang",
   item_prices: "Harga",
@@ -26,38 +40,45 @@ const tableLabel: Record<string, string> = {
   warehouses: "Gudang/outlet",
   purchases: "Pembelian",
   shipments: "Pengiriman dan penerimaan",
+  stock_requests: "Permintaan stok",
   periods: "Akhiri bulan",
   users: "Akun",
 };
 
-// Lencana aksi di Riwayat Aktivitas (spesifikasi 5.3): buat, ubah, hapus.
+// Saringan jenis perubahan di Riwayat Aktivitas (spesifikasi 5.3): tambah, ubah, hapus.
 const actionLabel: Record<AuditAction, string> = {
-  create: "Buat",
+  create: "Tambah",
   update: "Ubah",
   delete: "Hapus",
 };
 
-// Nilai JSON ditampilkan apa adanya, diringkas bila terlalu panjang (misalnya potret laporan).
-function JsonBlock({ title, value }: { title: string; value: unknown }) {
-  if (value === null || value === undefined) return null;
-  const text = JSON.stringify(value, null, 2);
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <p className="text-xs font-medium text-muted-foreground">{title}</p>
-      <pre className="max-h-64 overflow-auto rounded-lg bg-surface p-fib-1 text-xs whitespace-pre-wrap break-all">
-        {text.length > 4000 ? `${text.slice(0, 4000)}\n…` : text}
-      </pre>
-    </div>
-  );
-}
+// Ikon di depan setiap aktivitas, menurut jenis datanya.
+const tableIcon: Record<string, LucideIcon> = {
+  count_sessions: ClipboardCheck,
+  stock_counts: ClipboardCheck,
+  items: Package,
+  item_prices: Tag,
+  categories: Package,
+  warehouse_items: Package,
+  purchases: ShoppingCart,
+  shipments: Truck,
+  stock_requests: PackagePlus,
+  periods: CalendarCheck,
+  users: UserRound,
+};
 
 // Riwayat Aktivitas (KF-47): siapa mengubah apa, kapan, nilai lama dan baru, serta alasannya.
+// Super Admin melihat semuanya; admin outlet hanya aktivitas yang menyangkut outletnya (lihat
+// listAuditLogs), tanpa harga.
 export async function AuditOverview({
   searchParams,
+  area = "super",
 }: {
   searchParams: PageProps<"/super/audit">["searchParams"];
+  area?: "super" | "outlet";
 }) {
-  const user = await requirePageUser("super_admin");
+  const user = await requirePageUser(area === "super" ? "super_admin" : "outlet_admin");
+  const basePath = area === "super" ? "/super/audit" : "/outlet/audit";
   const params = await searchParams;
   const text = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
   const filter = {
@@ -68,7 +89,33 @@ export async function AuditOverview({
     to: isValidDateKey(text("to")) ? text("to") : undefined,
     page: Number(text("page")) || 1,
   };
-  const data = await listAuditLogs(db, user, filter);
+  const [data, items, warehouses, categories] = await Promise.all([
+    listAuditLogs(db, user, filter),
+    db.item.findMany({ select: { id: true, name: true, unit: true } }),
+    db.warehouse.findMany({ select: { id: true, name: true } }),
+    db.category.findMany({ select: { id: true, name: true } }),
+  ]);
+  const lookups: AuditLookups = {
+    items: new Map(items.map((item) => [item.id, { name: item.name, unit: item.unit }])),
+    warehouses: new Map(warehouses.map((item) => [item.id, item.name])),
+    categories: new Map(categories.map((item) => [item.id, item.name])),
+    users: new Map(data.users.map((person) => [person.id, person.name])),
+  };
+  // Aktivitas dikelompokkan per hari, terbaru di atas, seperti daftar riwayat di iPhone.
+  const today = todayKey();
+  const yesterday = previousDateKey(today);
+  const days: { key: string; label: string; rows: typeof data.rows }[] = [];
+  for (const row of data.rows) {
+    const key = toDateKey(new Date(row.changedAt));
+    const last = days.at(-1);
+    if (last?.key === key) last.rows.push(row);
+    else
+      days.push({
+        key,
+        label: key === today ? "Hari ini" : key === yesterday ? "Kemarin" : formatDateKey(key),
+        rows: [row],
+      });
+  }
   const pageLink = (page: number) => {
     const query = new URLSearchParams(
       Object.entries({
@@ -76,7 +123,7 @@ export async function AuditOverview({
         page: String(page),
       }).filter(([, value]) => value !== ""),
     );
-    return `/super/audit?${query}`;
+    return `${basePath}?${query}`;
   };
 
   return (
@@ -84,10 +131,10 @@ export async function AuditOverview({
       <PageHeader title="Riwayat Aktivitas" />
       <SectionCard>
         <AutoSubmitForm
-          action="/super/audit"
-          className="grid gap-fib-2 sm:grid-cols-3 lg:grid-cols-5 lg:items-end"
+          action={basePath}
+          className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-5 lg:items-end"
         >
-          <Field label="Jenis Data" htmlFor="audit-table">
+          <Field label="Jenis data" htmlFor="audit-table" className="col-span-2 sm:col-span-1">
             <Select id="audit-table" name="table" defaultValue={filter.table ?? ""}>
               <option value="">Semua data</option>
               {data.tables.map((table) => (
@@ -97,7 +144,7 @@ export async function AuditOverview({
               ))}
             </Select>
           </Field>
-          <Field label="Jenis Perubahan" htmlFor="audit-action">
+          <Field label="Jenis perubahan" htmlFor="audit-action">
             <Select id="audit-action" name="action" defaultValue={filter.action ?? ""}>
               <option value="">Semua perubahan</option>
               {Object.entries(actionLabel).map(([value, label]) => (
@@ -107,7 +154,7 @@ export async function AuditOverview({
               ))}
             </Select>
           </Field>
-          <Field label="Diubah Oleh" htmlFor="audit-user">
+          <Field label="Oleh" htmlFor="audit-user">
             <Select id="audit-user" name="user" defaultValue={filter.userId ?? ""}>
               <option value="">Semua pengguna</option>
               {data.users.map((person) => (
@@ -117,7 +164,7 @@ export async function AuditOverview({
               ))}
             </Select>
           </Field>
-          <Field label="Tanggal Mulai" htmlFor="audit-from">
+          <Field label="Dari tanggal" htmlFor="audit-from">
             <Input
               id="audit-from"
               type="date"
@@ -126,73 +173,93 @@ export async function AuditOverview({
               className="h-11"
             />
           </Field>
-          <Field label="Tanggal Akhir" htmlFor="audit-to">
+          <Field label="Sampai tanggal" htmlFor="audit-to">
             <Input id="audit-to" type="date" name="to" defaultValue={filter.to} className="h-11" />
           </Field>
         </AutoSubmitForm>
       </SectionCard>
 
-      <SectionCard
-        title="Daftar Aktivitas"
-        action={<p className="text-sm text-muted-foreground">{data.total} aktivitas</p>}
-      >
-        {data.rows.length === 0 ? (
+      <h2 className="text-lg">Aktivitas</h2>
+      {data.rows.length === 0 ? (
+        <SectionCard>
           <EmptyState plain icon={History} title="Tidak ada aktivitas" />
-        ) : (
-          <ul className="flex flex-col">
-            {data.rows.map((row) => (
-              <li key={row.id} className="border-b py-fib-1 last:border-0">
-                <details className="group">
-                  <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-fib-2 gap-y-1 text-sm">
-                    <span className="w-36 shrink-0 text-muted-foreground">
-                      {formatDateTime(new Date(row.changedAt))}
+        </SectionCard>
+      ) : (
+        days.map((day) => (
+          <section key={day.key} aria-label={day.label} className="flex flex-col gap-fib-1">
+            <h3 className="px-1 text-sm font-semibold text-muted-foreground">{day.label}</h3>
+            <ul className={cn(cardClass, "flex flex-col divide-y overflow-hidden")}>
+              {day.rows.map((row) => {
+                const { title, details, more } = describeAudit(row, lookups);
+                const Icon = tableIcon[row.tableName] ?? History;
+                const heading = (
+                  <>
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-latte text-latte-foreground">
+                      <Icon className="size-[1.125rem]" aria-hidden />
                     </span>
-                    <span className="font-medium">{row.changedBy}</span>
-                    <span>
-                      {actionLabel[row.action]} {tableLabel[row.tableName] ?? row.tableName}
-                      <span className="text-muted-foreground"> #{row.recordId}</span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="font-medium">{title}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {row.changedBy} · {formatClock(new Date(row.changedAt))}
+                      </span>
+                      {row.reason ? (
+                        <span className="text-sm text-muted-foreground">Alasan: {row.reason}</span>
+                      ) : null}
                     </span>
-                    {row.reason ? (
-                      <span className="text-muted-foreground">Alasan: {row.reason}</span>
-                    ) : null}
-                  </summary>
-                  <div className="mt-fib-1 grid gap-fib-1 md:grid-cols-2">
-                    <JsonBlock title="Nilai lama" value={row.oldValues} />
-                    <JsonBlock title="Nilai baru" value={row.newValues} />
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ul>
-        )}
-        {data.pages > 1 ? (
-          <nav aria-label="Halaman" className="flex items-center justify-between text-sm">
-            {data.page > 1 ? (
-              <Link
-                href={pageLink(data.page - 1)}
-                className="font-medium text-primary hover:underline"
-              >
-                Sebelumnya
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span className="text-muted-foreground">
-              Halaman {data.page} dari {data.pages}
-            </span>
-            {data.page < data.pages ? (
-              <Link
-                href={pageLink(data.page + 1)}
-                className="font-medium text-primary hover:underline"
-              >
-                Berikutnya
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        ) : null}
-      </SectionCard>
+                  </>
+                );
+                return (
+                  <li key={row.id}>
+                    {details.length === 0 ? (
+                      <div className="flex items-start gap-fib-2 px-fib-2 py-fib-2 sm:px-fib-3">
+                        {heading}
+                      </div>
+                    ) : (
+                      <details className="group">
+                        <summary className="flex cursor-pointer list-none items-start gap-fib-2 px-fib-2 py-fib-2 transition-colors outline-none hover:bg-surface/60 focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-fib-3 [&::-webkit-details-marker]:hidden">
+                          {heading}
+                          <ChevronDown
+                            className="mt-2 size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out group-open:rotate-180"
+                            aria-hidden
+                          />
+                        </summary>
+                        {/* Rincian sejajar dengan judul (melewati ikon), baris bersekat tipis. */}
+                        <dl className="mx-fib-2 mb-fib-2 divide-y rounded-lg bg-surface/70 px-fib-2 text-sm sm:mr-fib-3 sm:ml-[4.125rem]">
+                          {details.map((detail, index) => (
+                            <div
+                              key={`${detail.label}-${index}`}
+                              className="flex items-baseline justify-between gap-fib-2 py-fib-1"
+                            >
+                              <dt className="min-w-0 truncate text-muted-foreground">
+                                {detail.label}
+                              </dt>
+                              <dd className="shrink-0 text-right font-medium">{detail.value}</dd>
+                            </div>
+                          ))}
+                          {more > 0 ? (
+                            <p className="py-fib-1 text-muted-foreground">
+                              dan {more} barang lainnya
+                            </p>
+                          ) : null}
+                        </dl>
+                      </details>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+      )}
+      {data.pages > 1 ? (
+        <LinkPagination
+          page={data.page}
+          pageSize={AUDIT_PAGE_SIZE}
+          total={data.total}
+          href={pageLink}
+          noun="aktivitas"
+        />
+      ) : null}
     </>
   );
 }

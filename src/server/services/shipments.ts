@@ -15,6 +15,11 @@ import {
   lockPairs,
   assertNotBeforeOpening,
 } from "@/server/services/stock-guard";
+import {
+  approveStockRequest,
+  assertRequestDestination,
+  reopenRequestOfShipment,
+} from "@/server/services/stock-requests";
 import { fromDbDate, nextDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type ShipmentItemInput = { itemId: number; quantity: string };
@@ -23,6 +28,8 @@ export type ShipmentInput = {
   date: DateKey;
   toWarehouseId: number;
   note: string | null;
+  // Pengantar barang (surat jalan); kosong untuk kiriman yang dibuat dari pembelian.
+  carrierName?: string | null;
   items: ShipmentItemInput[];
 };
 
@@ -73,14 +80,11 @@ async function validate(tx: Tx, input: ShipmentInput) {
   }
 }
 
-// Saat dicatat, barang hanya keluar dari Gudang Pusat (status diantar). Mutasi masuk ke outlet
-// baru dibuat ketika admin outlet menekan Diterima (receiveShipment).
-async function createItemsWithMovements(
-  tx: Tx,
-  shipmentId: number,
-  centralId: number,
-  input: ShipmentInput,
-) {
+// Barang keluar dari Gudang Pusat saat kiriman dicatat (status diantar): stok Pusat langsung
+// berkurang sebesar jumlah dikirim pada tanggal kirim, sesuai isi rak. Stok outlet baru bertambah
+// setelah admin outlet memeriksa barang lalu menekan Diterima (receiveShipment). Selama di jalan,
+// barang tidak tercatat di gudang mana pun.
+async function createItems(tx: Tx, shipmentId: number, centralId: number, input: ShipmentInput) {
   for (const line of input.items) {
     const created = await tx.shipmentItem.create({
       data: { shipmentId, itemId: line.itemId, quantity: line.quantity },
@@ -102,7 +106,13 @@ function centralPairs(centralId: number, itemIds: number[]): StockPair[] {
   return [...new Set(itemIds)].map((itemId) => ({ warehouseId: centralId, itemId }));
 }
 
-export async function createShipment(tx: Tx, user: UserContext, input: ShipmentInput) {
+// requestId: kiriman ini memenuhi permintaan stok outlet (permintaan itu sekaligus disetujui).
+export async function createShipment(
+  tx: Tx,
+  user: UserContext,
+  input: ShipmentInput,
+  options: { requestId?: number } = {},
+) {
   assertSuperAdmin(user);
   await validate(tx, input);
   const central = await centralWarehouse(tx);
@@ -116,18 +126,28 @@ export async function createShipment(tx: Tx, user: UserContext, input: ShipmentI
       toWarehouseId: input.toWarehouseId,
       createdById: user.userId,
       note: input.note,
+      carrierName: input.carrierName ?? null,
     },
   });
-  await createItemsWithMovements(tx, shipment.id, central.id, input);
+  await createItems(tx, shipment.id, central.id, input);
+  // Stok Pusat tidak boleh minus pada tanggal kirim maupun sesudahnya (kiriman bertanggal mundur).
   await assertCentralNotNegative(tx, central.id, itemIds, input.date, shipped(input));
   await recalculateFrom(tx, pairs, input.date);
   await writeAudit(tx, {
     tableName: "shipments",
+    warehouseId: input.toWarehouseId,
     recordId: shipment.id,
     action: "create",
-    newValues: { ...input, status: "in_transit" },
+    newValues: { ...input, status: "in_transit", requestId: options.requestId ?? null },
     userId: user.userId,
   });
+  if (options.requestId) {
+    await approveStockRequest(tx, user, options.requestId, {
+      id: shipment.id,
+      toWarehouseId: input.toWarehouseId,
+      items: input.items,
+    });
+  }
   return shipment;
 }
 
@@ -145,7 +165,8 @@ async function loadEditable(tx: Tx, shipmentId: number) {
   return shipment;
 }
 
-// Koreksi pengiriman hanya oleh Super Admin. Mutasinya dibuat ulang lalu stok Pusat diperiksa lagi.
+// Koreksi pengiriman hanya oleh Super Admin, selama belum diterima. Barang beserta mutasi keluar
+// Pusat dibuat ulang, lalu stok Pusat diperiksa lagi sejak tanggal terawal (lama atau baru).
 export async function updateShipment(
   tx: Tx,
   user: UserContext,
@@ -157,6 +178,7 @@ export async function updateShipment(
   await lockShipment(tx, shipmentId);
   const before = await loadEditable(tx, shipmentId);
   await validate(tx, input);
+  await assertRequestDestination(tx, shipmentId, input.toWarehouseId);
   const central = await centralWarehouse(tx);
   const itemIds = [
     ...new Set([
@@ -176,15 +198,17 @@ export async function updateShipment(
       date: toDbDate(input.date),
       toWarehouseId: input.toWarehouseId,
       note: input.note,
+      carrierName: input.carrierName ?? null,
     },
   });
-  await createItemsWithMovements(tx, shipmentId, central.id, input);
-
+  // Menghapus barang lama ikut menghapus mutasinya (relasi cascade).
+  await createItems(tx, shipmentId, central.id, input);
   const fromDate = oldDate < input.date ? oldDate : input.date;
   await assertCentralNotNegative(tx, central.id, itemIds, fromDate, shipped(input));
   await recalculateFrom(tx, pairs, fromDate);
   await writeAudit(tx, {
     tableName: "shipments",
+    warehouseId: input.toWarehouseId,
     recordId: shipmentId,
     action: "update",
     oldValues: {
@@ -198,8 +222,10 @@ export async function updateShipment(
   });
 }
 
-// Membatalkan pengiriman (spesifikasi 3.7): baris pengiriman dan mutasinya dihapus, isinya tetap
-// tersimpan di log beserta alasannya. Alasan wajib, minimal 3 karakter.
+// Membatalkan pengiriman (spesifikasi 3.7): baris pengiriman dihapus beserta mutasi keluar Pusat
+// (relasi cascade), jadi stok Pusat kembali seperti sebelum dikirim. Stok outlet belum berubah
+// karena belum diterima. Isinya tetap tersimpan di log beserta alasannya. Alasan wajib, minimal 3
+// karakter.
 export async function cancelShipment(
   tx: Tx,
   user: UserContext,
@@ -219,11 +245,12 @@ export async function cancelShipment(
   );
   await lockPairs(tx, pairs);
 
-  // Barang dan mutasinya ikut terhapus (relasi cascade).
+  await reopenRequestOfShipment(tx, user, shipmentId, reason.trim());
   await tx.shipment.delete({ where: { id: shipmentId } });
   await recalculateFrom(tx, pairs, fromDbDate(before.date));
   await writeAudit(tx, {
     tableName: "shipments",
+    warehouseId: before.toWarehouseId,
     recordId: shipmentId,
     action: "delete",
     oldValues: {
@@ -237,10 +264,11 @@ export async function cancelShipment(
   });
 }
 
-// Admin outlet memeriksa barang yang diantar pemilik lalu menekan Diterima. Jumlah diterima
-// boleh kurang dari yang dikirim (alasan wajib), tidak boleh lebih. Stok outlet bertambah
-// sebesar jumlah diterima, bertanggal tanggal kirim (lihat stockInDate). Sesudah diterima,
-// kiriman terkunci untuk semua orang.
+// Admin outlet memeriksa barang yang datang bersama surat jalan lalu menekan Diterima. Jumlah
+// diterima boleh kurang dari yang dikirim (alasan wajib), tidak boleh lebih. Saat ini stok outlet
+// bertambah sebesar jumlah diterima pada tanggal kirim (lihat stockInDate). Stok Pusat sudah
+// berkurang saat kiriman dicatat; selisihnya diputuskan Super Admin (resolveShortfall). Sesudah
+// diterima, kiriman terkunci untuk semua orang.
 export async function receiveShipment(
   tx: Tx,
   user: UserContext,
@@ -316,6 +344,7 @@ export async function receiveShipment(
   await recalculateFrom(tx, pairs, date);
   await writeAudit(tx, {
     tableName: "shipments",
+    warehouseId: warehouseId,
     recordId: shipmentId,
     action: "update",
     oldValues: { status: "in_transit" },
@@ -338,10 +367,11 @@ const shortfallLabel: Record<ShortfallAction, string> = {
   lost: "Selisih dicatat hilang atau rusak",
 };
 
-// Super Admin memutuskan barang kiriman yang diterima kurang. "Kembali ke Pusat" mengembalikan
-// selisihnya ke stok Gudang Pusat pada tanggal kirim (barang tidak jadi keluar, atau untuk kiriman
-// dari pembelian: dibawa pulang dan disimpan di Pusat). "Hilang" tidak mengubah stok: barang sudah
-// keluar Pusat (atau tidak pernah masuk Pusat) dan tidak pernah masuk outlet. Alasan wajib.
+// Super Admin memutuskan barang kiriman yang diterima kurang. Selisihnya tidak tercatat di gudang
+// mana pun (sudah keluar dari Pusat saat dikirim, atau dari pembelian langsung yang tidak lewat
+// Pusat), jadi aturannya sama untuk semua kiriman: "Kembali ke Pusat" menambah stok Pusat sebesar
+// selisih pada hari keputusan, "Hilang" tidak mengubah stok dan hanya tercatat di log. Alasan
+// wajib untuk "Hilang".
 export async function resolveShortfall(
   tx: Tx,
   user: UserContext,
@@ -362,7 +392,7 @@ export async function resolveShortfall(
   if (input.action === "lost" && (!note || note.length < 3)) {
     throw new BusinessError("REASON_REQUIRED");
   }
-  const date = fromDbDate(line.shipment.date);
+  const date = todayKey();
   if (await isMonthClosed(tx, date)) throw new BusinessError("MONTH_CLOSED");
 
   const central = await centralWarehouse(tx);
@@ -393,10 +423,11 @@ export async function resolveShortfall(
   });
   if (updated.count === 0) throw new BusinessError("SHORTFALL_RESOLVED");
 
+  // Hanya barang yang kembali yang masuk buku stok lagi (lihat penjelasan di atas).
   if (input.action === "returned") {
     await tx.stockMovement.create({
       data: {
-        date: line.shipment.date,
+        date: toDbDate(date),
         warehouseId: central.id,
         itemId: line.itemId,
         quantity: shortfall,
@@ -408,6 +439,7 @@ export async function resolveShortfall(
   }
   await writeAudit(tx, {
     tableName: "shipments",
+    warehouseId: line.shipment.toWarehouseId,
     recordId: line.shipmentId,
     action: "update",
     newValues: {
@@ -444,4 +476,58 @@ async function lockShipment(tx: Tx, shipmentId: number) {
 // Jumlah kiriman per barang, untuk menghitung "tersedia" di pesan stok Pusat kurang.
 function shipped(input: ShipmentInput) {
   return new Map(input.items.map((line) => [line.itemId, line.quantity]));
+}
+
+// Batas gambar tanda tangan (data URL PNG). Coretan tangan di kanvas HP biasanya 5–40 KB.
+const SIGNATURE_MAX_LENGTH = 400_000;
+
+// Arsip penerimaan oleh admin outlet setelah kiriman diterima: nama orang yang menerima barang
+// dan tanda tangannya. Hanya untuk kiriman ke outletnya sendiri, dan hanya sekali (arsip tidak
+// diubah). Gambar tanda tangan tidak ikut dicatat di Riwayat Aktivitas, cukup nama dan waktunya.
+export async function signShipmentReceipt(
+  tx: Tx,
+  user: UserContext,
+  shipmentId: number,
+  input: { name: string; signature: string },
+) {
+  const warehouseId = assertOutletAdmin(user);
+  const shipment = await tx.shipment.findUnique({
+    where: { id: shipmentId },
+    select: { toWarehouseId: true, status: true, signedAt: true },
+  });
+  // Kiriman ke outlet lain diperlakukan seperti tidak ada.
+  if (!shipment || shipment.toWarehouseId !== warehouseId) throw new BusinessError("NOT_FOUND");
+  if (shipment.status !== "received") {
+    throw new BusinessError("INVALID_INPUT", "Tekan Diterima dulu sebelum mengisi tanda tangan.");
+  }
+  const name = input.name.trim();
+  if (name.length < 2 || name.length > 80) {
+    throw new BusinessError("INVALID_INPUT", "Isi nama penerima (2–80 huruf).");
+  }
+  if (
+    !input.signature.startsWith("data:image/png;base64,") ||
+    input.signature.length > SIGNATURE_MAX_LENGTH
+  ) {
+    throw new BusinessError(
+      "INVALID_INPUT",
+      "Tanda tangan belum terbaca. Coba tanda tangani lagi.",
+    );
+  }
+  const signedAt = new Date();
+  const updated = await tx.shipment.updateMany({
+    where: { id: shipmentId, signedAt: null },
+    data: { receiverName: name, receiverSignature: input.signature, signedAt },
+  });
+  if (updated.count === 0) {
+    throw new BusinessError("INVALID_INPUT", "Tanda tangan penerima sudah tersimpan sebelumnya.");
+  }
+  await writeAudit(tx, {
+    tableName: "shipments",
+    warehouseId: warehouseId,
+    recordId: shipmentId,
+    action: "update",
+    newValues: { receiverName: name, signedAt },
+    reason: "Tanda tangan penerima disimpan",
+    userId: user.userId,
+  });
 }

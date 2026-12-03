@@ -33,8 +33,9 @@ export async function assertNotBeforeOpening(tx: Tx, warehouseIds: number[], dat
   );
 }
 
-// Saldo terendah sejak tanggal tertentu (termasuk semua mutasi yang sudah tercatat), beserta
-// tanggal saat saldo itu terjadi. Dipakai untuk memastikan stok tidak pernah minus pada tanggal
+// Saldo akhir hari terendah sejak tanggal tertentu (termasuk semua mutasi yang sudah tercatat),
+// beserta tanggal saat saldo itu terjadi. Saldo akhir tanggal pertama sudah memuat mutasinya,
+// jadi barang yang dibeli hari ini bisa langsung dikirim hari ini. Dipakai untuk memastikan stok tidak pernah minus pada tanggal
 // mana pun sesudah perubahan bertanggal mundur.
 export async function lowestBalanceFrom(
   tx: Tx,
@@ -55,12 +56,16 @@ export async function lowestBalanceFrom(
   });
 
   let balance = opening._sum.quantity ?? new Prisma.Decimal(0);
-  let lowest = { balance, date: fromDate };
+  // Tanpa mutasi pada tanggal pertama, saldo akhirnya sama dengan saldo sebelumnya.
+  let lowest: { balance: Prisma.Decimal; date: DateKey } | null =
+    daily[0] && fromDbDate(daily[0].date) === fromDate ? null : { balance, date: fromDate };
   for (const day of daily) {
     balance = balance.add(day._sum.quantity ?? 0);
-    if (balance.lessThan(lowest.balance)) lowest = { balance, date: fromDbDate(day.date) };
+    if (!lowest || balance.lessThan(lowest.balance)) {
+      lowest = { balance, date: fromDbDate(day.date) };
+    }
   }
-  return lowest;
+  return lowest ?? { balance, date: fromDate };
 }
 
 // Pemeriksaan stok Pusat (spesifikasi 3.7, A5): dijalankan setelah mutasi ditulis di dalam

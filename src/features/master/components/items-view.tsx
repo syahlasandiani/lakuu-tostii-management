@@ -18,16 +18,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   addPriceAction,
-  createItemAction,
   setWarehouseItemsAction,
   updateItemAction,
 } from "@/features/master/actions";
 import { formatDateKey, formatPrice, formatQuantity, formatUnit } from "@/lib/format";
 import { parseQuantity, rewriteQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
+import { ITEM_UNITS } from "@/features/master/units";
 import type { MasterItem } from "@/server/services/master-queries";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { headCell, bodyCell } from "@/components/shared/table-styles";
+import { headCell, headRow, bodyCell } from "@/components/shared/table-styles";
 
 type Option = { id: number; name: string };
 
@@ -36,11 +36,9 @@ type ItemsViewProps = {
   categories: Option[];
   warehouses: Option[];
   today: string;
-  // Kata kunci awal dari alamat (?q=), misalnya setelah impor.
+  // Kata kunci awal dari alamat (?q=).
   initialQuery?: string;
 };
-
-const UNITS = ["liter", "kg", "gram", "pcs", "pack"] as const;
 
 // Barang nonaktif: sudah dihapus tetapi punya riwayat stok, jadi disimpan dan disembunyikan.
 // Barang yang masih dipakai tidak diberi label, supaya daftar tidak penuh tulisan "Aktif".
@@ -55,18 +53,11 @@ function priceLabel(item: MasterItem) {
 
 // Daftar barang (spesifikasi 5.3). Setiap baris membuka rincian barang, tempat mengubah data,
 // harga, gudang, dan menghapus barang.
-export function ItemsView({
-  items,
-  categories,
-  warehouses,
-  today,
-  initialQuery = "",
-}: ItemsViewProps) {
+export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewProps) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("active");
-  const [creating, setCreating] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -86,9 +77,11 @@ export function ItemsView({
   return (
     <>
       <PageHeader title="Barang">
-        <Button className="h-11 px-fib-2" onClick={() => setCreating(true)}>
-          <Plus aria-hidden />
-          Tambah barang
+        <Button asChild className="h-11 px-fib-2">
+          <Link href="/super/items/new">
+            <Plus aria-hidden />
+            Tambah barang
+          </Link>
         </Button>
       </PageHeader>
 
@@ -155,7 +148,7 @@ export function ItemsView({
                 ))}
               </colgroup>
               <thead>
-                <tr className="bg-surface">
+                <tr className={headRow}>
                   <th scope="col" className={headCell}>
                     Barang
                   </th>
@@ -205,7 +198,7 @@ export function ItemsView({
                     <td className={bodyCell}>
                       <p>{priceLabel(item)}</p>
                       {item.currentPrice ? (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs whitespace-nowrap text-muted-foreground">
                           sejak {formatDateKey(item.currentPrice.effectiveFrom)}
                         </p>
                       ) : null}
@@ -267,62 +260,43 @@ export function ItemsView({
           </>
         )}
       </SectionCard>
-
-      <ItemFormDialog
-        open={creating}
-        item={null}
-        categories={categories}
-        warehouses={warehouses}
-        today={today}
-        onClose={() => setCreating(false)}
-        onCreated={(itemId) => router.push(`/super/items/${itemId}`)}
-      />
     </>
   );
 }
 
-// Tambah atau ubah data barang. Barang baru langsung diberi harga awal dan bisa didaftarkan ke
-// beberapa gudang sekaligus (spesifikasi 3.3).
+// Ubah data barang (kode, nama, kategori, satuan). Barang baru ditambah lewat halaman
+// /super/items/new.
 export function ItemFormDialog({
   open,
   item,
   categories,
-  warehouses,
-  today,
   onClose,
-  onCreated,
 }: {
   open: boolean;
-  item: MasterItem | null;
+  item: MasterItem;
   categories: Option[];
-  warehouses: Option[];
-  today: string;
   onClose: () => void;
-  onCreated?: (itemId: number) => void;
 }) {
-  const unitLocked = Boolean(item?.hasMovements);
+  const unitLocked = item.hasMovements;
 
   return (
-    <FormDialog<{ itemId: number } | undefined>
+    <FormDialog
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={item ? `Ubah ${item.name}` : "Tambah barang"}
-      action={item ? updateItemAction : createItemAction}
-      onSuccess={(data) => {
-        if (data) onCreated?.(data.itemId);
-      }}
-      submitLabel={item ? "Simpan perubahan" : "Simpan barang"}
-      successMessage={item ? "Perubahan barang disimpan." : "Barang ditambahkan."}
+      title={`Ubah ${item.name}`}
+      action={updateItemAction}
+      submitLabel="Simpan perubahan"
+      successMessage="Perubahan barang disimpan."
     >
-      {item ? <input type="hidden" name="itemId" value={item.id} /> : null}
+      <input type="hidden" name="itemId" value={item.id} />
       <div className="grid gap-fib-2 sm:grid-cols-[38.2fr_61.8fr]">
         <Field label="Kode" htmlFor="item-code">
           <Input
             id="item-code"
             name="code"
-            defaultValue={item?.code}
+            defaultValue={item.code}
             required
             autoComplete="off"
             className="h-11 uppercase"
@@ -332,7 +306,7 @@ export function ItemFormDialog({
           <Input
             id="item-name"
             name="name"
-            defaultValue={item?.name}
+            defaultValue={item.name}
             required
             autoComplete="off"
             className="h-11"
@@ -341,12 +315,7 @@ export function ItemFormDialog({
       </div>
       <div className="grid gap-fib-2 sm:grid-cols-2">
         <Field label="Kategori" htmlFor="item-category">
-          <Select
-            id="item-category"
-            name="categoryId"
-            defaultValue={item?.categoryId ?? ""}
-            required
-          >
+          <Select id="item-category" name="categoryId" defaultValue={item.categoryId} required>
             <option value="" disabled>
               Pilih kategori
             </option>
@@ -360,72 +329,28 @@ export function ItemFormDialog({
         <Field
           label="Satuan"
           htmlFor="item-unit"
-          hint={
-            unitLocked
-              ? "Terkunci karena barang sudah punya riwayat stok."
-              : "Satu satuan untuk semua gudang."
-          }
+          hint={unitLocked ? "Terkunci, sudah ada riwayat stok." : undefined}
         >
           {/* Select yang dinonaktifkan tidak ikut terkirim, jadi nilainya dikirim lewat input tersembunyi. */}
           <Select
             id="item-unit"
             name={unitLocked ? undefined : "unit"}
-            defaultValue={item?.unit ?? ""}
+            defaultValue={item.unit}
             required
             disabled={unitLocked}
           >
             <option value="" disabled>
               Pilih satuan
             </option>
-            {UNITS.map((unit) => (
+            {ITEM_UNITS.map((unit) => (
               <option key={unit} value={unit}>
                 {formatUnit(unit)}
               </option>
             ))}
           </Select>
-          {unitLocked && item ? <input type="hidden" name="unit" value={item.unit} /> : null}
+          {unitLocked ? <input type="hidden" name="unit" value={item.unit} /> : null}
         </Field>
       </div>
-      {item ? null : (
-        <fieldset className="flex flex-col gap-fib-1">
-          <legend className="mb-fib-1 text-sm font-medium">Daftarkan ke gudang</legend>
-          <div className="flex flex-wrap gap-x-fib-3 gap-y-fib-1">
-            {warehouses.map((warehouse) => (
-              <label key={warehouse.id} className="flex items-center gap-fib-1 text-sm">
-                <input
-                  type="checkbox"
-                  name="warehouse"
-                  value={warehouse.id}
-                  defaultChecked
-                  className="size-5 accent-primary"
-                />
-                {warehouse.name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      {item ? null : (
-        <div className="grid gap-fib-2 sm:grid-cols-2">
-          <Field
-            label="Harga per satuan (opsional)"
-            htmlFor="item-price"
-            hint="Titik untuk ribuan, koma untuk desimal. Contoh: 17.000"
-          >
-            <PriceInput id="item-price" name="pricePerUnit" />
-          </Field>
-          <Field label="Berlaku mulai" htmlFor="item-price-date">
-            <Input
-              id="item-price-date"
-              name="priceEffectiveFrom"
-              type="date"
-              defaultValue={today}
-              required
-              className="h-11"
-            />
-          </Field>
-        </div>
-      )}
     </FormDialog>
   );
 }

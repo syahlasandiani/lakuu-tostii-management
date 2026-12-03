@@ -10,7 +10,8 @@ export type SummaryItem = {
 };
 
 // Ringkasan angka dalam satu kartu bersekat (bukan kartu terpisah per angka), supaya bentuknya sama
-// di semua halaman.
+// di semua halaman. Di HP tiap angka satu baris ringkas (label kiri, angka kanan); mulai tablet
+// berdiri sebagai kolom.
 export function SummaryStrip({ label, items }: { label: string; items: SummaryItem[] }) {
   return (
     <section
@@ -24,18 +25,23 @@ export function SummaryStrip({ label, items }: { label: string; items: SummaryIt
       )}
     >
       {items.map((item) => (
-        <div key={item.label} className="flex min-w-0 flex-col gap-1 p-fib-3">
+        <div
+          key={item.label}
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-fib-2 gap-y-0.5 px-fib-3 py-fib-2 sm:flex sm:flex-col sm:items-stretch sm:gap-1 sm:p-fib-3"
+        >
           <p className="text-sm text-muted-foreground">{item.label}</p>
           <p
             className={cn(
-              "text-xl font-semibold",
+              "col-start-2 row-start-1 text-right text-lg font-semibold sm:text-left sm:text-xl",
               item.tone === "warning" && "text-amber-800",
               item.tone === "danger" && "text-destructive",
             )}
           >
             {item.value}
           </p>
-          {item.note ? <p className="text-xs text-muted-foreground">{item.note}</p> : null}
+          {item.note ? (
+            <p className="col-span-2 text-xs text-muted-foreground">{item.note}</p>
+          ) : null}
         </div>
       ))}
     </section>

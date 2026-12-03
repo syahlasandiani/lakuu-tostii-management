@@ -2,9 +2,9 @@ import {
   Boxes,
   ClipboardCheck,
   History,
-  House,
   LayoutDashboard,
   Package,
+  PackagePlus,
   Truck,
   Users,
   type LucideIcon,
@@ -16,7 +16,7 @@ export type NavItem = {
   shortTitle: string;
   href: string;
   icon: LucideIcon;
-  // Submenu di sidebar (misalnya Stok: Stok Barang, Pembelian, Pengiriman).
+  // Submenu di sidebar (misalnya Stok: Stok Barang, Pemakaian, Pembelian, Pengiriman).
   children?: TabItem[];
 };
 
@@ -28,14 +28,18 @@ export type TabItem = { title: string; href: string };
 // Halaman di dalam menu Stok dan Barang. Tampil sebagai submenu di sidebar.
 export const stockTabs: TabItem[] = [
   { title: "Stok Barang", href: "/super/stock" },
+  // Super Admin tidak mengisi rekap stok; ia hanya mengoreksi laporan outlet (spesifikasi 3.8).
+  { title: "Koreksi Rekap", href: "/super/stock/counts" },
+  { title: "Pemakaian", href: "/super/stock/usage" },
   { title: "Pembelian", href: "/super/stock/purchases" },
   { title: "Pengiriman", href: "/super/stock/shipments" },
+  // Permintaan barang dari outlet; disetujui dengan membuat kiriman.
+  { title: "Permintaan Outlet", href: "/super/stock/requests" },
 ];
 
 export const itemTabs: TabItem[] = [
   { title: "Daftar Barang", href: "/super/items" },
   { title: "Kategori", href: "/super/items/categories" },
-  { title: "Impor Excel", href: "/super/items/import" },
 ];
 
 // Menu Super Admin: lima menu dalam tiga kelompok. Halaman lain dibuka lewat submenu di sidebar,
@@ -85,20 +89,37 @@ export const superNav: NavGroup[] = [
   },
 ];
 
-// Menu admin outlet: dashboard, kiriman masuk dari Gudang Pusat, dan rekap stok harian (urut sesuai
-// alur kerja: terima kiriman dulu, baru rekap).
+// Menu admin outlet, dikelompokkan seperti menu Super Admin: pekerjaan harian (urut sesuai alur:
+// terima kiriman dulu, baru rekap; minta barang bila perlu), lalu riwayat aktivitas outlet itu.
 export const outletNav: NavGroup[] = [
   {
-    label: "Menu",
+    label: "Operasional Harian",
     items: [
-      { title: "Dashboard", shortTitle: "Dashboard", href: "/outlet/home", icon: House },
+      {
+        title: "Dashboard",
+        shortTitle: "Dashboard",
+        href: "/outlet/dashboard",
+        icon: LayoutDashboard,
+      },
       { title: "Kiriman Masuk", shortTitle: "Kiriman", href: "/outlet/shipments", icon: Truck },
       {
         title: "Rekap Stok",
         shortTitle: "Rekap Stok",
-        href: "/outlet/count",
+        href: "/outlet/counts",
         icon: ClipboardCheck,
       },
+      {
+        title: "Permintaan Stok",
+        shortTitle: "Minta",
+        href: "/outlet/requests",
+        icon: PackagePlus,
+      },
+    ],
+  },
+  {
+    label: "Pengawasan",
+    items: [
+      { title: "Riwayat Aktivitas", shortTitle: "Riwayat", href: "/outlet/audit", icon: History },
     ],
   },
 ];
@@ -112,4 +133,5 @@ export const superMobileNav: NavItem[] = [
   superItem("/super/stock"),
   superItem("/super/items"),
 ];
-export const outletMobileNav: NavItem[] = outletNav[0].items;
+// Admin outlet: kelima menunya langsung di navigasi bawah.
+export const outletMobileNav: NavItem[] = outletNav.flatMap((group) => group.items);

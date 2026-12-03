@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Tx } from "@/server/db";
 import {
+  correctDailyCount,
   markHoliday,
   setOpeningStock,
   submitDailyCount,
@@ -331,20 +332,28 @@ describe("hari libur", () => {
   });
 });
 
-describe("hari libur oleh Super Admin", () => {
-  it("boleh untuk outlet mana pun dan tanggal lama, tapi tidak untuk Pusat atau tanggal yang sudah terisi", async () => {
+describe("Super Admin tidak mengisi rekap stok", () => {
+  it("tidak bisa menandai libur dan hanya mengoreksi laporan yang sudah dikirim", async () => {
     await inRollback(async (tx) => {
-      const { admin, boss, outlet, pusat } = await setup(tx);
-      const lastWeek = "2026-09-10";
-      const session = await markHoliday(tx, boss, lastWeek, outlet.id);
-      expect(session).toMatchObject({ warehouseId: outlet.id, status: "holiday" });
-      // Menandai libur dua kali tidak mengubah apa pun (spesifikasi 3.8).
-      expect((await markHoliday(tx, boss, lastWeek, outlet.id)).id).toBe(session.id);
-      await expect(markHoliday(tx, boss, today, pusat.id)).rejects.toMatchObject({
-        code: "NOT_FOUND",
+      const { admin, boss, outlet, gula } = await setup(tx);
+      await expect(markHoliday(tx, boss, today)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      const correction = {
+        warehouseId: outlet.id,
+        date: today,
+        entries: [{ itemId: gula.id, physicalQuantity: "4" }],
+        reason: "Salah hitung",
+      };
+      // Belum dikirim: tidak ada yang bisa dikoreksi.
+      await expect(correctDailyCount(tx, boss, correction)).rejects.toMatchObject({
+        code: "COUNT_NOT_SENT",
+      });
+      // Libur juga bukan laporan berisi angka.
+      await markHoliday(tx, admin, today);
+      await expect(correctDailyCount(tx, boss, correction)).rejects.toMatchObject({
+        code: "COUNT_NOT_SENT",
       });
       // Admin outlet tetap hanya hari ini atau kemarin.
-      await expect(markHoliday(tx, admin, lastWeek)).rejects.toMatchObject({
+      await expect(markHoliday(tx, admin, "2026-09-10")).rejects.toMatchObject({
         code: "COUNT_DATE_NOT_ALLOWED",
       });
     });

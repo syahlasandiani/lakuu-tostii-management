@@ -8,7 +8,7 @@ import { db } from "@/server/db";
 import { getPurchaseDetail } from "@/server/services/purchase-queries";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 
-export const metadata: Metadata = { title: "Detail Pembelian" };
+export const metadata: Metadata = { title: "Rincian Pembelian" };
 
 async function Detail({ params, searchParams }: PageProps<"/super/stock/purchases/[id]">) {
   const user = await requirePageUser("super_admin");

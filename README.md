@@ -1,28 +1,29 @@
-# Lakuu & Tostii Management
+# Manajemen Stok Lakuu & Tostii
 
-Aplikasi web untuk mengelola stok, pembelian dan reimburse, pemasukan, absensi dan gaji, serta laba rugi
-dua usaha FNB: Lakuu dan Tostii (satu outlet per usaha). Dibuat sebagai Tugas Akhir.
+Aplikasi web untuk mengelola stok bahan di Gudang Pusat dan outlet dua usaha FNB, Lakuu dan Tostii
+(satu outlet per usaha). Cakupannya: stok, pembelian, pengiriman, dan rekap stok harian. Dibuat
+sebagai Tugas Akhir.
 
 Acuan sistem: [docs/Spesifikasi-Sistem-Laku-Kopi-Tosti.pdf](docs/Spesifikasi-Sistem-Laku-Kopi-Tosti.pdf).
 Perbedaan yang disengaja dengan dokumen itu dicatat di [docs/decisions.md](docs/decisions.md).
 
 ## Fitur
 
-**Super Admin** (Fasya, Ninuk), enam menu dalam tiga kelompok. Halaman lain dibuka lewat tab di
-dalam menunya:
+**Super Admin** (Fasya, Ninuk), lima menu dalam tiga kelompok. Halaman lain dibuka lewat submenu di
+sidebar:
 
-| Kelompok           | Menu             | Isi                                                                                                                               |
-| ------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Operasional Harian | Dashboard        | Perlu Tindakan, status laporan karyawan hari ini, barang menipis, reimburse, laba bersih draf, riwayat 7 hari, koreksi rekap stok |
-|                    | Stok             | Tab Stok (per lokasi, bandingkan 3 hari, atur stok awal), Pembelian (foto nota), Pengiriman (Pusat ke outlet)                     |
-|                    | Operasional      | Biaya listrik, iuran, internet, lain-lain per outlet; insentif tampil otomatis                                                    |
-| Data Master        | Karyawan         | Karyawan dan akun, absensi per karyawan, tarif gaji, akun super admin, lokasi outlet untuk absensi                                |
-|                    | Barang           | Tab Barang (harga bertanggal, gudang terdaftar), Kategori, Impor Excel                                                            |
-| Keuangan           | Laporan Keuangan | Tab Laba Rugi (akhiri bulan), Pemasukan (koreksi), Pembelian dan Reimburse, Operasional, Gaji, Riwayat Aktivitas                  |
+| Kelompok           | Menu              | Isi                                                                                                 |
+| ------------------ | ----------------- | --------------------------------------------------------------------------------------------------- |
+| Operasional Harian | Dashboard         | Perlu Tindakan, stok rendah per lokasi, rekap stok hari ini, rekap stok 7 hari terakhir             |
+|                    | Stok              | Stok Barang (per lokasi, perbandingan stok H-3 sampai hari ini, atur stok awal), Koreksi Rekap,     |
+|                    |                   | Pemakaian (per outlet per bulan, akhiri bulan), Pembelian (foto nota), Pengiriman (Pusat ke outlet) |
+| Data Master        | Barang            | Daftar Barang (harga bertanggal, gudang terdaftar, stok minimum), Kategori                          |
+|                    | Akun              | Akun admin outlet dan Super Admin                                                                   |
+| Pengawasan         | Riwayat Aktivitas | Semua perubahan data                                                                                |
 
-**Karyawan (admin outlet)**, setiap karyawan punya akun: Dashboard (tiga tugas hari ini), Laporan
-Pemasukan tunai dan QRIS, Rekap Stok, dan Absensi (tombol masuk/pulang dengan lokasi HP). Karyawan tidak
-pernah menerima harga, nilai, nominal nota, atau gaji (dijaga di server dan dengan tes otomatis).
+**Admin outlet** (setiap karyawan punya akun): Dashboard (tugas hari ini), Kiriman Masuk (memeriksa
+dan menerima kiriman dari Gudang Pusat), dan Rekap Stok. Admin outlet tidak pernah menerima harga,
+nilai, atau nominal nota (dijaga di server dan dengan tes otomatis).
 
 ## Teknologi
 
@@ -72,20 +73,16 @@ Seed juga mengisi 128 barang asli dari `prisma/data/items.ts`: barang Lakuu dari
 (sudah berharga) dan barang Tostii dari form stok manual (harga belum ada). Pengujian memakai
 barang contoh yang kecil (`SEED_DEMO_ITEMS=true`).
 
-Karyawan baru yang dibuat dari menu Karyawan mendapat kata sandi sementara dari sistem
+Akun baru yang dibuat dari menu Akun mendapat kata sandi sementara dari sistem
 (tampil sekali setelah disimpan). Login ditolak 15 menit bila 5 kali gagal untuk email dan IP yang
 sama.
 
 ### Persiapan go-live
 
-1. Lengkapi harga dan stok minimum di **Barang** (barang baru bisa lewat **Barang › Impor Excel**).
-2. Atur lokasi tiap outlet di **Karyawan › Lokasi outlet untuk absensi** (paling mudah sambil
-   berdiri di outlet).
-3. Buat karyawan beserta akunnya di **Karyawan**.
-4. Isi stok awal tiap gudang lewat **Stok › Atur Stok Awal** (tombolnya hanya muncul selama masih
+1. Lengkapi harga dan stok minimum di **Barang**.
+2. Buat akun admin outlet untuk tiap karyawan di **Akun**.
+3. Isi stok awal tiap gudang lewat **Stok › Atur Stok Awal** (tombolnya hanya muncul selama masih
    ada gudang tanpa riwayat stok).
-
-Absensi memakai lokasi HP, jadi aplikasi produksi wajib diakses lewat HTTPS.
 
 ### Zona waktu
 
@@ -100,7 +97,7 @@ pengembangan tidak tersentuh. Database ini dibuat otomatis saat volume Docker di
 Bila volume Docker sudah ada sebelumnya, buat sekali secara manual:
 
 ```bash
-docker compose exec db psql -U postgres -c "create database stok_lakuu_tostii_test"
+docker compose exec db psql -U postgres -c 'create database "manajemen-stok-lakuu-tostii-test"'
 ```
 
 Setiap `npm run test:e2e` membuat satu usaha dan outlet uji baru (`Outlet E2E ...`) di database
@@ -127,8 +124,8 @@ Sekali saja sebelum `npm run test:e2e` pertama: `npx playwright install chromium
 src/
   app/          halaman (Next.js App Router)
   components/   komponen tampilan bersama
-  config/       daftar menu dan aturan absensi (pembulatan, radius)
-  features/     kode per fitur (stok, pemasukan, absensi, gaji, keuangan, ...)
+  config/       daftar menu dan identitas aplikasi
+  features/     kode per fitur (stok, pembelian, pengiriman, barang, akun, ...)
   lib/          fungsi bantu yang dipakai browser dan server (format dan baca angka)
   server/       khusus server: koneksi database, sesi login, izin, layanan, bentuk data per peran
 storage/        foto nota saat pengembangan (tidak masuk git)

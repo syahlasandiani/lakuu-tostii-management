@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } fro
 import { toast } from "sonner";
 import { CalendarOff, CircleCheck, Clock, Lock, PackageSearch, TriangleAlert } from "lucide-react";
 
+import { actionBarClass } from "@/components/shared/action-bar";
 import { DayTabs } from "@/components/shared/day-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FormError } from "@/components/shared/form-error";
@@ -35,6 +36,7 @@ import { formatClock, formatDateKey, formatQuantity } from "@/lib/format";
 import { roundQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import type { CountDayStatus, CountSheet } from "@/server/dto/counts";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 const dayStatusLabel: Record<CountDayStatus, string> = {
   open: "Belum dikirim",
@@ -270,7 +272,7 @@ function CountFormBody({
         days={days.map((day) => ({ date: day.date, status: dayStatusLabel[day.status] }))}
         active={date}
         today={today}
-        basePath="/outlet/count"
+        basePath="/outlet/counts"
         label="Tanggal rekap stok"
       />
 
@@ -315,15 +317,11 @@ function CountFormBody({
                   : `Rekap stok ${formatDateKey(date)} terkirim.`}
             </p>
             {holiday ? (
-              <p className="text-xs opacity-80">
-                Ditandai oleh {session.completedBy}. Bila cabang ternyata buka, isi dan kirim
-                laporan seperti biasa; status libur akan dibatalkan.
-              </p>
+              <p className="text-xs opacity-80">Oleh {session.completedBy}.</p>
             ) : (
               <p className="flex items-center gap-1 text-xs opacity-80">
                 <Lock className="size-3.5" aria-hidden />
                 Oleh {session.completedBy}, pukul {formatClock(new Date(session.completedAt))}.
-                Hubungi Super Admin untuk mengoreksi.
               </p>
             )}
           </div>
@@ -331,7 +329,7 @@ function CountFormBody({
       ) : late ? (
         <p className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
           <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Anda mengisi untuk kemarin. Isian ini dicatat sebagai isian terlambat.
+          Rekap kemarin, dicatat terlambat.
         </p>
       ) : null}
 
@@ -343,22 +341,6 @@ function CountFormBody({
           </p>
         }
       >
-        <div
-          role="progressbar"
-          aria-label="Kemajuan rekap stok"
-          aria-valuemin={0}
-          aria-valuemax={items.length}
-          aria-valuenow={readyCount}
-          className="-mt-fib-1 h-2 overflow-hidden rounded-full bg-surface"
-        >
-          <div
-            className="h-full rounded-full bg-primary transition-[width]"
-            style={{
-              width: `${items.length === 0 ? 0 : (readyCount / items.length) * 100}%`,
-            }}
-          />
-        </div>
-
         <CountToolbar
           query={query}
           onQueryChange={setQuery}
@@ -384,11 +366,6 @@ function CountFormBody({
             title={
               items.length === 0 ? "Belum ada barang terdaftar" : "Tidak ada barang yang cocok"
             }
-            description={
-              items.length === 0
-                ? "Minta Super Admin mendaftarkan barang untuk outlet ini."
-                : "Coba kata kunci atau filter lain."
-            }
           />
         ) : (
           <CountGroups
@@ -411,14 +388,20 @@ function CountFormBody({
 
       {/* Tombol aksi selalu terlihat: di atas navigasi bawah pada HP. */}
       {locked ? null : (
-        <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-1 rounded-xl bg-card p-fib-1 shadow-lg ring-1 ring-black/10 sm:flex-row sm:items-center sm:justify-between lg:bottom-fib-2">
-          <p className="px-fib-1 text-xs text-muted-foreground">
-            {blockedCount > 0
-              ? `${blockedCount} isian perlu diperbaiki sebelum bisa dikirim.`
-              : "Isi hanya barang yang berubah. Batas pukul 23.00."}
+        <div
+          className={cn(
+            actionBarClass,
+            "flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between",
+          )}
+        >
+          <p className="px-fib-1 text-sm text-destructive empty:hidden">
+            {blockedCount > 0 ? `${blockedCount} isian perlu diperbaiki` : null}
           </p>
           <div
-            className={cn("gap-fib-1 sm:flex", holiday ? "flex" : "grid grid-cols-[38.2fr_61.8fr]")}
+            className={cn(
+              "gap-fib-1 sm:ml-auto sm:flex",
+              holiday ? "flex" : "grid grid-cols-[38.2fr_61.8fr]",
+            )}
           >
             {holiday ? null : (
               <Button
@@ -435,7 +418,9 @@ function CountFormBody({
               disabled={blockedCount > 0 || pending}
               onClick={handleSubmit}
             >
-              {pending ? "Mengirim..." : "Kirim laporan"}
+              <ButtonStatus pending={pending} pendingLabel="Mengirim...">
+                Kirim laporan
+              </ButtonStatus>
             </Button>
           </div>
         </div>
@@ -456,8 +441,7 @@ function CountFormBody({
                   Selisih terdeteksi
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Sisa di gudang barang berikut lebih banyak dari catatan. Periksa lagi hitungannya.
-                  Bila memang benar, selisihnya disimpan sebagai penyesuaian.
+                  Sisa lebih banyak dari catatan. Periksa lagi hitungannya.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <ul className="flex flex-col text-sm">
@@ -482,8 +466,7 @@ function CountFormBody({
               <AlertDialogHeader>
                 <AlertDialogTitle>Batalkan status libur?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {formatDateKey(date)} ditandai libur. Bila laporan dikirim, status libur
-                  dibatalkan dan laporan stok tersimpan.
+                  {formatDateKey(date)} ditandai libur. Status libur batal bila rekap dikirim.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -503,8 +486,8 @@ function CountFormBody({
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {confirm?.kind === "holiday"
-                    ? "Rekap stok tanggal ini tidak perlu diisi. Isian yang sudah diketik tidak disimpan."
-                    : "Anda belum mengubah stok apa pun hari ini. Semua stok dianggap sama dengan catatan, lalu laporan terkunci."}
+                    ? "Isian yang sudah diketik tidak disimpan."
+                    : "Semua stok dianggap sama dengan catatan."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

@@ -2,12 +2,14 @@ import Link from "next/link";
 import { Download, Plus, ReceiptText, ChevronRight } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { PageToolbar } from "@/components/shared/page-toolbar";
+import { SectionCard } from "@/components/shared/section-card";
+import { SummaryStrip } from "@/components/shared/summary-strip";
 import { MonthForm } from "@/components/shared/month-form";
 import { formatDateKey, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PurchaseListRow } from "@/server/services/purchase-queries";
-import { headCell, bodyCell } from "@/components/shared/table-styles";
+import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { PageHeader } from "@/components/layout/page-header";
 
 function itemsLabel(row: PurchaseListRow) {
@@ -30,10 +32,11 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
       <PageHeader title="Pembelian">
         <a
           href={`/api/export?type=purchases&month=${month}`}
-          className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+          aria-label={`Unduh Excel rekap pembelian ${monthLabel}`}
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
         >
           <Download className="size-4" aria-hidden />
-          Unduh rekap {monthLabel}
+          Unduh Excel
         </a>
         <Link
           href="/super/stock/purchases/new"
@@ -44,41 +47,34 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
         </Link>
       </PageHeader>
 
-      <section
-        aria-label="Ringkasan pembelian"
-        className={cn(cardClass, "grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0")}
-      >
-        <div className="flex flex-col gap-1 p-fib-3">
-          <p className="text-sm text-muted-foreground">Total nota {monthLabel}</p>
-          <p className="text-xl font-semibold">{formatRupiah(total)}</p>
-        </div>
-        <div className="flex flex-col gap-1 p-fib-3">
-          <p className="text-sm text-muted-foreground">Jumlah pembelian</p>
-          <p className="text-xl font-semibold">{rows.length}</p>
-          <p className="text-xs text-muted-foreground">{itemLines} baris barang</p>
-        </div>
-      </section>
+      {/* Baris pilihan yang sama dengan halaman lain: bulan di kanan. */}
+      <PageToolbar end={<MonthForm action="/super/stock/purchases" month={month} />} />
+
+      <SummaryStrip
+        label="Ringkasan pembelian"
+        items={[
+          { label: `Total nota ${monthLabel}`, value: formatRupiah(total) },
+          {
+            label: "Jumlah pembelian",
+            value: String(rows.length),
+            note: `${itemLines} baris barang`,
+          },
+        ]}
+      />
 
       <SectionCard>
-        <MonthForm action="/super/stock/purchases" month={month} />
-
         {rows.length === 0 ? (
-          <EmptyState
-            plain
-            icon={ReceiptText}
-            title="Belum ada pembelian"
-            description={`Tidak ada pembelian tercatat untuk ${monthLabel}.`}
-          />
+          <EmptyState plain icon={ReceiptText} title={`Belum ada pembelian ${monthLabel}`} />
         ) : (
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[12, 32, 18, 14, 14, 10].map((width, index) => (
+                {[16, 28, 18, 14, 14, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
               <thead>
-                <tr className="bg-surface">
+                <tr className={headRow}>
                   <th scope="col" className={headCell}>
                     Tanggal
                   </th>
@@ -91,7 +87,7 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
                   <th scope="col" className={headCell}>
                     Dicatat oleh
                   </th>
-                  <th scope="col" className={headCell}>
+                  <th scope="col" className={cn(headCell, numberCell)}>
                     Total nota
                   </th>
                   <th scope="col" className={headCell}>
@@ -105,11 +101,11 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
                     key={row.id}
                     className="relative border-b transition-colors hover:bg-surface/60"
                   >
-                    <td className={bodyCell}>{formatDateKey(row.date)}</td>
+                    <td className={cn(bodyCell, "whitespace-nowrap")}>{formatDateKey(row.date)}</td>
                     <td className={cn(bodyCell, "truncate")}>{itemsLabel(row)}</td>
                     <td className={cn(bodyCell, "truncate")}>{row.warehouses.join(", ")}</td>
                     <td className={cn(bodyCell, "truncate")}>{row.createdBy}</td>
-                    <td className={bodyCell}>
+                    <td className={cn(bodyCell, numberCell)}>
                       {formatRupiah(Number(row.totalAmount))}
                       <span className="block text-xs text-muted-foreground">
                         {row.receiptCount} nota

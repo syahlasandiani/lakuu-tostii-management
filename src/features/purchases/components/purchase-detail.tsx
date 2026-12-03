@@ -1,13 +1,15 @@
 import Link from "next/link";
 
+import { BackLink } from "@/components/shared/back-link";
 import { FlashToast } from "@/components/shared/flash-toast";
-import { ArrowLeft, ChevronRight, FileText, Pencil } from "lucide-react";
+import { ChevronRight, FileText, Pencil } from "lucide-react";
 
-import { cardClass, SectionCard } from "@/components/shared/section-card";
-import { headCell, bodyCell } from "@/components/shared/table-styles";
+import { SectionCard } from "@/components/shared/section-card";
+import { SummaryStrip } from "@/components/shared/summary-strip";
+import { cn } from "@/lib/utils";
+import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import type { PurchaseDetail as Detail } from "@/server/services/purchase-queries";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -16,22 +18,8 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
 
   return (
     <>
-      <Link
-        href="/super/stock/purchases"
-        className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Semua pembelian
-      </Link>
-      {justSaved ? (
-        <FlashToast
-          message={
-            purchase.shipments.length > 0
-              ? "Pembelian tersimpan. Barang untuk outlet dicatat sebagai kiriman dan menunggu diterima outlet."
-              : "Pembelian tersimpan. Stok gudang tujuan sudah bertambah."
-          }
-        />
-      ) : null}
+      <BackLink href="/super/stock/purchases">Semua pembelian</BackLink>
+      {justSaved ? <FlashToast message="Pembelian tersimpan." /> : null}
 
       <PageHeader
         title={`Pembelian ${formatDateKey(purchase.date)}`}
@@ -39,38 +27,30 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
       >
         <Link
           href={`/super/stock/purchases/${purchase.id}/edit`}
-          className="inline-flex h-11 items-center gap-1.5 self-start rounded-lg border bg-card px-fib-2 text-sm font-medium shadow-xs transition-colors hover:bg-surface"
+          className="inline-flex h-11 items-center gap-1.5 self-start rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
         >
           <Pencil className="size-4" aria-hidden />
           Ubah pembelian
         </Link>
       </PageHeader>
 
-      <section aria-label="Ringkasan" className="grid gap-fib-2 sm:grid-cols-3">
-        <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
-          <p className="text-sm text-muted-foreground">Total nota (uang keluar)</p>
-          <p className="text-xl font-semibold">{formatRupiah(Number(purchase.totalAmount))}</p>
-        </div>
-        <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
-          <p className="text-sm text-muted-foreground">Nilai menurut harga master</p>
-          <p className="text-xl font-semibold">{formatRupiah(Number(purchase.totalMasterValue))}</p>
-        </div>
-        <div className={cn(cardClass, "flex flex-col gap-1 p-fib-3")}>
-          <p className="text-sm text-muted-foreground">Selisih nota dan master</p>
-          <p className="text-xl font-semibold">
-            {difference > 0 ? "+" : ""}
-            {formatRupiah(difference)}
-          </p>
-        </div>
-      </section>
+      <SummaryStrip
+        label="Ringkasan"
+        items={[
+          { label: "Total nota (uang keluar)", value: formatRupiah(Number(purchase.totalAmount)) },
+          {
+            label: "Nilai menurut harga master",
+            value: formatRupiah(Number(purchase.totalMasterValue)),
+          },
+          {
+            label: "Selisih nota dan master",
+            value: `${difference > 0 ? "+" : ""}${formatRupiah(difference)}`,
+          },
+        ]}
+      />
 
       {purchase.shipments.length > 0 ? (
         <SectionCard title="Kiriman ke outlet">
-          <p className="text-sm text-muted-foreground">
-            Barang untuk outlet diantar sebagai kiriman. Stok outlet bertambah setelah outlet
-            memeriksa dan menekan Diterima. Barang yang sudah diterima tidak bisa diubah lagi lewat
-            pembelian ini.
-          </p>
           <ul className="flex flex-col">
             {purchase.shipments.map((shipment) => (
               <li key={shipment.id} className="border-b last:border-0">
@@ -98,7 +78,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
                 href={`/api/receipts/${receipt.id}`}
                 target="_blank"
                 rel="noreferrer"
-                className="group flex flex-col overflow-hidden rounded-lg border transition-shadow hover:shadow-md"
+                className="group flex flex-col overflow-hidden rounded-lg border transition-colors duration-150 ease-out hover:border-foreground/25"
               >
                 <span className="flex h-44 items-center justify-center bg-surface text-muted-foreground">
                   {receipt.isPdf ? (
@@ -134,20 +114,20 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
             ))}
           </colgroup>
           <thead>
-            <tr className="bg-surface">
+            <tr className={headRow}>
               <th scope="col" className={headCell}>
                 Barang
               </th>
               <th scope="col" className={headCell}>
                 Gudang tujuan
               </th>
-              <th scope="col" className={headCell}>
+              <th scope="col" className={cn(headCell, numberCell)}>
                 Jumlah
               </th>
-              <th scope="col" className={headCell}>
+              <th scope="col" className={cn(headCell, numberCell)}>
                 Harga master
               </th>
-              <th scope="col" className={headCell}>
+              <th scope="col" className={cn(headCell, numberCell)}>
                 Nilai
               </th>
             </tr>
@@ -160,16 +140,16 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
                   <p className="text-xs text-muted-foreground">{line.code}</p>
                 </td>
                 <td className={bodyCell}>{line.warehouse}</td>
-                <td className={bodyCell}>
+                <td className={cn(bodyCell, numberCell)}>
                   {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
                 </td>
-                <td className={bodyCell}>
+                <td className={cn(bodyCell, numberCell)}>
                   {line.pricePerUnit
                     ? `${formatRupiah(Number(line.pricePerUnit))} / ${formatUnit(line.unit)}`
-                    : "-"}
+                    : "–"}
                 </td>
-                <td className={bodyCell}>
-                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "-"}
+                <td className={cn(bodyCell, numberCell)}>
+                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "–"}
                 </td>
               </tr>
             ))}
@@ -190,7 +170,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
                   {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "-"}
+                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "–"}
                 </span>
               </span>
             </li>

@@ -46,7 +46,7 @@ test("admin outlet mengirim rekap stok: terpakai, selisih, lalu terkunci", async
   test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
   const outlet = freshOutlet();
   await signIn(page, outlet.account);
-  await page.goto("/outlet/count");
+  await page.goto("/outlet/counts");
   await page.waitForLoadState("networkidle");
 
   // Barang pcs menolak pecahan.
@@ -80,12 +80,9 @@ test("admin outlet menandai kemarin libur", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
   const outlet = freshOutlet();
   await signIn(page, outlet.account);
-  await page.goto("/outlet/home");
-  await page
-    .getByText("Laporan kemarin belum dikirim")
-    .getByRole("link", { name: "Rekap Stok" })
-    .click();
-  await expect(page.getByText("Anda mengisi untuk kemarin")).toBeVisible();
+  await page.goto("/outlet/dashboard");
+  await page.getByText("kemarin belum dikirim").getByRole("link", { name: "Rekap Stok" }).click();
+  await expect(page.getByText("Rekap kemarin, dicatat terlambat.")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Kemarin libur" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, libur" }).click();
@@ -94,7 +91,7 @@ test("admin outlet menandai kemarin libur", async ({ page }, testInfo) => {
 
 test("halaman rekap stok tidak bisa digeser ke samping", async ({ page }) => {
   await signIn(page, freshOutlet().account);
-  await page.goto("/outlet/count");
+  await page.goto("/outlet/counts");
   await expect(page.getByRole("heading", { name: /Rekap Stok/ })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

@@ -58,7 +58,9 @@ describe("pengiriman Pusat ke outlet", () => {
         items: [{ itemId: gula.id, quantity: "10" }],
       });
 
-      // Saat dicatat (diantar), hanya stok Pusat yang berkurang.
+      // Saat dicatat (diantar), barang keluar dari Pusat pada tanggal kirim; outlet belum bertambah
+      // sampai menekan Diterima (masukan bimbingan dosen).
+      expect((await getStockLevels(tx, pusat.id, "2026-10-11")).get(gula.id)).toBe("40");
       expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("30");
       expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBeUndefined();
       const admin = await contextFor(tx, TOSTII_ADMIN_EMAIL);
@@ -66,6 +68,8 @@ describe("pengiriman Pusat ke outlet", () => {
         items: [{ itemId: gula.id, receivedQuantity: "10" }],
         note: null,
       });
+      // Diterima: outlet bertambah pada tanggal kirim; Pusat tidak berubah lagi.
+      expect((await getStockLevels(tx, pusat.id, todayKey())).get(gula.id)).toBe("30");
       expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBe("10");
       const movements = await tx.stockMovement.findMany({
         where: { shipmentItem: { shipmentId: shipment.id } },
@@ -127,7 +131,7 @@ describe("pengiriman Pusat ke outlet", () => {
     expect(await db.shipmentItem.count({ where: { itemId } })).toBe(0);
   });
 
-  it("menolak kiriman bertanggal mundur yang membuat stok Pusat minus di tanggal sesudahnya", async () => {
+  it("menolak kiriman bertanggal mundur yang membuat stok Pusat minus sesudahnya", async () => {
     await inRollback(async (tx) => {
       const { user, pusat, tostii, lakuu, gula } = await setup(tx);
       await addPurchaseMovement(tx, {
@@ -143,7 +147,7 @@ describe("pengiriman Pusat ke outlet", () => {
         note: null,
         items: [{ itemId: gula.id, quantity: "30" }],
       });
-      // Tanggal 11 masih ada 40, tetapi tanggal 12 akan menjadi 40 - 20 - 30 = -10.
+      // Stok Pusat tinggal 10 sejak 12 Okt, karena 30 kg sudah keluar ke Tostii.
       await expect(
         createShipment(tx, user, {
           date: "2026-10-11",
@@ -153,7 +157,7 @@ describe("pengiriman Pusat ke outlet", () => {
         }),
       ).rejects.toMatchObject({
         code: "CENTRAL_STOCK_SHORT",
-        // Tanggal 12 akan minus 10, jadi yang masih bisa dikirim tanggal 11 hanya 10 kg.
+        // Yang masih bisa dikirim hanya 40 - 30 = 10 kg.
         message: expect.stringMatching(/^Stok Pusat tidak cukup untuk .+\. Tersedia 10 kg\.$/),
       });
     });
@@ -215,7 +219,7 @@ describe("pengiriman Pusat ke outlet", () => {
     });
   });
 
-  it("mengubah dan membatalkan kiriman yang masih diantar memindahkan stok Pusat kembali", async () => {
+  it("mengubah dan membatalkan kiriman yang masih diantar mengubah keluar Pusat saja", async () => {
     await inRollback(async (tx) => {
       const { user, pusat, tostii, gula } = await setup(tx);
       await addPurchaseMovement(tx, {
@@ -238,12 +242,13 @@ describe("pengiriman Pusat ke outlet", () => {
         note: "koreksi",
         items: [{ itemId: gula.id, quantity: "15" }],
       });
-      expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("25");
-      // Belum diterima, jadi stok outlet belum bertambah.
+      // Keluar Pusat ikut berubah menjadi 15 kg; outlet belum bertambah karena belum diterima.
+      expect((await getStockLevels(tx, pusat.id, todayKey())).get(gula.id)).toBe("25");
       expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBeUndefined();
 
       await cancelShipment(tx, user, shipment.id, "Salah outlet");
-      expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("40");
+      expect((await getStockLevels(tx, pusat.id, todayKey())).get(gula.id)).toBe("40");
+      expect(await tx.stockMovement.count({ where: { itemId: gula.id } })).toBe(1);
       expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBeUndefined();
       // Pengiriman yang dibatalkan dihapus; isinya tetap di log beserta alasannya.
       expect(await tx.shipment.count({ where: { id: shipment.id } })).toBe(0);

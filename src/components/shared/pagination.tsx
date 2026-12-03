@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { Select } from "@/components/shared/select";
@@ -17,7 +18,7 @@ type PaginationProps = {
 export const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
 const buttonClass =
-  "inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border bg-card px-fib-1 text-sm font-medium shadow-xs transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-40";
+  "inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border bg-card px-fib-1 text-sm font-medium transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-40";
 
 // Nomor halaman yang ditampilkan: halaman pertama, terakhir, dan di sekitar halaman aktif.
 // Sisanya diringkas "…" supaya deretan tombol tidak melebar.
@@ -62,7 +63,7 @@ export function Pagination({
             onClick={() => onPageChange(page - 1)}
           >
             <ArrowLeft className="size-4" aria-hidden />
-            <span className="hidden sm:inline">Sebelumnya</span>
+            <span className="sr-only sm:not-sr-only">Sebelumnya</span>
           </button>
           {pageNumbers(page, pageCount).map((number, index) =>
             number === "gap" ? (
@@ -95,7 +96,7 @@ export function Pagination({
             disabled={page >= pageCount}
             onClick={() => onPageChange(page + 1)}
           >
-            <span className="hidden sm:inline">Berikutnya</span>
+            <span className="sr-only sm:not-sr-only">Berikutnya</span>
             <ArrowRight className="size-4" aria-hidden />
           </button>
         </nav>
@@ -118,6 +119,83 @@ export function Pagination({
             ))}
           </Select>
         </label>
+      ) : null}
+    </div>
+  );
+}
+
+// Sama dengan Pagination, tetapi tiap tombol adalah tautan (untuk halaman server yang menyimpan nomor
+// halaman di alamat, misalnya Riwayat Aktivitas). Tanpa pilihan jumlah baris per halaman.
+export function LinkPagination({
+  page,
+  pageSize,
+  total,
+  href,
+  noun = "baris",
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  href: (page: number) => string;
+  noun?: string;
+}) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const first = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const last = Math.min(page * pageSize, total);
+  const disabled = "pointer-events-none opacity-40";
+
+  return (
+    <div className="grid items-center gap-fib-2 lg:grid-cols-[1fr_auto_1fr]">
+      <p className="text-sm font-medium whitespace-nowrap">
+        {pageCount === 1
+          ? `${total} ${noun}`
+          : `Menampilkan ${first}–${last} dari ${total} ${noun}`}
+      </p>
+      {pageCount > 1 ? (
+        <nav aria-label="Halaman" className="flex flex-wrap items-center justify-center gap-fib-1">
+          <Link
+            href={href(page - 1)}
+            aria-disabled={page <= 1 || undefined}
+            tabIndex={page <= 1 ? -1 : undefined}
+            className={cn(buttonClass, "px-fib-2", page <= 1 && disabled)}
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            <span className="sr-only sm:not-sr-only">Sebelumnya</span>
+          </Link>
+          {pageNumbers(page, pageCount).map((number, index) =>
+            number === "gap" ? (
+              <span
+                key={`gap-${index}`}
+                className={cn(buttonClass, "pointer-events-none text-muted-foreground")}
+                aria-hidden
+              >
+                …
+              </span>
+            ) : (
+              <Link
+                key={number}
+                href={href(number)}
+                aria-current={number === page ? "page" : undefined}
+                aria-label={`Halaman ${number}`}
+                className={cn(
+                  buttonClass,
+                  number === page && "border-primary text-primary ring-1 ring-primary",
+                )}
+              >
+                {number}
+              </Link>
+            ),
+          )}
+          <Link
+            href={href(page + 1)}
+            aria-disabled={page >= pageCount || undefined}
+            tabIndex={page >= pageCount ? -1 : undefined}
+            className={cn(buttonClass, "px-fib-2", page >= pageCount && disabled)}
+          >
+            <span className="sr-only sm:not-sr-only">Berikutnya</span>
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </nav>
       ) : null}
     </div>
   );

@@ -1,31 +1,27 @@
 import Link from "next/link";
-import { Info, Lock, PackagePlus, Store, Truck, Warehouse as WarehouseIcon } from "lucide-react";
+import { Download, Info, PackagePlus, Plus, Store, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Button } from "@/components/ui/button";
-import { CloseMonthButton } from "@/features/stock/components/close-month-button";
 import { StockComparison } from "@/features/stock/components/stock-comparison";
 import { StockSummary } from "@/features/stock/components/stock-summary";
 import { StockTable } from "@/features/stock/components/stock-table";
-import { StockUsage } from "@/features/stock/components/stock-usage";
-import { MonthForm } from "@/components/shared/month-form";
 import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { getStockComparison, getStockUsage, getSuperStock } from "@/server/dto/stock";
+import { getStockComparison, getSuperStock } from "@/server/dto/stock";
 import { warehousesWithoutHistory } from "@/server/services/counts";
-import { isMonthClosed } from "@/server/services/periods";
-import { monthFromParam, todayKey, type DateKey } from "@/server/time";
+import { todayKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // Tab Stok untuk Super Admin (spesifikasi 5.3): stok per lokasi beserta nilai rupiahnya.
 export async function SuperStockOverview({ searchParams }: { searchParams: SearchParams }) {
   const user = await requirePageUser("super_admin");
-  const { warehouse, q, view, status, month: monthParam } = await searchParams;
+  const { warehouse, q, view, status } = await searchParams;
   const compare = view === "compare";
-  const usage = view === "usage";
   // Kata kunci dari pencarian di bilah atas.
   const initialQuery = typeof q === "string" ? q : "";
   // ?status=restock dari Dashboard: langsung tampilkan barang menipis dan habis.
@@ -48,24 +44,22 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   );
   const activeWithoutHistory = withoutHistory.some((item) => item.id === active.id);
 
-  const viewKey = compare ? "compare" : usage ? "usage" : "now";
-  // Laporan pemakaian per bulan; bulan berjalan dihitung sampai hari ini.
-  const period = monthFromParam(monthParam);
-  const usageTo = (period.to < today ? period.to : today) as DateKey;
-  // Akhiri bulan mengunci data stok bulan itu; tombolnya muncul mulai hari terakhir bulan.
-  const monthClosed = usage ? await isMonthClosed(db, period.from as DateKey) : false;
-  const canClose = usage && !monthClosed && today >= period.to;
-  const keepView: Record<string, string> = compare
-    ? { view: "compare" }
-    : usage
-      ? { view: "usage", month: period.month }
-      : {};
+  const viewKey = compare ? "compare" : "now";
+  const keepView: Record<string, string> = compare ? { view: "compare" } : {};
   const locationHref = (id: number) =>
     `/super/stock?${new URLSearchParams({ warehouse: String(id), ...keepView })}`;
 
   return (
     <>
       <PageHeader title="Stok">
+        <a
+          href={`/api/export?type=stock&warehouse=${active.id}`}
+          aria-label={`Unduh Excel stok ${active.name}`}
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
+        >
+          <Download className="size-4" aria-hidden />
+          Unduh Excel
+        </a>
         {/* Spesifikasi 5.3: hanya muncul selama masih ada gudang tanpa riwayat stok. */}
         {withoutHistory.length > 0 && !activeWithoutHistory ? (
           <Button asChild variant="outline" className="h-11 px-fib-2">
@@ -77,69 +71,54 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
         ) : null}
         <Button asChild className="h-11 px-fib-3">
           <Link href="/super/stock/shipments/new">
-            <Truck aria-hidden />
+            <Plus aria-hidden />
             Kirim barang
           </Link>
         </Button>
       </PageHeader>
 
       {/* Satu bilah pilihan: lokasi di kiri, tampilan di kanan. */}
-      <div className="flex flex-col gap-fib-2 lg:flex-row lg:items-center lg:justify-between">
-        <SegmentedNav
-          label="Pilih lokasi"
-          active={String(active.id)}
-          items={warehouses.map((item) => ({
-            key: String(item.id),
-            label: item.name,
-            href: locationHref(item.id),
-            icon: item.type === "central" ? WarehouseIcon : Store,
-            badge: lowCounts[String(item.id)],
-            badgeLabel: `${lowCounts[String(item.id)]} barang stok rendah`,
-          }))}
-        />
-        <SegmentedNav
-          label="Tampilan stok"
-          active={viewKey}
-          items={[
-            { key: "now", label: "Stok saat ini", href: `/super/stock?warehouse=${active.id}` },
-            {
-              key: "compare",
-              label: "Perbandingan 3 hari",
-              href: `/super/stock?warehouse=${active.id}&view=compare`,
-            },
-            {
-              key: "usage",
-              label: "Pemakaian",
-              href: `/super/stock?warehouse=${active.id}&view=usage`,
-            },
-          ]}
-        />
-      </div>
-
-      {usage ? (
-        <div className="flex flex-wrap items-center justify-between gap-fib-2">
-          <MonthForm
-            action="/super/stock"
-            month={period.month}
-            hidden={{ warehouse: String(active.id), view: "usage" }}
+      <PageToolbar
+        start={
+          <SegmentedNav
+            label="Pilih lokasi"
+            active={String(active.id)}
+            items={warehouses.map((item) => ({
+              key: String(item.id),
+              label: item.name,
+              href: locationHref(item.id),
+              icon: item.type === "central" ? WarehouseIcon : Store,
+              badge: lowCounts[String(item.id)],
+              badgeLabel: `${lowCounts[String(item.id)]} barang stok rendah`,
+            }))}
           />
-          {monthClosed ? (
-            <p className="inline-flex items-center gap-1.5 rounded-lg bg-surface px-fib-2 py-fib-1 text-sm text-muted-foreground">
-              <Lock className="size-4" aria-hidden />
-              {period.label} sudah diakhiri
-            </p>
-          ) : canClose ? (
-            <CloseMonthButton month={period.month} label={period.label} />
-          ) : null}
-        </div>
-      ) : null}
+        }
+        end={
+          <SegmentedNav
+            label="Tampilan stok"
+            active={viewKey}
+            items={[
+              {
+                key: "now",
+                label: "Stok saat ini",
+                shortLabel: "Saat ini",
+                href: `/super/stock?warehouse=${active.id}`,
+              },
+              {
+                key: "compare",
+                label: "Perbandingan",
+                href: `/super/stock?warehouse=${active.id}&view=compare`,
+              },
+            ]}
+          />
+        }
+      />
 
       {activeWithoutHistory ? (
-        <div className="flex flex-col gap-fib-2 rounded-xl bg-primary-soft p-fib-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-start gap-fib-1 text-sm text-primary">
+        <div className="flex flex-col gap-fib-2 rounded-xl bg-latte p-fib-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-fib-1 text-sm text-latte-foreground">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-            {active.name} belum punya stok awal. Isi jumlah setiap barang supaya stok mulai
-            tercatat.
+            {active.name} belum punya stok awal.
           </p>
           <Button asChild variant="outline" className="h-11 shrink-0 bg-card px-fib-3">
             <Link href={`/super/stock/opening?warehouse=${active.id}`}>
@@ -150,14 +129,7 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
         </div>
       ) : null}
 
-      {usage ? (
-        <StockUsage
-          {...await getStockUsage(db, user, active.id, period.from as DateKey, usageTo)}
-          warehouseName={active.name}
-          central={active.type === "central"}
-          periodLabel={period.label}
-        />
-      ) : compare ? (
+      {compare ? (
         <StockComparison {...await getStockComparison(db, user, active.id, today)} />
       ) : (
         <>
@@ -168,7 +140,7 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
             rows={rows}
             initialQuery={initialQuery}
             initialStatus={initialStatus}
-            warehouseName={active.name}
+            warehouseId={active.id}
             showValue
             opened={!activeWithoutHistory}
           />

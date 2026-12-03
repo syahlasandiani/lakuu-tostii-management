@@ -17,22 +17,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { resolveShortfallAction } from "@/features/shipments/actions";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 type Choice = "returned" | "lost";
 
-const choiceText: Record<Choice, { button: string; title: string; description: string }> = {
-  returned: {
-    button: "Kembali ke Pusat",
-    title: "Bawa kembali ke Gudang Pusat?",
-    description:
-      "Barang yang kurang dianggap tidak jadi dikirim: stok Gudang Pusat bertambah lagi pada tanggal kirim.",
-  },
-  lost: {
-    button: "Catat hilang",
-    title: "Catat sebagai hilang atau rusak?",
-    description:
-      "Stok tidak berubah: barang sudah keluar dari Gudang Pusat dan tidak pernah masuk outlet. Alasan wajib dan tercatat di Riwayat Aktivitas.",
-  },
+const choiceText: Record<Choice, { button: string; title: string }> = {
+  returned: { button: "Kembali ke Pusat", title: "Bawa kembali ke Gudang Pusat?" },
+  lost: { button: "Catat hilang", title: "Catat sebagai hilang atau rusak?" },
+};
+
+// Akibatnya pada stok. Selisih sudah tidak tercatat di gudang mana pun (keluar dari Pusat saat
+// dikirim, atau dari pembelian langsung), jadi aturannya sama untuk semua kiriman.
+const effect: Record<Choice, string> = {
+  returned: "Stok Gudang Pusat bertambah hari ini.",
+  lost: "Stok tidak berubah. Alasan wajib diisi.",
 };
 
 // Keputusan Super Admin untuk satu barang yang diterima kurang. Tidak bisa diubah setelah disimpan.
@@ -78,7 +76,7 @@ export function ShortfallResolver({
           <AlertDialogHeader>
             <AlertDialogTitle>{text?.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              {itemName} kurang {shortfallLabel}. {text?.description}
+              {itemName} kurang {shortfallLabel}. {choice ? effect[choice] : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field
@@ -110,7 +108,7 @@ export function ShortfallResolver({
                 })
               }
             >
-              {pending ? "Menyimpan..." : "Simpan keputusan"}
+              <ButtonStatus pending={pending}>Simpan keputusan</ButtonStatus>
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

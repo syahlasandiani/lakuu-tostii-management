@@ -5,8 +5,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 // Penyimpanan foto nota. Database hanya menyimpan ID file dan nama file (briefing: Unggah nota).
-// Mode "local" menyimpan di folder storage/ untuk pengembangan. Mode "drive" (Google Drive)
-// menunggu keputusan jenis akun Google client, jadi belum tersedia.
+// File disimpan di server, folder storage/receipts (mode "local", satu-satunya mode). Google Drive
+// tidak dipakai (keputusan 28 Nov 2026).
 
 export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 

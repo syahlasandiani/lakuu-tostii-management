@@ -105,7 +105,7 @@ export function Select({
           id={id}
           aria-label={ariaLabel}
           className={cn(
-            "flex h-11 w-full items-center justify-between gap-fib-1 rounded-lg border border-input bg-card px-fib-2 text-left text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring",
+            "flex h-11 w-full items-center justify-between gap-fib-1 rounded-lg border border-input bg-card px-fib-2 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring",
             className,
           )}
         >
@@ -120,7 +120,7 @@ export function Select({
           <SelectPrimitive.Content
             position="popper"
             sideOffset={4}
-            className="z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+            className="z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg origin-(--radix-select-content-transform-origin) duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
           >
             <SelectPrimitive.Viewport className="max-h-72 p-1">
               {options.map((option) => (

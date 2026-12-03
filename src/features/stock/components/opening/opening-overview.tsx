@@ -1,6 +1,6 @@
-import Link from "next/link";
-import { ArrowLeft, PackageCheck } from "lucide-react";
+import { PackageCheck } from "lucide-react";
 
+import { BackLink } from "@/components/shared/back-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SectionCard } from "@/components/shared/section-card";
@@ -24,13 +24,7 @@ export async function OpeningStockOverview({
   if (!data.active) {
     return (
       <>
-        <Link
-          href="/super/stock"
-          className="flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          Stok
-        </Link>
+        <BackLink href="/super/stock">Stok</BackLink>
         <PageHeader title="Atur Stok Awal" />
         <SectionCard>
           <EmptyState plain icon={PackageCheck} title="Semua gudang sudah punya stok awal" />
@@ -41,13 +35,7 @@ export async function OpeningStockOverview({
 
   return (
     <>
-      <Link
-        href="/super/stock"
-        className="flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Stok
-      </Link>
+      <BackLink href="/super/stock">Stok</BackLink>
       <PageHeader title={`Atur Stok Awal ${data.active.name}`}>
         <SegmentedNav
           label="Pilih gudang"

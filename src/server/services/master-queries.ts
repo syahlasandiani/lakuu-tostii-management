@@ -66,6 +66,13 @@ const masterOptions = (tx: Tx) =>
     }),
   ]);
 
+// Pilihan kategori dan gudang untuk halaman Tambah barang.
+export async function getItemFormOptions(tx: Tx, user: UserContext) {
+  assertSuperAdmin(user);
+  const [categories, warehouses] = await masterOptions(tx);
+  return { categories, warehouses };
+}
+
 export async function getMasterItems(tx: Tx, user: UserContext, today: DateKey) {
   assertSuperAdmin(user);
   const [items, [categories, warehouses], movementCounts] = await Promise.all([

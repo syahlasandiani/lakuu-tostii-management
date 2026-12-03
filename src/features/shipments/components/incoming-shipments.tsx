@@ -1,10 +1,15 @@
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Truck } from "lucide-react";
+import { ChevronRight, FileText, Truck } from "lucide-react";
 
+import { BackLink } from "@/components/shared/back-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { SectionCard } from "@/components/shared/section-card";
 import { ReceiveForm } from "@/features/shipments/components/receive-form";
+import {
+  ReceiptSignatureForm,
+  ReceiverArchiveCard,
+} from "@/features/shipments/components/receipt-signature";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey, formatDateTime, formatQuantity, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -18,6 +23,8 @@ function itemsLabel(row: IncomingShipmentRow) {
   return more > 0 ? `${row.itemSummary} +${more} lainnya` : row.itemSummary;
 }
 
+// Status tidak ditulis per baris: judul kelompoknya ("Menunggu diterima" atau "Sudah diterima")
+// sudah menyatakannya. Kiriman yang sudah diterima cukup menampilkan kapan dan oleh siapa.
 function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
   return (
     <ul className="flex flex-col">
@@ -30,12 +37,11 @@ function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
             <span className="flex min-w-0 flex-col gap-1">
               <span className="truncate font-medium">{itemsLabel(row)}</span>
               <span className="text-xs text-muted-foreground">
-                {row.purchaseId ? "Dari belanja · " : ""}Dikirim {formatDateKey(row.date)}
+                {row.number} · {row.purchaseId ? "Dari belanja · " : ""}
                 {row.receivedAt
-                  ? ` · diterima ${formatDateTime(row.receivedAt)}${row.receivedBy ? ` oleh ${row.receivedBy}` : ""}`
-                  : ""}
+                  ? `Diterima ${formatDateTime(row.receivedAt)}${row.receivedBy ? ` · ${row.receivedBy}` : ""}`
+                  : `Dikirim ${formatDateKey(row.date)}`}
               </span>
-              <ShipmentStatusBadge status={row.status} />
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </Link>
@@ -51,16 +57,9 @@ export function IncomingShipmentList({ rows }: { rows: IncomingShipmentRow[] }) 
   const done = rows.filter((row) => row.status !== "in_transit");
   return (
     <>
-      <PageHeader
-        title="Kiriman Masuk"
-        description="Barang yang diantar pemilik, dari Gudang Pusat atau langsung dari belanja. Periksa barangnya, lalu tekan Diterima."
-      />
+      <PageHeader title="Kiriman Masuk" />
       {waiting.length === 0 ? (
-        <EmptyState
-          icon={Truck}
-          title="Tidak ada kiriman yang menunggu"
-          description="Kiriman baru dari pemilik akan muncul di sini."
-        />
+        <EmptyState icon={Truck} title="Tidak ada kiriman yang menunggu" />
       ) : (
         <SectionCard title={`Menunggu diterima (${waiting.length})`}>
           <ShipmentRows rows={waiting} />
@@ -79,21 +78,33 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
   const waiting = shipment.status === "in_transit";
   return (
     <>
-      <Link
-        href="/outlet/shipments"
-        className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Semua kiriman
-      </Link>
+      <BackLink href="/outlet/shipments">Semua kiriman</BackLink>
       <PageHeader
         title={
           <>
             Kiriman {formatDateKey(shipment.date)} <ShipmentStatusBadge status={shipment.status} />
           </>
         }
-        description={`${shipment.purchaseId ? "Langsung dari belanja" : "Dari Gudang Pusat"} · dicatat ${shipment.createdBy}${shipment.note ? ` · ${shipment.note}` : ""}`}
-      />
+        description={[
+          shipment.number,
+          shipment.purchaseId ? "Langsung dari belanja" : "Dari Gudang Pusat",
+          shipment.request ? `untuk permintaan ${shipment.request.number}` : null,
+          shipment.carrierName ? `dibawa ${shipment.carrierName}` : null,
+          `dicatat ${shipment.createdBy}`,
+          shipment.note,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      >
+        {/* Surat jalan yang sama dengan kertas yang dibawa pengantar, untuk dicocokkan. */}
+        <Link
+          href={`/delivery-notes/${shipment.id}`}
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
+        >
+          <FileText className="size-4" aria-hidden />
+          Surat jalan
+        </Link>
+      </PageHeader>
 
       {waiting ? (
         <ReceiveForm shipmentId={shipment.id} items={shipment.items} />
@@ -137,31 +148,12 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
           </ul>
         </SectionCard>
       )}
-    </>
-  );
-}
-
-// Kartu ringkas di beranda admin outlet.
-export function IncomingShipmentCard({ rows }: { rows: IncomingShipmentRow[] }) {
-  const waiting = rows.filter((row) => row.status === "in_transit");
-  return (
-    <SectionCard
-      title="Kiriman masuk"
-      action={
-        <Link href="/outlet/shipments" className="text-sm font-medium text-primary">
-          Lihat semua
-        </Link>
-      }
-    >
-      {waiting.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Tidak ada kiriman yang menunggu diterima.</p>
+      {/* Setelah diterima: arsip nama dan tanda tangan penerima (sekali isi). */}
+      {waiting ? null : shipment.receiver ? (
+        <ReceiverArchiveCard receiver={shipment.receiver} />
       ) : (
-        <div className={cn(cardClass, "bg-amber-50 p-fib-2 text-sm text-amber-900 ring-amber-200")}>
-          <p className="font-medium">{waiting.length} kiriman menunggu diperiksa.</p>
-          <p>Rekap stok baru bisa dikirim setelah kiriman diterima.</p>
-        </div>
+        <ReceiptSignatureForm shipmentId={shipment.id} />
       )}
-      {waiting.length > 0 ? <ShipmentRows rows={waiting} /> : null}
-    </SectionCard>
+    </>
   );
 }

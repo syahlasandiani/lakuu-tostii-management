@@ -16,14 +16,6 @@ import {
   updateOutletAccount,
 } from "@/server/services/accounts";
 import {
-  checkImport,
-  importItems,
-  MAX_IMPORT_BYTES,
-  parseItemWorkbook,
-  type CheckedRow,
-  type ImportRow,
-} from "@/server/services/item-import";
-import {
   createCategory,
   createItem,
   deleteItem,
@@ -286,59 +278,5 @@ export async function deleteAccountAction(
 ): Promise<ActionResult<{ outcome: "deleted" | "deactivated" }>> {
   return superAction(ACCOUNTS_PATH, async (user) => ({
     outcome: await db.$transaction((tx) => deleteOutletAccount(tx, user, userId)),
-  }));
-}
-
-// ───────── Impor master barang ─────────
-
-// Pratinjau impor (spesifikasi 6.4): berkas .xlsx maksimal 1 MB; satu "Harga berlaku mulai"
-// untuk seluruh berkas.
-export async function previewImportAction(
-  form: FormData,
-): Promise<ActionResult<{ rows: CheckedRow[]; valid: boolean }>> {
-  const file = form.get("file");
-  const effectiveFrom = String(form.get("effectiveFrom") ?? "");
-  if (!isValidDateKey(effectiveFrom)) {
-    return { ok: false, code: "INVALID_INPUT", message: "Isi tanggal harga berlaku mulai." };
-  }
-  if (!(file instanceof File) || file.size === 0 || file.size > MAX_IMPORT_BYTES) {
-    return {
-      ok: false,
-      code: "FILE_UNREADABLE",
-      message:
-        "Berkas tidak bisa dibaca. Unggah berkas Excel (.xlsx) sesuai format, maksimal 1 MB.",
-    };
-  }
-  return runAction(async () => {
-    const user = await requireActionUser("super_admin");
-    const rows = await parseItemWorkbook(await file.arrayBuffer());
-    return checkImport(db, user, rows, effectiveFrom);
-  });
-}
-
-const importRow = z.object({
-  row: z.number().int(),
-  code: z.string().max(40),
-  name: z.string().max(200),
-  category: z.string().max(100),
-  unit: z.string().max(40),
-  price: z.string().max(40),
-  priceIsNumber: z.boolean(),
-  warehouses: z.string().max(500),
-});
-
-export async function importItemsAction(
-  rows: ImportRow[],
-  effectiveFrom: string,
-): Promise<ActionResult<{ count: number }>> {
-  const parsed = z.array(importRow).min(1).max(2000).safeParse(rows);
-  if (!parsed.success) return invalid(parsed.error);
-  if (!isValidDateKey(effectiveFrom)) {
-    return { ok: false, code: "INVALID_INPUT", message: "Isi tanggal harga berlaku mulai." };
-  }
-  return superAction(ITEMS_PATH, async (user) => ({
-    count: await db.$transaction((tx) => importItems(tx, user, parsed.data, effectiveFrom), {
-      timeout: 120_000,
-    }),
   }));
 }

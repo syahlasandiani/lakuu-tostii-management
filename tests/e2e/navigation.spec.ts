@@ -82,7 +82,7 @@ test("admin outlet tidak bisa membuka halaman Super Admin mana pun", async ({ pa
     ...[...stockTabs, ...itemTabs].map((tab) => tab.href),
   ]) {
     await page.goto(href);
-    await expect(page, href).toHaveURL(/\/outlet\/home$/);
+    await expect(page, href).toHaveURL(/\/outlet\/dashboard$/);
   }
 });
 

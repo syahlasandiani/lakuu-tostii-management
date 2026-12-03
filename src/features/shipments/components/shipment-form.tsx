@@ -4,6 +4,9 @@ import { useActionState, useMemo, useState, startTransition } from "react";
 import { ArrowRight, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import { formatPersonName } from "@/lib/person-name";
+import { cn } from "@/lib/utils";
+import { actionBarClass } from "@/components/shared/action-bar";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { ItemCombobox } from "@/components/shared/item-combobox";
@@ -26,6 +29,8 @@ import { formatQuantity, formatUnit } from "@/lib/format";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import type { ActionResult } from "@/server/errors";
 import type { ShipmentDetail, ShipmentFormOptions } from "@/server/services/shipment-queries";
+import type { RequestForShipment } from "@/server/services/stock-request-queries";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 type ItemRow = { key: string; itemId: string; quantity: QuantityEntry };
 
@@ -33,6 +38,9 @@ type ShipmentFormProps = {
   options: ShipmentFormOptions;
   initial: ShipmentDetail | null;
   today: string;
+  // Kiriman baru untuk memenuhi permintaan outlet: outlet tujuan terkunci, barang dan jumlah terisi
+  // dari permintaan (boleh dikurangi atau dibuang).
+  request?: RequestForShipment | null;
 };
 
 // Kunci baris yang ditambahkan setelah halaman tampil. Baris awal memakai kunci tetap menurut
@@ -41,12 +49,15 @@ let counter = 0;
 const nextKey = () => `row-${++counter}`;
 const newRow = (): ItemRow => ({ key: nextKey(), itemId: "", quantity: emptyQuantityEntry });
 
-export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
+export function ShipmentForm({ options, initial, today, request = null }: ShipmentFormProps) {
   const [date, setDate] = useState(initial?.date ?? today);
-  const [toWarehouseId, setToWarehouseId] = useState(String(initial?.toWarehouseId ?? ""));
+  const [toWarehouseId, setToWarehouseId] = useState(
+    String(initial?.toWarehouseId ?? request?.warehouseId ?? ""),
+  );
   const [note, setNote] = useState(initial?.note ?? "");
+  const [carrierName, setCarrierName] = useState(initial?.carrierName ?? "");
   const [items, setItems] = useState<ItemRow[]>(
-    initial?.items.map((line, index) => ({
+    (initial ?? request)?.items.map((line, index) => ({
       key: `item-${index}`,
       itemId: String(line.itemId),
       quantity: { text: line.quantity.replace(".", ",") },
@@ -64,7 +75,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
     [options.items],
   );
   const destination = options.outlets.find((outlet) => String(outlet.id) === toWarehouseId);
-  // Saat mengubah, jumlah lama dikembalikan dulu ke stok Pusat untuk panduan "tersedia".
+  // Saat mengubah, jumlah lama kiriman ini sudah keluar dari stok Pusat, jadi dihitung tersedia lagi.
   const previousQuantity = useMemo(
     () => new Map(initial?.items.map((line) => [String(line.itemId), Number(line.quantity)]) ?? []),
     [initial],
@@ -76,6 +87,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
 
   function check(): string | null {
     if (!toWarehouseId) return "Pilih outlet tujuan.";
+    if (!carrierName.trim()) return "Isi nama orang yang membawa barang.";
     if (date > today) return "Tanggal tidak boleh lebih dari hari ini.";
     const used = new Set<string>();
     for (const [index, row] of items.entries()) {
@@ -93,9 +105,11 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
   function submit() {
     const form = new FormData();
     if (initial) form.set("shipmentId", String(initial.id));
+    if (request) form.set("requestId", String(request.id));
     form.set("date", date);
     form.set("toWarehouseId", toWarehouseId);
     form.set("note", note);
+    form.set("carrierName", carrierName);
     for (const row of items) {
       const quantity = resolveQuantityEntry(row.quantity);
       form.append("itemId", row.itemId);
@@ -107,8 +121,14 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
 
   return (
     <>
+      {request ? (
+        <p className="text-sm text-muted-foreground">
+          Untuk permintaan {request.number} dari {request.outlet}
+          {request.note ? ` · catatan: ${request.note}` : ""}
+        </p>
+      ) : null}
       <SectionCard title="Tujuan">
-        <div className="grid gap-fib-2 md:grid-cols-3">
+        <div className="grid gap-fib-2 md:grid-cols-2 xl:grid-cols-4">
           <Field label="Tanggal kirim" htmlFor="shipment-date">
             <Input
               id="shipment-date"
@@ -123,6 +143,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
             <Select
               id="shipment-destination"
               value={toWarehouseId}
+              disabled={request !== null}
               onChange={(event) => {
                 setToWarehouseId(event.target.value);
                 // Barang yang tidak terdaftar di outlet baru dikosongkan.
@@ -145,6 +166,18 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
                 </option>
               ))}
             </Select>
+          </Field>
+          {/* Tertulis di surat jalan; bila barang yang diterima kurang, jelas siapa yang membawanya. */}
+          <Field label="Dibawa oleh" htmlFor="shipment-carrier">
+            <Input
+              id="shipment-carrier"
+              value={carrierName}
+              onChange={(event) => setCarrierName(event.target.value)}
+              placeholder="Contoh: Budi Santoso"
+              autoComplete="off"
+              maxLength={80}
+              className="h-11"
+            />
           </Field>
           <Field label="Catatan (opsional)" htmlFor="shipment-note">
             <Input
@@ -212,7 +245,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
                 </Button>
                 <p className="col-span-2 text-sm text-muted-foreground md:col-span-1 md:flex md:h-11 md:items-center md:text-foreground">
                   <span className="md:hidden">Tersedia di Pusat: </span>
-                  {available === null ? "-" : formatQuantity(available, formatUnit(item!.unit))}
+                  {available === null ? "–" : formatQuantity(available, formatUnit(item!.unit))}
                 </p>
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
                   <QuantityField
@@ -226,7 +259,7 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
                   {over ? (
                     <p className="flex items-center gap-1 text-xs text-amber-700">
                       <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-                      Melebihi stok Pusat hari ini
+                      Melebihi stok Pusat yang tersedia
                     </p>
                   ) : null}
                 </div>
@@ -246,12 +279,12 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
         </Button>
       </SectionCard>
 
-      <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-2 rounded-xl bg-card p-fib-2 shadow-lg ring-1 ring-black/10 lg:bottom-fib-2">
+      <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>
         <FormError message={localError ?? (state && !state.ok ? state.message : null)} />
         <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-center gap-1.5 px-fib-1 text-sm">
             Pusat <ArrowRight className="size-4 text-muted-foreground" aria-hidden />{" "}
-            {destination?.name ?? "outlet"}
+            {destination?.name ?? <span className="text-muted-foreground">Pilih outlet</span>}
             <span className="text-muted-foreground">
               · {items.filter((row) => row.itemId).length} barang
             </span>
@@ -269,7 +302,9 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
               }
             }}
           >
-            {pending ? "Menyimpan..." : initial ? "Simpan perubahan" : "Kirim barang"}
+            <ButtonStatus pending={pending}>
+              {initial ? "Simpan perubahan" : request ? "Setujui dan kirim" : "Kirim barang"}
+            </ButtonStatus>
           </Button>
         </div>
       </div>
@@ -279,10 +314,13 @@ export function ShipmentForm({ options, initial, today }: ShipmentFormProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Kirim ke {destination?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Stok langsung berpindah dari Pusat ke {destination?.name}, tanpa konfirmasi terima
-              dari outlet.
+              Stok Gudang Pusat langsung berkurang. Stok {destination?.name} bertambah setelah
+              barang diperiksa dan diterima outlet.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <p className="text-sm">
+            Dibawa oleh <span className="font-medium">{formatPersonName(carrierName)}</span>
+          </p>
           <ul className="list-disc pl-fib-3 text-sm">
             {items.map((row) => {
               const item = itemById.get(row.itemId);

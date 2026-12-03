@@ -4,12 +4,23 @@ import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PackageSearch } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+import { actionBarClass } from "@/components/shared/action-bar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { formatQuantity } from "@/lib/format";
 import { correctCountAction } from "@/features/stock/actions";
 import {
   emptyEntry,
@@ -23,19 +34,27 @@ import {
 } from "@/features/stock/components/count/count-list";
 import { CountRow } from "@/features/stock/components/count/count-row";
 import type { CountItem } from "@/features/stock/types";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 const initialText = (item: CountItem) =>
   item.submitted === null ? "" : String(item.submitted).replace(".", ",");
 
 // Koreksi rekap stok oleh Super Admin. Kolom yang dikosongkan menghapus isian barang itu.
-// Hanya baris yang berubah yang dikirim; alasan wajib.
+// Alurnya seperti form lain: ubah angka di daftar, lalu "Tinjau koreksi" di bilah bawah membuka
+// ringkasan perubahan (lama → baru) dan menanyakan alasannya sebelum disimpan. Hanya baris yang
+// berubah yang dikirim; alasan wajib.
 export function CountCorrection({
   warehouseId,
   date,
+  title,
+  headerAction,
   items,
 }: {
   warehouseId: number;
   date: string;
+  // Kepala daftar: outlet dan tanggal, dengan status laporan di kanan.
+  title: string;
+  headerAction: React.ReactNode;
   items: CountItem[];
 }) {
   const [entries, setEntries] = useState<Record<string, CountEntry>>(() =>
@@ -45,6 +64,7 @@ export function CountCorrection({
   const [category, setCategory] = useState("all");
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [reason, setReason] = useState("");
+  const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -89,6 +109,7 @@ export function CountCorrection({
       if (!result.ok) setError(result.message);
       else {
         setReason("");
+        setReviewing(false);
         toast.success(
           result.data.changed
             ? "Rekap stok dikoreksi dan barang terpakai dihitung ulang."
@@ -98,62 +119,127 @@ export function CountCorrection({
     });
   }
 
+  const quantity = (item: CountItem, value: number | string | null) =>
+    value === null ? "Kosong" : formatQuantity(Number(value), item.baseUnit);
+
   return (
-    <SectionCard
-      title="Sisa di gudang per barang"
-      action={<p className="text-sm text-muted-foreground">{items.length} barang terdaftar</p>}
-    >
-      <CountToolbar
-        query={query}
-        onQueryChange={setQuery}
-        categories={categories}
-        category={category}
-        onCategoryChange={setCategory}
-        toggle={{ label: "Hanya yang sudah diisi", checked: onlyFilled, onChange: setOnlyFilled }}
-      />
-      {groups.length === 0 ? (
-        <EmptyState plain icon={PackageSearch} title="Tidak ada barang yang cocok" />
-      ) : (
-        <CountGroups
-          groups={groups}
-          isFilled={isFilled}
-          renderRow={(item) => (
-            <CountRow
-              key={item.code}
-              item={item}
-              entry={entries[item.code] ?? emptyEntry}
-              disabled={pending}
-              onChange={(entry) => setEntries((current) => ({ ...current, [item.code]: entry }))}
-            />
-          )}
+    <>
+      <SectionCard title={title} action={headerAction}>
+        <CountToolbar
+          query={query}
+          onQueryChange={setQuery}
+          categories={categories}
+          category={category}
+          onCategoryChange={setCategory}
+          toggle={{ label: "Hanya yang sudah diisi", checked: onlyFilled, onChange: setOnlyFilled }}
         />
-      )}
-      {/* Menempel di bawah layar, supaya simpan tidak perlu menggulir melewati semua barang. */}
-      <div className="sticky bottom-fib-2 z-10 -mx-fib-1 flex flex-col gap-fib-2 rounded-xl border bg-card/95 p-fib-2 shadow-lg backdrop-blur sm:flex-row sm:items-end">
-        <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
-          {changes.length === 0
-            ? "Belum ada barang yang diubah."
-            : `${changes.length} barang akan dikoreksi.`}
-        </p>
-        <Field label="Alasan koreksi" htmlFor="correct-count-reason">
-          <Input
-            id="correct-count-reason"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            placeholder="Contoh: salah hitung gula"
-            autoComplete="off"
-            className="h-11 sm:w-80"
+        {groups.length === 0 ? (
+          <EmptyState plain icon={PackageSearch} title="Tidak ada barang yang cocok" />
+        ) : (
+          <CountGroups
+            groups={groups}
+            isFilled={isFilled}
+            renderRow={(item) => (
+              <CountRow
+                key={item.code}
+                item={item}
+                entry={entries[item.code] ?? emptyEntry}
+                disabled={pending}
+                onChange={(entry) => setEntries((current) => ({ ...current, [item.code]: entry }))}
+              />
+            )}
           />
-        </Field>
+        )}
+      </SectionCard>
+
+      {/* Bilah bawah: jumlah perubahan dan satu tombol, sama dengan form panjang lainnya. */}
+      <div className={cn(actionBarClass, "flex items-center justify-between gap-fib-2")}>
+        <p className="text-sm text-muted-foreground">
+          {changes.length === 0 ? (
+            "Belum ada perubahan"
+          ) : (
+            <>
+              <span className="font-semibold text-foreground">{changes.length} barang</span> diubah
+            </>
+          )}
+        </p>
         <Button
           className="h-11 px-fib-3"
-          disabled={pending || blocked || changes.length === 0 || reason.trim().length < 3}
-          onClick={save}
+          disabled={pending || blocked || changes.length === 0}
+          onClick={() => {
+            setError(null);
+            setReviewing(true);
+          }}
         >
-          {pending ? "Menyimpan..." : "Simpan koreksi"}
+          Tinjau koreksi
         </Button>
       </div>
-      <FormError message={error} />
-    </SectionCard>
+
+      <Dialog open={reviewing} onOpenChange={(open) => !pending && setReviewing(open)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-lg">Simpan koreksi?</DialogTitle>
+            <DialogDescription>
+              {changes.length} barang · barang terpakai dihitung ulang.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="flex max-h-64 flex-col divide-y overflow-y-auto rounded-lg border">
+            {changes.map(({ item, physical }) => (
+              <li
+                key={item.code}
+                className="flex items-center justify-between gap-fib-2 px-fib-2 py-fib-1 text-sm"
+              >
+                <span className="min-w-0 truncate font-medium">{item.name}</span>
+                <span className="shrink-0 whitespace-nowrap">
+                  <span className="text-muted-foreground">{quantity(item, item.submitted)}</span>
+                  <span className="px-1.5 text-muted-foreground" aria-label="menjadi">
+                    →
+                  </span>
+                  <span className="font-semibold">{quantity(item, physical)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <form
+            className="flex flex-col gap-fib-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              save();
+            }}
+          >
+            <Field label="Alasan koreksi" htmlFor="correct-count-reason">
+              <Input
+                id="correct-count-reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="Salah hitung gula"
+                autoComplete="off"
+                autoFocus
+                className="h-11"
+              />
+            </Field>
+            <FormError message={error} />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 px-fib-2"
+                disabled={pending}
+                onClick={() => setReviewing(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                className="h-11 px-fib-3"
+                disabled={pending || reason.trim().length < 3}
+              >
+                <ButtonStatus pending={pending}>Simpan koreksi</ButtonStatus>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

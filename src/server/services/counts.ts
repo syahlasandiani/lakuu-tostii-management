@@ -5,7 +5,7 @@ import type { UserContext } from "@/server/auth/current-user";
 import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
-import { assertSuperAdmin, isSuperAdmin } from "@/server/permissions";
+import { assertSuperAdmin } from "@/server/permissions";
 import { formatClock } from "@/lib/format";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
@@ -75,6 +75,7 @@ async function cancelHolidayForReport(
   await tx.countSession.delete({ where: { id: holiday.id } });
   await writeAudit(tx, {
     tableName: "count_sessions",
+    warehouseId: input.warehouseId,
     recordId: holiday.id,
     action: "delete",
     oldValues: { date: input.date, warehouseId: input.warehouseId, status: "holiday" },
@@ -110,6 +111,7 @@ export async function cancelHoliday(
   await tx.countSession.delete({ where: { id: holiday.id } });
   await writeAudit(tx, {
     tableName: "count_sessions",
+    warehouseId: warehouseId,
     recordId: holiday.id,
     action: "delete",
     oldValues: { date, warehouseId, status: "holiday" },
@@ -264,6 +266,7 @@ export async function submitDailyCount(
   await recalculateFrom(tx, pairs, input.date);
   await writeAudit(tx, {
     tableName: "count_sessions",
+    warehouseId: warehouseId,
     recordId: session.id,
     action: "create",
     newValues: {
@@ -279,19 +282,13 @@ export async function submitDailyCount(
 }
 
 // "Hari ini libur": rekap stok tanggal itu tidak perlu dikirim; ditolak bila sudah ada data.
-// Admin outlet: outletnya sendiri, hari ini atau kemarin. Super Admin: outlet mana pun, tanggal
-// berapa pun sampai hari ini selama bulannya belum ditutup. Menandai libur dua kali tidak
-// mengubah apa pun.
-export async function markHoliday(tx: Tx, user: UserContext, date: DateKey, outletId?: number) {
-  const warehouseId = isSuperAdmin(user) ? (outletId ?? 0) : assertOutletAdmin(user);
-  if (isSuperAdmin(user)) {
-    const outlet = await tx.warehouse.findUnique({ where: { id: warehouseId } });
-    if (!outlet || outlet.type !== "outlet") throw new BusinessError("NOT_FOUND");
-  }
+// Hanya admin outlet, untuk outletnya sendiri, hari ini atau kemarin. Super Admin tidak mengisi
+// rekap stok (termasuk menandai libur); ia hanya mengoreksi laporan yang sudah dikirim dan bisa
+// membatalkan libur yang salah. Menandai libur dua kali tidak mengubah apa pun.
+export async function markHoliday(tx: Tx, user: UserContext, date: DateKey) {
+  const warehouseId = assertOutletAdmin(user);
   await lockPairs(tx, [dayLock(warehouseId)]);
-  if (isSuperAdmin(user)) {
-    if (date > todayKey()) throw new BusinessError("FUTURE_DATE");
-  } else if (!allowedCountDates().includes(date)) {
+  if (!allowedCountDates().includes(date)) {
     throw new BusinessError(
       "COUNT_DATE_NOT_ALLOWED",
       "Libur hanya bisa ditandai untuk hari ini atau kemarin. Hubungi Super Admin.",
@@ -322,6 +319,7 @@ export async function markHoliday(tx: Tx, user: UserContext, date: DateKey, outl
   });
   await writeAudit(tx, {
     tableName: "count_sessions",
+    warehouseId: warehouseId,
     recordId: session.id,
     action: "create",
     newValues: { date, warehouseId, status: "holiday" },
@@ -396,6 +394,7 @@ export async function setOpeningStock(
   await recalculateFrom(tx, pairs, input.date);
   await writeAudit(tx, {
     tableName: "count_sessions",
+    warehouseId: input.warehouseId,
     recordId: session.id,
     action: "create",
     newValues: { type: "opening", ...input },
@@ -404,8 +403,9 @@ export async function setOpeningStock(
   return session;
 }
 
-// Koreksi Cek Stok oleh Super Admin: outlet dan tanggal mana pun sampai hari ini, alasan wajib.
-// physicalQuantity null menghapus hitung fisik barang itu (barang dianggap tidak berubah).
+// Koreksi rekap stok oleh Super Admin: hanya laporan yang sudah dikirim admin outlet (bukan libur),
+// alasan wajib. Super Admin tidak mengisi laporan yang belum dikirim; tanpa koreksi, laporan
+// dianggap benar. physicalQuantity null menghapus hitung fisik barang itu.
 export async function correctDailyCount(
   tx: Tx,
   user: UserContext,
@@ -424,6 +424,16 @@ export async function correctDailyCount(
   if (input.date > todayKey()) throw new BusinessError("FUTURE_DATE");
   if (await isMonthClosed(tx, input.date)) throw new BusinessError("MONTH_CLOSED");
   await assertNotBeforeOpening(tx, [input.warehouseId], input.date);
+  const session = await tx.countSession.findUnique({
+    where: {
+      date_warehouseId_type: {
+        date: toDbDate(input.date),
+        warehouseId: input.warehouseId,
+        type: "daily",
+      },
+    },
+  });
+  if (session?.status !== "completed") throw new BusinessError("COUNT_NOT_SENT");
 
   const pairs = input.entries.map((entry) => ({
     warehouseId: input.warehouseId,
@@ -485,6 +495,7 @@ export async function correctDailyCount(
   );
   await writeAudit(tx, {
     tableName: "stock_counts",
+    warehouseId: input.warehouseId,
     recordId: `${input.warehouseId}:${input.date}`,
     action: "update",
     oldValues: {

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { requestNumber, shipmentNumber } from "@/lib/shipment-number";
 import { Prisma, type ShipmentStatus, type ShortfallAction } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
@@ -32,8 +33,31 @@ export function displayStatus(shipment: StatusSource): ShipmentDisplayStatus {
   return short.some((line) => line.shortfallAction === null) ? "shortfall_open" : "shortfall_done";
 }
 
+// Arsip penerimaan (nama dan tanda tangan penerima), diisi admin outlet setelah kiriman diterima.
+export type ReceiverArchive = { name: string; signature: string; signedAt: Date };
+
+function receiverArchive(shipment: {
+  receiverName: string | null;
+  receiverSignature: string | null;
+  signedAt: Date | null;
+}): ReceiverArchive | null {
+  return shipment.receiverName && shipment.receiverSignature && shipment.signedAt
+    ? {
+        name: shipment.receiverName,
+        signature: shipment.receiverSignature,
+        signedAt: shipment.signedAt,
+      }
+    : null;
+}
+
+function linkedRequest(request: { id: number; createdAt: Date } | null) {
+  return request ? { id: request.id, number: requestNumber(request.id, request.createdAt) } : null;
+}
+
 export type ShipmentListRow = {
   id: number;
+  // Nomor surat jalan, misalnya "SJ-2611-0002".
+  number: string;
   date: DateKey;
   destination: string;
   itemSummary: string;
@@ -72,6 +96,7 @@ export async function listShipments(
   return shipments.map((shipment): ShipmentListRow => ({
     status: displayStatus(shipment),
     id: shipment.id,
+    number: shipmentNumber(shipment.id, shipment.createdAt),
     date: fromDbDate(shipment.date),
     destination: shipment.toWarehouse.name,
     itemSummary: shipment.items
@@ -86,17 +111,22 @@ export async function listShipments(
 
 export type ShipmentDetail = {
   id: number;
+  number: string;
+  carrierName: string | null;
   date: DateKey;
   toWarehouseId: number;
   destination: string;
   createdBy: string;
   // Terisi bila kiriman berasal dari pembelian langsung ke outlet (tanpa lewat Gudang Pusat).
   purchaseId: number | null;
+  // Permintaan outlet yang dipenuhi kiriman ini (bila ada).
+  request: { id: number; number: string } | null;
   note: string | null;
   status: ShipmentDisplayStatus;
   receivedBy: string | null;
   receivedAt: Date | null;
   receiptNote: string | null;
+  receiver: ReceiverArchive | null;
   items: {
     shipmentItemId: number;
     itemId: number;
@@ -123,6 +153,7 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
       toWarehouse: { select: { name: true } },
       createdBy: { select: { name: true } },
       receivedBy: { select: { name: true } },
+      request: { select: { id: true, createdAt: true } },
       items: {
         orderBy: { id: "asc" },
         include: {
@@ -167,17 +198,21 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
 
   const detail: ShipmentDetail = {
     id: shipment.id,
+    number: shipmentNumber(shipment.id, shipment.createdAt),
+    carrierName: shipment.carrierName,
     date,
     toWarehouseId: shipment.toWarehouseId,
     destination: shipment.toWarehouse.name,
     createdBy: shipment.createdBy.name,
     purchaseId: shipment.purchaseId,
+    request: linkedRequest(shipment.request),
     note: shipment.note,
     status: displayStatus(shipment),
     // Kiriman lama (sebelum ada konfirmasi penerimaan) tidak punya nama penerima.
     receivedBy: shipment.receivedBy?.name ?? null,
     receivedAt: shipment.receivedAt,
     receiptNote: shipment.receiptNote,
+    receiver: receiverArchive(shipment),
     items,
     totalMasterValue: total.toFixed(0),
   };
@@ -185,7 +220,8 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
 }
 
 // Pilihan form: outlet tujuan, barang aktif yang terdaftar di Pusat beserta outlet tempat ia
-// terdaftar, dan stok Pusat saat ini sebagai panduan.
+// terdaftar, dan stok Pusat hari ini sebagai panduan. Barang kiriman lain sudah keluar dari stok
+// Pusat saat dicatat, jadi angka ini sudah bersih dari barang yang sedang di jalan.
 export async function getShipmentFormOptions(tx: Tx, user: UserContext, today: DateKey) {
   assertSuperAdmin(user);
   const central = await tx.warehouse.findFirstOrThrow({
@@ -239,6 +275,7 @@ function assertOutlet(user: UserContext) {
 
 export type IncomingShipmentRow = {
   id: number;
+  number: string;
   purchaseId: number | null;
   date: DateKey;
   status: ShipmentDisplayStatus;
@@ -273,6 +310,7 @@ export async function listIncomingShipments(tx: Tx, user: UserContext, today: Da
   });
   return shipments.map((shipment): IncomingShipmentRow => ({
     id: shipment.id,
+    number: shipmentNumber(shipment.id, shipment.createdAt),
     date: fromDbDate(shipment.date),
     status: displayStatus(shipment),
     purchaseId: shipment.purchaseId,
@@ -288,15 +326,20 @@ export async function listIncomingShipments(tx: Tx, user: UserContext, today: Da
 
 export type IncomingShipmentDetail = {
   id: number;
+  number: string;
+  carrierName: string | null;
   date: DateKey;
   status: ShipmentDisplayStatus;
   createdBy: string;
   // Terisi bila kiriman berasal dari pembelian langsung ke outlet.
   purchaseId: number | null;
+  // Permintaan outlet yang dipenuhi kiriman ini (bila ada).
+  request: { id: number; number: string } | null;
   note: string | null;
   receivedBy: string | null;
   receivedAt: Date | null;
   receiptNote: string | null;
+  receiver: ReceiverArchive | null;
   items: {
     itemId: number;
     code: string;
@@ -312,6 +355,7 @@ export async function getIncomingShipment(tx: Tx, user: UserContext, shipmentId:
   const shipment = await tx.shipment.findFirst({
     where: { id: shipmentId, toWarehouseId: warehouseId },
     include: {
+      request: { select: { id: true, createdAt: true } },
       createdBy: { select: { name: true } },
       receivedBy: { select: { name: true } },
       items: {
@@ -323,14 +367,18 @@ export async function getIncomingShipment(tx: Tx, user: UserContext, shipmentId:
   if (!shipment) return null;
   const detail: IncomingShipmentDetail = {
     id: shipment.id,
+    number: shipmentNumber(shipment.id, shipment.createdAt),
+    carrierName: shipment.carrierName,
     date: fromDbDate(shipment.date),
     status: displayStatus(shipment),
     createdBy: shipment.createdBy.name,
     purchaseId: shipment.purchaseId,
+    request: linkedRequest(shipment.request),
     note: shipment.note,
     receivedBy: shipment.receivedBy?.name ?? null,
     receivedAt: shipment.receivedAt,
     receiptNote: shipment.receiptNote,
+    receiver: receiverArchive(shipment),
     items: shipment.items.map((line) => ({
       itemId: line.itemId,
       code: line.item.code,
@@ -341,4 +389,85 @@ export async function getIncomingShipment(tx: Tx, user: UserContext, shipmentId:
     })),
   };
   return detail;
+}
+
+// ───────────── Surat jalan: untuk Super Admin dan admin outlet tujuan, tanpa harga ─────────────
+
+export type DeliveryNote = {
+  id: number;
+  number: string;
+  date: DateKey;
+  origin: string;
+  destination: string;
+  carrierName: string | null;
+  createdBy: string;
+  createdAt: Date;
+  purchaseId: number | null;
+  note: string | null;
+  status: ShipmentDisplayStatus;
+  receivedBy: string | null;
+  receivedAt: Date | null;
+  receiptNote: string | null;
+  receiver: ReceiverArchive | null;
+  items: {
+    code: string;
+    name: string;
+    unit: string;
+    quantity: string;
+    receivedQuantity: string | null;
+  }[];
+};
+
+// Isi surat jalan satu kiriman. Super Admin boleh membuka semua; admin outlet hanya kiriman ke
+// outletnya sendiri (kiriman outlet lain dianggap tidak ada). Tidak memuat harga atau nilai.
+export async function getDeliveryNote(tx: Tx, user: UserContext, shipmentId: number) {
+  const where =
+    user.role === "super_admin"
+      ? { id: shipmentId }
+      : { id: shipmentId, toWarehouseId: assertOutlet(user) };
+  const shipment = await tx.shipment.findFirst({
+    where,
+    include: {
+      toWarehouse: { select: { name: true } },
+      createdBy: { select: { name: true } },
+      receivedBy: { select: { name: true } },
+      items: {
+        orderBy: { id: "asc" },
+        include: { item: { select: { code: true, name: true, unit: true } } },
+      },
+    },
+  });
+  if (!shipment) return null;
+  const central = await tx.warehouse.findFirst({
+    where: { type: "central" },
+    select: { name: true },
+  });
+  const note: DeliveryNote = {
+    id: shipment.id,
+    number: shipmentNumber(shipment.id, shipment.createdAt),
+    date: fromDbDate(shipment.date),
+    // Kiriman dari pembelian berangkat dari tempat belanja, bukan dari Gudang Pusat.
+    origin: shipment.purchaseId
+      ? "Langsung dari tempat belanja"
+      : `Gudang ${central?.name ?? "Pusat"}`,
+    destination: shipment.toWarehouse.name,
+    carrierName: shipment.carrierName,
+    createdBy: shipment.createdBy.name,
+    createdAt: shipment.createdAt,
+    purchaseId: shipment.purchaseId,
+    note: shipment.note,
+    status: displayStatus(shipment),
+    receivedBy: shipment.receivedBy?.name ?? null,
+    receivedAt: shipment.receivedAt,
+    receiptNote: shipment.receiptNote,
+    receiver: receiverArchive(shipment),
+    items: shipment.items.map((line) => ({
+      code: line.item.code,
+      name: line.item.name,
+      unit: line.item.unit,
+      quantity: line.quantity.toString(),
+      receivedQuantity: line.receivedQuantity?.toString() ?? null,
+    })),
+  };
+  return note;
 }

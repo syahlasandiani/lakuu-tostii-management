@@ -115,13 +115,16 @@ export function CountGroups({
     <div className="flex flex-col gap-fib-2">
       {/* Judul kolom, hanya di laptop */}
       <div
-        className={cn("hidden h-[3.4375rem] rounded-lg bg-surface text-xs font-medium", countGrid)}
+        className={cn(
+          "hidden h-[3.4375rem] rounded-lg bg-latte text-xs font-semibold text-latte-foreground",
+          countGrid,
+        )}
         aria-hidden
       >
         <span>Barang</span>
         <span>Tercatat</span>
         <span>Sisa di gudang</span>
-        <span>Hasil</span>
+        <span>Terpakai</span>
       </div>
 
       {groups.map((group) => {

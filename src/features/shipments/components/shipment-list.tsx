@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Plus, Truck, ChevronRight } from "lucide-react";
+import { Plus, Store, Truck, ChevronRight } from "lucide-react";
 
-import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Select } from "@/components/shared/select";
+import { PageToolbar } from "@/components/shared/page-toolbar";
+import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SectionCard } from "@/components/shared/section-card";
-import { headCell, bodyCell } from "@/components/shared/table-styles";
+import { headCell, headRow, bodyCell } from "@/components/shared/table-styles";
 import { MonthForm } from "@/components/shared/month-form";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey } from "@/lib/format";
@@ -39,48 +39,49 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
         </Link>
       </PageHeader>
 
-      <SectionCard>
-        <div className="flex flex-wrap items-center gap-fib-2">
+      {/* Baris pilihan yang sama dengan halaman lain: outlet tujuan di kiri, bulan di kanan. */}
+      <PageToolbar
+        start={
+          <SegmentedNav
+            label="Pilih outlet tujuan"
+            active={outlet || "all"}
+            items={[
+              {
+                key: "all",
+                label: "Semua",
+                href: `/super/stock/shipments?${new URLSearchParams({ month })}`,
+              },
+              ...outlets.map((option) => ({
+                key: String(option.id),
+                label: option.name,
+                href: `/super/stock/shipments?${new URLSearchParams({ month, outlet: String(option.id) })}`,
+                icon: Store,
+              })),
+            ]}
+          />
+        }
+        end={
           <MonthForm
             action="/super/stock/shipments"
             month={month}
-            hidden={outlet ? { outlet: outlet } : undefined}
+            hidden={outlet ? { outlet } : undefined}
           />
-          <AutoSubmitForm action="/super/stock/shipments" className="sm:ml-auto">
-            <input type="hidden" name="month" value={month} />
-            <Select
-              name="outlet"
-              defaultValue={outlet}
-              aria-label="Saring menurut outlet tujuan"
-              wrapperClassName="w-56"
-            >
-              <option value="">Semua outlet tujuan</option>
-              {outlets.map((option) => (
-                <option key={option.id} value={option.id}>
-                  Ke {option.name}
-                </option>
-              ))}
-            </Select>
-          </AutoSubmitForm>
-        </div>
+        }
+      />
 
+      <SectionCard>
         {rows.length === 0 ? (
-          <EmptyState
-            plain
-            icon={Truck}
-            title="Belum ada pengiriman"
-            description={`Tidak ada pengiriman tercatat untuk ${monthLabel}.`}
-          />
+          <EmptyState plain icon={Truck} title={`Belum ada pengiriman ${monthLabel}`} />
         ) : (
           <>
             <table className="hidden w-full table-fixed border-collapse lg:table">
               <colgroup>
-                {[14, 30, 15, 15, 16, 10].map((width, index) => (
+                {[16, 23, 14, 12, 25, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
               <thead>
-                <tr className="bg-surface">
+                <tr className={headRow}>
                   <th scope="col" className={headCell}>
                     Tanggal kirim
                   </th>
@@ -107,7 +108,10 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     key={row.id}
                     className="relative border-b transition-colors hover:bg-surface/60"
                   >
-                    <td className={bodyCell}>{formatDateKey(row.date)}</td>
+                    <td className={cn(bodyCell, "whitespace-nowrap")}>
+                      <p>{formatDateKey(row.date)}</p>
+                      <p className="text-xs text-muted-foreground">{row.number}</p>
+                    </td>
                     <td className={cn(bodyCell, "truncate")}>{itemsLabel(row)}</td>
                     <td className={bodyCell}>
                       <p>{row.destination}</p>
@@ -145,12 +149,12 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     <span className="flex min-w-0 flex-col gap-1 leading-tight">
                       <span className="truncate font-medium">{itemsLabel(row)}</span>
                       <span className="text-xs text-muted-foreground">
-                        {formatDateKey(row.date)} · ke {row.destination}
+                        {row.number} · {formatDateKey(row.date)} · ke {row.destination}
                         {row.purchaseId ? " · dari pembelian" : ""}
                       </span>
                       <ShipmentStatusBadge status={row.status} />
                     </span>
-                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                   </Link>
                 </li>
               ))}

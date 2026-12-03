@@ -29,7 +29,7 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
               ? `Notifikasi, ${actions.length} perlu ditindaklanjuti`
               : "Notifikasi"
           }
-          className="relative flex size-11 items-center justify-center rounded-lg border bg-card text-muted-foreground shadow-xs transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/30"
+          className="relative flex size-11 items-center justify-center rounded-lg border bg-card text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/30"
         >
           <Bell className="size-5" aria-hidden />
           {actions.length > 0 ? (
@@ -50,7 +50,7 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
         {actions.length === 0 ? (
           <p className="flex items-center gap-fib-1 px-fib-2 py-fib-2 text-sm text-muted-foreground">
             <CircleCheck className="size-4 text-emerald-600" aria-hidden />
-            Semua rekap dan kiriman sudah beres.
+            Semua rekap, kiriman, dan permintaan sudah beres.
           </p>
         ) : (
           actions.map((item) => (
@@ -82,13 +82,19 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
 }
 
 // Mencari tempat lonceng di baris judul halaman. Judul bisa muncul belakangan (dimuat bertahap)
-// dan berganti saat pindah halaman, jadi perubahan halaman diamati terus.
+// dan berganti saat pindah halaman, jadi perubahan halaman diamati terus. Hanya tempat yang sudah
+// terhidrasi (data-ready) yang dipakai; lihat HeaderSlot.
 function subscribeSlot(onChange: () => void) {
   const observer = new MutationObserver(onChange);
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-ready"],
+  });
   return () => observer.disconnect();
 }
-const findSlot = () => document.querySelector<HTMLElement>("[data-header-slot]");
+const findSlot = () => document.querySelector<HTMLElement>("[data-header-slot][data-ready]");
 
 // Laptop: lonceng di ujung kanan baris judul halaman, sejajar dengan tombol halaman itu.
 export function NotificationBellSlot({ items }: { items: AttentionItem[] }) {

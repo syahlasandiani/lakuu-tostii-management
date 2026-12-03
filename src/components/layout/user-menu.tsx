@@ -35,9 +35,18 @@ function initials(name: string) {
 export function UserMenu({ user, variant }: UserMenuProps) {
   // Sidebar yang dikecilkan: menu pengguna dibuka ke kanan, di samping bulatan profil.
   const collapsed = useSidebarCollapsed() && variant === "sidebar";
+  // Di sidebar marun, bulatan profil krem bertulisan marun.
   const avatar = (
     <Avatar className="size-10">
-      <AvatarFallback className="bg-primary text-xs font-medium text-primary-foreground">
+      <AvatarFallback
+        // Inisial hanya hiasan; nama lengkap sudah ada di label tombol.
+        aria-hidden
+        className={
+          variant === "sidebar"
+            ? "bg-sidebar-accent text-xs font-medium text-sidebar-accent-foreground"
+            : "bg-primary text-xs font-medium text-primary-foreground"
+        }
+      >
         {initials(user.name)}
       </AvatarFallback>
     </Avatar>
@@ -49,26 +58,27 @@ export function UserMenu({ user, variant }: UserMenuProps) {
         {variant === "sidebar" ? (
           <button
             type="button"
-            aria-label={`Menu pengguna: ${user.name}`}
-            className="flex w-full items-center gap-fib-2 rounded-lg p-fib-1 text-left transition-colors outline-none hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:ring-primary/30 collapsed:justify-center collapsed:p-0"
+            className="-mx-fib-1 flex w-[calc(100%+1rem)] items-center gap-fib-2 overflow-hidden rounded-lg p-fib-1 text-left transition-colors outline-none hover:bg-sidebar-foreground/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
           >
+            {/* Jarak kiri tetap, jadi foto profil tidak bergeser saat sidebar dikecilkan. */}
             {avatar}
-            <span className="flex min-w-0 flex-1 flex-col leading-tight collapsed:hidden">
+            <span className="flex min-w-0 flex-1 flex-col leading-tight whitespace-nowrap transition-opacity duration-200 ease-out collapsed:opacity-0">
               <span className="truncate text-sm font-semibold">{user.name}</span>
-              <span className="truncate text-xs text-muted-foreground">{user.subtitle}</span>
+              <span className="truncate text-xs text-sidebar-foreground/65">{user.subtitle}</span>
             </span>
+            <span className="sr-only">, menu pengguna</span>
             <ChevronDown
-              className="size-4 shrink-0 text-muted-foreground collapsed:hidden"
+              className="size-4 shrink-0 text-sidebar-foreground/65 transition-opacity duration-200 ease-out collapsed:opacity-0"
               aria-hidden
             />
           </button>
         ) : (
           <button
             type="button"
-            aria-label={`Menu pengguna: ${user.name}`}
-            className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            className="relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           >
             {avatar}
+            <span className="sr-only">Menu pengguna: {user.name}</span>
           </button>
         )}
       </DropdownMenuTrigger>

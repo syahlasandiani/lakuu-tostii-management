@@ -7,7 +7,7 @@ type DayTabsProps = {
   days: { date: string; status: string }[];
   active: string;
   today: string;
-  // Halaman yang sedang dibuka, misalnya "/outlet/count".
+  // Halaman yang sedang dibuka, misalnya "/outlet/counts".
   basePath: string;
   label: string;
 };
@@ -23,7 +23,7 @@ export function DayTabs({ days, active, today, basePath, label }: DayTabsProps) 
           aria-current={day.date === active ? "page" : undefined}
           className={pillTabClass(day.date === active)}
         >
-          {day.date === today ? "Hari Ini" : "Kemarin"}
+          {day.date === today ? "Hari ini" : "Kemarin"}
           <span
             className={cn(
               "text-xs font-normal",

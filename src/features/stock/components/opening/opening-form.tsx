@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Info, Search } from "lucide-react";
 
+import { actionBarClass } from "@/components/shared/action-bar";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { LeaveGuard } from "@/components/shared/leave-guard";
@@ -25,6 +26,8 @@ import { Input } from "@/components/ui/input";
 import { setOpeningStockAction } from "@/features/stock/actions";
 import { formatDateKey } from "@/lib/format";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
+import { ButtonStatus } from "@/components/shared/button-status";
+import { cn } from "@/lib/utils";
 
 type OpeningItem = { itemId: number; code: string; name: string; unit: string; category: string };
 
@@ -94,6 +97,8 @@ function OpeningStockFormBody({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
+  // Berhasil dan sedang pindah ke halaman Stok: tombol menampilkan centang.
+  const [done, setDone] = useState(false);
 
   const dirty = Object.values(entries).some((entry) => entry.text.trim() !== "");
   useEffect(() => {
@@ -176,6 +181,7 @@ function OpeningStockFormBody({
       writeDraft(warehouseId, null);
       setEntries({});
       toast.success(`Stok awal ${warehouseName} disimpan.`);
+      setDone(true);
       router.push(`/super/stock?warehouse=${warehouseId}`);
     });
   }
@@ -185,12 +191,12 @@ function OpeningStockFormBody({
       <LeaveGuard
         when={dirty && !pending}
         title={`Stok awal ${warehouseName} belum disimpan`}
-        description="Isianmu tetap tersimpan sementara di perangkat ini dan muncul lagi saat kamu kembali ke gudang ini. Tekan Simpan stok awal supaya stoknya tercatat."
+        description="Isian tetap tersimpan sementara di perangkat ini."
       />
 
       {restored ? (
-        <div className="flex flex-col gap-fib-2 rounded-xl bg-primary-soft p-fib-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-start gap-fib-1 text-sm text-primary">
+        <div className="flex flex-col gap-fib-2 rounded-xl bg-latte p-fib-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-fib-1 text-sm text-latte-foreground">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
             Isian yang belum disimpan dipulihkan.
           </p>
@@ -291,19 +297,24 @@ function OpeningStockFormBody({
       </SectionCard>
 
       {/* Menempel di bawah layar, bersama pesan galat supaya selalu terlihat. */}
-      <div className="sticky bottom-[5.25rem] z-20 flex flex-col gap-fib-1 rounded-xl bg-card p-fib-1 shadow-lg ring-1 ring-black/10 sm:flex-row sm:items-center sm:justify-between lg:bottom-fib-2">
+      <div
+        className={cn(
+          actionBarClass,
+          "flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between",
+        )}
+      >
         <div className="px-fib-1">
           {error ? (
             <FormError message={error} />
           ) : (
             <p className="text-xs text-muted-foreground">
-              Kolom kosong dihitung 0. Stok awal hanya bisa diatur sekali.
+              Kolom kosong dihitung 0. Hanya bisa diatur sekali.
             </p>
           )}
         </div>
         <Button
-          className="h-11 shrink-0 px-fib-3"
-          disabled={pending}
+          className={cn("h-11 shrink-0 px-fib-3", done && "disabled:opacity-100")}
+          disabled={pending || done}
           onClick={() => {
             const problem = check();
             if (problem) showProblem(problem);
@@ -313,7 +324,9 @@ function OpeningStockFormBody({
             }
           }}
         >
-          {pending ? "Menyimpan..." : "Simpan stok awal"}
+          <ButtonStatus pending={pending} done={done}>
+            Simpan stok awal
+          </ButtonStatus>
         </Button>
       </div>
 

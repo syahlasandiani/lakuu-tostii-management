@@ -18,15 +18,12 @@ import { Button } from "@/components/ui/button";
 import { markHolidayAction } from "@/features/stock/actions";
 import { formatDateKey } from "@/lib/format";
 
-// Menandai libur untuk outlet dan tanggal yang belum ada datanya. Super Admin memilih outlet;
-// karyawan tanpa outletId, jadi berlaku untuk outletnya sendiri (hari ini atau kemarin).
+// Admin outlet menandai libur untuk outletnya sendiri (hari ini atau kemarin) bila belum ada data.
 export function HolidayButton({
-  outletId,
   outletName,
   date,
   label = "Tandai libur",
 }: {
-  outletId?: number;
   outletName: string;
   date: string;
   label?: string;
@@ -63,7 +60,7 @@ export function HolidayButton({
               onClick={() => {
                 setOpen(false);
                 startTransition(async () => {
-                  const result = await markHolidayAction(date, outletId);
+                  const result = await markHolidayAction(date);
                   if (result.ok) toast.success(`${outletName} ditandai libur.`);
                   setError(result.ok ? null : result.message);
                 });

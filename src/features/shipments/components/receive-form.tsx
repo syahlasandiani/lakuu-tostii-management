@@ -15,6 +15,7 @@ import { receiveShipmentAction } from "@/features/shipments/actions";
 import { formatQuantity, formatUnit } from "@/lib/format";
 import { resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import { cn } from "@/lib/utils";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 type Line = { itemId: number; code: string; name: string; unit: string; quantity: string };
 
@@ -30,6 +31,8 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Berhasil dan sedang pindah ke daftar kiriman: tombol menampilkan centang.
+  const [done, setDone] = useState(false);
 
   const rows = items.map((line) => {
     const result = resolveQuantityEntry(entries[line.itemId], { wholeOnly: line.unit === "pcs" });
@@ -65,7 +68,8 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
         shortRows.length > 0 ? note : "",
       );
       if (result.ok) {
-        toast.success("Kiriman diterima. Stok outlet sudah bertambah.");
+        setDone(true);
+        toast.success("Kiriman diterima.");
         router.push("/outlet/shipments");
       } else setError(result.message);
     });
@@ -94,12 +98,14 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
                 </span>
               ) : null}
               {over ? (
-                <span className="text-sm text-destructive">
-                  Tidak boleh lebih dari yang dikirim.
-                </span>
+                <span className="text-sm text-destructive">Melebihi jumlah dikirim</span>
               ) : null}
             </div>
-            <div className="sm:w-48">
+            <div className="flex flex-col gap-1 sm:w-48">
+              {/* Label terlihat; nama lengkap untuk pembaca layar ada di aria-label kolomnya. */}
+              <span className="text-xs text-muted-foreground" aria-hidden>
+                Jumlah diterima
+              </span>
               <QuantityField
                 id={`received-${line.itemId}`}
                 label={`Jumlah ${line.name} yang diterima`}
@@ -115,11 +121,7 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
       </ul>
 
       {shortRows.length > 0 ? (
-        <Field
-          label="Alasan barang kurang"
-          htmlFor="receipt-note"
-          hint="Super Admin akan memutuskan barang yang kurang: dibawa kembali ke Gudang Pusat atau dicatat hilang."
-        >
+        <Field label="Alasan barang kurang" htmlFor="receipt-note">
           <Input
             id="receipt-note"
             value={note}
@@ -131,13 +133,16 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
       ) : null}
 
       <FormError message={error} />
-      <Button className="h-12 text-base" disabled={pending} onClick={submit}>
-        <PackageCheck aria-hidden />
-        {pending ? "Menyimpan..." : "Diterima"}
+      <Button
+        // HP: selebar layar supaya mudah ditekan; laptop: lebar biasa, rata kanan seperti tombol simpan lain.
+        className={cn("h-12 text-base sm:self-end sm:px-fib-4", done && "disabled:opacity-100")}
+        disabled={pending || done}
+        onClick={submit}
+      >
+        <ButtonStatus pending={pending} done={done} icon={<PackageCheck aria-hidden />}>
+          Diterima
+        </ButtonStatus>
       </Button>
-      <p className="text-center text-xs text-muted-foreground">
-        Setelah ditekan, kiriman terkunci dan stok outlet bertambah sesuai jumlah diterima.
-      </p>
     </div>
   );
 }

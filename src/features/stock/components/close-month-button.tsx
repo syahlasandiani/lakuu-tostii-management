@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { closeMonthAction } from "@/features/stock/actions";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 // Akhiri bulan: tidak bisa dibatalkan, jadi diminta mengetik nama bulannya.
 export function CloseMonthButton({ month, label }: { month: string; label: string }) {
@@ -74,7 +75,9 @@ export function CloseMonthButton({ month, label }: { month: string; label: strin
                 })
               }
             >
-              {pending ? "Mengakhiri..." : "Akhiri bulan"}
+              <ButtonStatus pending={pending} pendingLabel="Mengakhiri...">
+                Akhiri bulan
+              </ButtonStatus>
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

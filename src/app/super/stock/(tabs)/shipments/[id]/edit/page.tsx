@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { BackLink } from "@/components/shared/back-link";
 import { ShipmentForm } from "@/features/shipments/components/shipment-form";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -27,7 +28,13 @@ async function EditShipment({
     redirect(`/super/stock/shipments/${shipment.id}`);
   const today = todayKey();
   const options = await getShipmentFormOptions(db, user, today);
-  return <ShipmentForm options={options} initial={shipment} today={today} />;
+  return (
+    <>
+      <BackLink href={`/super/stock/shipments/${shipment.id}`}>Rincian pengiriman</BackLink>
+      <PageHeader title="Ubah Pengiriman" />
+      <ShipmentForm options={options} initial={shipment} today={today} />
+    </>
+  );
 }
 
 export default function EditShipmentPage({
@@ -35,7 +42,6 @@ export default function EditShipmentPage({
 }: PageProps<"/super/stock/shipments/[id]/edit">) {
   return (
     <>
-      <PageHeader title="Ubah Pengiriman" />
       <Suspense fallback={<PageSkeleton />}>
         <EditShipment params={params} />
       </Suspense>

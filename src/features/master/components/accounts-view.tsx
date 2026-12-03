@@ -14,7 +14,7 @@ import { Select } from "@/components/shared/select";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { SwitchField } from "@/components/shared/switch-field";
-import { bodyCell, headCell } from "@/components/shared/table-styles";
+import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -86,7 +86,8 @@ function AccountActions({
 }) {
   const resetLabel = account.active ? "Reset sandi" : "Aktifkan";
   return (
-    <div className={cn("flex flex-wrap gap-fib-1 lg:flex-nowrap", className)}>
+    // HP: kisi dua kolom berlebar sama, supaya tombol tidak tersisa satu di baris kedua.
+    <div className={cn("grid grid-cols-2 gap-fib-1 lg:flex lg:flex-nowrap", className)}>
       <Button
         variant="outline"
         className={actionButton}
@@ -197,7 +198,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
                 ))}
               </colgroup>
               <thead>
-                <tr className="bg-surface">
+                <tr className={headRow}>
                   <th scope="col" className={headCell}>
                     Nama
                   </th>
@@ -221,7 +222,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
                     <td className={bodyCell}>
                       <div className="flex items-center gap-fib-2">
                         <span
-                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-medium text-primary"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-latte text-xs font-medium text-latte-foreground"
                           aria-hidden
                         >
                           {initials(account.name)}
@@ -313,7 +314,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
         title="Nonaktifkan akun?"
         description={
           dialog?.kind === "deactivate"
-            ? `Akun ${dialog.account.name} langsung tidak bisa dipakai, termasuk yang sedang login. Riwayat isiannya tetap tersimpan.`
+            ? `${dialog.account.name} langsung tidak bisa login. Riwayatnya tetap tersimpan.`
             : ""
         }
         confirmLabel="Nonaktifkan"
@@ -329,7 +330,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
         open={dialog?.kind === "delete"}
         onOpenChange={(open) => !open && close()}
         title={dialog?.kind === "delete" ? `Hapus akun ${dialog.account.name}?` : "Hapus akun?"}
-        description="Akun yang sudah pernah dipakai mencatat data dinonaktifkan, bukan dihapus, supaya riwayatnya tetap utuh."
+        description="Akun yang punya riwayat dinonaktifkan, bukan dihapus."
         confirmLabel="Hapus"
         destructive
         onConfirm={async () => {
@@ -340,7 +341,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
           toast.success(
             result.data.outcome === "deleted"
               ? `Akun ${account.name} dihapus.`
-              : `Akun ${account.name} sudah punya riwayat, jadi dinonaktifkan.`,
+              : `Akun ${account.name} dinonaktifkan.`,
           );
           return { ok: true, data: undefined };
         }}
@@ -404,11 +405,7 @@ function AccountFormDialog({
         </Select>
       </Field>
       {account ? null : (
-        <Field
-          label="Email"
-          htmlFor="account-email"
-          hint="Kata sandi sementara dibuat otomatis dan wajib diganti saat login pertama."
-        >
+        <Field label="Email" htmlFor="account-email">
           <Input
             id="account-email"
             name="email"
@@ -484,9 +481,7 @@ function IssuedPasswordDialog({ issued, onClose }: { issued: Issued | null; onCl
             <KeyRound className="size-5 text-primary" aria-hidden />
             {issued?.title}
           </DialogTitle>
-          <DialogDescription>
-            Hanya tampil sekali. Wajib diganti saat login pertama.
-          </DialogDescription>
+          <DialogDescription>Hanya tampil sekali.</DialogDescription>
         </DialogHeader>
         <dl className="flex flex-col gap-fib-1 text-sm">
           <dt className="text-muted-foreground">Email</dt>

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
@@ -17,6 +17,16 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+};
+
+// viewport-fit=cover supaya env(safe-area-inset-*) terisi di iPhone (navigasi bawah di atas garis
+// gestur); keyboard di Android memperkecil tampilan, bukan menutupinya.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: "#f5f5f4",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

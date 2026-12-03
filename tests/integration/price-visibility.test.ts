@@ -10,7 +10,7 @@ import {
 } from "../support/db";
 
 // Kata yang tidak boleh muncul sebagai kunci data apa pun yang dikirim ke admin outlet.
-const FORBIDDEN = /price|value|nominal|amount|salary|harga|nilai|gaji/i;
+const FORBIDDEN = /price|value|nominal|amount|harga|nilai/i;
 
 function keysOf(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(keysOf);

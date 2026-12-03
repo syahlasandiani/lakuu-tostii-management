@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { SectionCard } from "@/components/shared/section-card";
-import { bodyCell, headCell, numberCell } from "@/components/shared/table-styles";
+import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/table-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createCategoryAction, renameCategoryAction } from "@/features/master/actions";
@@ -37,7 +37,7 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
         ) : (
           <table className="w-full border-collapse">
             <thead>
-              <tr className="bg-surface">
+              <tr className={headRow}>
                 <th scope="col" className={headCell}>
                   Kategori
                 </th>

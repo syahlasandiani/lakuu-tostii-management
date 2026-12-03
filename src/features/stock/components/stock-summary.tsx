@@ -81,9 +81,7 @@ export function StockSummary({
           <>
             <div className="h-2.5 rounded-full bg-surface" aria-hidden />
             <p className="text-xs text-muted-foreground">
-              {opened
-                ? "Belum ada barang di lokasi ini."
-                : "Status stok tampil setelah stok awal diisi."}
+              {opened ? "Belum ada barang." : "Stok awal belum diisi."}
             </p>
           </>
         )}

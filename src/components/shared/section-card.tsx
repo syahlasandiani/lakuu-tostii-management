@@ -1,7 +1,8 @@
 import { cn } from "@/lib/utils";
 
-// Kartu putih di atas latar abu, dipakai juga oleh komponen yang butuh bentuk kartu sendiri.
-export const cardClass = "rounded-xl bg-card shadow-sm ring-1 ring-black/5";
+// Kartu putih bergaris tepi tipis di atas latar abu, tanpa bayangan (bayangan hanya untuk yang melayang).
+// Dipakai juga oleh komponen yang butuh bentuk kartu sendiri.
+export const cardClass = "rounded-xl border bg-card";
 
 type SectionCardProps = {
   title?: string;

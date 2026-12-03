@@ -1,4 +1,7 @@
+import { HeaderSlot } from "@/components/layout/header-slot";
 import { cn } from "@/lib/utils";
+
+export { HeaderSlot };
 
 type PageHeaderProps = {
   title: React.ReactNode;
@@ -6,12 +9,6 @@ type PageHeaderProps = {
   // Tombol aksi di sisi kanan judul.
   children?: React.ReactNode;
 };
-
-// Tempat lonceng notifikasi Super Admin di laptop: di ujung kanan baris judul halaman
-// (dipasang oleh NotificationBellSlot di AppShell).
-export function HeaderSlot() {
-  return <span data-header-slot className="hidden lg:contents" suppressHydrationWarning />;
-}
 
 export function PageHeader({ title, description, children }: PageHeaderProps) {
   return (
@@ -21,7 +18,14 @@ export function PageHeader({ title, description, children }: PageHeaderProps) {
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
       {/* Tanpa tombol, baris kanan hanya berisi lonceng (laptop), jadi di HP disembunyikan. */}
-      <div className={cn("flex flex-wrap items-center gap-fib-1", !children && "hidden lg:flex")}>
+      {/* Laptop: tombol sebaris di kanan selama muat dalam 61,8% lebar (golden ratio), supaya
+          judul selalu kebagian setidaknya 38,2%; pilihan yang lebih panjang turun baris. */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-fib-1 lg:max-w-[61.8%] lg:shrink-0 lg:justify-end",
+          !children && "hidden lg:flex",
+        )}
+      >
         {children}
         <HeaderSlot />
       </div>

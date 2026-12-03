@@ -15,12 +15,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/server/errors";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 type ConfirmDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description: string;
+  description?: string;
   confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => Promise<ActionResult>;
@@ -50,10 +51,11 @@ export function ConfirmDialog({
         onOpenChange(next);
       }}
     >
-      <AlertDialogContent>
+      {/* Tanpa keterangan, judulnya sudah cukup; aria-describedby dikosongkan supaya Radix tidak memperingatkan. */}
+      <AlertDialogContent {...(description ? {} : { "aria-describedby": undefined })}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
         <FormError message={error} />
         <AlertDialogFooter>
@@ -74,7 +76,9 @@ export function ConfirmDialog({
               })
             }
           >
-            {pending ? "Memproses..." : confirmLabel}
+            <ButtonStatus pending={pending} pendingLabel="Memproses...">
+              {confirmLabel}
+            </ButtonStatus>
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

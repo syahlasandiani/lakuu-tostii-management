@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { BrandLogo } from "@/components/layout/brand";
+import { LogoMark } from "@/components/layout/logo-mark";
 import { cardClass } from "@/components/shared/section-card";
 import { siteConfig } from "@/config/site";
 import { LoginBackdrop } from "@/features/auth/components/login-backdrop";
@@ -24,20 +25,11 @@ export default function LoginPage() {
     <div className="grid min-h-svh bg-canvas lg:grid-cols-[38.2fr_61.8fr]">
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-fib-5 text-primary-foreground lg:flex">
         <LoginBackdrop />
-        <span className="relative flex animate-rise items-center gap-fib-2">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-cream text-sm font-semibold text-primary">
-            LT
-          </span>
+        <span className="relative flex items-center gap-fib-2">
+          <LogoMark variant="light" />
           <span className="text-sm font-semibold">{siteConfig.name}</span>
         </span>
-        <div className="relative flex flex-col gap-fib-2">
-          <h2 className="animate-rise text-2xl [animation-delay:120ms] xl:text-3xl">
-            Stok dan laporan harian, tercatat di satu tempat.
-          </h2>
-        </div>
-        <p className="relative animate-fade text-xs text-primary-foreground/60 [animation-delay:400ms]">
-          Khusus pengguna internal.
-        </p>
+        <p className="relative text-xs text-primary-foreground/60">Pusat · Tostii · Lakuu</p>
       </aside>
 
       {/* Latar dan kartu sama dengan bagian dalam aplikasi. */}
@@ -45,13 +37,11 @@ export default function LoginPage() {
         <div
           className={cn(
             cardClass,
-            "flex w-full max-w-md animate-rise flex-col gap-fib-4 p-fib-3 [animation-delay:160ms] sm:p-fib-4",
+            "flex w-full max-w-md animate-rise flex-col gap-fib-4 p-fib-3 sm:p-fib-4",
           )}
         >
           <BrandLogo className="lg:hidden" />
-          <div className="flex flex-col gap-1">
-            <h1 className="text-xl">Masuk</h1>
-          </div>
+          <h1 className="text-xl">Masuk</h1>
           <LoginForm />
           <Suspense fallback={null}>
             <RedirectIfSignedIn />

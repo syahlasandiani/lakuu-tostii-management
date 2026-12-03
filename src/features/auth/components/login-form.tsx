@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginAction } from "@/features/auth/actions";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, null);
@@ -38,7 +39,9 @@ export function LoginForm() {
       </div>
       <FormError message={state && !state.ok ? state.message : null} />
       <Button type="submit" size="lg" className="h-11 w-full" disabled={pending}>
-        {pending ? "Memeriksa..." : "Masuk"}
+        <ButtonStatus pending={pending} pendingLabel="Memeriksa...">
+          Masuk
+        </ButtonStatus>
       </Button>
       <p className="text-center text-xs text-muted-foreground">
         Lupa kata sandi? Hubungi Super Admin.

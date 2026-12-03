@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelShipmentAction } from "@/features/shipments/actions";
+import { ButtonStatus } from "@/components/shared/button-status";
 
 // Pembatalan menghapus perpindahan stok; alasan wajib dan tercatat di log perubahan.
 export function CancelShipmentButton({
@@ -53,8 +54,8 @@ export function CancelShipmentButton({
           <AlertDialogHeader>
             <AlertDialogTitle>Batalkan pengiriman ini?</AlertDialogTitle>
             <AlertDialogDescription>
-              Barang dianggap tidak pernah dikirim: stok kembali ke Pusat dan berkurang di{" "}
-              {destination}.
+              Barang dianggap tidak pernah dikirim: stok Gudang Pusat kembali seperti semula, dan
+              stok {destination} tidak berubah.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field label="Alasan pembatalan" htmlFor="cancel-reason">
@@ -82,7 +83,9 @@ export function CancelShipmentButton({
                 })
               }
             >
-              {pending ? "Membatalkan..." : "Batalkan pengiriman"}
+              <ButtonStatus pending={pending} pendingLabel="Membatalkan...">
+                Batalkan pengiriman
+              </ButtonStatus>
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

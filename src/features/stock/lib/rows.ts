@@ -8,6 +8,7 @@ export function toStockRows(rows: (OutletStockRow | SuperStockRow)[]): StockRow[
     const quantity = Number(row.quantity);
     const minStock = Number(row.minStock);
     return {
+      itemId: row.itemId,
       code: row.code,
       name: row.name,
       category: row.category,

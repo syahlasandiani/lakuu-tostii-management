@@ -12,16 +12,17 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
 
   await signIn(page, SUPER);
   await page.goto("/super/items");
-  await page.getByRole("button", { name: "Tambah barang" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Kode").fill(code);
-  await dialog.getByLabel("Nama barang").fill(`Barang uji ${code}`);
-  await chooseOption(dialog.getByLabel("Kategori"), "Bahan");
-  await chooseOption(dialog.getByLabel("Satuan", { exact: true }), "kg");
-  await dialog.getByLabel("Harga per satuan").fill("18.000");
-  // Barang baru langsung didaftarkan ke semua gudang (bawaan dicentang).
-  await expect(dialog.getByLabel("Pusat")).toBeChecked();
-  await dialog.getByRole("button", { name: "Simpan barang" }).click();
+  // Tambah barang membuka halaman sendiri, bukan jendela pop-up.
+  await page.getByRole("link", { name: "Tambah barang" }).click();
+  await expect(page).toHaveURL(/\/super\/items\/new$/);
+  await page.getByLabel("Kode").fill(code);
+  await page.getByLabel("Nama barang").fill(`Barang uji ${code}`);
+  await chooseOption(page.getByLabel("Kategori", { exact: true }), "Bahan");
+  await chooseOption(page.getByLabel("Satuan", { exact: true }), "kg");
+  await page.getByLabel("Harga per satuan").fill("18.000");
+  // Barang baru langsung didaftarkan ke semua gudang (sakelar bawaan menyala).
+  await expect(page.getByRole("switch", { name: "Pusat" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Simpan barang" }).click();
 
   // Setelah tersimpan, langsung pindah ke rincian barang.
   await expect(page).toHaveURL(/\/super\/items\/\d+$/);
@@ -101,8 +102,9 @@ test("Super Admin membuat akun admin outlet yang wajib ganti kata sandi saat log
   await outletAdmin.getByLabel("Kata sandi baru (minimal 8 karakter)").fill("kataSandiBaru1");
   await outletAdmin.getByLabel("Ulangi kata sandi baru").fill("kataSandiBaru1");
   await outletAdmin.getByRole("button", { name: "Simpan kata sandi" }).click();
-  await expect(outletAdmin).toHaveURL(/\/outlet\/home$/);
-  await expect(outletAdmin.getByRole("heading", { name: `Halo, ${name}` })).toBeVisible();
+  await expect(outletAdmin).toHaveURL(/\/outlet\/dashboard$/);
+  // Dashboard admin outlet berjudul sama dengan Super Admin; nama outlet ada di kartu profil.
+  await expect(outletAdmin.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
 
   // Dinonaktifkan Super Admin: sesi admin outlet langsung berakhir.
   await row.getByRole("button", { name: `Nonaktifkan ${name}` }).click();
@@ -110,7 +112,7 @@ test("Super Admin membuat akun admin outlet yang wajib ganti kata sandi saat log
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(row).toBeHidden();
 
-  await outletAdmin.goto("/outlet/home");
+  await outletAdmin.goto("/outlet/dashboard");
   await expect(outletAdmin).toHaveURL(/\/login$/);
 });
 

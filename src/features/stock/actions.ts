@@ -40,8 +40,8 @@ function invalid(error: z.ZodError): Extract<ActionResult, { ok: false }> {
 }
 
 function refreshOutlet() {
-  revalidatePath("/outlet/count");
-  revalidatePath("/outlet/home");
+  revalidatePath("/outlet/counts");
+  revalidatePath("/outlet/dashboard");
   // Stok, koreksi rekap stok, dan stok awal.
   revalidatePath("/super/stock", "layout");
   revalidatePath("/super/dashboard");
@@ -59,15 +59,13 @@ export async function submitCountAction(input: z.input<typeof countSchema>): Pro
   return result;
 }
 
-// Admin outlet untuk outletnya sendiri; Super Admin menyebut outletnya.
-export async function markHolidayAction(date: string, outletId?: number): Promise<ActionResult> {
-  const parsed = z
-    .object({ date: dateKey, outletId: z.number().int().positive().optional() })
-    .safeParse({ date, outletId });
+// Admin outlet untuk outletnya sendiri (Super Admin tidak menandai libur).
+export async function markHolidayAction(date: string): Promise<ActionResult> {
+  const parsed = z.object({ date: dateKey }).safeParse({ date });
   if (!parsed.success) return invalid(parsed.error);
   const result = await runAction(async () => {
     const user = await requireActionUser();
-    await db.$transaction((tx) => markHoliday(tx, user, parsed.data.date, parsed.data.outletId));
+    await db.$transaction((tx) => markHoliday(tx, user, parsed.data.date));
     return undefined;
   });
   if (result.ok) refreshOutlet();

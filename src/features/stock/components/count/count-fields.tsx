@@ -53,7 +53,6 @@ export function CountInput({
         id={countInputId(item)}
         inputMode="decimal"
         autoComplete="off"
-        placeholder="Sisa"
         value={entry.text}
         disabled={disabled}
         aria-invalid={invalid}
@@ -72,7 +71,8 @@ export function CountInput({
   );
 }
 
-// Pesan di bawah atau di samping isian: angka salah atau hasil bacanya.
+// Kolom Terpakai: tercatat dikurangi sisa yang diisi. Di HP berlabel karena tidak ada judul kolom.
+// Sisa lebih banyak dari catatan ditandai kuning; angka salah tampil sebagai pesan galat.
 export function CountFeedback({ item, entry }: Omit<CountRowProps, "disabled" | "onChange">) {
   const result = resolveEntry(item, entry);
 
@@ -80,30 +80,25 @@ export function CountFeedback({ item, entry }: Omit<CountRowProps, "disabled" | 
     return <p className="text-xs text-destructive">{result.message}</p>;
   }
 
-  if (result.kind === "ready") {
-    const usage = roundQuantity(item.expected - result.physical);
+  if (result.kind !== "ready") return null;
+
+  const usage = roundQuantity(item.expected - result.physical);
+  if (usage < 0) {
     return (
-      <div className="flex flex-col gap-0.5 text-xs">
-        <p>
-          <span className="text-muted-foreground">Terbaca </span>
-          <span className="font-medium">= {formatQuantity(result.physical, item.baseUnit)}</span>
-        </p>
-        {usage >= 0 ? (
-          <p className="text-muted-foreground">
-            {usage === 0
-              ? "Tidak ada yang terpakai"
-              : `Terpakai ${formatQuantity(usage, item.baseUnit)}`}
-          </p>
-        ) : (
-          <p className="flex items-start gap-1.5 text-amber-700">
-            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Lebih {formatQuantity(-usage, item.baseUnit)} dari catatan. Tetap disimpan sebagai
-            penyesuaian.
-          </p>
-        )}
-      </div>
+      <p className="flex items-center gap-1.5 text-sm text-amber-700">
+        <TriangleAlert className="size-4 shrink-0" aria-hidden />
+        Lebih {formatQuantity(-usage, item.baseUnit)} dari catatan
+      </p>
     );
   }
-
-  return null;
+  return (
+    <p className="text-sm">
+      <span className="text-muted-foreground md:hidden">Terpakai </span>
+      {usage === 0 ? (
+        <span className="text-muted-foreground">0 {item.baseUnit}</span>
+      ) : (
+        formatQuantity(usage, item.baseUnit)
+      )}
+    </p>
+  );
 }

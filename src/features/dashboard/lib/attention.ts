@@ -1,11 +1,20 @@
-import { CalendarX, PackageX, Truck } from "lucide-react";
+import { CalendarX, PackagePlus, PackageX, Truck, type LucideIcon } from "lucide-react";
 
-import type { ActionItem } from "@/features/dashboard/components/action-list";
 import { formatDateKey } from "@/lib/format";
 import type { AttentionItem } from "@/server/services/attention";
 
-// Teks, ikon, dan tautan untuk setiap hal yang perlu ditindaklanjuti; sama di Dashboard dan di
-// lonceng notifikasi.
+// Satu hal yang perlu ditindaklanjuti (Super Admin atau admin outlet), seperti yang tampil di lonceng notifikasi.
+export type ActionItem = {
+  key: string;
+  icon: LucideIcon;
+  title: string;
+  detail?: string;
+  href: string;
+  // Teks tombol, misalnya "Periksa" atau "Koreksi".
+  actionLabel: string;
+};
+
+// Teks, ikon, dan tautan untuk setiap hal yang perlu ditindaklanjuti di lonceng notifikasi.
 export function toActionItem(item: AttentionItem): ActionItem {
   if (item.kind === "late_report") {
     return {
@@ -13,8 +22,38 @@ export function toActionItem(item: AttentionItem): ActionItem {
       icon: CalendarX,
       title: `${item.outletName}: rekap stok kemarin belum dikirim`,
       detail: formatDateKey(item.date),
-      href: `/super/stock/correction/${item.outletId}?date=${item.date}`,
+      href: `/super/stock/counts/${item.outletId}?date=${item.date}`,
+      actionLabel: "Lihat",
+    };
+  }
+  if (item.kind === "own_late_report") {
+    return {
+      key: "own-late",
+      icon: CalendarX,
+      title: "Rekap stok kemarin belum dikirim",
+      detail: formatDateKey(item.date),
+      href: `/outlet/counts?date=${item.date}`,
+      actionLabel: "Isi",
+    };
+  }
+  if (item.kind === "incoming_shipment") {
+    return {
+      key: `incoming-${item.shipmentId}`,
+      icon: Truck,
+      title: "Kiriman menunggu diterima",
+      detail: `${item.number} · dikirim ${formatDateKey(item.date)}`,
+      href: `/outlet/shipments/${item.shipmentId}`,
       actionLabel: "Periksa",
+    };
+  }
+  if (item.kind === "stock_request") {
+    return {
+      key: `request-${item.requestId}`,
+      icon: PackagePlus,
+      title: `${item.outletName} meminta barang dari Pusat`,
+      detail: `${item.itemCount} barang · setujui atau tolak`,
+      href: `/super/stock/requests/${item.requestId}`,
+      actionLabel: "Proses",
     };
   }
   if (item.kind === "shipment_pending") {

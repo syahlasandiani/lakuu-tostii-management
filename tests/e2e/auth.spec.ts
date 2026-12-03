@@ -46,19 +46,19 @@ test("admin outlet masuk ke dashboard outletnya dan tidak bisa membuka wilayah S
   page,
 }) => {
   await signIn(page, TOSTII);
-  await expect(page).toHaveURL(/\/outlet\/home$/);
+  await expect(page).toHaveURL(/\/outlet\/dashboard$/);
   await expect(page.getByRole("link", { name: /Rekap Stok/ }).first()).toBeVisible();
 
   for (const target of ["/super/items", "/super/stock/shipments", "/super/stock/purchases"]) {
     await page.goto(target);
-    await expect(page).toHaveURL(/\/outlet\/home$/);
+    await expect(page).toHaveURL(/\/outlet\/dashboard$/);
   }
 });
 
 // Kasus uji wajib 7 (bagian layar): dashboard dan rekap stok admin outlet tanpa rupiah sama sekali.
 test("halaman stok admin outlet tanpa harga dan nilai", async ({ page }) => {
   await signIn(page, TOSTII);
-  for (const target of ["/outlet/home", "/outlet/count"]) {
+  for (const target of ["/outlet/dashboard", "/outlet/counts"]) {
     await page.goto(target);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const html = await page.content();

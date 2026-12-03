@@ -38,6 +38,8 @@ export function SidebarToggle({ controls }: { controls: string }) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      // Isian otomatis Chrome (kata sandi tersimpan) mengirim keydown tanpa event.key.
+      if (typeof event.key !== "string") return;
       if (event.key.toLowerCase() !== "b" || !(event.ctrlKey || event.metaKey)) return;
       // Jangan mengganggu Ctrl+B (tebal) di dalam kolom isian.
       const target = event.target as HTMLElement | null;
@@ -59,7 +61,7 @@ export function SidebarToggle({ controls }: { controls: string }) {
       aria-expanded={!collapsed}
       aria-controls={controls}
       title={`${label} (Ctrl+B)`}
-      className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-black/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/30"
+      className="flex size-10 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/70 transition-colors outline-none hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
     >
       <Icon className="size-5" aria-hidden />
     </button>

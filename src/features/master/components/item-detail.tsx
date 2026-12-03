@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Pencil, Plus, RotateCcw, Trash2, Warehouse } from "lucide-react";
+import { Pencil, Plus, RotateCcw, Trash2, Warehouse } from "lucide-react";
 
+import { BackLink } from "@/components/shared/back-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { SectionCard } from "@/components/shared/section-card";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { deleteItemAction, setItemActiveAction } from "@/features/master/actions";
 import {
@@ -35,13 +36,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
 
   return (
     <>
-      <Link
-        href="/super/items"
-        className="flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Semua barang
-      </Link>
+      <BackLink href="/super/items">Semua barang</BackLink>
       <PageHeader title={item.name} description={`${item.code} · ${item.category} · ${unit}`}>
         <ItemStatusBadge status={item.status} />
         <Button variant="outline" className="h-11 px-fib-2" onClick={() => setDialog("edit")}>
@@ -93,14 +88,11 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
                 >
                   <span className="flex items-center gap-fib-1">
                     Berlaku mulai {formatDateKey(price.effectiveFrom)}
+                    {/* Pil bertitik yang sama dengan status lain di aplikasi. */}
                     {current ? (
-                      <span className="inline-flex h-6 items-center rounded-full bg-emerald-50 px-fib-1 text-xs font-medium text-emerald-700">
-                        Berlaku
-                      </span>
+                      <StatusBadge tone="done" label="Berlaku" />
                     ) : price.effectiveFrom > today ? (
-                      <span className="inline-flex h-6 items-center rounded-full bg-zinc-100 px-fib-1 text-xs font-medium text-zinc-700">
-                        Akan datang
-                      </span>
+                      <StatusBadge tone="idle" label="Akan datang" />
                     ) : null}
                   </span>
                   <span className="font-medium">
@@ -141,7 +133,9 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
                       Stok {formatQuantity(Number(row.quantity), unit)}
                     </span>
                     <span className="text-muted-foreground sm:text-right">
-                      Minimum {formatQuantity(Number(row.minStock), unit)}
+                      {Number(row.minStock) > 0
+                        ? `Minimum ${formatQuantity(Number(row.minStock), unit)}`
+                        : "Minimum belum diatur"}
                     </span>
                     <span className="sm:justify-self-end">
                       <StockStatusBadge status={status} />
@@ -162,8 +156,6 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         open={dialog === "edit"}
         item={item}
         categories={categories}
-        warehouses={warehouses}
-        today={today}
         onClose={close}
       />
       <PriceDialog item={dialog === "price" ? item : null} today={today} onClose={close} />
@@ -177,7 +169,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         onOpenChange={(open) => !open && close()}
         title={`Hapus ${item.name}?`}
         description={[
-          "Barang yang sudah punya riwayat stok dinonaktifkan, bukan dihapus.",
+          "Barang yang punya riwayat stok dinonaktifkan, bukan dihapus.",
           remaining.length > 0
             ? `Masih ada stok di ${remaining
                 .map((row) => `${row.name} (${formatQuantity(Number(row.quantity), unit)})`)
@@ -195,9 +187,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
             toast.success(`${item.name} dihapus.`);
             router.push("/super/items");
           } else {
-            toast.success(
-              `${item.name} sudah punya riwayat, jadi dinonaktifkan dan disembunyikan dari daftar.`,
-            );
+            toast.success(`${item.name} dinonaktifkan.`);
           }
           return { ok: true, data: undefined };
         }}
@@ -206,7 +196,6 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         open={dialog === "activate"}
         onOpenChange={(open) => !open && close()}
         title={`Aktifkan kembali ${item.name}?`}
-        description="Barang bisa dipakai lagi."
         confirmLabel="Aktifkan"
         onConfirm={async () => {
           const result = await setItemActiveAction(item.id, true);

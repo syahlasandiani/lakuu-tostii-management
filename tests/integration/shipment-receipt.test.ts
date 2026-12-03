@@ -55,12 +55,24 @@ async function setup(tx: Tx) {
 }
 
 describe("penerimaan kiriman oleh admin outlet", () => {
-  it("kiriman diantar mengurangi Pusat; stok outlet baru bertambah setelah Diterima", async () => {
+  // Keputusan 28 Nov: barang keluar Pusat saat dikirim; stok outlet baru bertambah setelah outlet
+  // mengonfirmasi penerimaan (masukan bimbingan dosen).
+  it("Pusat berkurang saat kiriman dicatat; outlet bertambah setelah Diterima", async () => {
     await inRollback(async (tx) => {
       const { admin, pusat, outlet, gula, cup, shipment, level } = await setup(tx);
       expect(shipment.status).toBe("in_transit");
       expect(await level(pusat.id, gula.id)).toBe("30");
+      expect(await level(pusat.id, cup.id)).toBe("50");
       expect(await level(outlet.id, gula.id)).toBeUndefined();
+      // Keluar Pusat bertanggal kirim, sebesar jumlah dikirim.
+      const outgoing = await tx.stockMovement.findMany({
+        where: {
+          warehouseId: pusat.id,
+          type: "shipment_out",
+          shipmentItem: { shipmentId: shipment.id },
+        },
+      });
+      expect(outgoing.map((row) => fromDbDate(row.date))).toEqual([yesterday, yesterday]);
 
       await receiveShipment(tx, admin, shipment.id, {
         items: [
@@ -71,6 +83,9 @@ describe("penerimaan kiriman oleh admin outlet", () => {
       });
       expect(await level(outlet.id, gula.id)).toBe("10");
       expect(await level(outlet.id, cup.id)).toBe("50");
+      // Penerimaan tidak mengubah stok Pusat lagi.
+      expect(await level(pusat.id, gula.id)).toBe("30");
+      expect(await level(pusat.id, cup.id)).toBe("50");
 
       const saved = await tx.shipment.findUniqueOrThrow({ where: { id: shipment.id } });
       expect(saved).toMatchObject({ status: "received", receivedById: admin.userId });
@@ -216,6 +231,7 @@ describe("selisih kiriman", () => {
         receiveShipment(tx, admin, shipment.id, { items: lines, note: "" }),
       ).rejects.toMatchObject({ code: "SHORTFALL_NOTE_REQUIRED" });
       await receiveShipment(tx, admin, shipment.id, { items: lines, note: "Tertinggal di mobil" });
+      // Pusat sudah berkurang 10 kg saat dikirim; selisih 2 kg tidak tercatat di gudang mana pun.
       expect(await level(outlet.id, gula.id)).toBe("8");
       expect(await level(pusat.id, gula.id)).toBe("30");
 
@@ -228,9 +244,15 @@ describe("selisih kiriman", () => {
       const line = await tx.shipmentItem.findFirstOrThrow({
         where: { shipmentId: shipment.id, itemId: gula.id },
       });
+      // Kembali ke Pusat: selisih 2 kg masuk lagi ke stok Pusat pada hari keputusan.
       await resolveShortfall(tx, boss, line.id, { action: "returned", note: null });
       expect(await level(pusat.id, gula.id)).toBe("32");
       expect(await level(outlet.id, gula.id)).toBe("8");
+      const back = await tx.stockMovement.findFirstOrThrow({
+        where: { warehouseId: pusat.id, shipmentItemId: line.id, type: "shipment_in" },
+      });
+      expect(fromDbDate(back.date)).toBe(today);
+      expect(back.quantity.toString()).toBe("2");
       await expect(
         resolveShortfall(tx, boss, line.id, { action: "lost", note: "hilang" }),
       ).rejects.toMatchObject({ code: "SHORTFALL_RESOLVED" });
@@ -249,6 +271,7 @@ describe("selisih kiriman", () => {
         ],
         note: "5 cup penyok",
       });
+      expect(await level(pusat.id, cup.id)).toBe("50");
       const line = await tx.shipmentItem.findFirstOrThrow({
         where: { shipmentId: shipment.id, itemId: cup.id },
       });
@@ -259,7 +282,11 @@ describe("selisih kiriman", () => {
         resolveShortfall(tx, admin, line.id, { action: "lost", note: "penyok" }),
       ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
       await resolveShortfall(tx, boss, line.id, { action: "lost", note: "Penyok, dibuang" });
+      // Barangnya sudah keluar dari Pusat saat dikirim, jadi tidak ada mutasi baru.
       expect(await level(pusat.id, cup.id)).toBe("50");
+      expect(
+        await tx.stockMovement.count({ where: { warehouseId: pusat.id, shipmentItemId: line.id } }),
+      ).toBe(1);
       expect(await level(outlet.id, cup.id)).toBe("45");
       expect(await tx.shipmentItem.findUniqueOrThrow({ where: { id: line.id } })).toMatchObject({
         shortfallAction: "lost",

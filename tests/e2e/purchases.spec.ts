@@ -43,11 +43,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(confirm).toContainText("Masuk ke Tostii");
   await confirm.getByRole("button", { name: "Ya, simpan" }).click();
 
-  await expect(
-    page.getByText(
-      "Pembelian tersimpan. Barang untuk outlet dicatat sebagai kiriman dan menunggu diterima outlet.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByText("Pembelian tersimpan.")).toBeVisible();
   await expect(page.getByText("Rp1.250.000").first()).toBeVisible();
   // Foto nota bisa dibuka Super Admin.
   const image = page.getByRole("img", { name: /Nota/ });
@@ -86,7 +82,7 @@ test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo)
 test("admin outlet tidak bisa membuka pembelian maupun foto nota", async ({ page }) => {
   await signIn(page, TOSTII);
   await page.goto("/super/stock/purchases");
-  await expect(page).toHaveURL(/\/outlet\/home$/);
+  await expect(page).toHaveURL(/\/outlet\/dashboard$/);
   const response = await page.request.get("/api/receipts/1");
   expect(response.status()).toBe(403);
 });

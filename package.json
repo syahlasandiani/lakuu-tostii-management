@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:stok-awal": "tsx --conditions=react-server prisma/opening-stock.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

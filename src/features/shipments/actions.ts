@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { formatPersonName } from "@/lib/person-name";
 import { parseQuantity } from "@/lib/quantity";
 import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -13,6 +14,7 @@ import {
   createShipment,
   receiveShipment,
   resolveShortfall,
+  signShipmentReceipt,
   updateShipment,
 } from "@/server/services/shipments";
 import { isValidDateKey } from "@/server/time";
@@ -30,11 +32,18 @@ export async function saveShipmentAction(
 ): Promise<ActionResult> {
   const shipmentId = form.get("shipmentId") ? id.safeParse(form.get("shipmentId")) : null;
   if (shipmentId && !shipmentId.success) return fail("Pengiriman tidak dikenali.");
+  // Terisi bila kiriman ini dibuat untuk memenuhi permintaan stok outlet.
+  const requestId = form.get("requestId") ? id.safeParse(form.get("requestId")) : null;
+  if (requestId && !requestId.success) return fail("Permintaan tidak dikenali.");
   const date = String(form.get("date") ?? "");
   if (!isValidDateKey(date)) return fail("Tanggal belum benar.");
   const toWarehouseId = id.safeParse(form.get("toWarehouseId"));
   if (!toWarehouseId.success) return fail("Pilih outlet tujuan.");
   const note = String(form.get("note") ?? "").trim() || null;
+  // Ditulis seragam (huruf kapital di awal kata) supaya sama di semua dokumen.
+  const carrierName = formatPersonName(String(form.get("carrierName") ?? ""));
+  if (!carrierName) return fail("Isi nama orang yang membawa barang.");
+  if (carrierName.length > 80) return fail("Nama pembawa paling banyak 80 huruf.");
 
   const itemIds = form.getAll("itemId");
   const quantities = form.getAll("quantity");
@@ -53,16 +62,18 @@ export async function saveShipmentAction(
   let destination: string;
   try {
     const user = await requireActionUser("super_admin");
-    const input = { date, toWarehouseId: toWarehouseId.data, note, items };
+    const input = { date, toWarehouseId: toWarehouseId.data, note, carrierName, items };
     if (shipmentId) {
       await db.$transaction((tx) => updateShipment(tx, user, shipmentId.data, input), {
         timeout: 20_000,
       });
       destination = `/super/stock/shipments/${shipmentId.data}`;
     } else {
-      const shipment = await db.$transaction((tx) => createShipment(tx, user, input), {
-        timeout: 20_000,
-      });
+      const shipment = await db.$transaction(
+        (tx) => createShipment(tx, user, input, { requestId: requestId?.data }),
+        { timeout: 20_000 },
+      );
+      revalidatePath("/", "layout");
       destination = `/super/stock/shipments/${shipment.id}?saved=1`;
     }
   } catch (error) {
@@ -147,5 +158,28 @@ export async function resolveShortfallAction(
     return undefined;
   });
   if (result.ok) revalidatePath("/super", "layout");
+  return result;
+}
+
+// Arsip penerimaan: nama penerima (ditulis seragam) dan tanda tangannya.
+export async function signShipmentReceiptAction(
+  shipmentId: number,
+  name: string,
+  signature: string,
+): Promise<ActionResult> {
+  const formatted = formatPersonName(name);
+  if (formatted.length < 2) return fail("Isi nama penerima.");
+  if (!signature) return fail("Tanda tangani dulu di kotak yang tersedia.");
+  const result = await runAction(async () => {
+    const user = await requireActionUser("outlet_admin");
+    await db.$transaction((tx) =>
+      signShipmentReceipt(tx, user, shipmentId, { name: formatted, signature }),
+    );
+    return undefined;
+  });
+  if (result.ok) {
+    revalidatePath("/outlet", "layout");
+    revalidatePath(`/super/stock/shipments/${shipmentId}`);
+  }
   return result;
 }

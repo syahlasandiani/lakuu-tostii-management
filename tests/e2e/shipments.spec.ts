@@ -8,6 +8,7 @@ async function fillShipment(page: Page, outlet: string, quantity: string) {
   await page.goto("/super/stock/shipments/new");
   await page.waitForLoadState("networkidle");
   await chooseOption(page.getByLabel("Outlet tujuan"), outlet);
+  await page.getByLabel("Dibawa oleh").fill("Fasya");
   await chooseItem(page, "Barang baris 1", "Gula pasir");
   await page.getByLabel("Jumlah baris 1").fill(quantity);
   await page.getByRole("button", { name: "Kirim barang" }).click();
@@ -21,21 +22,16 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
   test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
   await signIn(page, SUPER);
   await fillShipment(page, "Lakuu", "2");
-  await expect(
-    page.getByText(
-      "Pengiriman tersimpan. Stok Gudang Pusat sudah berkurang; stok Lakuu bertambah setelah outlet menekan Diterima.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByText("Pengiriman tersimpan.")).toBeVisible();
   await expect(page.locator("h1").getByText("Diantar", { exact: true })).toBeVisible();
   const shipmentPath = new URL(page.url()).pathname;
   const shipmentId = shipmentPath.split("/").pop();
 
   const lakuu = await (await browser.newContext()).newPage();
   await signIn(lakuu, { email: "admin.lakuu@example.com", password: "password123" });
-  const incoming = lakuu.locator("section", {
-    has: lakuu.getByRole("heading", { name: "Kiriman masuk", exact: true }),
-  });
-  await expect(incoming).toContainText("menunggu diperiksa");
+  // Kartu Penerimaan Barang di dashboard outlet menunggu diperiksa.
+  await expect(lakuu.getByRole("link", { name: "Periksa Penerimaan Barang" })).toBeVisible();
+  await expect(lakuu.getByText(/\d+ kiriman menunggu/)).toBeVisible();
   await lakuu.goto(`/outlet/shipments/${shipmentId}`);
   await expect(lakuu.getByText("Dikirim 2 kg")).toBeVisible();
   await expect(lakuu.getByLabel("Jumlah Gula pasir yang diterima")).toHaveValue("2");
