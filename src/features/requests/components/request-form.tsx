@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { actionBarClass } from "@/components/shared/action-bar";
@@ -40,7 +40,9 @@ const newRow = (): ItemRow => ({
 });
 
 // Form permintaan stok admin outlet: barang dan jumlah yang dibutuhkan, dengan stok outlet sekarang
-// sebagai panduan. Stok Gudang Pusat tidak ditampilkan; Super Admin yang menyesuaikan.
+// sebagai panduan. Stok Gudang Pusat tidak ditampilkan; Super Admin yang menyesuaikan. Barang yang
+// punya target stok mendapat saran jumlah (target − stok): terisi otomatis saat barang dipilih, dan
+// "Isi sesuai target" menambahkan semua barang yang masih di bawah target.
 export function RequestForm({
   items: options,
   outlet,
@@ -61,6 +63,27 @@ export function RequestForm({
 
   function updateRow(key: string, patch: Partial<ItemRow>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  const toText = (value: string) => value.replace(".", ",");
+  const belowTarget = options.filter((item) => item.suggestion !== null);
+
+  // Barang di bawah target yang belum ada di daftar ditambahkan dengan jumlah saran; baris kosong
+  // dipakai lebih dulu.
+  function fillFromTargets() {
+    setRows((current) => {
+      const used = new Set(current.map((row) => row.itemId).filter(Boolean));
+      const additions = belowTarget
+        .filter((item) => !used.has(String(item.id)))
+        .map((item) => ({
+          ...newRow(),
+          itemId: String(item.id),
+          quantity: { text: toText(item.suggestion!) },
+        }));
+      const kept = current.filter((row) => row.itemId);
+      const next = [...kept, ...additions];
+      return next.length > 0 ? next : current;
+    });
   }
 
   function check(): string | null {
@@ -105,7 +128,22 @@ export function RequestForm({
 
   return (
     <>
-      <SectionCard title="Barang yang diminta">
+      <SectionCard
+        title="Barang yang diminta"
+        action={
+          belowTarget.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 px-fib-2"
+              onClick={fillFromTargets}
+            >
+              <Sparkles aria-hidden />
+              Isi sesuai target ({belowTarget.length})
+            </Button>
+          ) : null
+        }
+      >
         <div
           className="hidden grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] gap-fib-2 text-sm font-medium md:grid"
           aria-hidden
@@ -133,7 +171,16 @@ export function RequestForm({
                     hint: `${option.code} · ${formatUnit(option.unit)}`,
                     keywords: option.code,
                   }))}
-                  onChange={(itemId) => updateRow(row.key, { itemId })}
+                  onChange={(itemId) => {
+                    // Jumlah yang masih kosong diisi saran (target − stok) bila ada.
+                    const suggestion = itemById.get(itemId)?.suggestion;
+                    updateRow(row.key, {
+                      itemId,
+                      ...(row.quantity.text.trim() === "" && suggestion
+                        ? { quantity: { text: toText(suggestion) } }
+                        : {}),
+                    });
+                  }}
                 />
                 <Button
                   type="button"
@@ -148,9 +195,17 @@ export function RequestForm({
                 >
                   <Trash2 aria-hidden />
                 </Button>
-                <p className="col-span-2 text-sm text-muted-foreground md:col-span-1 md:flex md:h-11 md:items-center md:text-foreground">
-                  <span className="md:hidden">Stok {outlet} sekarang: </span>
-                  {item ? formatQuantity(Number(item.stock), formatUnit(item.unit)) : "–"}
+                <p className="col-span-2 text-sm text-muted-foreground md:col-span-1 md:flex md:min-h-11 md:flex-col md:justify-center md:text-foreground">
+                  <span>
+                    <span className="md:hidden">Stok {outlet} sekarang: </span>
+                    {item ? formatQuantity(Number(item.stock), formatUnit(item.unit)) : "–"}
+                  </span>
+                  {item?.target ? (
+                    <span className="text-xs text-muted-foreground">
+                      {" "}
+                      Target {formatQuantity(Number(item.target), formatUnit(item.unit))}
+                    </span>
+                  ) : null}
                 </p>
                 <div className="col-span-2 md:col-span-1">
                   <QuantityField

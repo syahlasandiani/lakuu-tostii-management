@@ -4,15 +4,16 @@ import type { Tx } from "@/server/db";
 import {
   correctDailyCount,
   markHoliday,
+  pendingShipmentsUntil,
   setOpeningStock,
   submitDailyCount,
   warehousesWithoutHistory,
 } from "@/server/services/counts";
 import { recalculateFrom } from "@/server/services/recalc";
-import { cancelShipment, createShipment, receiveShipment } from "@/server/services/shipments";
+import { cancelShipment, createShipment, dispatchShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
 import { previousDateKey, todayKey, toDbDate } from "@/server/time";
-import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
+import { addPurchaseMovement, createTestOutlet, inRollback, receiveSent } from "../support/db";
 
 const today = todayKey();
 const yesterday = previousDateKey(today);
@@ -260,6 +261,9 @@ describe("hitung ulang mutasi dari hitung fisik", () => {
         note: null,
         items: [{ itemId: gula.id, quantity: "10" }],
       });
+      // Kiriman yang masih disiapkan di Pusat belum menahan rekap; yang sudah dikirim menahan.
+      expect(await pendingShipmentsUntil(tx, outlet.id, today)).toBe(0);
+      await dispatchShipment(tx, boss, shipment.id);
       await expect(
         submitDailyCount(tx, admin, {
           date: today,
@@ -267,7 +271,7 @@ describe("hitung ulang mutasi dari hitung fisik", () => {
         }),
       ).rejects.toMatchObject({ code: "SHIPMENT_PENDING" });
 
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [{ itemId: gula.id, receivedQuantity: "10" }],
         note: null,
       });

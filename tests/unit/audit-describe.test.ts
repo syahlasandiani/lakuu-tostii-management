@@ -36,6 +36,91 @@ describe("describeAudit", () => {
     expect(text.details).toEqual([{ label: "Gula pasir", value: "3 kg" }]);
   });
 
+  it("menulis perubahan stok minimum dan target per gudang", () => {
+    const text = describeAudit(
+      {
+        tableName: "warehouse_items",
+        recordId: "1",
+        action: "update",
+        oldValues: { warehouses: [{ warehouse_id: 1, min_stock: "10" }] },
+        newValues: { warehouses: [{ warehouse_id: 1, min_stock: "10", target_stock: "40" }] },
+      },
+      lookups,
+    );
+    expect(text.title).toBe("Mengatur gudang untuk Gula pasir");
+    expect(text.details).toEqual([
+      { label: "Pusat", value: "minimum 10 kg → minimum 10 kg · target 40 kg" },
+    ]);
+  });
+
+  it("menulis opname Pusat dan koreksinya", () => {
+    const created = describeAudit(
+      {
+        tableName: "count_sessions",
+        recordId: "12",
+        action: "create",
+        warehouseId: 1,
+        oldValues: null,
+        newValues: {
+          type: "stocktake",
+          date: "2026-12-01",
+          warehouse_id: 1,
+          note: "Opname",
+          entries: [
+            { item_id: 1, physical_quantity: "37", expected: "40" },
+            { item_id: 2, physical_quantity: "50", expected: "50" },
+          ],
+        },
+      },
+      lookups,
+    );
+    expect(created.title).toBe("Opname Pusat, 2 barang dihitung, 1 Desember 2026");
+    expect(created.details).toEqual([{ label: "Gula pasir", value: "40 kg → 37 kg" }]);
+
+    const corrected = describeAudit(
+      {
+        tableName: "stock_counts",
+        recordId: "1:2026-12-01",
+        action: "update",
+        warehouseId: 1,
+        oldValues: { entries: [{ item_id: 1, physical_quantity: "37" }] },
+        newValues: { type: "stocktake", entries: [{ item_id: 1, physical_quantity: "35" }] },
+      },
+      lookups,
+    );
+    expect(corrected.title).toBe("Mengoreksi opname Pusat, 1 Desember 2026");
+  });
+
+  it("menulis pembatalan kiriman, baik log baru (status) maupun log lama (hapus)", () => {
+    const items = [{ item_id: 1, quantity: "10" }];
+    const cancelled = describeAudit(
+      {
+        tableName: "shipments",
+        recordId: "7",
+        action: "update",
+        warehouseId: 2,
+        oldValues: { status: "in_transit", date: "2026-12-01", to_warehouse_id: 2, items },
+        newValues: { status: "cancelled" },
+      },
+      lookups,
+    );
+    expect(cancelled.title).toBe("Membatalkan kiriman ke Tostii, 1 Desember 2026");
+    expect(cancelled.details).toEqual([{ label: "Gula pasir", value: "10 kg" }]);
+
+    const legacy = describeAudit(
+      {
+        tableName: "shipments",
+        recordId: "6",
+        action: "delete",
+        warehouseId: 2,
+        oldValues: { date: "2026-11-20", to_warehouse_id: 2, items },
+        newValues: null,
+      },
+      lookups,
+    );
+    expect(legacy.title).toBe("Membatalkan kiriman ke Tostii, 20 November 2026");
+  });
+
   it("menulis permintaan stok dan persetujuannya", () => {
     const created = describeAudit(
       {

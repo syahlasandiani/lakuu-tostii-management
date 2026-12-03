@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Prisma, type ShortfallAction } from "@/generated/prisma/client";
+import { Prisma, type ShipmentStatus, type ShortfallAction } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -12,6 +12,7 @@ import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom, type StockPair } from "@/server/services/recalc";
 import {
   assertCentralNotNegative,
+  assertNoStocktakeOn,
   lockPairs,
   assertNotBeforeOpening,
 } from "@/server/services/stock-guard";
@@ -119,6 +120,7 @@ export async function createShipment(
   const itemIds = input.items.map((line) => line.itemId);
   const pairs = centralPairs(central.id, itemIds);
   await lockPairs(tx, pairs);
+  await assertNoStocktakeOn(tx, pairs, [input.date]);
 
   const shipment = await tx.shipment.create({
     data: {
@@ -127,6 +129,7 @@ export async function createShipment(
       createdById: user.userId,
       note: input.note,
       carrierName: input.carrierName ?? null,
+      status: "prepared",
     },
   });
   await createItems(tx, shipment.id, central.id, input);
@@ -138,7 +141,7 @@ export async function createShipment(
     warehouseId: input.toWarehouseId,
     recordId: shipment.id,
     action: "create",
-    newValues: { ...input, status: "in_transit", requestId: options.requestId ?? null },
+    newValues: { ...input, status: "prepared", requestId: options.requestId ?? null },
     userId: user.userId,
   });
   if (options.requestId) {
@@ -151,16 +154,20 @@ export async function createShipment(
   return shipment;
 }
 
-// Hanya kiriman yang masih diantar yang boleh diubah atau dibatalkan. Setelah diterima outlet,
-// isinya terkunci; barang yang kurang diputuskan lewat resolveShortfall.
-async function loadEditable(tx: Tx, shipmentId: number) {
+// Kiriman yang masih disiapkan boleh diubah; yang disiapkan atau sudah dikirim boleh dibatalkan.
+// Setelah diterima outlet, isinya terkunci; barang yang kurang diputuskan lewat resolveShortfall.
+async function loadEditable(tx: Tx, shipmentId: number, purpose: "update" | "cancel") {
   const shipment = await tx.shipment.findUnique({
     where: { id: shipmentId },
     include: { items: true },
   });
   if (!shipment) throw new BusinessError("NOT_FOUND");
   if (shipment.purchaseId !== null) throw new BusinessError("SHIPMENT_FROM_PURCHASE");
-  if (shipment.status !== "in_transit") throw new BusinessError("SHIPMENT_RECEIVED");
+  if (shipment.status === "cancelled") throw new BusinessError("SHIPMENT_CANCELLED");
+  if (shipment.status === "received") throw new BusinessError("SHIPMENT_RECEIVED");
+  if (purpose === "update" && shipment.status !== "prepared") {
+    throw new BusinessError("SHIPMENT_SENT");
+  }
   if (await isMonthClosed(tx, fromDbDate(shipment.date))) throw new BusinessError("MONTH_CLOSED");
   return shipment;
 }
@@ -176,7 +183,7 @@ export async function updateShipment(
   assertSuperAdmin(user);
   // Kunci baris kiriman dulu supaya tidak bersamaan dengan admin outlet yang menekan Diterima.
   await lockShipment(tx, shipmentId);
-  const before = await loadEditable(tx, shipmentId);
+  const before = await loadEditable(tx, shipmentId, "update");
   await validate(tx, input);
   await assertRequestDestination(tx, shipmentId, input.toWarehouseId);
   const central = await centralWarehouse(tx);
@@ -190,6 +197,7 @@ export async function updateShipment(
   await lockPairs(tx, pairs);
 
   const oldDate = fromDbDate(before.date);
+  await assertNoStocktakeOn(tx, pairs, [oldDate, input.date]);
 
   await tx.shipmentItem.deleteMany({ where: { shipmentId } });
   await tx.shipment.update({
@@ -222,10 +230,10 @@ export async function updateShipment(
   });
 }
 
-// Membatalkan pengiriman (spesifikasi 3.7): baris pengiriman dihapus beserta mutasi keluar Pusat
-// (relasi cascade), jadi stok Pusat kembali seperti sebelum dikirim. Stok outlet belum berubah
-// karena belum diterima. Isinya tetap tersimpan di log beserta alasannya. Alasan wajib, minimal 3
-// karakter.
+// Membatalkan pengiriman: surat jalan tidak dihapus, statusnya menjadi dibatalkan beserta siapa,
+// kapan, dan alasannya (keputusan 3 Desember 2026; sebelumnya dihapus). Barangnya tetap tercatat
+// sebagai isi surat jalan, tetapi mutasi keluar Pusat dihapus, jadi stok Pusat kembali seperti
+// sebelum dikirim. Stok outlet belum berubah karena belum diterima. Alasan wajib, minimal 3 karakter.
 export async function cancelShipment(
   tx: Tx,
   user: UserContext,
@@ -237,29 +245,102 @@ export async function cancelShipment(
     throw new BusinessError("INVALID_INPUT", "Tulis alasan pembatalan.");
   }
   await lockShipment(tx, shipmentId);
-  const before = await loadEditable(tx, shipmentId);
+  const before = await loadEditable(tx, shipmentId, "cancel");
   const central = await centralWarehouse(tx);
   const pairs = centralPairs(
     central.id,
     before.items.map((line) => line.itemId),
   );
   await lockPairs(tx, pairs);
+  await assertNoStocktakeOn(tx, pairs, [fromDbDate(before.date)]);
 
   await reopenRequestOfShipment(tx, user, shipmentId, reason.trim());
-  await tx.shipment.delete({ where: { id: shipmentId } });
+  await markCancelled(tx, user, before, reason.trim());
   await recalculateFrom(tx, pairs, fromDbDate(before.date));
+}
+
+// Menandai kiriman dibatalkan dan menghapus mutasinya. Dipakai juga oleh ubah pembelian untuk
+// kiriman ke outlet yang dihapus dari pembelian. Pemanggil yang menghitung ulang stok.
+export async function markCancelled(
+  tx: Tx,
+  user: UserContext,
+  shipment: {
+    id: number;
+    status: ShipmentStatus;
+    date: Date;
+    toWarehouseId: number;
+    note: string | null;
+    items: { id: number; itemId: number; quantity: Prisma.Decimal }[];
+  },
+  reason: string,
+) {
+  await tx.stockMovement.deleteMany({
+    where: { shipmentItemId: { in: shipment.items.map((line) => line.id) } },
+  });
+  await tx.shipment.update({
+    where: { id: shipment.id },
+    data: {
+      status: "cancelled",
+      cancelledById: user.userId,
+      cancelledAt: new Date(),
+      cancelReason: reason,
+    },
+  });
   await writeAudit(tx, {
     tableName: "shipments",
-    warehouseId: before.toWarehouseId,
-    recordId: shipmentId,
-    action: "delete",
+    warehouseId: shipment.toWarehouseId,
+    recordId: shipment.id,
+    action: "update",
     oldValues: {
-      date: fromDbDate(before.date),
-      toWarehouseId: before.toWarehouseId,
-      note: before.note,
-      items: before.items.map(({ itemId, quantity }) => ({ itemId, quantity })),
+      status: shipment.status,
+      date: fromDbDate(shipment.date),
+      toWarehouseId: shipment.toWarehouseId,
+      note: shipment.note,
+      items: shipment.items.map(({ itemId, quantity }) => ({ itemId, quantity })),
     },
-    reason: reason.trim(),
+    newValues: { status: "cancelled" },
+    reason,
+    userId: user.userId,
+  });
+}
+
+// Super Admin memberangkatkan kiriman yang sudah disiapkan: status menjadi dikirim, waktu dan
+// pengirimnya dicatat, dan isinya terkunci (hanya bisa dibatalkan). Nama pengantar boleh dilengkapi
+// saat ini. Stok tidak berubah: stok Pusat sudah berkurang saat disiapkan, stok outlet bertambah
+// saat diterima.
+export async function dispatchShipment(
+  tx: Tx,
+  user: UserContext,
+  shipmentId: number,
+  input: { carrierName?: string | null } = {},
+) {
+  assertSuperAdmin(user);
+  await lockShipment(tx, shipmentId);
+  const shipment = await tx.shipment.findUnique({
+    where: { id: shipmentId },
+    select: { status: true, toWarehouseId: true, carrierName: true },
+  });
+  if (!shipment) throw new BusinessError("NOT_FOUND");
+  if (shipment.status === "cancelled") throw new BusinessError("SHIPMENT_CANCELLED");
+  if (shipment.status !== "prepared") throw new BusinessError("SHIPMENT_SENT");
+  const carrierName = input.carrierName?.trim() || shipment.carrierName;
+  const shippedAt = new Date();
+  await tx.shipment.update({
+    where: { id: shipmentId },
+    data: { status: "in_transit", shippedAt, shippedById: user.userId, carrierName },
+  });
+  await writeAudit(tx, {
+    tableName: "shipments",
+    warehouseId: shipment.toWarehouseId,
+    recordId: shipmentId,
+    action: "update",
+    oldValues: { status: "prepared" },
+    newValues: {
+      status: "in_transit",
+      toWarehouseId: shipment.toWarehouseId,
+      carrierName,
+      shippedAt,
+    },
     userId: user.userId,
   });
 }
@@ -283,6 +364,8 @@ export async function receiveShipment(
   });
   // Kiriman ke outlet lain diperlakukan seperti tidak ada.
   if (!shipment || shipment.toWarehouseId !== warehouseId) throw new BusinessError("NOT_FOUND");
+  if (shipment.status === "cancelled") throw new BusinessError("SHIPMENT_CANCELLED");
+  if (shipment.status === "prepared") throw new BusinessError("SHIPMENT_NOT_SENT");
   if (shipment.status !== "in_transit") throw new BusinessError("SHIPMENT_ALREADY_RECEIVED");
 
   const byItem = new Map(input.items.map((line) => [line.itemId, line.receivedQuantity]));
@@ -411,6 +494,7 @@ export async function resolveShortfall(
     }
   }
   await lockPairs(tx, [pair]);
+  if (input.action === "returned") await assertNoStocktakeOn(tx, [pair], [date]);
   // Hanya satu keputusan per barang, juga bila dua Super Admin menekan bersamaan.
   const updated = await tx.shipmentItem.updateMany({
     where: { id: shipmentItemId, shortfallAction: null },

@@ -114,7 +114,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
             onClick={() => setDialog("warehouses")}
           >
             <Warehouse aria-hidden />
-            Atur gudang dan stok minimum
+            Atur gudang, minimum, dan target
           </Button>
         }
       >
@@ -124,7 +124,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
             return (
               <li
                 key={row.warehouseId}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-fib-1 border-b py-fib-1 text-sm last:border-0 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_7rem]"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-fib-1 border-b py-fib-1 text-sm last:border-0 sm:grid-cols-[minmax(0,1fr)_9rem_14rem_7rem]"
               >
                 <span className="font-medium">{row.name}</span>
                 {row.registered ? (
@@ -136,6 +136,9 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
                       {Number(row.minStock) > 0
                         ? `Minimum ${formatQuantity(Number(row.minStock), unit)}`
                         : "Minimum belum diatur"}
+                      {row.targetStock !== null
+                        ? ` · ${row.central ? "maks." : "target"} ${formatQuantity(Number(row.targetStock), unit)}`
+                        : ""}
                     </span>
                     <span className="sm:justify-self-end">
                       <StockStatusBadge status={status} />

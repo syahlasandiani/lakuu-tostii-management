@@ -99,7 +99,7 @@ export async function closeMonth(
     where: {
       date: range,
       OR: [
-        { status: "in_transit" },
+        { status: { in: ["prepared", "in_transit"] } },
         {
           items: {
             some: {

@@ -2,6 +2,7 @@ import { expect } from "vitest";
 
 import type { UserContext } from "@/server/auth/current-user";
 import { db, type Tx } from "@/server/db";
+import { dispatchShipment, receiveShipment } from "@/server/services/shipments";
 
 class Rollback extends Error {}
 
@@ -87,7 +88,7 @@ export async function createTestOutlet(tx: Tx) {
       warehouseId: outlet.id,
     },
   });
-  const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan" } });
+  const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan Kering" } });
   const gula = await tx.item.create({
     data: { code: "UJI-C-GULA", name: "Gula uji", categoryId: category.id, unit: "kg" },
   });
@@ -104,4 +105,18 @@ export async function createTestOutlet(tx: Tx) {
   const admin = await contextFor(tx, account.email);
   const boss = await contextFor(tx, SUPER_EMAIL);
   return { admin, boss, outlet, pusat, gula, cup };
+}
+
+// Kiriman dari Pusat dimulai "disiapkan" dan baru bisa diterima setelah Super Admin menekan Kirim.
+// Pembantu tes: tekan Kirim dulu (bila masih disiapkan), lalu terima seperti biasa.
+export async function receiveSent(...args: Parameters<typeof receiveShipment>) {
+  const [tx, , shipmentId] = args;
+  const shipment = await tx.shipment.findUnique({
+    where: { id: shipmentId },
+    select: { status: true },
+  });
+  if (shipment?.status === "prepared") {
+    await dispatchShipment(tx, await contextFor(tx, SUPER_EMAIL), shipmentId);
+  }
+  return receiveShipment(...args);
 }

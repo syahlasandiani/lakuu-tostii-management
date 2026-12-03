@@ -6,11 +6,15 @@ import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
-import { formatClock } from "@/lib/format";
+import { formatClock, formatDateKey } from "@/lib/format";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom } from "@/server/services/recalc";
-import { lockPairs, assertNotBeforeOpening } from "@/server/services/stock-guard";
+import {
+  assertNotBeforeOpening,
+  lockPairs,
+  lowestBalanceFrom,
+} from "@/server/services/stock-guard";
 import { previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type CountEntryInput = { itemId: number; physicalQuantity: string };
@@ -133,8 +137,8 @@ export async function expectedQuantities(
       warehouseId,
       date: { lte: toDbDate(date) },
       ...(itemIds ? { itemId: { in: itemIds } } : {}),
-      // Stok awal pada tanggal yang sama tetap dihitung: rekap harian dihitung sesudahnya.
-      NOT: { stockCount: { date: toDbDate(date), type: "daily" } },
+      // Stok awal pada tanggal yang sama tetap dihitung: rekap harian dan opname dihitung sesudahnya.
+      NOT: { stockCount: { date: toDbDate(date), type: { in: ["daily", "stocktake"] } } },
     },
     _sum: { quantity: true },
   });
@@ -142,7 +146,7 @@ export async function expectedQuantities(
 }
 
 // Barang yang diisi harus terdaftar di gudang itu, aktif, tidak dobel, dan jumlahnya valid.
-async function validateEntries(tx: Tx, warehouseId: number, entries: CountEntryInput[]) {
+export async function validateEntries(tx: Tx, warehouseId: number, entries: CountEntryInput[]) {
   const seen = new Set<number>();
   const warehouse = await tx.warehouse.findUnique({
     where: { id: warehouseId },
@@ -405,7 +409,9 @@ export async function setOpeningStock(
 
 // Koreksi rekap stok oleh Super Admin: hanya laporan yang sudah dikirim admin outlet (bukan libur),
 // alasan wajib. Super Admin tidak mengisi laporan yang belum dikirim; tanpa koreksi, laporan
-// dianggap benar. physicalQuantity null menghapus hitung fisik barang itu.
+// dianggap benar. physicalQuantity null menghapus hitung fisik barang itu. Untuk Gudang Pusat,
+// yang dikoreksi adalah opname tanggal itu (harus sudah ada), dan stok Pusat tidak boleh menjadi
+// minus pada tanggal mana pun sesudahnya.
 export async function correctDailyCount(
   tx: Tx,
   user: UserContext,
@@ -419,8 +425,10 @@ export async function correctDailyCount(
   assertSuperAdmin(user);
   const reason = input.reason.trim();
   if (reason.length < 3) throw new BusinessError("REASON_REQUIRED");
-  const outlet = await tx.warehouse.findUnique({ where: { id: input.warehouseId } });
-  if (!outlet || outlet.type !== "outlet") throw new BusinessError("NOT_FOUND");
+  const warehouse = await tx.warehouse.findUnique({ where: { id: input.warehouseId } });
+  if (!warehouse) throw new BusinessError("NOT_FOUND");
+  const central = warehouse.type === "central";
+  const type = central ? ("stocktake" as const) : ("daily" as const);
   if (input.date > todayKey()) throw new BusinessError("FUTURE_DATE");
   if (await isMonthClosed(tx, input.date)) throw new BusinessError("MONTH_CLOSED");
   await assertNotBeforeOpening(tx, [input.warehouseId], input.date);
@@ -429,11 +437,13 @@ export async function correctDailyCount(
       date_warehouseId_type: {
         date: toDbDate(input.date),
         warehouseId: input.warehouseId,
-        type: "daily",
+        type,
       },
     },
   });
-  if (session?.status !== "completed") throw new BusinessError("COUNT_NOT_SENT");
+  if (session?.status !== "completed") {
+    throw new BusinessError(central ? "STOCKTAKE_NOT_FOUND" : "COUNT_NOT_SENT");
+  }
 
   const pairs = input.entries.map((entry) => ({
     warehouseId: input.warehouseId,
@@ -450,7 +460,7 @@ export async function correctDailyCount(
 
   const date = toDbDate(input.date);
   const existing = await tx.stockCount.findMany({
-    where: { warehouseId: input.warehouseId, date, type: "daily" },
+    where: { warehouseId: input.warehouseId, date, type },
     select: { id: true, itemId: true, physicalQuantity: true },
   });
   const byItem = new Map(existing.map((row) => [row.itemId, row]));
@@ -478,7 +488,7 @@ export async function correctDailyCount(
           date,
           warehouseId: input.warehouseId,
           itemId: entry.itemId,
-          type: "daily",
+          type,
           physicalQuantity: entry.physicalQuantity,
           createdById: user.userId,
         },
@@ -493,6 +503,14 @@ export async function correctDailyCount(
     changes.map((entry) => ({ warehouseId: input.warehouseId, itemId: entry.itemId })),
     input.date,
   );
+  if (central) {
+    await assertStocktakeKeepsCentralPositive(
+      tx,
+      input.warehouseId,
+      changes.map((entry) => entry.itemId),
+      input.date,
+    );
+  }
   await writeAudit(tx, {
     tableName: "stock_counts",
     warehouseId: input.warehouseId,
@@ -504,9 +522,29 @@ export async function correctDailyCount(
         physicalQuantity: byItem.get(entry.itemId)?.physicalQuantity.toString() ?? null,
       })),
     },
-    newValues: { entries: changes },
+    newValues: { ...(central ? { type } : {}), entries: changes },
     reason,
     userId: user.userId,
   });
   return true;
+}
+
+// Opname bertanggal mundur menjadi saldo baru Pusat; kiriman sesudahnya tetap mengurangi saldo itu.
+// Bila akibatnya stok Pusat minus pada suatu tanggal, opname ditolak dengan pesan yang menyebut
+// tanggalnya, karena berarti tanggal opname atau isiannya keliru.
+export async function assertStocktakeKeepsCentralPositive(
+  tx: Tx,
+  centralId: number,
+  itemIds: number[],
+  date: DateKey,
+) {
+  for (const itemId of [...new Set(itemIds)]) {
+    const lowest = await lowestBalanceFrom(tx, centralId, itemId, date);
+    if (!lowest.balance.isNegative()) continue;
+    const item = await tx.item.findUniqueOrThrow({ where: { id: itemId }, select: { name: true } });
+    throw new BusinessError(
+      "STOCKTAKE_NEGATIVE",
+      `Dengan hasil opname ini, stok ${item.name} di Pusat menjadi minus pada ${formatDateKey(lowest.date)} karena barang yang dikirim sesudahnya. Periksa lagi tanggal opname atau isiannya.`,
+    );
+  }
 }

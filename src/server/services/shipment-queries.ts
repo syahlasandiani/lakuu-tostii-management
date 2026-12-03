@@ -12,8 +12,10 @@ import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
 // Data halaman pengiriman. Hanya Super Admin.
 
-// Status tampilan: diantar, diterima, atau diterima dengan selisih yang belum/sudah diputuskan.
-export type ShipmentDisplayStatus = "in_transit" | "received" | "shortfall_open" | "shortfall_done";
+// Status tampilan: disiapkan, dikirim, diterima, diterima dengan selisih yang belum/sudah
+// diputuskan, atau dibatalkan.
+export type ShipmentDisplayStatus =
+  "prepared" | "in_transit" | "received" | "shortfall_open" | "shortfall_done" | "cancelled";
 
 type StatusSource = {
   status: ShipmentStatus;
@@ -25,7 +27,9 @@ type StatusSource = {
 };
 
 export function displayStatus(shipment: StatusSource): ShipmentDisplayStatus {
+  if (shipment.status === "prepared") return "prepared";
   if (shipment.status === "in_transit") return "in_transit";
+  if (shipment.status === "cancelled") return "cancelled";
   const short = shipment.items.filter(
     (line) => line.receivedQuantity !== null && line.quantity.greaterThan(line.receivedQuantity),
   );
@@ -46,6 +50,23 @@ function receiverArchive(shipment: {
         name: shipment.receiverName,
         signature: shipment.receiverSignature,
         signedAt: shipment.signedAt,
+      }
+    : null;
+}
+
+// Pembatalan kiriman: siapa, kapan, dan alasannya. Null bila kiriman tidak dibatalkan.
+export type ShipmentCancellation = { by: string | null; at: Date; reason: string };
+
+function cancellationOf(shipment: {
+  cancelledAt: Date | null;
+  cancelReason: string | null;
+  cancelledBy?: { name: string } | null;
+}): ShipmentCancellation | null {
+  return shipment.cancelledAt && shipment.cancelReason
+    ? {
+        by: shipment.cancelledBy?.name ?? null,
+        at: shipment.cancelledAt,
+        reason: shipment.cancelReason,
       }
     : null;
 }
@@ -127,6 +148,9 @@ export type ShipmentDetail = {
   receivedAt: Date | null;
   receiptNote: string | null;
   receiver: ReceiverArchive | null;
+  cancellation: ShipmentCancellation | null;
+  shippedAt: Date | null;
+  shippedBy: string | null;
   items: {
     shipmentItemId: number;
     itemId: number;
@@ -153,6 +177,8 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
       toWarehouse: { select: { name: true } },
       createdBy: { select: { name: true } },
       receivedBy: { select: { name: true } },
+      cancelledBy: { select: { name: true } },
+      shippedBy: { select: { name: true } },
       request: { select: { id: true, createdAt: true } },
       items: {
         orderBy: { id: "asc" },
@@ -213,8 +239,11 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
     receivedAt: shipment.receivedAt,
     receiptNote: shipment.receiptNote,
     receiver: receiverArchive(shipment),
+    cancellation: cancellationOf(shipment),
+    shippedAt: shipment.shippedAt,
     items,
     totalMasterValue: total.toFixed(0),
+    shippedBy: shipment.shippedBy?.name ?? null,
   };
   return detail;
 }
@@ -244,13 +273,19 @@ export async function getShipmentFormOptions(tx: Tx, user: UserContext, today: D
             code: true,
             name: true,
             unit: true,
-            warehouseItems: { select: { warehouseId: true } },
+            warehouseItems: { select: { warehouseId: true, targetStock: true } },
           },
         },
       },
     }),
     getStockLevels(tx, central.id, today),
   ]);
+  // Stok setiap outlet hari ini, supaya Super Admin melihat stok dan target outlet tujuan
+  // sebelum menentukan jumlah kirim (keputusan 3 Desember 2026).
+  const outletLevels = new Map<number, Map<number, string>>();
+  for (const outlet of outlets) {
+    outletLevels.set(outlet.id, await getStockLevels(tx, outlet.id, today));
+  }
   return {
     outlets,
     items: registrations.map(({ item }) => ({
@@ -260,6 +295,18 @@ export async function getShipmentFormOptions(tx: Tx, user: UserContext, today: D
       unit: item.unit,
       warehouseIds: item.warehouseItems.map((entry) => entry.warehouseId),
       centralStock: levels.get(item.id) ?? "0",
+      // Per outlet tempat barang terdaftar: stok sekarang dan target (null bila belum diatur).
+      outlets: Object.fromEntries(
+        item.warehouseItems
+          .filter((entry) => outletLevels.has(entry.warehouseId))
+          .map((entry) => [
+            entry.warehouseId,
+            {
+              stock: outletLevels.get(entry.warehouseId)!.get(item.id) ?? "0",
+              target: entry.targetStock?.toString() ?? null,
+            },
+          ]),
+      ) as Record<number, { stock: string; target: string | null }>,
     })),
   };
 }
@@ -285,14 +332,15 @@ export type IncomingShipmentRow = {
   receivedBy: string | null;
 };
 
-// Kiriman masuk outlet: semua yang masih diantar, ditambah yang diterima 14 hari terakhir.
+// Kiriman masuk outlet: semua yang masih disiapkan atau dikirim, ditambah yang diterima atau
+// dibatalkan dalam 14 hari terakhir.
 export async function listIncomingShipments(tx: Tx, user: UserContext, today: DateKey) {
   const warehouseId = assertOutlet(user);
   const since = new Date(toDbDate(today).getTime() - 14 * 24 * 60 * 60 * 1000);
   const shipments = await tx.shipment.findMany({
     where: {
       toWarehouseId: warehouseId,
-      OR: [{ status: "in_transit" }, { date: { gte: since } }],
+      OR: [{ status: { in: ["prepared", "in_transit"] } }, { date: { gte: since } }],
     },
     orderBy: [{ date: "desc" }, { id: "desc" }],
     include: {
@@ -340,6 +388,8 @@ export type IncomingShipmentDetail = {
   receivedAt: Date | null;
   receiptNote: string | null;
   receiver: ReceiverArchive | null;
+  cancellation: ShipmentCancellation | null;
+  shippedAt: Date | null;
   items: {
     itemId: number;
     code: string;
@@ -358,6 +408,7 @@ export async function getIncomingShipment(tx: Tx, user: UserContext, shipmentId:
       request: { select: { id: true, createdAt: true } },
       createdBy: { select: { name: true } },
       receivedBy: { select: { name: true } },
+      cancelledBy: { select: { name: true } },
       items: {
         orderBy: { id: "asc" },
         include: { item: { select: { code: true, name: true, unit: true } } },
@@ -379,6 +430,8 @@ export async function getIncomingShipment(tx: Tx, user: UserContext, shipmentId:
     receivedAt: shipment.receivedAt,
     receiptNote: shipment.receiptNote,
     receiver: receiverArchive(shipment),
+    cancellation: cancellationOf(shipment),
+    shippedAt: shipment.shippedAt,
     items: shipment.items.map((line) => ({
       itemId: line.itemId,
       code: line.item.code,
@@ -409,6 +462,8 @@ export type DeliveryNote = {
   receivedAt: Date | null;
   receiptNote: string | null;
   receiver: ReceiverArchive | null;
+  cancellation: ShipmentCancellation | null;
+  shippedAt: Date | null;
   items: {
     code: string;
     name: string;
@@ -431,6 +486,7 @@ export async function getDeliveryNote(tx: Tx, user: UserContext, shipmentId: num
       toWarehouse: { select: { name: true } },
       createdBy: { select: { name: true } },
       receivedBy: { select: { name: true } },
+      cancelledBy: { select: { name: true } },
       items: {
         orderBy: { id: "asc" },
         include: { item: { select: { code: true, name: true, unit: true } } },
@@ -461,6 +517,8 @@ export async function getDeliveryNote(tx: Tx, user: UserContext, shipmentId: num
     receivedAt: shipment.receivedAt,
     receiptNote: shipment.receiptNote,
     receiver: receiverArchive(shipment),
+    cancellation: cancellationOf(shipment),
+    shippedAt: shipment.shippedAt,
     items: shipment.items.map((line) => ({
       code: line.item.code,
       name: line.item.name,

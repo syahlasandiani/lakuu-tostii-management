@@ -28,6 +28,23 @@ export const errorMessages = {
   PURCHASE_ITEMS_RECEIVED:
     "Barang pembelian ini sudah diterima outlet, jadi barang dan jumlahnya tidak bisa diubah.",
   SHIPMENT_ALREADY_RECEIVED: "Kiriman ini sudah diterima sebelumnya.",
+  STOCKTAKE_NEGATIVE:
+    "Hasil opname ini membuat stok Pusat minus karena barang yang dikirim sesudahnya.",
+  STOCKTAKE_NOT_FOUND: "Belum ada opname Pusat pada tanggal ini.",
+  STOCKTAKE_EXISTS:
+    "Opname Pusat tanggal ini sudah dicatat. Bila ada yang keliru, koreksi isiannya dengan alasan.",
+  STOCKTAKE_NOTE_REQUIRED: "Ada selisih dengan catatan. Tulis catatan opname (minimal 3 karakter).",
+  STOCKTAKE_BEFORE_OPENING: "Isi stok awal Gudang Pusat dulu sebelum opname.",
+  STOCKTAKE_DAY_LOCKED:
+    "Opname Pusat tanggal ini sudah dicatat, jadi barang masuk atau keluar Pusat bertanggal ini tidak bisa diubah lagi. Catat dengan tanggal besok, atau koreksi opname-nya.",
+  WASTE_COUNT_SENT:
+    "Rekap stok tanggal ini sudah dikirim, jadi waste-nya tidak bisa diubah dari outlet. Hubungi Super Admin.",
+  WASTE_EXCEEDS_STOCK: "Jumlah waste melebihi stok yang tercatat.",
+  WASTE_CANCELLED: "Catatan waste ini sudah dibatalkan.",
+  SHIPMENT_SENT:
+    "Kiriman ini sudah dikirim, jadi isinya tidak bisa diubah lagi. Batalkan bila memang keliru.",
+  SHIPMENT_NOT_SENT: "Kiriman ini masih disiapkan di Gudang Pusat dan belum dikirim.",
+  SHIPMENT_CANCELLED: "Kiriman ini sudah dibatalkan, jadi tidak bisa diubah atau diterima.",
   SHIPMENT_PENDING:
     "Ada kiriman yang belum diterima. Periksa dan tekan Diterima dulu di menu Kiriman sebelum mengirim rekap stok.",
   SHORTFALL_NOTE_REQUIRED: "Ada barang yang diterima kurang. Tulis alasannya.",

@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Package,
   PackagePlus,
+  Trash2,
   Truck,
   Users,
   type LucideIcon,
@@ -30,7 +31,13 @@ export const stockTabs: TabItem[] = [
   { title: "Stok Barang", href: "/super/stock" },
   // Super Admin tidak mengisi rekap stok; ia hanya mengoreksi laporan outlet (spesifikasi 3.8).
   { title: "Koreksi Rekap", href: "/super/stock/counts" },
+  // Hitung fisik berkala Gudang Pusat; selisihnya menjadi penyesuaian.
+  { title: "Opname Pusat", href: "/super/stock/stocktake" },
+  // Barang terbuang per kejadian di semua lokasi, dengan kategori.
+  { title: "Waste", href: "/super/stock/waste" },
   { title: "Pemakaian", href: "/super/stock/usage" },
+  // Barang Pusat di bawah stok minimum dengan saran beli sampai stok maksimum.
+  { title: "Daftar Belanja", href: "/super/stock/shopping" },
   { title: "Pembelian", href: "/super/stock/purchases" },
   { title: "Pengiriman", href: "/super/stock/shipments" },
   // Permintaan barang dari outlet; disetujui dengan membuat kiriman.
@@ -108,6 +115,7 @@ export const outletNav: NavGroup[] = [
         href: "/outlet/counts",
         icon: ClipboardCheck,
       },
+      { title: "Waste", shortTitle: "Waste", href: "/outlet/waste", icon: Trash2 },
       {
         title: "Permintaan Stok",
         shortTitle: "Minta",
@@ -133,5 +141,13 @@ export const superMobileNav: NavItem[] = [
   superItem("/super/stock"),
   superItem("/super/items"),
 ];
-// Admin outlet: kelima menunya langsung di navigasi bawah.
-export const outletMobileNav: NavItem[] = outletNav.flatMap((group) => group.items);
+// Admin outlet: empat menu harian yang paling sering dipakai, lalu "Menu" berisi semuanya
+// (Permintaan Stok dan Riwayat Aktivitas), karena enam tab terlalu sempit di HP.
+const outletItem = (href: string) =>
+  outletNav.flatMap((group) => group.items).find((item) => item.href === href)!;
+export const outletMobileNav: NavItem[] = [
+  outletItem("/outlet/dashboard"),
+  outletItem("/outlet/shipments"),
+  outletItem("/outlet/counts"),
+  outletItem("/outlet/waste"),
+];

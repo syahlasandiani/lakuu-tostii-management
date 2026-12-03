@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Tx } from "@/server/db";
 import { getAttentionItems, getOutletAttentionItems } from "@/server/services/attention";
 import { listAuditLogs } from "@/server/services/audit-queries";
-import { cancelShipment, createShipment, receiveShipment } from "@/server/services/shipments";
+import { cancelShipment, createShipment, dispatchShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
 import {
   getOutletRequest,
@@ -16,13 +16,14 @@ import {
   createStockRequest,
   rejectStockRequest,
 } from "@/server/services/stock-requests";
-import { previousDateKey, todayKey } from "@/server/time";
+import { previousDateKey, todayKey, zonedDateTime } from "@/server/time";
 import {
   addPurchaseMovement,
   contextFor,
   createTestOutlet,
   inRollback,
   TOSTII_ADMIN_EMAIL,
+  receiveSent,
 } from "../support/db";
 
 const today = todayKey();
@@ -79,7 +80,7 @@ describe("permintaan stok dari admin outlet", () => {
   it("hanya barang yang terdaftar di outlet dan di Pusat yang boleh diminta", async () => {
     await inRollback(async (tx) => {
       const { boss, admin, outlet } = await setup(tx);
-      const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan" } });
+      const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan Kering" } });
       // Terdaftar di outlet saja, tidak di Pusat.
       const local = await tx.item.create({
         data: {
@@ -129,7 +130,7 @@ describe("permintaan stok dari admin outlet", () => {
       expect(await level(pusat.id, gula.id)).toBe("34");
       expect(await level(outlet.id, gula.id)).toBeUndefined();
 
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [{ itemId: gula.id, receivedQuantity: "6" }],
         note: null,
       });
@@ -281,7 +282,15 @@ describe("lonceng notifikasi admin outlet", () => {
         carrierName: "Budi",
         items: [{ itemId: gula.id, quantity: "2" }],
       });
-      const items = await getOutletAttentionItems(tx, admin, today);
+      // Masih disiapkan di Pusat: belum perlu diperiksa outlet.
+      expect(
+        (await getOutletAttentionItems(tx, admin, today, zonedDateTime(today, "12:00"))).map(
+          (item) => item.kind,
+        ),
+      ).toEqual(["own_late_report"]);
+      await dispatchShipment(tx, boss, shipment.id);
+      // Jam tetap (siang) supaya pengingat Cek Stok malam tidak ikut muncul.
+      const items = await getOutletAttentionItems(tx, admin, today, zonedDateTime(today, "12:00"));
       expect(items.map((item) => item.kind)).toEqual(["own_late_report", "incoming_shipment"]);
       expect(items[1]).toMatchObject({ shipmentId: shipment.id, date: today });
       // Super Admin memakai lonceng miliknya sendiri.

@@ -49,9 +49,12 @@ export function CountCorrection({
   title,
   headerAction,
   items,
+  central = false,
 }: {
   warehouseId: number;
   date: string;
+  // Gudang Pusat: yang dikoreksi adalah opname, dan kolom terakhir berisi selisih.
+  central?: boolean;
   // Kepala daftar: outlet dan tanggal, dengan status laporan di kanan.
   title: string;
   headerAction: React.ReactNode;
@@ -111,9 +114,11 @@ export function CountCorrection({
         setReason("");
         setReviewing(false);
         toast.success(
-          result.data.changed
-            ? "Rekap stok dikoreksi dan barang terpakai dihitung ulang."
-            : "Tidak ada perubahan.",
+          !result.data.changed
+            ? "Tidak ada perubahan."
+            : central
+              ? "Opname dikoreksi dan stok Pusat dihitung ulang."
+              : "Rekap stok dikoreksi dan barang terpakai dihitung ulang.",
         );
       }
     });
@@ -139,9 +144,11 @@ export function CountCorrection({
           <CountGroups
             groups={groups}
             isFilled={isFilled}
+            lastColumn={central ? "Selisih" : "Terpakai"}
             renderRow={(item) => (
               <CountRow
                 key={item.code}
+                difference={central}
                 item={item}
                 entry={entries[item.code] ?? emptyEntry}
                 disabled={pending}
@@ -180,7 +187,8 @@ export function CountCorrection({
           <DialogHeader>
             <DialogTitle className="text-lg">Simpan koreksi?</DialogTitle>
             <DialogDescription>
-              {changes.length} barang · barang terpakai dihitung ulang.
+              {changes.length} barang ·{" "}
+              {central ? "stok Pusat dihitung ulang." : "barang terpakai dihitung ulang."}
             </DialogDescription>
           </DialogHeader>
           <ul className="flex max-h-64 flex-col divide-y overflow-y-auto rounded-lg border">

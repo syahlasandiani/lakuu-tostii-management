@@ -33,6 +33,8 @@ export type CountRowProps = {
   entry: CountEntry;
   disabled: boolean;
   onChange: (entry: CountEntry) => void;
+  // Opname Pusat: kolom terakhir berisi selisih (kurang, lebih, atau sesuai), bukan barang terpakai.
+  difference?: boolean;
 };
 
 export const countInputId = (item: CountItem) => `count-${item.code}`;
@@ -73,7 +75,11 @@ export function CountInput({
 
 // Kolom Terpakai: tercatat dikurangi sisa yang diisi. Di HP berlabel karena tidak ada judul kolom.
 // Sisa lebih banyak dari catatan ditandai kuning; angka salah tampil sebagai pesan galat.
-export function CountFeedback({ item, entry }: Omit<CountRowProps, "disabled" | "onChange">) {
+export function CountFeedback({
+  item,
+  entry,
+  difference = false,
+}: Omit<CountRowProps, "disabled" | "onChange">) {
   const result = resolveEntry(item, entry);
 
   if (result.kind === "invalid") {
@@ -83,6 +89,16 @@ export function CountFeedback({ item, entry }: Omit<CountRowProps, "disabled" | 
   if (result.kind !== "ready") return null;
 
   const usage = roundQuantity(item.expected - result.physical);
+  if (difference) {
+    return usage === 0 ? (
+      <p className="text-sm text-muted-foreground">Sesuai catatan</p>
+    ) : (
+      <p className="flex items-center gap-1.5 text-sm text-amber-700">
+        <TriangleAlert className="size-4 shrink-0" aria-hidden />
+        {usage > 0 ? "Kurang" : "Lebih"} {formatQuantity(Math.abs(usage), item.baseUnit)}
+      </p>
+    );
+  }
   if (usage < 0) {
     return (
       <p className="flex items-center gap-1.5 text-sm text-amber-700">

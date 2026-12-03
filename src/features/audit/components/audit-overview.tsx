@@ -9,6 +9,7 @@ import {
   Tag,
   Truck,
   UserRound,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -41,6 +42,7 @@ const tableLabel: Record<string, string> = {
   purchases: "Pembelian",
   shipments: "Pengiriman dan penerimaan",
   stock_requests: "Permintaan stok",
+  waste_records: "Waste",
   periods: "Akhiri bulan",
   users: "Akun",
 };
@@ -63,6 +65,7 @@ const tableIcon: Record<string, LucideIcon> = {
   purchases: ShoppingCart,
   shipments: Truck,
   stock_requests: PackagePlus,
+  waste_records: Trash2,
   periods: CalendarCheck,
   users: UserRound,
 };

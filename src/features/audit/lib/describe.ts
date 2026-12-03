@@ -1,3 +1,4 @@
+import type { WasteReason } from "@/generated/prisma/enums";
 import {
   formatDateKey,
   formatMonth,
@@ -6,6 +7,7 @@ import {
   formatRupiah,
   formatUnit,
 } from "@/lib/format";
+import { wasteReasonLabel } from "@/lib/waste";
 
 // Riwayat Aktivitas untuk orang awam: setiap log diubah menjadi satu kalimat ("Mengirim rekap stok
 // Tostii, 20 November 2026") dan beberapa baris rincian (nama barang dan jumlahnya), bukan JSON.
@@ -98,6 +100,23 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
           withDate(`Menandai ${warehouse(newValues.warehouse_id)} libur`, newValues.date),
         );
       }
+      // Opname Gudang Pusat: catatan sistem → sisa fisik untuk barang yang berselisih.
+      if (newValues.type === "stocktake") {
+        const entries = asList(newValues.entries);
+        const differ = entries.filter(
+          (entry) => num(entry.expected) !== num(entry.physical_quantity),
+        );
+        return result(
+          withDate(
+            `Opname ${warehouse(newValues.warehouse_id)}, ${entries.length} barang dihitung`,
+            newValues.date,
+          ),
+          differ.map((entry) => ({
+            label: itemName(entry.item_id),
+            value: `${amount(entry.item_id, entry.expected)} → ${amount(entry.item_id, entry.physical_quantity)}`,
+          })),
+        );
+      }
       const title = withDate(
         `Mengirim rekap stok ${warehouse(newValues.warehouse_id)}`,
         newValues.date,
@@ -112,7 +131,12 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
         asList(oldValues.entries).map((entry) => [num(entry.item_id), entry.physical_quantity]),
       );
       return result(
-        withDate(`Mengoreksi rekap stok ${warehouse(warehouseId)}`, day),
+        withDate(
+          newValues.type === "stocktake"
+            ? `Mengoreksi opname ${warehouse(warehouseId)}`
+            : `Mengoreksi rekap stok ${warehouse(warehouseId)}`,
+          day,
+        ),
         asList(newValues.entries).map((entry) => ({
           label: itemName(entry.item_id),
           value: `${amount(entry.item_id, before.get(num(entry.item_id)))} → ${amount(entry.item_id, entry.physical_quantity)}`,
@@ -164,26 +188,34 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
     }
 
     case "warehouse_items": {
-      const before = new Map(
-        asList(oldValues.warehouses).map((entry) => [num(entry.warehouse_id), entry.min_stock]),
-      );
-      const after = new Map(
-        asList(newValues.warehouses).map((entry) => [num(entry.warehouse_id), entry.min_stock]),
-      );
+      // Minimum dan target (stok maksimum di Pusat) per gudang; target ada sejak 3 Desember 2026.
+      type Limits = { min: unknown; target: unknown };
+      const read = (list: unknown) =>
+        new Map<number, Limits>(
+          asList(list).map((entry) => [
+            num(entry.warehouse_id),
+            { min: entry.min_stock, target: entry.target_stock ?? null },
+          ]),
+        );
+      const before = read(oldValues.warehouses);
+      const after = read(newValues.warehouses);
       const ids = [...new Set([...before.keys(), ...after.keys()])];
+      const limits = (value: Limits) =>
+        `minimum ${amount(recordId, value.min)}` +
+        (value.target === null ? "" : ` · target ${amount(recordId, value.target)}`);
       return result(
         `Mengatur gudang untuk ${itemName(recordId)}`,
         ids.flatMap((id) => {
-          if (!after.has(id)) return [{ label: warehouse(id), value: "Dicabut" }];
-          const minimum = `Minimum ${amount(recordId, after.get(id))}`;
-          if (!before.has(id)) return [{ label: warehouse(id), value: `Didaftarkan · ${minimum}` }];
-          if (num(before.get(id)) === num(after.get(id))) return [];
-          return [
-            {
-              label: warehouse(id),
-              value: `${amount(recordId, before.get(id))} → ${amount(recordId, after.get(id))} minimum`,
-            },
-          ];
+          const next = after.get(id);
+          if (!next) return [{ label: warehouse(id), value: "Dicabut" }];
+          const previous = before.get(id);
+          if (!previous) return [{ label: warehouse(id), value: `Didaftarkan · ${limits(next)}` }];
+          const sameTarget =
+            previous.target === null || next.target === null
+              ? previous.target === next.target
+              : num(previous.target) === num(next.target);
+          if (num(previous.min) === num(next.min) && sameTarget) return [];
+          return [{ label: warehouse(id), value: `${limits(previous)} → ${limits(next)}` }];
         }),
       );
     }
@@ -200,12 +232,32 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
 
     case "shipments": {
       if (row.action === "create") {
+        // Sejak 3 Desember 2026 kiriman dimulai "disiapkan"; log lama langsung "diantar".
+        const verb = newValues.status === "prepared" ? "Menyiapkan kiriman" : "Mengirim barang";
         return result(
-          withDate(`Mengirim barang ke ${warehouse(newValues.to_warehouse_id)}`, newValues.date),
+          withDate(`${verb} ke ${warehouse(newValues.to_warehouse_id)}`, newValues.date),
           itemLines(asList(newValues.items), "quantity"),
         );
       }
+      if (newValues.status === "in_transit") {
+        const carrier = text(newValues.carrier_name);
+        return result(
+          `Mengirim kiriman ke ${warehouse(newValues.to_warehouse_id)}`,
+          carrier ? [{ label: "Pengantar", value: carrier }] : [],
+        );
+      }
+      // Log lama: sebelum 3 Desember 2026 kiriman yang dibatalkan dihapus.
       if (row.action === "delete") {
+        return result(
+          withDate(
+            `Membatalkan kiriman ke ${warehouse(oldValues.to_warehouse_id)}`,
+            oldValues.date,
+          ),
+          itemLines(asList(oldValues.items), "quantity"),
+        );
+      }
+      // Pembatalan sejak 3 Desember 2026: kiriman tidak dihapus, statusnya menjadi dibatalkan.
+      if (newValues.status === "cancelled") {
         return result(
           withDate(
             `Membatalkan kiriman ke ${warehouse(oldValues.to_warehouse_id)}`,
@@ -240,6 +292,20 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
         withDate(`Mengubah kiriman ke ${warehouse(newValues.to_warehouse_id)}`, newValues.date),
         itemLines(asList(newValues.items), "quantity"),
       );
+    }
+
+    case "waste_records": {
+      const values = row.action === "create" ? newValues : oldValues;
+      const where = warehouse(values.warehouse_id);
+      const reason = wasteReasonLabel[text(values.reason) as WasteReason] ?? text(values.reason);
+      const title =
+        row.action === "create" ? `Mencatat waste di ${where}` : `Membatalkan waste di ${where}`;
+      return result(withDate(title, values.date), [
+        {
+          label: itemName(values.item_id),
+          value: `${amount(values.item_id, values.quantity)} · ${reason.toLowerCase()}`,
+        },
+      ]);
     }
 
     case "stock_requests": {

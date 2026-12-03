@@ -1,10 +1,26 @@
-import { Box, Flame, Package, SprayCan, Wheat, type LucideIcon } from "lucide-react";
+import {
+  Box,
+  CupSoda,
+  Egg,
+  Flame,
+  Milk,
+  Package,
+  Soup,
+  SprayCan,
+  Wheat,
+  type LucideIcon,
+} from "lucide-react";
 
+// Delapan kategori hasil riset gudang FNB; kategori lain (dibuat Super Admin) memakai ikon kotak.
 const categoryIcon: Record<string, LucideIcon> = {
-  Bahan: Wheat,
+  "Bahan Baku Segar": Egg,
+  "Bahan Kering": Wheat,
+  "Bumbu dan Penyedap": Soup,
+  "Bahan Olahan": Milk,
+  "Bahan Minuman": CupSoda,
   Kemasan: Package,
-  Kebersihan: SprayCan,
-  Operasional: Flame,
+  "Barang Habis Pakai": SprayCan,
+  Perlengkapan: Flame,
 };
 
 // Kotak ikon di depan nama barang, mengikuti kategorinya.

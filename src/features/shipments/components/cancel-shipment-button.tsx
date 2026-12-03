@@ -20,7 +20,8 @@ import { Input } from "@/components/ui/input";
 import { cancelShipmentAction } from "@/features/shipments/actions";
 import { ButtonStatus } from "@/components/shared/button-status";
 
-// Pembatalan menghapus perpindahan stok; alasan wajib dan tercatat di log perubahan.
+// Pembatalan menghapus perpindahan stok, tetapi surat jalannya tetap ada dengan status Dibatalkan;
+// alasan wajib dan tercatat di log perubahan.
 export function CancelShipmentButton({
   shipmentId,
   destination,

@@ -53,9 +53,9 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toMatch(/^image\//);
 
-  // Barang untuk Tostii menjadi kiriman diantar; admin Tostii memeriksa lalu menekan Diterima.
+  // Barang untuk Tostii menjadi kiriman yang langsung dikirim; admin Tostii memeriksa lalu menekan Diterima.
   const delivery = page.getByRole("link", { name: /Ke Tostii/ });
-  await expect(delivery).toContainText("Diantar");
+  await expect(delivery).toContainText("Dikirim");
   const href = await delivery.getAttribute("href");
   const tostii = await (await browser.newContext()).newPage();
   await signIn(tostii, { email: "admin.tostii@example.com", password: "password123" });

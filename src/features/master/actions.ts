@@ -179,13 +179,17 @@ export async function setWarehouseItemsAction(
   if (!itemId.success)
     return { ok: false, code: "INVALID_INPUT", message: "Barang tidak dikenali." };
 
-  // Setiap gudang yang dicentang mengirim "warehouse" berisi id-nya dan "minStock-<id>".
-  const entries: { warehouseId: number; minStock: string }[] = [];
+  // Setiap gudang yang dicentang mengirim "warehouse" berisi id-nya, "minStock-<id>", dan
+  // "targetStock-<id>" (boleh kosong).
+  const entries: { warehouseId: number; minStock: string; targetStock: string | null }[] = [];
   for (const raw of form.getAll("warehouse")) {
     const warehouseId = Number(raw);
     const minStock = quantity.safeParse(String(form.get(`minStock-${warehouseId}`) ?? ""));
     if (!minStock.success) return invalid(minStock.error);
-    entries.push({ warehouseId, minStock: minStock.data });
+    const targetRaw = String(form.get(`targetStock-${warehouseId}`) ?? "").trim();
+    const targetStock = targetRaw === "" ? null : quantity.safeParse(targetRaw);
+    if (targetStock && !targetStock.success) return invalid(targetStock.error);
+    entries.push({ warehouseId, minStock: minStock.data, targetStock: targetStock?.data ?? null });
   }
   return superAction(ITEMS_PATH, async (user) => {
     await db.$transaction((tx) => setWarehouseItems(tx, user, itemId.data, entries));

@@ -31,6 +31,8 @@ export type CountSheet = {
     noChange: boolean;
     completedAt: string;
     completedBy: string;
+    // Catatan opname Pusat; null untuk rekap harian.
+    note: string | null;
   } | null;
   days: { date: DateKey; status: CountDayStatus }[];
   items: CountSheetItem[];
@@ -55,11 +57,26 @@ export async function getCorrectionCountSheet(
   return buildCountSheet(tx, warehouseId, date, [date]);
 }
 
+// Halaman Opname Pusat: barang terdaftar di Gudang Pusat dengan catatan sistem pada akhir tanggal
+// itu dan hasil opname (bila sudah ada).
+export async function getStocktakeSheet(tx: Tx, user: UserContext, date: DateKey) {
+  assertSuperAdmin(user);
+  const central = await tx.warehouse.findFirstOrThrow({
+    where: { type: "central" },
+    select: { id: true },
+  });
+  return {
+    warehouseId: central.id,
+    ...(await buildCountSheet(tx, central.id, date, [date], "stocktake")),
+  };
+}
+
 async function buildCountSheet(
   tx: Tx,
   warehouseId: number,
   date: DateKey,
   dates: DateKey[],
+  type: "daily" | "stocktake" = "daily",
 ): Promise<CountSheet> {
   const [registered, expected, counts, sessions] = await Promise.all([
     tx.warehouseItem.findMany({
@@ -79,15 +96,16 @@ async function buildCountSheet(
     }),
     expectedQuantities(tx, warehouseId, date),
     tx.stockCount.findMany({
-      where: { warehouseId, date: toDbDate(date), type: "daily" },
+      where: { warehouseId, date: toDbDate(date), type },
       select: { itemId: true, physicalQuantity: true },
     }),
     tx.countSession.findMany({
-      where: { warehouseId, type: "daily", date: { in: dates.map(toDbDate) } },
+      where: { warehouseId, type, date: { in: dates.map(toDbDate) } },
       select: {
         date: true,
         status: true,
         noChange: true,
+        note: true,
         completedAt: true,
         completedBy: { select: { name: true } },
       },
@@ -108,6 +126,7 @@ async function buildCountSheet(
           noChange: current.noChange,
           completedAt: current.completedAt.toISOString(),
           completedBy: current.completedBy.name,
+          note: current.note,
         }
       : null,
     days: dates.map((key) => ({ date: key, status: sessionOf(key)?.status ?? "open" })),

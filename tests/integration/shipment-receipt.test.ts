@@ -5,7 +5,7 @@ import { getAttentionItems } from "@/server/services/attention";
 import {
   cancelShipment,
   createShipment,
-  receiveShipment,
+  dispatchShipment,
   resolveShortfall,
   updateShipment,
 } from "@/server/services/shipments";
@@ -19,6 +19,7 @@ import {
   createTestOutlet,
   inRollback,
   TOSTII_ADMIN_EMAIL,
+  receiveSent,
 } from "../support/db";
 
 const today = todayKey();
@@ -60,7 +61,7 @@ describe("penerimaan kiriman oleh admin outlet", () => {
   it("Pusat berkurang saat kiriman dicatat; outlet bertambah setelah Diterima", async () => {
     await inRollback(async (tx) => {
       const { admin, pusat, outlet, gula, cup, shipment, level } = await setup(tx);
-      expect(shipment.status).toBe("in_transit");
+      expect(shipment.status).toBe("prepared");
       expect(await level(pusat.id, gula.id)).toBe("30");
       expect(await level(pusat.id, cup.id)).toBe("50");
       expect(await level(outlet.id, gula.id)).toBeUndefined();
@@ -74,7 +75,7 @@ describe("penerimaan kiriman oleh admin outlet", () => {
       });
       expect(outgoing.map((row) => fromDbDate(row.date))).toEqual([yesterday, yesterday]);
 
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [
           { itemId: gula.id, receivedQuantity: "10" },
           { itemId: cup.id, receivedQuantity: "50" },
@@ -95,9 +96,10 @@ describe("penerimaan kiriman oleh admin outlet", () => {
         where: { warehouseId: outlet.id, type: "shipment_in" },
       });
       expect(incoming.every((row) => row.date.getTime() === shipment.date.getTime())).toBe(true);
-      // Tercatat di Riwayat Aktivitas sebagai perubahan status.
+      // Tercatat di Riwayat Aktivitas sebagai perubahan status (sesudah log Kirim).
       const log = await tx.auditLog.findFirstOrThrow({
         where: { tableName: "shipments", recordId: String(shipment.id), action: "update" },
+        orderBy: { id: "desc" },
       });
       expect(log).toMatchObject({ changedById: admin.userId, reason: "Diterima outlet" });
     });
@@ -110,7 +112,7 @@ describe("penerimaan kiriman oleh admin outlet", () => {
         { itemId: gula.id, receivedQuantity: "10" },
         { itemId: cup.id, receivedQuantity: "50" },
       ];
-      await receiveShipment(tx, admin, shipment.id, { items: lines, note: null });
+      await receiveSent(tx, admin, shipment.id, { items: lines, note: null });
       await expect(
         updateShipment(tx, boss, shipment.id, {
           date: yesterday,
@@ -123,7 +125,7 @@ describe("penerimaan kiriman oleh admin outlet", () => {
         code: "SHIPMENT_RECEIVED",
       });
       await expect(
-        receiveShipment(tx, admin, shipment.id, { items: lines, note: null }),
+        receiveSent(tx, admin, shipment.id, { items: lines, note: null }),
       ).rejects.toMatchObject({ code: "SHIPMENT_ALREADY_RECEIVED" });
     });
   });
@@ -132,7 +134,7 @@ describe("penerimaan kiriman oleh admin outlet", () => {
     await inRollback(async (tx) => {
       const { admin, gula, cup, shipment } = await setup(tx);
       await expect(
-        receiveShipment(tx, admin, shipment.id, {
+        receiveSent(tx, admin, shipment.id, {
           items: [
             { itemId: gula.id, receivedQuantity: "11" },
             { itemId: cup.id, receivedQuantity: "50" },
@@ -141,14 +143,14 @@ describe("penerimaan kiriman oleh admin outlet", () => {
         }),
       ).rejects.toMatchObject({ code: "INVALID_QUANTITY" });
       await expect(
-        receiveShipment(tx, admin, shipment.id, {
+        receiveSent(tx, admin, shipment.id, {
           items: [{ itemId: gula.id, receivedQuantity: "10" }],
           note: null,
         }),
       ).rejects.toMatchObject({ code: "INVALID_INPUT" });
       // Cup bersatuan pcs: harus bilangan bulat.
       await expect(
-        receiveShipment(tx, admin, shipment.id, {
+        receiveSent(tx, admin, shipment.id, {
           items: [
             { itemId: gula.id, receivedQuantity: "10" },
             { itemId: cup.id, receivedQuantity: "49.5" },
@@ -168,10 +170,10 @@ describe("penerimaan kiriman oleh admin outlet", () => {
       ];
       const otherOutlet = await contextFor(tx, TOSTII_ADMIN_EMAIL);
       await expect(
-        receiveShipment(tx, otherOutlet, shipment.id, { items: lines, note: null }),
+        receiveSent(tx, otherOutlet, shipment.id, { items: lines, note: null }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(
-        receiveShipment(tx, boss, shipment.id, { items: lines, note: null }),
+        receiveSent(tx, boss, shipment.id, { items: lines, note: null }),
       ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     });
   });
@@ -182,7 +184,7 @@ describe("tanggal barang masuk stok outlet", () => {
     await inRollback(async (tx) => {
       const { admin, boss, pusat, outlet, gula, cup, shipment } = await setup(tx);
       // Kiriman kemarin diterima, lalu rekap hari ini dikirim: gula sisa 7 dari 10.
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [
           { itemId: gula.id, receivedQuantity: "10" },
           { itemId: cup.id, receivedQuantity: "50" },
@@ -201,7 +203,7 @@ describe("tanggal barang masuk stok outlet", () => {
         note: null,
         items: [{ itemId: gula.id, quantity: "5" }],
       });
-      await receiveShipment(tx, admin, late.id, {
+      await receiveSent(tx, admin, late.id, {
         items: [{ itemId: gula.id, receivedQuantity: "5" }],
         note: null,
       });
@@ -228,9 +230,9 @@ describe("selisih kiriman", () => {
         { itemId: cup.id, receivedQuantity: "50" },
       ];
       await expect(
-        receiveShipment(tx, admin, shipment.id, { items: lines, note: "" }),
+        receiveSent(tx, admin, shipment.id, { items: lines, note: "" }),
       ).rejects.toMatchObject({ code: "SHORTFALL_NOTE_REQUIRED" });
-      await receiveShipment(tx, admin, shipment.id, { items: lines, note: "Tertinggal di mobil" });
+      await receiveSent(tx, admin, shipment.id, { items: lines, note: "Tertinggal di mobil" });
       // Pusat sudah berkurang 10 kg saat dikirim; selisih 2 kg tidak tercatat di gudang mana pun.
       expect(await level(outlet.id, gula.id)).toBe("8");
       expect(await level(pusat.id, gula.id)).toBe("30");
@@ -264,7 +266,7 @@ describe("selisih kiriman", () => {
   it("selisih yang dicatat hilang wajib beralasan dan tidak mengubah stok", async () => {
     await inRollback(async (tx) => {
       const { admin, boss, pusat, outlet, gula, cup, shipment, level } = await setup(tx);
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [
           { itemId: gula.id, receivedQuantity: "10" },
           { itemId: cup.id, receivedQuantity: "45" },
@@ -298,8 +300,13 @@ describe("selisih kiriman", () => {
   it("kiriman sebelum hari ini yang belum diterima muncul di notifikasi Super Admin", async () => {
     await inRollback(async (tx) => {
       const { boss, shipment } = await setup(tx);
-      const attention = await getAttentionItems(tx, boss, today);
-      expect(attention).toContainEqual(
+      // Masih disiapkan: diingatkan untuk menekan Kirim.
+      expect(await getAttentionItems(tx, boss, today)).toContainEqual(
+        expect.objectContaining({ kind: "shipment_unsent", shipmentId: shipment.id }),
+      );
+      // Sudah dikirim tetapi belum diterima outlet.
+      await dispatchShipment(tx, boss, shipment.id);
+      expect(await getAttentionItems(tx, boss, today)).toContainEqual(
         expect.objectContaining({ kind: "shipment_pending", shipmentId: shipment.id }),
       );
     });
@@ -348,7 +355,7 @@ describe("pembelian langsung ke outlet", () => {
         await tx.stockMovement.count({ where: { shipmentItem: { shipmentId: shipment.id } } }),
       ).toBe(0);
 
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [
           { itemId: gula.id, receivedQuantity: "4" },
           { itemId: cup.id, receivedQuantity: "20" },
@@ -402,7 +409,7 @@ describe("pembelian langsung ke outlet", () => {
       const { admin, boss, pusat, outlet, gula, cup, purchase, input, level, shipmentOf } =
         await buy(tx);
       const shipment = await shipmentOf();
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [
           { itemId: gula.id, receivedQuantity: "4" },
           { itemId: cup.id, receivedQuantity: "20" },
@@ -444,7 +451,7 @@ describe("pembelian langsung ke outlet", () => {
     await inRollback(async (tx) => {
       const { admin, boss, pusat, outlet, gula, cup, level, shipmentOf } = await buy(tx);
       const shipment = await shipmentOf();
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [
           { itemId: gula.id, receivedQuantity: "3" },
           { itemId: cup.id, receivedQuantity: "15" },

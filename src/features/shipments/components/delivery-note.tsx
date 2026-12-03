@@ -19,7 +19,8 @@ const person = (name: string | null) => (name ? formatPersonName(name) : null);
 // dan tanda tangannya (bila sudah diarsipkan) terisi otomatis. Tanpa harga, jadi sama untuk
 // Super Admin dan admin outlet.
 export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: string }) {
-  const received = note.status !== "in_transit";
+  const cancelled = note.cancellation;
+  const received = note.status !== "in_transit" && !cancelled;
   // Penerima: nama yang diarsipkan bersama tanda tangan; sebelum itu, akun yang menekan Diterima.
   const receiverName = person(note.receiver?.name ?? note.receivedBy);
   const info: [string, string][] = [
@@ -29,10 +30,20 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
     ["Pengirim", person(note.carrierName) ?? "–"],
     ["Dicatat oleh", person(note.createdBy) ?? "–"],
     ["Waktu dicatat", formatDateTime(note.createdAt)],
+    ...(note.shippedAt
+      ? ([["Waktu berangkat", formatDateTime(note.shippedAt)]] as [string, string][])
+      : []),
     ...(received
       ? ([
           ["Diterima oleh", receiverName ?? "–"],
           ["Waktu diterima", note.receivedAt ? formatDateTime(note.receivedAt) : "–"],
+        ] as [string, string][])
+      : []),
+    ...(cancelled
+      ? ([
+          ["Dibatalkan", formatDateTime(cancelled.at)],
+          ["Dibatalkan oleh", person(cancelled.by) ?? "–"],
+          ["Alasan batal", cancelled.reason],
         ] as [string, string][])
       : []),
     ...(note.note ? ([["Catatan", note.note]] as [string, string][]) : []),
@@ -74,6 +85,12 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
           <div className="text-right">
             <h1 className="text-xl font-semibold">SURAT JALAN</h1>
             <p className="mt-1 font-medium">{note.number}</p>
+            {/* Surat jalan yang dibatalkan tetap bisa dibuka dan dicetak, dengan tanda jelas. */}
+            {cancelled ? (
+              <p className="mt-1 inline-block rounded border-2 border-red-700 px-2 py-0.5 text-sm font-semibold text-red-700">
+                DIBATALKAN
+              </p>
+            ) : null}
           </div>
         </header>
 

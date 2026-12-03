@@ -243,10 +243,28 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                 >
                   <Trash2 aria-hidden />
                 </Button>
-                <p className="col-span-2 text-sm text-muted-foreground md:col-span-1 md:flex md:h-11 md:items-center md:text-foreground">
-                  <span className="md:hidden">Tersedia di Pusat: </span>
-                  {available === null ? "–" : formatQuantity(available, formatUnit(item!.unit))}
-                </p>
+                <div className="col-span-2 flex flex-col text-sm text-muted-foreground md:col-span-1 md:min-h-11 md:justify-center md:text-foreground">
+                  <span>
+                    <span className="md:hidden">Tersedia di Pusat: </span>
+                    {available === null ? "–" : formatQuantity(available, formatUnit(item!.unit))}
+                  </span>
+                  {/* Stok dan target outlet tujuan, sebagai panduan jumlah kirim. */}
+                  {item && destination && item.outlets[destination.id] ? (
+                    <span className="text-xs text-muted-foreground">
+                      {destination.name}{" "}
+                      {formatQuantity(
+                        Number(item.outlets[destination.id].stock),
+                        formatUnit(item.unit),
+                      )}
+                      {item.outlets[destination.id].target
+                        ? ` · target ${formatQuantity(
+                            Number(item.outlets[destination.id].target),
+                            formatUnit(item.unit),
+                          )}`
+                        : ""}
+                    </span>
+                  ) : null}
+                </div>
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
                   <QuantityField
                     id={`shipment-quantity-${row.key}`}

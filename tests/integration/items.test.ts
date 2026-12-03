@@ -64,7 +64,7 @@ describe("master barang", () => {
   it("membuat barang beserta harga awal dan mencatat log perubahan", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const kategori = await tx.category.findUniqueOrThrow({ where: { name: "Bahan" } });
+      const kategori = await tx.category.findUniqueOrThrow({ where: { name: "Bahan Kering" } });
       const item = await createItem(tx, user, {
         code: "BHN-099",
         name: "Choco powder",
@@ -93,7 +93,7 @@ describe("master barang", () => {
   it("menolak kode barang yang sudah dipakai", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const kategori = await tx.category.findUniqueOrThrow({ where: { name: "Bahan" } });
+      const kategori = await tx.category.findUniqueOrThrow({ where: { name: "Bahan Kering" } });
       await expect(
         createItem(tx, user, {
           code: "BHN-001",
@@ -126,7 +126,7 @@ describe("master barang", () => {
   it("hapus barang: permanen bila belum punya riwayat, nonaktif bila sudah", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan" } });
+      const category = await tx.category.findUniqueOrThrow({ where: { name: "Bahan Kering" } });
       const pusat = await tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } });
       const fields = { categoryId: category.id, unit: "kg" as const };
       const fresh = await createItem(tx, user, {
@@ -166,9 +166,9 @@ describe("master barang", () => {
   it("nama kategori unik tanpa membedakan huruf besar-kecil dan bisa diganti", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
-      await expect(createCategory(tx, user, "bahan")).rejects.toMatchObject({
+      await expect(createCategory(tx, user, "bahan kering")).rejects.toMatchObject({
         code: "NAME_TAKEN",
-        message: "Kategori bahan sudah ada.",
+        message: "Kategori bahan kering sudah ada.",
       });
       const category = await createCategory(tx, user, "Minuman uji");
       await renameCategory(tx, user, category.id, "Minuman");

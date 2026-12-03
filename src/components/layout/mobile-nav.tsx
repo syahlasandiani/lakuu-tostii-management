@@ -48,14 +48,14 @@ export function MobileNavList({
   const items = area === "super" ? superMobileNav : outletMobileNav;
   const current = activeHref(pathname, items);
   // Halaman lain (bukan salah satu tab) membuat tab Menu tampak aktif.
-  const menuActive = area === "super" && pathname !== null && current === null;
+  const menuActive = pathname !== null && current === null;
 
   return (
     <nav
       aria-label="Navigasi bawah"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      {/* Super Admin: tiga menu + Menu. Admin outlet: kelima menunya langsung. */}
+      {/* Super Admin: tiga menu + Menu. Admin outlet: empat menu + Menu. */}
       <ul className={cn("grid px-fib-1", area === "super" ? "grid-cols-4" : "grid-cols-5")}>
         {items.map((item) => {
           const active = item.href === current;
@@ -74,7 +74,7 @@ export function MobileNavList({
             </li>
           );
         })}
-        {area === "super" ? (
+        {
           <li>
             <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
               <DialogPrimitive.Trigger className={tabClass(menuActive)}>
@@ -98,11 +98,11 @@ export function MobileNavList({
                     </DialogPrimitive.Close>
                   </div>
                   <DialogPrimitive.Description className="sr-only">
-                    Semua menu Super Admin
+                    {area === "super" ? "Semua menu Super Admin" : "Semua menu outlet"}
                   </DialogPrimitive.Description>
                   <div className="overflow-y-auto pb-fib-1">
                     <SidebarNavList
-                      area="super"
+                      area={area}
                       pathname={pathname}
                       onNavigate={() => setOpen(false)}
                     />
@@ -111,7 +111,7 @@ export function MobileNavList({
               </DialogPrimitive.Portal>
             </DialogPrimitive.Root>
           </li>
-        ) : null}
+        }
       </ul>
     </nav>
   );

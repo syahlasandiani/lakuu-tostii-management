@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { Tx } from "@/server/db";
 import { createPurchase, updatePurchase, type PurchaseInput } from "@/server/services/purchases";
-import { receiveShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
-import { contextFor, inRollback, SUPER_EMAIL, TOSTII_ADMIN_EMAIL } from "../support/db";
+import {
+  contextFor,
+  inRollback,
+  SUPER_EMAIL,
+  TOSTII_ADMIN_EMAIL,
+  receiveSent,
+} from "../support/db";
 
 async function ids(tx: Tx) {
   const [gula, uht, pusat, tostii, fasya, ninuk] = await Promise.all([
@@ -43,7 +48,7 @@ describe("pembelian", () => {
       // Barang untuk Tostii menjadi kiriman yang menunggu diterima outlet.
       const before = (await getStockLevels(tx, tostii.id, "2026-10-10")).get(uht.id) ?? "0";
       const shipment = await tx.shipment.findFirstOrThrow({ where: { purchaseId: purchase.id } });
-      await receiveShipment(tx, await contextFor(tx, TOSTII_ADMIN_EMAIL), shipment.id, {
+      await receiveSent(tx, await contextFor(tx, TOSTII_ADMIN_EMAIL), shipment.id, {
         items: [{ itemId: uht.id, receivedQuantity: "12" }],
         note: null,
       });
@@ -169,6 +174,68 @@ describe("pembelian", () => {
         include: { receipts: true },
       });
       expect(after.receipts.map((r) => r.amount.toString())).toEqual(["950000"]);
+    });
+  });
+
+  // Surat jalan tidak pernah dihapus (keputusan 3 Desember 2026): mengubah pembelian memakai ulang
+  // kiriman yang masih diantar, dan outlet yang dihapus dari pembelian kirimannya dibatalkan.
+  it("mengubah pembelian tidak menghapus surat jalan kirimannya", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      const { gula, uht, pusat, tostii } = await ids(tx);
+      const purchase = await createPurchase(tx, user, {
+        date: "2026-10-10",
+        note: null,
+        receipts: [receipt("300000")],
+        items: [{ itemId: uht.id, warehouseId: tostii.id, quantity: "12" }],
+      });
+      const first = await tx.shipment.findFirstOrThrow({ where: { purchaseId: purchase.id } });
+
+      // Jumlah dan tanggal berubah: kiriman yang sama (nomor tetap) dengan isi baru.
+      await updatePurchase(tx, user, purchase.id, {
+        date: "2026-10-11",
+        note: null,
+        receipts: [receipt("350000")],
+        items: [{ itemId: uht.id, warehouseId: tostii.id, quantity: "14" }],
+      });
+      const reused = await tx.shipment.findUniqueOrThrow({
+        where: { id: first.id },
+        include: { items: true },
+      });
+      expect(reused.status).toBe("in_transit");
+      expect(reused.date.toISOString().slice(0, 10)).toBe("2026-10-11");
+      expect(reused.items.map((line) => line.quantity.toString())).toEqual(["14"]);
+
+      // Barang ke Tostii dihapus dari pembelian: kirimannya dibatalkan, isinya tetap tercatat.
+      await updatePurchase(tx, user, purchase.id, {
+        date: "2026-10-11",
+        note: null,
+        receipts: [receipt("350000")],
+        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5" }],
+      });
+      const cancelled = await tx.shipment.findUniqueOrThrow({
+        where: { id: first.id },
+        include: { items: true },
+      });
+      expect(cancelled.status).toBe("cancelled");
+      expect(cancelled.cancelReason).toMatch(/dihapus dari pembelian/);
+      expect(cancelled.items.map((line) => line.quantity.toString())).toEqual(["14"]);
+
+      // Tostii ditambahkan lagi: kiriman baru, kiriman yang dibatalkan tidak dihidupkan lagi.
+      await updatePurchase(tx, user, purchase.id, {
+        date: "2026-10-11",
+        note: null,
+        receipts: [receipt("350000")],
+        items: [
+          { itemId: gula.id, warehouseId: pusat.id, quantity: "5" },
+          { itemId: uht.id, warehouseId: tostii.id, quantity: "3" },
+        ],
+      });
+      const shipments = await tx.shipment.findMany({
+        where: { purchaseId: purchase.id },
+        orderBy: { id: "asc" },
+      });
+      expect(shipments.map((row) => row.status)).toEqual(["cancelled", "in_transit"]);
     });
   });
 

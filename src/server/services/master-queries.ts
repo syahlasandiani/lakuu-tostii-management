@@ -19,7 +19,8 @@ export type MasterItem = {
   hasMovements: boolean;
   currentPrice: { pricePerUnit: string; effectiveFrom: DateKey } | null;
   prices: { pricePerUnit: string; effectiveFrom: DateKey }[];
-  warehouses: { warehouseId: number; name: string; minStock: string }[];
+  // targetStock: stok maksimum di Pusat, target stok di outlet; null bila belum diatur.
+  warehouses: { warehouseId: number; name: string; minStock: string; targetStock: string | null }[];
 };
 
 const itemInclude = {
@@ -53,6 +54,7 @@ function toMasterItem(item: ItemWithMaster, hasMovements: boolean, today: DateKe
       warehouseId: entry.warehouseId,
       name: entry.warehouse.name,
       minStock: entry.minStock.toString(),
+      targetStock: entry.targetStock?.toString() ?? null,
     })),
   };
 }
@@ -62,7 +64,7 @@ const masterOptions = (tx: Tx) =>
     tx.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     tx.warehouse.findMany({
       orderBy: [{ type: "asc" }, { id: "asc" }],
-      select: { id: true, name: true },
+      select: { id: true, name: true, type: true },
     }),
   ]);
 
@@ -118,6 +120,8 @@ export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, t
         name: warehouse.name,
         registered: Boolean(registered),
         minStock: registered?.minStock ?? null,
+        targetStock: registered?.targetStock ?? null,
+        central: warehouse.type === "central",
         quantity:
           stock.find((row) => row.warehouseId === warehouse.id)?._sum.quantity?.toString() ?? "0",
       };

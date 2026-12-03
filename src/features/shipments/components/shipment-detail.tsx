@@ -8,6 +8,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { cn } from "@/lib/utils";
 import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { CancelShipmentButton } from "@/features/shipments/components/cancel-shipment-button";
+import { DispatchShipmentButton } from "@/features/shipments/components/dispatch-shipment-button";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { ShortfallResolver } from "@/features/shipments/components/shortfall-resolver";
 import {
@@ -37,8 +38,10 @@ function ReceivedCell({
   waiting: boolean;
   labelled?: boolean;
 }) {
-  if (waiting || line.receivedQuantity === null) {
-    return <span className="text-muted-foreground">Belum diterima</span>;
+  if (line.receivedQuantity === null) {
+    return (
+      <span className="text-muted-foreground">{waiting ? "Belum diterima" : "Dibatalkan"}</span>
+    );
   }
   return (
     <div className={cn("flex flex-col gap-fib-1", !labelled && "items-end")}>
@@ -73,7 +76,11 @@ function ReceivedCell({
 }
 
 export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; justSaved: boolean }) {
-  const waiting = shipment.status === "in_transit";
+  const prepared = shipment.status === "prepared";
+  const inTransit = shipment.status === "in_transit";
+  // Belum diterima dan belum dibatalkan: masih disiapkan atau sedang dikirim.
+  const waiting = prepared || inTransit;
+  const cancellation = shipment.cancellation;
   const fromPurchase = shipment.purchaseId !== null;
   return (
     <>
@@ -90,7 +97,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
         }
         description={[
           shipment.number,
-          `Dikirim ${formatDateKey(shipment.date)}`,
+          `Tanggal kirim ${formatDateKey(shipment.date)}`,
           shipment.carrierName ? `dibawa ${shipment.carrierName}` : null,
           `dicatat ${shipment.createdBy}`,
           shipment.note,
@@ -124,14 +131,24 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
           </Link>
         ) : waiting ? (
           <>
-            <Link
-              href={`/super/stock/shipments/${shipment.id}/edit`}
-              className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
-            >
-              <Pencil className="size-4" aria-hidden />
-              Ubah
-            </Link>
+            {/* Isi kiriman hanya bisa diubah selama masih disiapkan di Pusat. */}
+            {prepared ? (
+              <Link
+                href={`/super/stock/shipments/${shipment.id}/edit`}
+                className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
+              >
+                <Pencil className="size-4" aria-hidden />
+                Ubah
+              </Link>
+            ) : null}
             <CancelShipmentButton shipmentId={shipment.id} destination={shipment.destination} />
+            {prepared ? (
+              <DispatchShipmentButton
+                shipmentId={shipment.id}
+                destination={shipment.destination}
+                carrierName={shipment.carrierName}
+              />
+            ) : null}
           </>
         ) : null}
       </PageHeader>
@@ -139,25 +156,50 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
       <SummaryStrip
         label="Ringkasan"
         items={[
-          waiting
+          cancellation
             ? {
-                label: `Sedang diantar ke ${shipment.destination}`,
-                value: "Menunggu outlet menekan Diterima",
-              }
-            : {
-                label: "Diterima",
-                value: shipment.receivedAt
-                  ? formatDateTime(shipment.receivedAt)
-                  : formatDateKey(shipment.date),
+                label: "Dibatalkan",
+                value: formatDateTime(cancellation.at),
                 note: [
-                  shipment.receivedBy ? `oleh ${shipment.receivedBy}` : null,
-                  shipment.receiptNote
-                    ? `Alasan kurang dari outlet: ${shipment.receiptNote}`
-                    : null,
+                  cancellation.by ? `oleh ${cancellation.by}` : null,
+                  `Alasan: ${cancellation.reason}`,
                 ]
                   .filter(Boolean)
                   .join(" · "),
-              },
+              }
+            : prepared
+              ? {
+                  label: "Disiapkan di Gudang Pusat",
+                  value: "Belum dikirim",
+                  note: "Tekan Kirim saat barang berangkat ke outlet.",
+                }
+              : inTransit
+                ? {
+                    label: `Dikirim ke ${shipment.destination}`,
+                    value: shipment.shippedAt
+                      ? formatDateTime(shipment.shippedAt)
+                      : formatDateKey(shipment.date),
+                    note: [
+                      shipment.shippedBy ? `oleh ${shipment.shippedBy}` : null,
+                      "menunggu outlet menekan Diterima",
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  }
+                : {
+                    label: "Diterima",
+                    value: shipment.receivedAt
+                      ? formatDateTime(shipment.receivedAt)
+                      : formatDateKey(shipment.date),
+                    note: [
+                      shipment.receivedBy ? `oleh ${shipment.receivedBy}` : null,
+                      shipment.receiptNote
+                        ? `Alasan kurang dari outlet: ${shipment.receiptNote}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  },
           {
             label: "Nilai dikirim menurut harga master",
             value: formatRupiah(Number(shipment.totalMasterValue)),
@@ -171,10 +213,14 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
         </p>
       ) : null}
       {shipment.receiver ? <ReceiverArchiveCard receiver={shipment.receiver} /> : null}
-      {!waiting ? (
+      {!prepared && !fromPurchase ? (
         <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
           <Lock className="mt-[0.3em] size-4 shrink-0" aria-hidden />
-          Sudah diterima, tidak bisa diubah.
+          {cancellation
+            ? "Sudah dibatalkan, tidak bisa diubah."
+            : inTransit
+              ? "Sudah dikirim, isinya tidak bisa diubah. Batalkan bila keliru."
+              : "Sudah diterima, tidak bisa diubah."}
         </p>
       ) : null}
 

@@ -1,0 +1,184 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { ButtonStatus } from "@/components/shared/button-status";
+import { Field } from "@/components/shared/field";
+import { FormError } from "@/components/shared/form-error";
+import { ItemCombobox } from "@/components/shared/item-combobox";
+import { QuantityField } from "@/components/shared/quantity-field";
+import { SectionCard } from "@/components/shared/section-card";
+import { Select } from "@/components/shared/select";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { recordWasteAction } from "@/features/waste/actions";
+import { formatQuantity, formatUnit } from "@/lib/format";
+import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
+import { wasteReasonOptions } from "@/lib/waste";
+import type { WasteLocation } from "@/server/services/waste-queries";
+
+// Catat waste satu kejadian: lokasi (hanya Super Admin yang memilih), tanggal, barang, jumlah,
+// kategori, dan catatan. Admin outlet memilih hari ini atau kemarin; Super Admin tanggal mana pun
+// sampai hari ini. Setelah tersimpan, barang dan jumlah dikosongkan untuk kejadian berikutnya.
+export function WasteForm({
+  locations,
+  dates,
+  today,
+}: {
+  locations: WasteLocation[];
+  // Pilihan tanggal untuk admin outlet; null berarti tanggal bebas sampai hari ini (Super Admin).
+  dates: { value: string; label: string }[] | null;
+  today: string;
+}) {
+  const [warehouseId, setWarehouseId] = useState(String(locations[0]?.id ?? ""));
+  const [date, setDate] = useState(dates?.[0]?.value ?? today);
+  const [itemId, setItemId] = useState("");
+  const [quantity, setQuantity] = useState<QuantityEntry>(emptyQuantityEntry);
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const location = locations.find((entry) => String(entry.id) === warehouseId) ?? locations[0];
+  const item = location?.items.find((entry) => String(entry.id) === itemId) ?? null;
+  const options = useMemo(
+    () =>
+      (location?.items ?? []).map((entry) => ({
+        value: String(entry.id),
+        label: entry.name,
+        hint: `Stok ${formatQuantity(Number(entry.stock), formatUnit(entry.unit))}`,
+        keywords: `${entry.code} ${entry.category}`,
+      })),
+    [location],
+  );
+  const parsed = resolveQuantityEntry(quantity, { wholeOnly: item?.unit === "pcs" });
+  const ready = Boolean(item) && parsed.kind === "ready" && parsed.value > 0 && reason !== "";
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!item || parsed.kind !== "ready") return;
+    setError(null);
+    startTransition(async () => {
+      const result = await recordWasteAction({
+        date,
+        warehouseId: Number(warehouseId),
+        itemId: item.id,
+        quantity: parsed.text,
+        reason,
+        note: note.trim() || null,
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      toast.success(
+        `Waste ${item.name} ${formatQuantity(parsed.value, formatUnit(item.unit))} tercatat.`,
+      );
+      setItemId("");
+      setQuantity(emptyQuantityEntry);
+      setNote("");
+    });
+  }
+
+  return (
+    <SectionCard title="Catat waste">
+      <form onSubmit={submit} className="flex flex-col gap-fib-3">
+        <div className="grid gap-fib-3 sm:grid-cols-2">
+          {locations.length > 1 ? (
+            <Field label="Lokasi" htmlFor="waste-location">
+              <Select
+                id="waste-location"
+                value={warehouseId}
+                onChange={(event) => {
+                  setWarehouseId(event.target.value);
+                  setItemId("");
+                }}
+              >
+                {locations.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          <Field label="Tanggal" htmlFor="waste-date">
+            {dates ? (
+              <Select
+                id="waste-date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              >
+                {dates.map((entry) => (
+                  <option key={entry.value} value={entry.value}>
+                    {entry.label}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                id="waste-date"
+                type="date"
+                max={today}
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                className="h-11"
+              />
+            )}
+          </Field>
+          <Field label="Barang" htmlFor="waste-item">
+            <ItemCombobox
+              value={itemId}
+              onChange={setItemId}
+              options={options}
+              placeholder="Cari nama atau kode barang"
+              aria-label="Barang"
+              disabled={pending}
+            />
+          </Field>
+          <Field label="Jumlah" htmlFor="waste-quantity">
+            <QuantityField
+              id="waste-quantity"
+              label="Jumlah waste"
+              entry={quantity}
+              onChange={setQuantity}
+              unit={item?.unit ?? "pcs"}
+              disabled={pending || !item}
+            />
+          </Field>
+          <Field label="Kategori" htmlFor="waste-reason">
+            <Select
+              id="waste-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            >
+              <option value="">Pilih kategori</option>
+              {wasteReasonOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Catatan (opsional)" htmlFor="waste-note">
+            <Input
+              id="waste-note"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="Susu basi, lupa masuk kulkas"
+              autoComplete="off"
+              className="h-11"
+            />
+          </Field>
+        </div>
+        <FormError message={error} />
+        <div className="flex justify-end">
+          <Button type="submit" className="h-11 px-fib-3" disabled={pending || !ready}>
+            <ButtonStatus pending={pending}>Catat waste</ButtonStatus>
+          </Button>
+        </div>
+      </form>
+    </SectionCard>
+  );
+}

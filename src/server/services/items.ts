@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ItemStatus, Unit } from "@/generated/prisma/client";
+import { Prisma, type ItemStatus, type Unit } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -159,17 +159,29 @@ export async function deleteItem(tx: Tx, user: UserContext, itemId: number) {
   return "deleted" as const;
 }
 
-// Mendaftarkan barang ke gudang (atau mengubah stok minimumnya); daftar gudang menentukan isi form rekap stok.
+// Mendaftarkan barang ke gudang (atau mengubah stok minimum dan targetnya); daftar gudang menentukan
+// isi form rekap stok. Target (stok maksimum di Pusat) boleh kosong, tetapi bila diisi tidak boleh
+// lebih kecil dari stok minimum.
 export async function setWarehouseItems(
   tx: Tx,
   user: UserContext,
   itemId: number,
-  entries: { warehouseId: number; minStock: string }[],
+  entries: { warehouseId: number; minStock: string; targetStock?: string | null }[],
 ) {
   assertSuperAdmin(user);
+  for (const entry of entries) {
+    if (entry.targetStock == null) continue;
+    const target = new Prisma.Decimal(entry.targetStock);
+    if (target.lessThanOrEqualTo(0) || target.lessThan(entry.minStock)) {
+      throw new BusinessError(
+        "INVALID_INPUT",
+        "Target stok harus lebih dari 0 dan tidak boleh lebih kecil dari stok minimum.",
+      );
+    }
+  }
   const before = await tx.warehouseItem.findMany({
     where: { itemId },
-    select: { warehouseId: true, minStock: true },
+    select: { warehouseId: true, minStock: true, targetStock: true },
   });
   const keep = new Set(entries.map((entry) => entry.warehouseId));
 
@@ -192,8 +204,13 @@ export async function setWarehouseItems(
   for (const entry of entries) {
     await tx.warehouseItem.upsert({
       where: { itemId_warehouseId: { itemId, warehouseId: entry.warehouseId } },
-      create: { itemId, warehouseId: entry.warehouseId, minStock: entry.minStock },
-      update: { minStock: entry.minStock },
+      create: {
+        itemId,
+        warehouseId: entry.warehouseId,
+        minStock: entry.minStock,
+        targetStock: entry.targetStock ?? null,
+      },
+      update: { minStock: entry.minStock, targetStock: entry.targetStock ?? null },
     });
   }
   await writeAudit(tx, {

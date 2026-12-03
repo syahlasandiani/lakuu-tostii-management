@@ -74,8 +74,8 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
       where: { purchase: { date: monthRange } },
       _sum: { amount: true },
     }),
-    tx.shipment.count({ where: { date: monthRange } }),
-    tx.shipment.count({ where: { status: "in_transit" } }),
+    tx.shipment.count({ where: { date: monthRange, status: { not: "cancelled" } } }),
+    tx.shipment.count({ where: { status: { in: ["prepared", "in_transit"] } } }),
   ]);
 
   return {

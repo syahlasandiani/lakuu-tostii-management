@@ -21,7 +21,7 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await lakuu.getByRole("button", { name: "Kirim permintaan" }).click();
   await lakuu.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
   await expect(lakuu.getByText("Permintaan terkirim ke Super Admin.")).toBeVisible();
-  await expect(lakuu.locator("h1").getByText("Menunggu", { exact: true })).toBeVisible();
+  await expect(lakuu.locator("h1").getByText("Diminta", { exact: true })).toBeVisible();
   const requestId = new URL(lakuu.url()).pathname.split("/").pop();
 
   await signIn(page, SUPER);

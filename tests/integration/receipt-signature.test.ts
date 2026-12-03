@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { signShipmentReceiptAction } from "@/features/shipments/actions";
 import type { Tx } from "@/server/db";
 import { getDeliveryNote, listShipments } from "@/server/services/shipment-queries";
-import { createShipment, receiveShipment, signShipmentReceipt } from "@/server/services/shipments";
+import { createShipment, signShipmentReceipt } from "@/server/services/shipments";
 import { previousDateKey, todayKey } from "@/server/time";
 import {
   addPurchaseMovement,
@@ -11,6 +11,7 @@ import {
   createTestOutlet,
   inRollback,
   TOSTII_ADMIN_EMAIL,
+  receiveSent,
 } from "../support/db";
 
 const today = todayKey();
@@ -49,7 +50,7 @@ describe("tanda tangan penerima (arsip penerimaan)", () => {
       // Belum diterima: ditolak.
       await expect(sign()).rejects.toMatchObject({ code: "INVALID_INPUT" });
 
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [{ itemId: gula.id, receivedQuantity: "5" }],
         note: null,
       });
@@ -85,7 +86,7 @@ describe("tanda tangan penerima (arsip penerimaan)", () => {
   it("menolak gambar yang bukan PNG", async () => {
     await inRollback(async (tx) => {
       const { admin, gula, shipment } = await setup(tx);
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [{ itemId: gula.id, receivedQuantity: "5" }],
         note: null,
       });

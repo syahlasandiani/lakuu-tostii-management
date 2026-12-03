@@ -23,7 +23,11 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
   await signIn(page, SUPER);
   await fillShipment(page, "Lakuu", "2");
   await expect(page.getByText("Pengiriman tersimpan.")).toBeVisible();
-  await expect(page.locator("h1").getByText("Diantar", { exact: true })).toBeVisible();
+  // Kiriman dimulai Disiapkan; Super Admin menekan Kirim saat barang berangkat.
+  await expect(page.locator("h1").getByText("Disiapkan", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Kirim", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Kirim sekarang" }).click();
+  await expect(page.locator("h1").getByText("Dikirim", { exact: true })).toBeVisible();
   const shipmentPath = new URL(page.url()).pathname;
   const shipmentId = shipmentPath.split("/").pop();
 

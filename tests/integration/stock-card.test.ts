@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Tx } from "@/server/db";
 import { getStockCard, getStockCardSummary } from "@/server/dto/stock-card";
 import { getDeliveryNote } from "@/server/services/shipment-queries";
-import { createShipment, receiveShipment, resolveShortfall } from "@/server/services/shipments";
+import { createShipment, resolveShortfall } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
 import { previousDateKey, todayKey } from "@/server/time";
 import {
@@ -12,6 +12,7 @@ import {
   createTestOutlet,
   inRollback,
   TOSTII_ADMIN_EMAIL,
+  receiveSent,
 } from "../support/db";
 
 const today = todayKey();
@@ -36,7 +37,7 @@ async function setup(tx: Tx) {
     carrierName: "Fasya",
     items: [{ itemId: gula.id, quantity: "10" }],
   });
-  await receiveShipment(tx, admin, shipment.id, {
+  await receiveSent(tx, admin, shipment.id, {
     items: [{ itemId: gula.id, receivedQuantity: "8" }],
     note: "2 kg tumpah",
   });

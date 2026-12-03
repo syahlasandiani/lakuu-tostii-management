@@ -95,10 +95,13 @@ export function CountGroups({
   groups,
   isFilled,
   renderRow,
+  lastColumn = "Terpakai",
 }: {
   groups: CountGroup[];
   isFilled: (item: CountItem) => boolean;
   renderRow: (item: CountItem) => React.ReactNode;
+  // Judul kolom terakhir: "Terpakai" untuk outlet, "Selisih" untuk opname Pusat.
+  lastColumn?: string;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
@@ -124,7 +127,7 @@ export function CountGroups({
         <span>Barang</span>
         <span>Tercatat</span>
         <span>Sisa di gudang</span>
-        <span>Terpakai</span>
+        <span>{lastColumn}</span>
       </div>
 
       {groups.map((group) => {

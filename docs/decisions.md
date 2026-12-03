@@ -83,6 +83,19 @@ dan hapus butir yang digantikannya.
   berisi data, harga bertanggal, stok dan stok minimum per gudang, Ubah, Hapus.
 - Hapus barang: permanen bila belum punya riwayat; selain itu dinonaktifkan dan disembunyikan.
 - Kategori: tambah dan ubah nama, tanpa hapus; nama unik tanpa membedakan huruf besar-kecil.
+- Delapan kategori bawaan dari riset gudang FNB (keputusan 3 Des 2026, menggantikan Bahan,
+  Kemasan, Kebersihan, Alat Tulis, Operasional): Bahan Baku Segar, Bahan Kering, Bumbu dan
+  Penyedap, Bahan Olahan, Bahan Minuman, Kemasan, Barang Habis Pakai, Perlengkapan. Barang dipindah
+  oleh migrasi `20261203170000_kategori_barang_fnb` menurut kodenya; pemetaan per barang adalah
+  ASUMSI dari nama barang dan bisa diubah di menu Barang.
+- **Target stok** per barang per lokasi (`warehouse_items.target_stock`, boleh kosong, tidak boleh
+  di bawah stok minimum): di Gudang Pusat berarti stok maksimum, di outlet berarti stok yang
+  diinginkan. Diatur bersama stok minimum di rincian barang. — Min-max praktik gudang umum
+  (keputusan 3 Des 2026).
+- **Daftar Belanja** (Stok › Daftar Belanja, `/super/stock/shopping`): barang Pusat yang stoknya di
+  bawah minimum, dengan saran beli = maksimum − stok (tanpa maksimum: minimum − stok), rata-rata
+  keluar per minggu (kiriman dan waste 4 minggu terakhir), dan estimasi biaya menurut harga master
+  hari ini.
 - Harga per satuan dengan tanggal berlaku; harga baru = baris baru. Harga awal barang baru
   opsional. — Laporan lama tidak berubah saat harga berubah.
 
@@ -95,8 +108,10 @@ dan hapus butir yang digantikannya.
   dipakai (keputusan 28 Nov 2026).
 - Setiap barang pembelian punya gudang tujuan. Barang untuk Pusat langsung menambah stok Pusat.
   Barang untuk outlet dibuatkan satu kiriman per outlet berstatus Diantar yang tidak melewati stok
-  Pusat, dan hanya bisa diubah atau dibatalkan lewat pembeliannya. — Semua barang yang masuk outlet
-  melewati pemeriksaan yang sama.
+  Pusat, dan hanya bisa diubah atau dibatalkan lewat pembeliannya. Mengubah pembelian memakai ulang
+  kiriman yang masih Diantar (nomor SJ tetap); outlet yang dihapus dari pembelian kirimannya menjadi
+  Dibatalkan dengan isi lama tetap tercatat. — Semua barang yang masuk outlet melewati pemeriksaan
+  yang sama.
 - Pembelian menolak barang dobel ke gudang yang sama dan foto nota yang sudah dipakai. Mengubah
   pembelian memeriksa stok Pusat. Sesudah kiriman outlet diterima, barang dan jumlah untuk outlet
   itu terkunci (`PURCHASE_ITEMS_RECEIVED`).
@@ -107,10 +122,18 @@ dan hapus butir yang digantikannya.
 
 - Kirim Barang adalah halaman sendiri, bukan modal. Satu barang hanya sekali per pengiriman. Kolom
   wajib "Dibawa oleh" (`carrier_name`).
-- Kiriman dicatat berstatus **Diantar**, dan stok Pusat langsung berkurang sebesar jumlah dikirim
-  (mutasi `shipment_out` bertanggal kirim). Selama di jalan, barang tidak tercatat di gudang mana
-  pun. — Keputusan 28 Nov 2026: angka stok Pusat sama dengan isi rak, tanpa perhitungan "barang
-  dipesan".
+- Alur status mengikuti riset gudang (keputusan 3 Des 2026): permintaan **Diminta → Disetujui**,
+  kiriman **Disiapkan → Dikirim → Diterima** (atau **Dibatalkan**). Kiriman dari Pusat dicatat
+  berstatus Disiapkan, dan stok Pusat langsung berkurang sebesar jumlah dikirim (mutasi
+  `shipment_out` bertanggal kirim) karena barang sudah disisihkan. Selama Disiapkan isinya boleh
+  diubah. Super Admin menekan **Kirim** saat barang berangkat (nama pengantar boleh dilengkapi):
+  status Dikirim, waktu dan pengirim tercatat (`shipped_at`, `shipped_by_id`), isi terkunci dan
+  hanya bisa dibatalkan (`SHIPMENT_SENT`). Outlet baru bisa menekan Diterima setelah Dikirim
+  (`SHIPMENT_NOT_SENT`). Kiriman dari pembelian langsung berstatus Dikirim. Kiriman lama dianggap
+  dikirim saat dicatat. — Keputusan 28 Nov 2026: angka stok Pusat sama dengan isi rak, tanpa
+  perhitungan "barang dipesan"; pilihan user 3 Des 2026: stok berkurang saat Disiapkan.
+- Kiriman yang masih Disiapkan tidak menahan rekap stok outlet (barangnya belum berangkat), tetapi
+  menahan Akhiri bulan, dan muncul di lonceng Super Admin bila tanggal kirimnya sudah lewat.
 - Pengiriman ditolak bila membuat stok Pusat negatif pada tanggal mana pun sejak tanggal kirim;
   pasangan gudang-barang dikunci (`pg_advisory_xact_lock`) dalam urutan tetap. Pesan: "Stok Pusat
   tidak cukup untuk {barang}. Tersedia {jumlah} {satuan}."
@@ -124,8 +147,12 @@ dan hapus butir yang digantikannya.
   sebesar selisih pada hari keputusan) atau **Catat hilang** (alasan wajib; stok tidak berubah
   karena barang sudah keluar dari Pusat, hanya tercatat di log).
 - Hanya kiriman Diantar yang bisa diubah atau dibatalkan. Mengubah membuat ulang mutasi keluar
-  Pusat; membatalkan menghapus kiriman beserta mutasinya, jadi stok Pusat kembali seperti semula.
-  Isinya tetap di log beserta alasan. Setelah Diterima, kiriman terkunci (`SHIPMENT_RECEIVED`).
+  Pusat. Membatalkan **tidak menghapus** surat jalan: status menjadi Dibatalkan beserta siapa,
+  kapan, dan alasan (wajib); barangnya tetap tercatat, hanya mutasinya yang dihapus sehingga stok
+  Pusat kembali seperti semula. Surat jalan yang dibatalkan tetap bisa dibuka dan dicetak dengan
+  tanda DIBATALKAN, dan tampil di riwayat Kiriman Masuk outlet beserta alasannya. Setelah Diterima
+  atau Dibatalkan, kiriman terkunci (`SHIPMENT_RECEIVED`, `SHIPMENT_CANCELLED`). — Praktik gudang
+  umum: dokumen bernomor tidak boleh hilang (keputusan 3 Des 2026; sebelumnya dihapus).
 - Rekap stok ditolak selama ada kiriman bertanggal sampai hari rekap yang belum diterima
   (`SHIPMENT_PENDING`). Bulan tidak bisa diakhiri selama ada kiriman belum diterima atau selisih
   belum diputuskan.
@@ -167,6 +194,31 @@ dan hapus butir yang digantikannya.
 - Stok awal disimpan sebagai hitung fisik jenis `opening` dengan mutasi `opening_stock`, sekali per
   gudang yang belum punya riwayat. Semua barang terdaftar diisi; kolom kosong dihitung 0. Isian
   disimpan sementara di browser dan ada peringatan sebelum meninggalkan halaman.
+- **Opname Gudang Pusat** (Stok › Opname Pusat, `/super/stock/stocktake`): Super Admin menghitung
+  fisik stok Pusat, boleh sebagian barang (yang tidak diisi tidak ikut dihitung). Disimpan sebagai
+  hitung fisik jenis `stocktake`, satu per tanggal, hanya untuk Pusat (trigger di database), dan
+  hanya setelah stok awal Pusat tercatat. Hasilnya **sisa di akhir hari**: barang masuk dan keluar
+  tanggal itu dianggap sudah terjadi. Selisih lebih atau kurang menjadi mutasi `adjustment` (Pusat
+  tidak punya pemakaian). Catatan wajib bila ada selisih; tanpa persetujuan. — Praktik gudang umum:
+  stok perpetual tetap dicocokkan berkala dengan fisik (keputusan 3 Des 2026).
+- Setelah opname tanggal D tersimpan, pembelian ke Pusat, kiriman dari Pusat (buat, ubah, batal),
+  dan selisih "Kembali ke Pusat" bertanggal D ditolak (`STOCKTAKE_DAY_LOCKED`), karena tidak bisa
+  diketahui apakah barangnya sudah ikut terhitung. Tanggal sebelum D tetap boleh dan terserap oleh
+  hasil opname. — Pilihan user 3 Des 2026: akhir hari, bukan awal hari.
+- Opname bertanggal mundur ditolak bila membuat stok Pusat minus pada tanggal sesudahnya
+  (`STOCKTAKE_NEGATIVE`). Salah hitung dibetulkan lewat koreksi beralasan di halaman yang sama
+  (memakai koreksi rekap, jenis `stocktake`).
+
+- **Waste** (keputusan 3 Des 2026): barang terbuang dicatat per kejadian dengan kategori
+  Kedaluwarsa, Rusak, Tumpah, Salah produksi, Tester, Makan karyawan (`waste_records`). Satu catatan
+  = satu mutasi `waste` (keluar) bertanggal kejadian; rekap malam menghitung pemakaian dari
+  "seharusnya ada" yang sudah dikurangi waste, jadi waste tidak tercampur pemakaian. Jumlah tidak
+  boleh melebihi stok tercatat pada tanggal itu (`WASTE_EXCEEDS_STOCK`). Admin outlet mencatat
+  untuk outletnya, hari ini atau kemarin, selama rekap tanggal itu belum dikirim
+  (`WASTE_COUNT_SENT`). Super Admin mencatat untuk lokasi mana pun termasuk Pusat (Stok › Waste),
+  melihat nilai rupiah menurut harga master; waste yang dicatat sesudah rekap terkirim memindahkan
+  sebagian pemakaian menjadi waste. Tidak dihapus: salah catat dibatalkan dengan alasan, mutasinya
+  dihapus. Tanpa persetujuan. Waste ikut di Riwayat Aktivitas outlet (tanpa nilai rupiah).
 
 ## 8. Laporan, periode, dan riwayat
 
@@ -188,8 +240,17 @@ dan hapus butir yang digantikannya.
   rekap, kiriman, dan permintaan stok. Pembelian, harga, akun, dan data master tidak ikut, jadi
   tidak ada nilai rupiah. Log lama diberi outlet saat migrasi `20261128090000_permintaan_stok`.
 - Lonceng notifikasi Super Admin (`getAttentionItems`) berisi hal yang perlu ditindaklanjuti:
-  rekap yang belum dikirim, permintaan stok yang menunggu, kiriman lama yang belum diterima, dan
-  selisih belum diputuskan.
+  rekap yang belum dikirim, permintaan stok yang menunggu, kiriman lama yang masih Disiapkan atau
+  belum diterima, selisih belum diputuskan, barang Pusat di bawah minimum (ke Daftar Belanja), dan
+  opname Pusat yang sudah lebih dari 30 hari sejak opname terakhir (atau stok awal).
+- Lonceng admin outlet: kiriman yang belum diterima, rekap kemarin yang belum dikirim, Cek Stok hari
+  ini yang belum dikirim mulai pukul 21.00, barang di bawah stok minimum yang belum diminta dan
+  belum dalam kiriman (ke Permintaan Stok), serta permintaan ditolak dan kiriman dibatalkan selama
+  3 hari beserta alasannya. Semua notifikasi dihitung dari keadaan data, jadi hilang sendiri saat
+  urusannya selesai; tanpa tabel notifikasi dan tanpa push (pengembangan lanjutan).
+- Permintaan Stok outlet: barang yang punya target mendapat saran jumlah (target − stok), terisi
+  saat barang dipilih; tombol "Isi sesuai target" menambahkan semua barang di bawah target. Form
+  kiriman Super Admin menampilkan stok dan target outlet tujuan di samping stok Pusat.
 
 ## 9. Angka dan format
 
@@ -206,10 +267,11 @@ dan hapus butir yang digantikannya.
 - Kartu bergaris tepi tipis tanpa bayangan (bayangan hanya untuk dialog, menu tarik-turun, laci HP,
   dan bilah yang menempel); `--radius` 8 px. Sidebar marun dengan menu aktif putih, bisa dikecilkan
   sampai ikon (Ctrl+B, disimpan di localStorage, dibaca sebelum halaman tampil).
-- Menu Super Admin: Dashboard, Stok (Stok Barang, Koreksi Rekap, Pemakaian, Pembelian, Pengiriman,
-  Permintaan Outlet), Barang (Daftar Barang, Kategori), Akun, Riwayat Aktivitas. Menu admin outlet
-  dikelompokkan sama: Operasional Harian (Dashboard, Kiriman Masuk, Rekap Stok, Permintaan Stok) dan
-  Pengawasan (Riwayat Aktivitas); di HP kelimanya tampil langsung di navigasi bawah. Kedua dashboard
+- Menu Super Admin: Dashboard, Stok (Stok Barang, Koreksi Rekap, Opname Pusat, Waste, Pemakaian,
+  Daftar Belanja, Pembelian, Pengiriman, Permintaan Outlet), Barang (Daftar Barang, Kategori), Akun, Riwayat
+  Aktivitas. Menu admin outlet dikelompokkan sama: Operasional Harian (Dashboard, Kiriman Masuk,
+  Rekap Stok, Waste, Permintaan Stok) dan Pengawasan (Riwayat Aktivitas); di HP empat menu harian
+  tampil di navigasi bawah, sisanya di tab Menu (enam tab terlalu sempit). Kedua dashboard
   berjudul "Dashboard", dan kedua peran punya lonceng notifikasi (admin outlet: kiriman yang belum
   diterima dan rekap kemarin yang belum dikirim).
 - Pola bersama: kontrol segmen untuk pilihan lokasi dan tampilan, pencarian dan saringan di dalam
@@ -229,10 +291,24 @@ dan hapus butir yang digantikannya.
   minyak goreng per liter; Sunlight dan Cling per pack.
 - Bahan Tostii yang datang per pack tetapi dihitung outlet per gram (crumble, selai) memakai satuan
   outlet; matcha Lakuu (per takaran) dan matcha Tostii (per gram) dicatat sebagai dua barang.
+- Waste (asumsi): kategori mengikuti daftar riset; admin outlet mencatat waste outletnya, Super
+  Admin mencatat waste Pusat; tanpa persetujuan.
+- Kategori barang (asumsi): pemetaan 128 barang ke delapan kategori baru berdasarkan nama barang.
+- Notifikasi (asumsi): opname Pusat diingatkan setelah 30 hari, pengingat Cek Stok mulai 21.00,
+  kabar permintaan ditolak dan kiriman dibatalkan tampil 3 hari; outlet diingatkan bila stok di
+  bawah minimum (bukan di bawah target, supaya tidak muncul setiap hari).
+- Target stok (asumsi): semua target masih kosong sampai Super Admin mengisinya.
+- Opname Pusat (asumsi): dilakukan Super Admin, boleh sebagian barang, selisih langsung menjadi
+  penyesuaian tanpa persetujuan, catatan wajib hanya bila ada selisih. Jeda ideal opname (mingguan
+  atau bulanan) belum ditentukan.
 
 ## 12. Perubahan terbaru
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-03 | Target stok (maksimum Pusat, target outlet), Daftar Belanja Pusat, saran jumlah permintaan, dan notifikasi tambahan untuk Super Admin dan admin outlet. Migrasi `20261203220000_target_stok`.                                                                                    |
+| 2026-12-03 | Waste berkategori (outlet dan Pusat), status kiriman Disiapkan → Dikirim → Diterima, permintaan "Diminta", delapan kategori barang FNB. Migrasi `20261203170000` sampai `20261203200100`.                                                                                        |
+| 2026-12-03 | Opname Gudang Pusat (Stok › Opname Pusat), sisa di akhir hari, selisih jadi penyesuaian. Migrasi `20261203150000_jenis_hitung_opname` dan `20261203150100_opname_pusat`.                                                                                                         |
+| 2026-12-03 | Kiriman yang dibatalkan tidak lagi dihapus (status Dibatalkan + alasan), termasuk kiriman dari pembelian. Migrasi `20261203120000_status_kiriman_dibatalkan` dan `20261203120100_kiriman_dibatalkan`.                                                                            |
 | 2026-11-28 | Permintaan stok dari admin outlet (setujui lewat kiriman, boleh ubah jumlah; tolak beralasan) dan Riwayat Aktivitas admin outlet. Migrasi `20261128090000_permintaan_stok`.                                                                                                      |
 | 2026-11-27 | Project dibersihkan: empat migrasi digabung jadi `20261127120000_init`; database demo, UAT, dan volume Docker lama dihapus; database uji dikosongkan; foto nota uji yang tidak dipakai dan cache build dihapus; berkas ini diringkas dari 280 KB menjadi keputusan yang berlaku. |

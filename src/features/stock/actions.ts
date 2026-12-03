@@ -14,6 +14,7 @@ import {
   submitDailyCount,
 } from "@/server/services/counts";
 import { closeMonth } from "@/server/services/periods";
+import { submitStocktake } from "@/server/services/stocktakes";
 import { isValidDateKey } from "@/server/time";
 
 const dateKey = z.string().refine(isValidDateKey, "Tanggal belum benar.");
@@ -136,6 +137,30 @@ export async function correctCountAction(
       timeout: 30_000,
     });
     return { changed };
+  });
+  if (result.ok) refreshOutlet();
+  return result;
+}
+
+// ───────── Opname Gudang Pusat ─────────
+
+const stocktakeSchema = z.object({
+  date: dateKey,
+  entries: entries.min(1, "Isi sisa fisik minimal satu barang."),
+  note: z.string().max(300, "Catatan terlalu panjang.").nullable(),
+});
+
+export async function submitStocktakeAction(
+  input: z.input<typeof stocktakeSchema>,
+): Promise<ActionResult<{ differences: number }>> {
+  const parsed = stocktakeSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    const { differences } = await db.$transaction((tx) => submitStocktake(tx, user, parsed.data), {
+      timeout: 30_000,
+    });
+    return { differences };
   });
   if (result.ok) refreshOutlet();
   return result;

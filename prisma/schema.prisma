@@ -41,6 +41,7 @@ enum ItemStatus {
 enum CountType {
   daily // rekap stok harian
   opening // stok awal (sekali per gudang)
+  stocktake // opname Gudang Pusat: hitung fisik berkala oleh Super Admin, sisa di akhir hari
 }
 
 enum CountStatus {
@@ -55,6 +56,17 @@ enum MovementType {
   usage // pemakaian
   adjustment // penyesuaian
   opening_stock // stok awal
+  waste // barang terbuang (rusak, kedaluwarsa, dan sebagainya), dari catatan waste
+}
+
+// Kategori waste (keputusan 3 Desember 2026, dari daftar riset gudang FNB).
+enum WasteReason {
+  expired // kedaluwarsa
+  damaged // rusak
+  spilled // tumpah
+  production_error // salah produksi
+  tester // tester
+  staff_meal // makan karyawan
 }
 
 enum PeriodStatus {
@@ -62,11 +74,16 @@ enum PeriodStatus {
   closed // ditutup
 }
 
-// Status pengiriman: barang sudah keluar Gudang Pusat tetapi belum diterima outlet ("diantar"),
-// atau sudah diperiksa dan diterima admin outlet ("diterima").
+// Status pengiriman, mengikuti alur diminta → disetujui → disiapkan → dikirim → diterima
+// (keputusan 3 Desember 2026): barang disisihkan di Gudang Pusat ("disiapkan", stok Pusat sudah
+// berkurang), barang berangkat ke outlet ("dikirim"), sudah diperiksa dan diterima admin outlet
+// ("diterima"), atau dibatalkan Super Admin sebelum diterima ("dibatalkan"). Surat jalan tidak
+// pernah dihapus, jadi nomornya tidak pernah loncat.
 enum ShipmentStatus {
-  in_transit // diantar
+  prepared // disiapkan
+  in_transit // dikirim
   received // diterima
+  cancelled // dibatalkan
 }
 
 // Keputusan Super Admin atas barang kiriman yang kurang saat diterima outlet.
@@ -121,6 +138,7 @@ model Warehouse {
   stockCounts    StockCount[]
   stockMovements StockMovement[]
   stockRequests  StockRequest[]
+  wasteRecords   WasteRecord[]
   auditLogs      AuditLog[]
   // Admin outlet yang bertugas di outlet ini.
   users          User[]
@@ -148,12 +166,16 @@ model User {
   createdPurchases       Purchase[]     @relation("PurchaseCreatedBy")
   createdShipments       Shipment[]
   receivedShipments      Shipment[]     @relation("ShipmentReceivedBy")
+  cancelledShipments     Shipment[]     @relation("ShipmentCancelledBy")
+  shippedShipments       Shipment[]     @relation("ShipmentShippedBy")
   resolvedShipmentItems  ShipmentItem[] @relation("ShipmentItemResolvedBy")
   completedCountSessions CountSession[]
   stockCounts            StockCount[]
   closedPeriods          Period[]
   auditLogs              AuditLog[]
   stockRequests          StockRequest[] @relation("StockRequestRequestedBy")
+  wasteRecords           WasteRecord[]  @relation("WasteRecordCreatedBy")
+  cancelledWasteRecords  WasteRecord[]  @relation("WasteRecordCancelledBy")
   decidedStockRequests   StockRequest[] @relation("StockRequestDecidedBy")
 
   @@map("users")
@@ -191,15 +213,20 @@ model Item {
   stockCounts    StockCount[]
   stockMovements StockMovement[]
   requestItems   StockRequestItem[]
+  wasteRecords   WasteRecord[]
 
   @@map("items")
 }
 
-// barang_gudang: barang apa dikelola di gudang mana, plus stok minimum.
+// barang_gudang: barang apa dikelola di gudang mana, plus stok minimum dan target. Di Gudang Pusat,
+// target = stok maksimum (daftar belanja menyarankan beli sampai angka ini bila stok di bawah
+// minimum). Di outlet, target = stok yang diinginkan (saran jumlah permintaan = target − stok).
 model WarehouseItem {
   itemId      Int      @map("item_id")
   warehouseId Int      @map("warehouse_id")
   minStock    Decimal  @default(0) @map("min_stock") @db.Decimal(14, 3)
+  // Kosong bila belum diatur. Tidak boleh lebih kecil dari stok minimum (CHECK di migrasi).
+  targetStock Decimal? @map("target_stock") @db.Decimal(14, 3)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -287,8 +314,8 @@ model PurchaseItem {
 // pengiriman: dari Gudang Pusat ke outlet. Stok Pusat berkurang saat kiriman dicatat (status
 // diantar); stok outlet bertambah setelah admin outlet memeriksa dan menekan Diterima. Mutasi
 // masuk outlet bertanggal tanggal kirim, atau besoknya bila rekap outlet tanggal itu sudah dikirim.
-// Hanya kiriman yang masih diantar yang boleh diubah atau dibatalkan. Pengiriman yang dibatalkan
-// dihapus; isinya tetap di log (spesifikasi 3.7).
+// Hanya kiriman yang masih diantar yang boleh diubah atau dibatalkan. Kiriman yang dibatalkan tidak
+// dihapus: statusnya menjadi dibatalkan beserta alasan, isinya tetap, mutasi stoknya dihapus.
 model Shipment {
   id                Int            @id @default(autoincrement())
   date              DateTime       @db.Date
@@ -298,7 +325,11 @@ model Shipment {
   // Nama orang yang membawa barang (pemilik, karyawan, atau kurir), tertulis di surat jalan.
   // Kosong untuk kiriman yang dibuat otomatis dari pembelian.
   carrierName       String?        @map("carrier_name")
-  status            ShipmentStatus @default(in_transit)
+  status            ShipmentStatus @default(prepared)
+  // Kapan dan oleh siapa barang diberangkatkan (status menjadi dikirim). Kiriman dari pembelian
+  // langsung dikirim saat dicatat.
+  shippedAt         DateTime?      @map("shipped_at") @db.Timestamptz
+  shippedById       Int?           @map("shipped_by_id")
   receivedById      Int?           @map("received_by_id")
   receivedAt        DateTime?      @map("received_at") @db.Timestamptz
   // Alasan dari admin outlet bila ada barang yang diterima kurang dari yang dikirim.
@@ -308,6 +339,11 @@ model Shipment {
   receiverName      String?        @map("receiver_name")
   receiverSignature String?        @map("receiver_signature")
   signedAt          DateTime?      @map("signed_at") @db.Timestamptz
+  // Pembatalan oleh Super Admin (atau otomatis saat outlet dihapus dari pembelian): siapa, kapan,
+  // dan alasannya. Lengkap bila dan hanya bila status dibatalkan (CHECK di migrasi).
+  cancelledById     Int?           @map("cancelled_by_id")
+  cancelledAt       DateTime?      @map("cancelled_at") @db.Timestamptz
+  cancelReason      String?        @map("cancel_reason")
   // Terisi bila kiriman dibuat otomatis dari pembelian langsung ke outlet. Kiriman seperti ini
   // tidak mengurangi Gudang Pusat, dan hanya bisa diubah lewat pembeliannya.
   purchaseId        Int?           @map("purchase_id")
@@ -318,11 +354,13 @@ model Shipment {
   toWarehouse Warehouse      @relation(fields: [toWarehouseId], references: [id])
   createdBy   User           @relation(fields: [createdById], references: [id])
   receivedBy  User?          @relation("ShipmentReceivedBy", fields: [receivedById], references: [id])
+  shippedBy   User?          @relation("ShipmentShippedBy", fields: [shippedById], references: [id])
+  cancelledBy User?          @relation("ShipmentCancelledBy", fields: [cancelledById], references: [id])
   items       ShipmentItem[]
   // Permintaan outlet yang dipenuhi lewat kiriman ini (bila ada).
   request     StockRequest?
 
-  @@unique([purchaseId, toWarehouseId]) // satu kiriman per outlet per pembelian
+  // Satu kiriman aktif (bukan dibatalkan) per outlet per pembelian: indeks unik parsial di migrasi.
   @@index([toWarehouseId, date])
   @@index([status])
   @@map("shipments")
@@ -406,6 +444,8 @@ model CountSession {
   type          CountType
   status        CountStatus
   noChange      Boolean     @default(false) @map("no_change")
+  // Catatan opname Pusat (wajib bila ada selisih). Kosong untuk rekap harian dan stok awal.
+  note          String?
   completedById Int         @map("completed_by_id")
   completedAt   DateTime    @map("completed_at") @db.Timestamptz
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
@@ -452,6 +492,7 @@ model StockMovement {
   purchaseItemId Int?         @map("purchase_item_id")
   shipmentItemId Int?         @map("shipment_item_id")
   stockCountId   Int?         @map("stock_count_id")
+  wasteRecordId  Int?         @map("waste_record_id")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -460,9 +501,40 @@ model StockMovement {
   purchaseItem PurchaseItem? @relation(fields: [purchaseItemId], references: [id], onDelete: Cascade)
   shipmentItem ShipmentItem? @relation(fields: [shipmentItemId], references: [id], onDelete: Cascade)
   stockCount   StockCount?   @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  wasteRecord  WasteRecord?  @relation(fields: [wasteRecordId], references: [id], onDelete: Cascade)
 
   @@index([warehouseId, itemId, date])
   @@map("stock_movements")
+}
+
+// ───────────────────────── Waste ─────────────────────────
+
+// catatan_waste: barang terbuang per kejadian di satu lokasi (keputusan 3 Desember 2026). Satu
+// catatan = satu mutasi keluar jenis waste, jadi rekap stok malam tidak menghitungnya sebagai
+// pemakaian. Tidak dihapus: salah catat dibatalkan dengan alasan, mutasinya dihapus.
+model WasteRecord {
+  id            Int         @id @default(autoincrement())
+  date          DateTime    @db.Date
+  warehouseId   Int         @map("warehouse_id")
+  itemId        Int         @map("item_id")
+  quantity      Decimal     @db.Decimal(14, 3)
+  reason        WasteReason
+  note          String?
+  createdById   Int         @map("created_by_id")
+  cancelledById Int?        @map("cancelled_by_id")
+  cancelledAt   DateTime?   @map("cancelled_at") @db.Timestamptz
+  cancelReason  String?     @map("cancel_reason")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  warehouse      Warehouse       @relation(fields: [warehouseId], references: [id])
+  item           Item            @relation(fields: [itemId], references: [id])
+  createdBy      User            @relation("WasteRecordCreatedBy", fields: [createdById], references: [id])
+  cancelledBy    User?           @relation("WasteRecordCancelledBy", fields: [cancelledById], references: [id])
+  stockMovements StockMovement[]
+
+  @@index([warehouseId, date])
+  @@map("waste_records")
 }
 
 // ───────────────────────── Sistem ─────────────────────────

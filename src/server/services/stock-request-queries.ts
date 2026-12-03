@@ -266,17 +266,28 @@ export async function getRequestFormOptions(tx: Tx, user: UserContext, today: Da
         item: { status: "active", warehouseItems: { some: { warehouseId: central.id } } },
       },
       orderBy: { item: { name: "asc" } },
-      select: { item: { select: { id: true, code: true, name: true, unit: true } } },
+      select: {
+        targetStock: true,
+        item: { select: { id: true, code: true, name: true, unit: true } },
+      },
     }),
     getStockLevels(tx, warehouseId, today),
   ]);
-  return registrations.map(({ item }) => ({
-    id: item.id,
-    code: item.code,
-    name: item.name,
-    unit: item.unit,
-    stock: levels.get(item.id) ?? "0",
-  }));
+  // Saran jumlah = target stok outlet − stok sekarang (keputusan 3 Desember 2026); null bila target
+  // belum diatur atau stok sudah mencapai target.
+  return registrations.map(({ item, targetStock }) => {
+    const stock = levels.get(item.id) ?? "0";
+    const gap = targetStock ? targetStock.sub(stock) : null;
+    return {
+      id: item.id,
+      code: item.code,
+      name: item.name,
+      unit: item.unit,
+      stock,
+      target: targetStock?.toString() ?? null,
+      suggestion: gap && gap.greaterThan(0) ? gap.toString() : null,
+    };
+  });
 }
 
 export type RequestFormItem = Awaited<ReturnType<typeof getRequestFormOptions>>[number];

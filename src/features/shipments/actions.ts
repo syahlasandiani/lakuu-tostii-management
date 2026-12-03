@@ -12,6 +12,7 @@ import { BusinessError, runAction, type ActionResult } from "@/server/errors";
 import {
   cancelShipment,
   createShipment,
+  dispatchShipment,
   receiveShipment,
   resolveShortfall,
   signShipmentReceipt,
@@ -97,11 +98,27 @@ export async function cancelShipmentAction(
     });
     return undefined;
   });
-  // Pengiriman yang dibatalkan dihapus, jadi kembali ke daftar.
-  if (result.ok) {
-    revalidatePath("/", "layout");
-    redirect("/super/stock/shipments");
-  }
+  // Kiriman yang dibatalkan tetap ada (status Dibatalkan), jadi halaman rinciannya tetap dibuka.
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+// Super Admin memberangkatkan kiriman yang sudah disiapkan; nama pengantar boleh dilengkapi.
+export async function dispatchShipmentAction(
+  shipmentId: number,
+  carrierName: string,
+): Promise<ActionResult> {
+  const carrier = formatPersonName(carrierName.trim());
+  if (carrier.length > 80) return fail("Nama pengantar terlalu panjang.");
+  const result = await runAction(async () => {
+    const user = await requireActionUser("super_admin");
+    await db.$transaction(
+      (tx) => dispatchShipment(tx, user, shipmentId, { carrierName: carrier || null }),
+      { timeout: 20_000 },
+    );
+    return undefined;
+  });
+  if (result.ok) revalidatePath("/", "layout");
   return result;
 }
 

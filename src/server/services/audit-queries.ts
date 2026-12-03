@@ -26,6 +26,7 @@ export const OUTLET_AUDIT_TABLES = [
   "stock_counts",
   "shipments",
   "stock_requests",
+  "waste_records",
 ];
 
 // Riwayat Aktivitas (spesifikasi KF-47): log terbaru dulu, dengan saringan. Super Admin melihat

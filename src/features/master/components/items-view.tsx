@@ -21,7 +21,7 @@ import {
   setWarehouseItemsAction,
   updateItemAction,
 } from "@/features/master/actions";
-import { formatDateKey, formatPrice, formatQuantity, formatUnit } from "@/lib/format";
+import { formatDateKey, formatPrice, formatUnit } from "@/lib/format";
 import { parseQuantity, rewriteQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import { ITEM_UNITS } from "@/features/master/units";
@@ -29,7 +29,7 @@ import type { MasterItem } from "@/server/services/master-queries";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { headCell, headRow, bodyCell } from "@/components/shared/table-styles";
 
-type Option = { id: number; name: string };
+type Option = { id: number; name: string; type?: string };
 
 type ItemsViewProps = {
   items: MasterItem[];
@@ -453,6 +453,9 @@ export function WarehousesDialog({
   );
 }
 
+// Satu lokasi: dicentang bila barang dikelola di sana, dengan stok minimum dan target. Di Gudang
+// Pusat target berarti stok maksimum (untuk daftar belanja); di outlet berarti stok yang diinginkan
+// (untuk saran jumlah permintaan). Target boleh kosong.
 function WarehouseRow({
   warehouse,
   unit,
@@ -460,15 +463,60 @@ function WarehouseRow({
 }: {
   warehouse: Option;
   unit: string;
-  current?: { minStock: string };
+  current?: { minStock: string; targetStock: string | null };
 }) {
   const [checked, setChecked] = useState(Boolean(current));
   const [minStock, setMinStock] = useState(current ? current.minStock.replace(".", ",") : "0");
-  const parsed = parseQuantity(minStock, { wholeOnly: unit === "pcs" });
-  const inputId = `min-stock-${warehouse.id}`;
+  const [target, setTarget] = useState(current?.targetStock?.replace(".", ",") ?? "");
+  const wholeOnly = unit === "pcs";
+  const parsedMin = parseQuantity(minStock, { wholeOnly });
+  const parsedTarget = parseQuantity(target, { wholeOnly });
+  const central = warehouse.type === "central";
+  const targetLabel = central ? "Maksimum" : "Target";
+  const targetError =
+    parsedTarget.kind === "invalid"
+      ? parsedTarget.message
+      : parsedTarget.kind === "valid" &&
+          parsedMin.kind === "valid" &&
+          parsedTarget.value < parsedMin.value
+        ? `${targetLabel} tidak boleh di bawah minimum.`
+        : null;
+
+  const field = (props: {
+    id: string;
+    name: string;
+    label: string;
+    value: string;
+    placeholder?: string;
+    invalid: boolean;
+    onChange: (value: string) => void;
+  }) => (
+    <div className="flex flex-col gap-0.5">
+      <label htmlFor={props.id} className="text-xs text-muted-foreground">
+        {props.label}
+      </label>
+      <div className="relative">
+        <Input
+          id={props.id}
+          name={props.name}
+          inputMode="decimal"
+          value={props.value}
+          placeholder={props.placeholder}
+          onChange={(event) => props.onChange(event.target.value)}
+          onBlur={() => props.onChange(rewriteQuantity(props.value))}
+          disabled={!checked}
+          aria-invalid={checked && props.invalid}
+          className="h-11 pr-14 text-right"
+        />
+        <span className="pointer-events-none absolute top-1/2 right-fib-2 -translate-y-1/2 text-sm text-muted-foreground">
+          {formatUnit(unit)}
+        </span>
+      </div>
+    </div>
+  );
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_10rem] items-center gap-fib-2 rounded-lg border p-fib-2">
+    <li className="flex flex-col gap-fib-2 rounded-lg border p-fib-2">
       <label className="flex items-center gap-fib-1 text-sm font-medium">
         <input
           type="checkbox"
@@ -480,34 +528,30 @@ function WarehouseRow({
         />
         {warehouse.name}
       </label>
-      <div className="flex flex-col gap-0.5">
-        <label htmlFor={inputId} className="sr-only">
-          Stok minimum di {warehouse.name}
-        </label>
-        <div className="relative">
-          <Input
-            id={inputId}
-            name={`minStock-${warehouse.id}`}
-            inputMode="decimal"
-            value={minStock}
-            onChange={(event) => setMinStock(event.target.value)}
-            onBlur={() => setMinStock(rewriteQuantity(minStock))}
-            disabled={!checked}
-            aria-invalid={checked && parsed.kind === "invalid"}
-            className="h-11 pr-14 text-right"
-          />
-          <span className="pointer-events-none absolute top-1/2 right-fib-2 -translate-y-1/2 text-sm text-muted-foreground">
-            {formatUnit(unit)}
-          </span>
-        </div>
-        {checked && parsed.kind === "invalid" ? (
-          <span className="text-xs text-destructive">{parsed.message}</span>
-        ) : checked && parsed.kind === "valid" ? (
-          <span className="text-xs text-muted-foreground">
-            Minimum {formatQuantity(parsed.value, formatUnit(unit))}
-          </span>
-        ) : null}
+      <div className="grid grid-cols-2 gap-fib-2">
+        {field({
+          id: `min-stock-${warehouse.id}`,
+          name: `minStock-${warehouse.id}`,
+          label: `Stok minimum di ${warehouse.name}`,
+          value: minStock,
+          invalid: parsedMin.kind === "invalid",
+          onChange: setMinStock,
+        })}
+        {field({
+          id: `target-stock-${warehouse.id}`,
+          name: `targetStock-${warehouse.id}`,
+          label: `${central ? "Stok maksimum" : "Target stok"} di ${warehouse.name}`,
+          value: target,
+          placeholder: "–",
+          invalid: targetError !== null,
+          onChange: setTarget,
+        })}
       </div>
+      {checked && parsedMin.kind === "invalid" ? (
+        <span className="text-xs text-destructive">{parsedMin.message}</span>
+      ) : checked && targetError ? (
+        <span className="text-xs text-destructive">{targetError}</span>
+      ) : null}
     </li>
   );
 }

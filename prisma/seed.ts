@@ -34,15 +34,21 @@ const PRICE_DATE = new Date(demo ? "2026-10-01T00:00:00.000Z" : "2026-01-01T00:0
 
 // Barang contoh untuk pengujian; semua gudang memakainya.
 const demoItems: Omit<SeedItem, "warehouses">[] = [
-  { code: "BHN-001", name: "UHT", category: "Bahan", unit: "liter", price: 17000 },
-  { code: "BHN-002", name: "Gula pasir", category: "Bahan", unit: "kg", price: 17000 },
-  { code: "BHN-003", name: "Telur", category: "Bahan", unit: "pcs", price: 2000 },
-  { code: "BHN-004", name: "Espresso", category: "Bahan", unit: "liter", price: 37000 },
-  { code: "BHN-005", name: "Minyak goreng", category: "Bahan", unit: "liter", price: 19500 },
-  { code: "BHN-006", name: "SKM", category: "Bahan", unit: "kg", price: 24000 },
-  { code: "BHN-007", name: "Milo sachet", category: "Bahan", unit: "pcs", price: 3500 },
+  { code: "BHN-001", name: "UHT", category: "Bahan Olahan", unit: "liter", price: 17000 },
+  { code: "BHN-002", name: "Gula pasir", category: "Bahan Kering", unit: "kg", price: 17000 },
+  { code: "BHN-003", name: "Telur", category: "Bahan Baku Segar", unit: "pcs", price: 2000 },
+  { code: "BHN-004", name: "Espresso", category: "Bahan Baku Segar", unit: "liter", price: 37000 },
+  {
+    code: "BHN-005",
+    name: "Minyak goreng",
+    category: "Bumbu dan Penyedap",
+    unit: "liter",
+    price: 19500,
+  },
+  { code: "BHN-006", name: "SKM", category: "Bahan Olahan", unit: "kg", price: 24000 },
+  { code: "BHN-007", name: "Milo sachet", category: "Bahan Minuman", unit: "pcs", price: 3500 },
   // Perlu diverifikasi ke client: Rp2.200 per gram terlihat terlalu mahal.
-  { code: "BHN-008", name: "Matcha powder", category: "Bahan", unit: "gram", price: 2200 },
+  { code: "BHN-008", name: "Matcha powder", category: "Bahan Minuman", unit: "gram", price: 2200 },
   // Asumsi 1 slop = 50 pcs.
   { code: "KMS-001", name: "Cup 12", category: "Kemasan", unit: "pcs", price: 530 },
   { code: "KMS-002", name: "Tutup cup", category: "Kemasan", unit: "pcs", price: 200 },
@@ -124,16 +130,10 @@ async function main() {
     );
   }
 
-  // Database yang sempat memakai nama kategori lama; namanya diganti, barangnya tetap.
-  for (const [before, after] of [["Alat tulis", "Alat Tulis"]]) {
-    const old = await db.category.findUnique({ where: { name: before } });
-    if (old && !(await db.category.findUnique({ where: { name: after } }))) {
-      await db.category.update({ where: { id: old.id }, data: { name: after } });
-    }
-  }
-
+  // Kategori lama (Bahan, Kebersihan, Alat Tulis, Operasional) dipindah oleh migrasi
+  // 20261203170000_kategori_barang_fnb; seed hanya memastikan kategori baru ada.
   const categories = new Map<string, number>();
-  for (const name of demo ? ITEM_CATEGORIES.slice(0, 4) : ITEM_CATEGORIES) {
+  for (const name of ITEM_CATEGORIES) {
     const category = await db.category.upsert({ where: { name }, update: {}, create: { name } });
     categories.set(name, category.id);
   }

@@ -23,8 +23,8 @@ function itemsLabel(row: IncomingShipmentRow) {
   return more > 0 ? `${row.itemSummary} +${more} lainnya` : row.itemSummary;
 }
 
-// Status tidak ditulis per baris: judul kelompoknya ("Menunggu diterima" atau "Sudah diterima")
-// sudah menyatakannya. Kiriman yang sudah diterima cukup menampilkan kapan dan oleh siapa.
+// Status tidak ditulis per baris kecuali disiapkan atau dibatalkan: judul kelompoknya ("Belum diterima" atau
+// "Riwayat") sudah menyatakannya. Kiriman yang sudah diterima cukup menampilkan kapan dan oleh siapa.
 function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
   return (
     <ul className="flex flex-col">
@@ -38,9 +38,13 @@ function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
               <span className="truncate font-medium">{itemsLabel(row)}</span>
               <span className="text-xs text-muted-foreground">
                 {row.number} · {row.purchaseId ? "Dari belanja · " : ""}
-                {row.receivedAt
-                  ? `Diterima ${formatDateTime(row.receivedAt)}${row.receivedBy ? ` · ${row.receivedBy}` : ""}`
-                  : `Dikirim ${formatDateKey(row.date)}`}
+                {row.status === "prepared"
+                  ? `Disiapkan di Gudang Pusat · tanggal kirim ${formatDateKey(row.date)}`
+                  : row.status === "cancelled"
+                    ? `Dibatalkan · dikirim ${formatDateKey(row.date)}`
+                    : row.receivedAt
+                      ? `Diterima ${formatDateTime(row.receivedAt)}${row.receivedBy ? ` · ${row.receivedBy}` : ""}`
+                      : `Dikirim ${formatDateKey(row.date)}`}
               </span>
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -53,20 +57,23 @@ function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
 
 // Kiriman masuk untuk admin outlet: yang menunggu diperiksa di atas, riwayat 14 hari di bawah.
 export function IncomingShipmentList({ rows }: { rows: IncomingShipmentRow[] }) {
-  const waiting = rows.filter((row) => row.status === "in_transit");
-  const done = rows.filter((row) => row.status !== "in_transit");
+  // Kiriman yang masih disiapkan di Pusat ikut tampil supaya outlet tahu barang akan datang.
+  const open = (row: IncomingShipmentRow) =>
+    row.status === "in_transit" || row.status === "prepared";
+  const waiting = rows.filter(open);
+  const done = rows.filter((row) => !open(row));
   return (
     <>
       <PageHeader title="Kiriman Masuk" />
       {waiting.length === 0 ? (
         <EmptyState icon={Truck} title="Tidak ada kiriman yang menunggu" />
       ) : (
-        <SectionCard title={`Menunggu diterima (${waiting.length})`}>
+        <SectionCard title={`Belum diterima (${waiting.length})`}>
           <ShipmentRows rows={waiting} />
         </SectionCard>
       )}
       {done.length > 0 ? (
-        <SectionCard title="Sudah diterima (14 hari terakhir)">
+        <SectionCard title="Riwayat (14 hari terakhir)">
           <ShipmentRows rows={done} />
         </SectionCard>
       ) : null}
@@ -76,6 +83,7 @@ export function IncomingShipmentList({ rows }: { rows: IncomingShipmentRow[] }) 
 
 export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentDetail }) {
   const waiting = shipment.status === "in_transit";
+  const prepared = shipment.status === "prepared";
   return (
     <>
       <BackLink href="/outlet/shipments">Semua kiriman</BackLink>
@@ -108,6 +116,49 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
 
       {waiting ? (
         <ReceiveForm shipmentId={shipment.id} items={shipment.items} />
+      ) : prepared ? (
+        // Barang masih disiapkan di Gudang Pusat: belum bisa diterima sampai Super Admin menekan Kirim.
+        <SectionCard>
+          <p className="text-sm text-muted-foreground">
+            Barang sedang disiapkan di Gudang Pusat dan belum dikirim. Kiriman bisa diterima setelah
+            barangnya berangkat.
+          </p>
+          <ul className="flex flex-col">
+            {shipment.items.map((line) => (
+              <li
+                key={line.itemId}
+                className="flex items-start justify-between gap-fib-2 border-b py-fib-2 last:border-0"
+              >
+                <span className="font-medium">{line.name}</span>
+                <span className="text-sm text-muted-foreground">
+                  {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      ) : shipment.cancellation ? (
+        // Kiriman dibatalkan sebelum sampai: tidak ada barang yang perlu diterima.
+        <SectionCard>
+          <p className="text-sm text-muted-foreground">
+            Dibatalkan {formatDateTime(shipment.cancellation.at)}
+            {shipment.cancellation.by ? ` oleh ${shipment.cancellation.by}` : ""}. Alasan:{" "}
+            {shipment.cancellation.reason}
+          </p>
+          <ul className="flex flex-col">
+            {shipment.items.map((line) => (
+              <li
+                key={line.itemId}
+                className="flex items-start justify-between gap-fib-2 border-b py-fib-2 last:border-0"
+              >
+                <span className="font-medium">{line.name}</span>
+                <span className="text-sm text-muted-foreground">
+                  {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
       ) : (
         <SectionCard>
           <p className="text-sm text-muted-foreground">
@@ -149,7 +200,7 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
         </SectionCard>
       )}
       {/* Setelah diterima: arsip nama dan tanda tangan penerima (sekali isi). */}
-      {waiting ? null : shipment.receiver ? (
+      {waiting || prepared || shipment.cancellation ? null : shipment.receiver ? (
         <ReceiverArchiveCard receiver={shipment.receiver} />
       ) : (
         <ReceiptSignatureForm shipmentId={shipment.id} />

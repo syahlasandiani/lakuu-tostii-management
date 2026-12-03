@@ -6,9 +6,9 @@ import { fromDbDate, nextDateKey, toDbDate, type DateKey } from "@/server/time";
 
 export type StockPair = { warehouseId: number; itemId: number };
 
-// Semua hitung fisik (rekap harian dan stok awal) menjadi "jangkar": setelah tanggal itu stok sistem
-// sama persis dengan sisa fisik (spesifikasi 3.9).
-const ANCHOR_TYPES = ["daily", "opening"] as const;
+// Semua hitung fisik (rekap harian, stok awal, dan opname Pusat) menjadi "jangkar": setelah tanggal
+// itu stok sistem sama persis dengan sisa fisik (spesifikasi 3.9).
+export const ANCHOR_TYPES = ["daily", "opening", "stocktake"] as const;
 
 // Dipanggil setiap kali data sumber stok (pembelian, pengiriman, hitung fisik)
 // bertanggal D berubah. Semua hitung fisik pada atau setelah D dihitung ulang berurutan:
@@ -16,6 +16,7 @@ const ANCHOR_TYPES = ["daily", "opening"] as const;
 //   selisih        = sisa fisik − seharusnya ada; 0 → tanpa mutasi
 //   harian (3.8)   : selisih < 0 → pemakaian; selisih > 0 → penyesuaian
 //   stok awal (3.5): selisih > 0 → stok awal; selisih < 0 → penyesuaian
+//   opname Pusat   : selisih ≠ 0 → penyesuaian (Pusat tidak punya pemakaian); sisa di akhir hari
 // Baris yang tidak berubah tidak disentuh, jadi hitung ulang dua kali tidak mengubah apa pun.
 // Pasangan gudang-barang harus sudah dikunci pemanggil (lockPairs).
 export async function recalculateFrom(tx: Tx, pairs: StockPair[], fromDate: DateKey) {
@@ -64,7 +65,7 @@ async function recalculatePair(tx: Tx, { warehouseId, itemId }: StockPair, fromD
     const isOpening = count.type === "opening";
 
     // Untuk stok awal, mutasi lain pada tanggal yang sama terjadi SETELAH stok awal.
-    // Untuk rekap harian (tutup toko), mutasi lain pada tanggal itu terjadi SEBELUM rekap.
+    // Untuk rekap harian (tutup toko) dan opname, mutasi lain pada tanggal itu terjadi SEBELUM hitung.
     for (const [otherDate, quantity] of otherByDate) {
       const applies = isOpening
         ? otherDate >= lastDate && otherDate < date

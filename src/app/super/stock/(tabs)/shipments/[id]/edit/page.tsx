@@ -22,9 +22,9 @@ async function EditShipment({
     ? await getShipmentDetail(db, user, Number(id))
     : null;
   if (!shipment) notFound();
-  // Kiriman yang sudah diterima outlet terkunci, dan kiriman dari pembelian diubah lewat
-  // pembeliannya; kembali ke rinciannya.
-  if (shipment.status !== "in_transit" || shipment.purchaseId !== null)
+  // Hanya kiriman yang masih disiapkan yang bisa diubah; kiriman dari pembelian diubah lewat
+  // pembeliannya. Selain itu kembali ke rinciannya.
+  if (shipment.status !== "prepared" || shipment.purchaseId !== null)
     redirect(`/super/stock/shipments/${shipment.id}`);
   const today = todayKey();
   const options = await getShipmentFormOptions(db, user, today);

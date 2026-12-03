@@ -9,8 +9,10 @@ import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom, type StockPair } from "@/server/services/recalc";
+import { markCancelled } from "@/server/services/shipments";
 import {
   assertCentralNotNegative,
+  assertNoStocktakeOn,
   lockPairs,
   assertNotBeforeOpening,
 } from "@/server/services/stock-guard";
@@ -104,6 +106,8 @@ async function createItemsWithMovements(
   date: DateKey,
   items: PurchaseItemInput[],
   userId: number,
+  // Kiriman yang masih diantar milik pembelian ini, per outlet, untuk dipakai ulang saat diubah.
+  reuse: Map<number, number> = new Map(),
 ) {
   const warehouses = await tx.warehouse.findMany({
     where: { id: { in: [...new Set(items.map((line) => line.warehouseId))] } },
@@ -133,7 +137,11 @@ async function createItemsWithMovements(
       });
       continue;
     }
-    let shipmentId = shipmentFor.get(line.warehouseId);
+    let shipmentId = shipmentFor.get(line.warehouseId) ?? reuse.get(line.warehouseId);
+    if (shipmentId && !shipmentFor.has(line.warehouseId)) {
+      await tx.shipment.update({ where: { id: shipmentId }, data: { date: toDbDate(date) } });
+      shipmentFor.set(line.warehouseId, shipmentId);
+    }
     if (!shipmentId) {
       const shipment = await tx.shipment.create({
         data: {
@@ -141,6 +149,10 @@ async function createItemsWithMovements(
           toWarehouseId: line.warehouseId,
           createdById: userId,
           purchaseId,
+          // Barang dibawa langsung dari tempat belanja: tidak disiapkan di Pusat.
+          status: "in_transit",
+          shippedAt: new Date(),
+          shippedById: userId,
         },
       });
       shipmentId = shipment.id;
@@ -210,6 +222,7 @@ export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseI
   assertSuperAdmin(user);
   await validate(tx, input);
   await lockPairs(tx, pairsOf(input.items));
+  await assertNoStocktakeOn(tx, pairsOf(input.items), [input.date]);
 
   const purchase = await tx.purchase.create({
     data: {
@@ -259,6 +272,7 @@ export async function updatePurchase(
   await lockPairs(tx, pairs);
   // Bulan pembelian lama juga harus masih terbuka.
   if (await isMonthClosed(tx, fromDbDate(before.date))) throw new BusinessError("MONTH_CLOSED");
+  await assertNoStocktakeOn(tx, pairs, [fromDbDate(before.date), input.date]);
 
   const locked = await receivedOutlets(tx, purchaseId);
   for (const [warehouseId, name] of locked) {
@@ -302,10 +316,30 @@ export async function updatePurchase(
     }
   }
 
-  // Kiriman yang masih diantar dibuat ulang. Menghapus barang lama ikut menghapus mutasi dan barang
-  // kirimannya (relasi cascade). Barang ke outlet yang sudah diterima tidak disentuh.
+  // Kiriman yang masih diantar tidak dihapus, supaya nomor surat jalannya tetap: kiriman ke outlet
+  // yang masih ada di pembelian dipakai ulang (barangnya dibuat ulang mengikuti isian baru), kiriman
+  // ke outlet yang dihapus dari pembelian dibatalkan dengan isi lamanya tetap tercatat. Menghapus
+  // barang pembelian lama ikut menghapus mutasi dan barang kiriman yang terhubung (relasi cascade).
+  // Barang ke outlet yang sudah diterima tidak disentuh.
   const lockedIds = [...locked.keys()];
-  await tx.shipment.deleteMany({ where: { purchaseId, status: "in_transit" } });
+  const wantedOutlets = new Set(input.items.map((line) => line.warehouseId));
+  const openShipments = await tx.shipment.findMany({
+    where: { purchaseId, status: "in_transit" },
+    include: { items: true },
+  });
+  const reuse = new Map<number, number>();
+  for (const shipment of openShipments) {
+    if (wantedOutlets.has(shipment.toWarehouseId)) {
+      reuse.set(shipment.toWarehouseId, shipment.id);
+      continue;
+    }
+    // Lepas dari barang pembelian supaya isi surat jalan tidak ikut terhapus.
+    await tx.shipmentItem.updateMany({
+      where: { shipmentId: shipment.id },
+      data: { purchaseItemId: null },
+    });
+    await markCancelled(tx, user, shipment, "Barang untuk outlet ini dihapus dari pembelian.");
+  }
   await tx.purchaseItem.deleteMany({ where: { purchaseId, warehouseId: { notIn: lockedIds } } });
   await createItemsWithMovements(
     tx,
@@ -313,6 +347,7 @@ export async function updatePurchase(
     input.date,
     input.items.filter((line) => !locked.has(line.warehouseId)),
     user.userId,
+    reuse,
   );
 
   const oldDate = fromDbDate(before.date);

@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import type { MovementType } from "@/generated/prisma/enums";
 import { shipmentNumber } from "@/lib/shipment-number";
+import { wasteReasonLabel } from "@/lib/waste";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
@@ -48,6 +49,7 @@ const typeOrder: Record<MovementType, number> = {
   purchase: 1,
   shipment_in: 1,
   shipment_out: 1,
+  waste: 1,
   usage: 2,
   adjustment: 2,
 };
@@ -154,6 +156,8 @@ export async function getStockCard(
       type: true,
       quantity: true,
       purchaseItem: { select: { purchase: { select: { id: true, note: true } } } },
+      stockCount: { select: { type: true } },
+      wasteRecord: { select: { reason: true, note: true } },
       shipmentItem: {
         select: {
           shipment: {
@@ -215,15 +219,30 @@ export async function getStockCard(
         reference = number;
         href = shipment ? `/super/stock/shipments/${shipment.id}` : null;
         break;
+      case "waste":
+        label = `Waste: ${wasteReasonLabel[row.wasteRecord?.reason ?? "damaged"].toLowerCase()}`;
+        reference = row.wasteRecord?.note ?? null;
+        href = `/super/stock/waste?warehouse=${warehouseId}&month=${date.slice(0, 7)}`;
+        break;
       case "usage":
         label = "Pemakaian (rekap stok)";
         href = `/super/stock/counts/${warehouseId}?date=${date}`;
         break;
       case "adjustment":
-        label = row.quantity.greaterThan(0)
-          ? "Penyesuaian, sisa lebih banyak (rekap stok)"
-          : "Penyesuaian (rekap stok)";
-        href = `/super/stock/counts/${warehouseId}?date=${date}`;
+        if (row.stockCount?.type === "stocktake") {
+          label = row.quantity.greaterThan(0)
+            ? "Penyesuaian opname, sisa lebih banyak"
+            : "Penyesuaian opname, sisa kurang";
+          href = `/super/stock/stocktake?date=${date}`;
+        } else if (row.stockCount?.type === "opening") {
+          label = "Penyesuaian stok awal";
+          href = null;
+        } else {
+          label = row.quantity.greaterThan(0)
+            ? "Penyesuaian, sisa lebih banyak (rekap stok)"
+            : "Penyesuaian (rekap stok)";
+          href = `/super/stock/counts/${warehouseId}?date=${date}`;
+        }
         break;
     }
     return {

@@ -102,3 +102,30 @@ export async function assertCentralNotNegative(
     );
   }
 }
+
+// Opname Pusat dicatat sebagai sisa di akhir hari (keputusan 3 Desember 2026). Setelah opname
+// tanggal itu tersimpan, barang masuk atau keluar Pusat bertanggal sama tidak bisa lagi dicatat,
+// diubah, atau dibatalkan: tidak ada cara mengetahui apakah barang itu sudah ikut terhitung.
+// Tanggal sebelum opname tetap boleh, karena hasil opname sudah memuat barang itu.
+// Dipanggil setelah lockPairs, supaya opname yang sedang disimpan untuk barang yang sama sudah terlihat.
+export async function assertNoStocktakeOn(tx: Tx, pairs: StockPair[], dates: DateKey[]) {
+  const central = await tx.warehouse.findFirst({
+    where: { type: "central" },
+    select: { id: true },
+  });
+  if (!central || !pairs.some((pair) => pair.warehouseId === central.id)) return;
+  const found = await tx.countSession.findFirst({
+    where: {
+      warehouseId: central.id,
+      type: "stocktake",
+      date: { in: [...new Set(dates)].map(toDbDate) },
+    },
+    select: { date: true },
+  });
+  if (found) {
+    throw new BusinessError(
+      "STOCKTAKE_DAY_LOCKED",
+      `Opname Pusat ${formatDateKey(fromDbDate(found.date))} sudah dicatat, jadi barang masuk atau keluar Pusat bertanggal itu tidak bisa dicatat atau diubah lagi. Pakai tanggal sesudahnya, atau koreksi opname-nya.`,
+    );
+  }
+}

@@ -4,6 +4,7 @@ import { db, type Tx } from "@/server/db";
 import {
   cancelShipment,
   createShipment,
+  dispatchShipment,
   receiveShipment,
   updateShipment,
 } from "@/server/services/shipments";
@@ -15,6 +16,7 @@ import {
   inRollback,
   SUPER_EMAIL,
   TOSTII_ADMIN_EMAIL,
+  receiveSent,
 } from "../support/db";
 
 // Barang khusus tes ini, supaya tidak terpengaruh pembelian dari tes lain di database uji.
@@ -24,7 +26,7 @@ async function setup(tx: Tx) {
     tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } }),
     tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } }),
     tx.warehouse.findUniqueOrThrow({ where: { name: "Lakuu" } }),
-    tx.category.findUniqueOrThrow({ where: { name: "Bahan" } }),
+    tx.category.findUniqueOrThrow({ where: { name: "Bahan Kering" } }),
   ]);
   const gula = await tx.item.create({
     data: { code: "UJI-GULA", name: "Gula uji", categoryId: category.id, unit: "kg" },
@@ -64,7 +66,7 @@ describe("pengiriman Pusat ke outlet", () => {
       expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("30");
       expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBeUndefined();
       const admin = await contextFor(tx, TOSTII_ADMIN_EMAIL);
-      await receiveShipment(tx, admin, shipment.id, {
+      await receiveSent(tx, admin, shipment.id, {
         items: [{ itemId: gula.id, receivedQuantity: "10" }],
         note: null,
       });
@@ -91,7 +93,7 @@ describe("pengiriman Pusat ke outlet", () => {
         const [pusat, tostii, category] = await Promise.all([
           tx.warehouse.findUniqueOrThrow({ where: { name: "Pusat" } }),
           tx.warehouse.findUniqueOrThrow({ where: { name: "Tostii" } }),
-          tx.category.findUniqueOrThrow({ where: { name: "Bahan" } }),
+          tx.category.findUniqueOrThrow({ where: { name: "Bahan Kering" } }),
         ]);
         return { user: await contextFor(tx, SUPER_EMAIL), pusat, tostii, category };
       })();
@@ -205,7 +207,7 @@ describe("pengiriman Pusat ke outlet", () => {
         note: null,
         items: [{ itemId: gula.id, quantity: "3" }],
       });
-      await receiveShipment(tx, await contextFor(tx, TOSTII_ADMIN_EMAIL), shipment.id, {
+      await receiveSent(tx, await contextFor(tx, TOSTII_ADMIN_EMAIL), shipment.id, {
         items: [{ itemId: gula.id, receivedQuantity: "3" }],
         note: null,
       });
@@ -250,15 +252,87 @@ describe("pengiriman Pusat ke outlet", () => {
       expect((await getStockLevels(tx, pusat.id, todayKey())).get(gula.id)).toBe("40");
       expect(await tx.stockMovement.count({ where: { itemId: gula.id } })).toBe(1);
       expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBeUndefined();
-      // Pengiriman yang dibatalkan dihapus; isinya tetap di log beserta alasannya.
-      expect(await tx.shipment.count({ where: { id: shipment.id } })).toBe(0);
+      // Surat jalan yang dibatalkan tidak dihapus: status, siapa, kapan, alasan, dan isinya tetap.
+      const cancelled = await tx.shipment.findUniqueOrThrow({
+        where: { id: shipment.id },
+        include: { items: true },
+      });
+      expect(cancelled.status).toBe("cancelled");
+      expect(cancelled.cancelReason).toBe("Salah outlet");
+      expect(cancelled.cancelledById).toBe(user.userId);
+      expect(cancelled.cancelledAt).not.toBeNull();
+      expect(cancelled.items.map((line) => line.quantity.toString())).toEqual(["15"]);
       const log = await tx.auditLog.findFirstOrThrow({
-        where: { tableName: "shipments", recordId: String(shipment.id), action: "delete" },
+        where: { tableName: "shipments", recordId: String(shipment.id), action: "update" },
+        orderBy: { id: "desc" },
       });
       expect(log.reason).toBe("Salah outlet");
+      expect(log.newValues).toMatchObject({ status: "cancelled" });
+      // Kiriman yang dibatalkan terkunci: tidak bisa dibatalkan lagi, diubah, atau diterima.
       await expect(cancelShipment(tx, user, shipment.id, "lagi")).rejects.toMatchObject({
-        code: "NOT_FOUND",
+        code: "SHIPMENT_CANCELLED",
       });
+      await expect(
+        updateShipment(tx, user, shipment.id, {
+          date: "2026-10-12",
+          toWarehouseId: tostii.id,
+          note: null,
+          items: [{ itemId: gula.id, quantity: "1" }],
+        }),
+      ).rejects.toMatchObject({ code: "SHIPMENT_CANCELLED" });
+      const admin = await contextFor(tx, TOSTII_ADMIN_EMAIL);
+      await expect(
+        receiveSent(tx, admin, shipment.id, {
+          items: [{ itemId: gula.id, receivedQuantity: "15" }],
+          note: null,
+        }),
+      ).rejects.toMatchObject({ code: "SHIPMENT_CANCELLED" });
+    });
+  });
+
+  // Alur diminta → disetujui → disiapkan → dikirim → diterima (keputusan 3 Desember 2026).
+  it("kiriman dimulai disiapkan, isi terkunci setelah dikirim, baru bisa diterima outlet", async () => {
+    await inRollback(async (tx) => {
+      const { user, pusat, tostii, gula } = await setup(tx);
+      await addPurchaseMovement(tx, {
+        userId: user.userId,
+        itemId: gula.id,
+        warehouseId: pusat.id,
+        quantity: "40",
+        date: "2026-10-10",
+      });
+      const input = (quantity: string) => ({
+        date: "2026-10-12",
+        toWarehouseId: tostii.id,
+        note: null,
+        items: [{ itemId: gula.id, quantity }],
+      });
+      const shipment = await createShipment(tx, user, input("10"));
+      expect(shipment.status).toBe("prepared");
+      // Stok Pusat sudah berkurang saat disiapkan.
+      expect((await getStockLevels(tx, pusat.id, "2026-10-12")).get(gula.id)).toBe("30");
+      const admin = await contextFor(tx, TOSTII_ADMIN_EMAIL);
+      const receive = () =>
+        receiveShipment(tx, admin, shipment.id, {
+          items: [{ itemId: gula.id, receivedQuantity: "12" }],
+          note: null,
+        });
+      await expect(receive()).rejects.toMatchObject({ code: "SHIPMENT_NOT_SENT" });
+      await updateShipment(tx, user, shipment.id, input("12"));
+
+      await dispatchShipment(tx, user, shipment.id, { carrierName: "Budi" });
+      const sent = await tx.shipment.findUniqueOrThrow({ where: { id: shipment.id } });
+      expect(sent).toMatchObject({ status: "in_transit", carrierName: "Budi" });
+      expect(sent.shippedAt).not.toBeNull();
+      expect(sent.shippedById).toBe(user.userId);
+      await expect(updateShipment(tx, user, shipment.id, input("5"))).rejects.toMatchObject({
+        code: "SHIPMENT_SENT",
+      });
+      await expect(dispatchShipment(tx, user, shipment.id)).rejects.toMatchObject({
+        code: "SHIPMENT_SENT",
+      });
+      await receive();
+      expect((await getStockLevels(tx, tostii.id, "2026-10-12")).get(gula.id)).toBe("12");
     });
   });
 
