@@ -77,6 +77,35 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(page.getByRole("link", { name: /Ke Tostii/ })).toContainText("Diterima");
 });
 
+// Tahap 2 #8: berjalan sesudah tes di atas, jadi Gula pasir sudah punya pembelian sebagai pembanding.
+test("harga yang naik lebih dari 20% diperingatkan sebelum dan sesudah disimpan", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+  await signIn(page, SUPER);
+  await page.goto("/super/stock/purchases/new");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#receipt-files").setInputFiles(fixture);
+  await page.getByLabel("Nominal nota 1").fill("2.500.000");
+  await chooseItem(page, "Barang baris 1", "Gula pasir");
+  await chooseOption(page.getByLabel("Gudang tujuan baris 1"), "Pusat");
+  await page.getByLabel("Jumlah baris 1").fill("50");
+  await page.getByLabel("Harga total baris 1").fill("2500000");
+  await expect(page.getByText(/Naik \d+% dari rata-rata 90 hari/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Simpan pembelian" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Harga naik lebih dari 20% dari rata-rata 90 hari");
+  await confirm.getByRole("button", { name: "Ya, simpan" }).click();
+  await expect(page.getByText("Pembelian tersimpan.")).toBeVisible();
+  await expect(
+    page
+      .getByRole("main")
+      .getByText(/^Naik \d+%$/)
+      .first(),
+  ).toBeVisible();
+});
+
 test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
   await signIn(page, SUPER);

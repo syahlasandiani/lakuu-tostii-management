@@ -5,11 +5,13 @@ import {
   PackagePlus,
   PackageX,
   ShoppingCart,
+  TrendingUp,
   Truck,
   type LucideIcon,
 } from "lucide-react";
 
 import { formatDateKey } from "@/lib/format";
+import { formatIncrease } from "@/lib/price-alert";
 import type { AttentionItem } from "@/server/services/attention";
 
 // Satu hal yang perlu ditindaklanjuti (Super Admin atau admin outlet), seperti yang tampil di lonceng notifikasi.
@@ -82,6 +84,20 @@ export function toActionItem(item: AttentionItem): ActionItem {
       title: `${item.itemCount} barang Pusat perlu dibeli`,
       detail: "Stok di bawah minimum",
       href: "/super/stock/shopping",
+      actionLabel: "Lihat",
+    };
+  }
+  if (item.kind === "price_increase") {
+    const [first, ...rest] = item.items;
+    return {
+      key: `price-${item.purchaseId}`,
+      icon: TrendingUp,
+      title:
+        rest.length === 0
+          ? `Harga ${first.name} naik ${formatIncrease(first.increase)}`
+          : `Harga ${item.items.length} barang naik`,
+      detail: `${rest.length === 0 ? "" : `${item.items.map((entry) => `${entry.name} +${formatIncrease(entry.increase)}`).join(", ")} · `}Pembelian ${formatDateKey(item.date)}, dibanding rata-rata 90 hari`,
+      href: `/super/stock/purchases/${item.purchaseId}`,
       actionLabel: "Lihat",
     };
   }

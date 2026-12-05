@@ -137,6 +137,14 @@ dan hapus butir yang digantikannya.
   terpecah. Baris baru menyalin tempat beli baris sebelumnya.
 - Harga dan tempat beli barang outlet yang sudah diterima masih bisa dibetulkan (tidak mengubah
   stok); jumlahnya tetap terkunci.
+- **Peringatan kenaikan harga** (Tahap 2 #8, 5 Des 2026; aturan di `src/lib/price-alert.ts`): harga
+  per satuan dibandingkan dengan rata-rata tertimbang (total rupiah / total jumlah) pembelian lain
+  barang itu dalam 90 hari sampai tanggal pembelian; pembelian itu sendiri tidak ikut. Naik lebih
+  dari 20% → peringatan di bawah kolom harga dan di jendela konfirmasi (tidak menghalangi simpan),
+  tanda "Naik n%" di rincian pembelian, dan notifikasi Super Admin selama 3 hari sejak dicatat.
+  Harga turun tidak diperingatkan. Tanpa pembelian pembanding → tidak ada peringatan (harga master
+  tidak dipakai sebagai pembanding). — Rata-rata tertimbang supaya pembelian eceran kecil tidak
+  menggeser pembanding sebesar pembelian besar.
 - Rincian barang menampilkan **Harga pembelian** (20 terakhir: tanggal, tempat beli, jumlah, total,
   harga per satuan) yang terbentuk otomatis, di atas Harga master. Form pembelian menampilkan harga
   per satuan dari isian dan harga pembelian terakhir barang itu sebagai panduan.
@@ -327,11 +335,14 @@ dan hapus butir yang digantikannya.
 - Harga pembelian (asumsi): harga diisi per baris sebagai total sesuai nota; tempat beli boleh
   kosong; selisih total nota dan jumlah harga barang hanya diperingatkan. Belum dikonfirmasi apakah
   client ingin tempat beli wajib diisi.
+- Kenaikan harga (asumsi): ambang 20% dan jendela rata-rata 90 hari; hanya diperingatkan, tidak
+  perlu alasan atau persetujuan.
 
 ## 12. Perubahan terbaru
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Tahap 2 #8: peringatan kenaikan harga (> 20% dari rata-rata tertimbang 90 hari) di form, konfirmasi, rincian pembelian, dan notifikasi Super Admin. Tanpa migrasi.                                                                                                               |
 | 2026-12-05 | Tahap 2 #7: harga total dan tempat beli (teks bebas, pemasok tidak tetap) per baris pembelian, riwayat harga pembelian di rincian barang, harga terakhir = pembelian atau master yang lebih baru. Migrasi `20261205014550_harga_tempat_beli`.                                    |
 | 2026-12-03 | Target stok (maksimum Pusat, target outlet), Daftar Belanja Pusat, saran jumlah permintaan, dan notifikasi tambahan untuk Super Admin dan admin outlet. Migrasi `20261203220000_target_stok`.                                                                                    |
 | 2026-12-03 | Waste berkategori (outlet dan Pusat), status kiriman Disiapkan → Dikirim → Diterima, permintaan "Diminta", delapan kategori barang FNB. Migrasi `20261203170000` sampai `20261203200100`.                                                                                        |

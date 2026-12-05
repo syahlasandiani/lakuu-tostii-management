@@ -1,6 +1,7 @@
 import "server-only";
 
 import { formatDateKey } from "@/lib/format";
+import { PRICE_AVERAGE_DAYS } from "@/lib/price-alert";
 
 import { Prisma } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
@@ -99,6 +100,44 @@ export async function lastPurchasePrices(tx: Tx, dateKey: DateKey, excludePurcha
         ),
         effectiveFrom: fromDbDate(row.date),
         store: row.store,
+      },
+    ]),
+  );
+}
+
+// Rata-rata tertimbang harga per satuan dari pembelian (total rupiah / total jumlah) dalam jendela
+// PRICE_AVERAGE_DAYS hari sampai tanggal itu, per barang, untuk peringatan kenaikan harga.
+// excludePurchaseId: pembelian yang sedang diperiksa tidak ikut menjadi pembandingnya sendiri.
+export async function averagePurchasePrices(
+  tx: Tx,
+  dateKey: DateKey,
+  excludePurchaseId = 0,
+  itemIds?: number[],
+) {
+  const end = toDbDate(dateKey);
+  const start = new Date(end.getTime() - (PRICE_AVERAGE_DAYS - 1) * 24 * 60 * 60 * 1000);
+  const itemFilter =
+    itemIds && itemIds.length > 0
+      ? Prisma.sql`AND pi.item_id IN (${Prisma.join(itemIds)})`
+      : Prisma.empty;
+  const rows = await tx.$queryRaw<
+    { item_id: number; total: Prisma.Decimal; quantity: Prisma.Decimal; lines: bigint }[]
+  >`
+    SELECT pi.item_id, sum(pi.line_total) AS total, sum(pi.quantity) AS quantity,
+           count(*) AS lines
+    FROM purchase_items pi
+    JOIN purchases p ON p.id = pi.purchase_id
+    WHERE pi.line_total IS NOT NULL
+      AND p.date BETWEEN ${start} AND ${end}
+      AND p.id <> ${excludePurchaseId}
+      ${itemFilter}
+    GROUP BY pi.item_id`;
+  return new Map(
+    rows.map((row) => [
+      row.item_id,
+      {
+        average: unitPriceOf(new Prisma.Decimal(row.total), new Prisma.Decimal(row.quantity)),
+        lines: Number(row.lines),
       },
     ]),
   );

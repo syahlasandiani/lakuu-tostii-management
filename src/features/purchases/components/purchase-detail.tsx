@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { BackLink } from "@/components/shared/back-link";
 import { FlashToast } from "@/components/shared/flash-toast";
-import { ChevronRight, FileText, Pencil } from "lucide-react";
+import { ChevronRight, FileText, Pencil, TrendingUp } from "lucide-react";
 
 import { SectionCard } from "@/components/shared/section-card";
 import { SummaryStrip } from "@/components/shared/summary-strip";
@@ -10,8 +10,25 @@ import { cn } from "@/lib/utils";
 import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey, formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import { formatIncrease } from "@/lib/price-alert";
 import type { PurchaseDetail as Detail } from "@/server/services/purchase-queries";
 import { PageHeader } from "@/components/layout/page-header";
+
+// Tanda harga naik melewati ambang dibanding rata-rata pembelian 90 hari (Tahap 2 #8).
+function PriceIncreaseNote({ line }: { line: Detail["items"][number] }) {
+  if (line.increase === null || line.averagePrice === null) return null;
+  return (
+    <span className="mt-0.5 block text-right text-xs text-amber-700">
+      <span className="inline-flex items-center gap-1 font-medium">
+        <TrendingUp className="size-3.5 shrink-0" aria-hidden />
+        Naik {formatIncrease(line.increase)}
+      </span>
+      <span className="block whitespace-nowrap">
+        rata-rata {formatRupiah(Math.round(Number(line.averagePrice)))}
+      </span>
+    </span>
+  );
+}
 
 export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; justSaved: boolean }) {
   const difference = Number(purchase.totalAmount) - Number(purchase.totalLines);
@@ -158,6 +175,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
                   {line.unitPrice
                     ? `${formatPrice(Number(line.unitPrice))} / ${formatUnit(line.unit)}`
                     : "–"}
+                  <PriceIncreaseNote line={line} />
                 </td>
               </tr>
             ))}
@@ -183,6 +201,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
                 <span className="text-xs text-muted-foreground">
                   {line.lineTotal ? formatRupiah(Number(line.lineTotal)) : "Belum berharga"}
                 </span>
+                <PriceIncreaseNote line={line} />
               </span>
             </li>
           ))}

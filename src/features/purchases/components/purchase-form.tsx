@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, startTransition } from "react";
-import { Camera, FileText, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Camera, FileText, Plus, Trash2, TrendingUp, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { savePurchaseAction } from "@/features/purchases/actions";
 import { formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { compressReceipt } from "@/lib/image";
+import { formatIncrease, priceIncrease } from "@/lib/price-alert";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import type { ActionResult } from "@/server/errors";
 import type { PurchaseDetail, PurchaseFormOptions } from "@/server/services/purchase-queries";
@@ -140,6 +141,23 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   // (nota bisa memuat ongkos parkir, kantong plastik, atau potongan), tetapi diperlihatkan.
   const linesTotal = items.reduce((sum, row) => sum + (row.lineTotal ?? 0), 0);
   const noteDifference = totalAmount - linesTotal;
+  // Barang yang harganya naik melewati ambang dibanding rata-rata 90 hari (Tahap 2 #8).
+  const increases = items.flatMap((row) => {
+    const item = itemById.get(row.itemId);
+    const quantity = resolveQuantityEntry(row.quantity);
+    if (!item?.averagePrice || !row.lineTotal || quantity.kind !== "ready" || quantity.value <= 0)
+      return [];
+    const unitPrice = row.lineTotal / quantity.value;
+    const increase = priceIncrease(unitPrice, Number(item.averagePrice));
+    return increase === null
+      ? []
+      : [
+          {
+            key: row.key,
+            text: `${item.name} ${formatPrice(Math.round(unitPrice * 100) / 100)} / ${formatUnit(item.unit)}, naik ${formatIncrease(increase)} dari rata-rata ${formatRupiah(Math.round(Number(item.averagePrice)))}`,
+          },
+        ];
+  });
 
   async function addFiles(fileList: FileList | null) {
     if (!fileList?.length) return;
@@ -351,6 +369,8 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               row.lineTotal && quantity.kind === "ready" && quantity.value > 0
                 ? row.lineTotal / quantity.value
                 : null;
+            const increase =
+              unitPrice !== null ? priceIncrease(unitPrice, Number(item?.averagePrice ?? 0)) : null;
             return (
               <li
                 key={row.key}
@@ -443,6 +463,13 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                       ? `Harga total · ${formatPrice(Math.round(unitPrice * 100) / 100)} / ${unitLabel}`
                       : "Harga total sesuai nota"}
                   </p>
+                  {increase !== null ? (
+                    <p className="flex items-start gap-1 text-xs font-medium text-amber-700">
+                      <TrendingUp className="mt-px size-3.5 shrink-0" aria-hidden />
+                      Naik {formatIncrease(increase)} dari rata-rata 90 hari (
+                      {formatRupiah(Math.round(Number(item?.averagePrice)))} / {unitLabel})
+                    </p>
+                  ) : null}
                   {item?.lastPrice ? (
                     <p className="text-xs text-muted-foreground">
                       Terakhir {formatPrice(Number(item.lastPrice.pricePerUnit))} / {unitLabel}
@@ -528,6 +555,20 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               <p>
                 Jumlah harga barang <span className="font-medium">{formatRupiah(linesTotal)}</span>
               </p>
+              {increases.length > 0 ? (
+                <div className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-fib-1 text-amber-800">
+                  <TrendingUp className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <div>
+                    <p className="font-medium">Harga naik lebih dari 20% dari rata-rata 90 hari</p>
+                    <ul className="list-disc pl-fib-2">
+                      {increases.map((entry) => (
+                        <li key={entry.key}>{entry.text}</li>
+                      ))}
+                    </ul>
+                    <p>Pastikan angkanya sesuai nota.</p>
+                  </div>
+                </div>
+              ) : null}
               {noteDifference !== 0 ? (
                 <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-fib-1 text-amber-800">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />

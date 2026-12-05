@@ -6,13 +6,14 @@ import { Prisma } from "@/generated/prisma/client";
 import { requestNumber, shipmentNumber } from "@/lib/shipment-number";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
+import { getPurchaseIncreases } from "@/server/services/purchase-queries";
 import { countShoppingItems } from "@/server/services/shopping-list";
 import { getStockLevels } from "@/server/services/stock";
 import { clockKey, fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
 // Batas notifikasi (ASUMSI, menunggu konfirmasi client; keputusan 3 Desember 2026):
 // opname Pusat diingatkan bila sudah lebih dari 30 hari, pengingat Cek Stok mulai pukul 21.00,
-// dan kabar permintaan ditolak atau kiriman dibatalkan tampil selama 3 hari.
+// dan kabar permintaan ditolak, kiriman dibatalkan, atau harga naik tampil selama 3 hari.
 export const STOCKTAKE_INTERVAL_DAYS = 30;
 export const COUNT_REMINDER_CLOCK = "21:00";
 const NEWS_DAYS = 3;
@@ -43,6 +44,13 @@ export type AttentionItem =
   | { kind: "own_late_report"; date: DateKey }
   // Barang Gudang Pusat di bawah stok minimum (daftar belanja).
   | { kind: "shopping_needed"; itemCount: number }
+  // Pembelian yang dicatat beberapa hari terakhir dengan harga naik melewati ambang (Tahap 2 #8).
+  | {
+      kind: "price_increase";
+      purchaseId: number;
+      date: DateKey;
+      items: { name: string; increase: number }[];
+    }
   // Opname Pusat terakhir (atau stok awal) sudah lewat dari batas hari.
   | { kind: "stocktake_due"; since: DateKey; days: number }
   // Untuk admin outlet: Cek Stok hari ini belum dikirim setelah jam pengingat.
@@ -61,6 +69,7 @@ export async function getAttentionItems(
   tx: Tx,
   user: UserContext,
   today: DateKey,
+  now: Date = new Date(),
 ): Promise<AttentionItem[]> {
   assertSuperAdmin(user);
   const yesterday = previousDateKey(today);
@@ -149,7 +158,39 @@ export async function getAttentionItems(
     outletName: row.warehouse.name,
     itemCount: row._count.items,
   }));
-  return [...late, ...asked, ...shipments, ...(await centralAttention(tx, today))];
+  return [
+    ...late,
+    ...asked,
+    ...shipments,
+    ...(await centralAttention(tx, today)),
+    ...(await priceNews(tx, now)),
+  ];
+}
+
+// Kabar kenaikan harga: pembelian yang dicatat dalam NEWS_DAYS hari terakhir (menurut waktu dicatat,
+// karena tanggal belanja boleh mundur) yang memuat barang dengan harga naik melewati ambang.
+async function priceNews(tx: Tx, now: Date): Promise<AttentionItem[]> {
+  const purchases = await tx.purchase.findMany({
+    where: {
+      createdAt: { gte: new Date(now.getTime() - NEWS_DAYS * DAY_MS) },
+      items: { some: { lineTotal: { not: null } } },
+    },
+    orderBy: { id: "desc" },
+    take: 20,
+    select: { id: true, date: true },
+  });
+  const items: AttentionItem[] = [];
+  for (const purchase of purchases) {
+    const increases = await getPurchaseIncreases(tx, purchase.id);
+    if (increases.length === 0) continue;
+    items.push({
+      kind: "price_increase",
+      purchaseId: purchase.id,
+      date: fromDbDate(purchase.date),
+      items: increases.map(({ name, increase }) => ({ name, increase })),
+    });
+  }
+  return items;
 }
 
 // Gudang Pusat: daftar belanja dan opname yang sudah waktunya.
