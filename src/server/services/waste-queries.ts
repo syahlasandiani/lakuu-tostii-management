@@ -1,11 +1,11 @@
 import "server-only";
 
-import { Prisma, type WasteReason } from "@/generated/prisma/client";
+import type { WasteReason } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { isSuperAdmin } from "@/server/permissions";
-import { getPriceOn } from "@/server/services/prices";
+import { getAverageCosts } from "@/server/services/valuation";
 import { getStockLevels } from "@/server/services/stock";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
@@ -97,7 +97,7 @@ export type WasteRow = {
   createdBy: string;
   createdAt: Date;
   cancellation: { by: string | null; at: Date; reason: string } | null;
-  // Nilai rupiah menurut harga master; selalu null untuk admin outlet.
+  // Nilai rupiah menurut harga rata-rata bulan itu; selalu null untuk admin outlet.
   value: string | null;
 };
 
@@ -125,18 +125,10 @@ export async function listWaste(
     },
   });
   const rows: WasteRow[] = [];
+  const costs = superAdmin ? await getAverageCosts(tx, filter.to) : null;
   for (const record of records) {
     const date = fromDbDate(record.date);
-    let value: string | null = null;
-    if (superAdmin) {
-      const price = await getPriceOn(tx, record.itemId, date);
-      value = price
-        ? price.pricePerUnit
-            .mul(record.quantity)
-            .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
-            .toFixed(0)
-        : null;
-    }
+    const value = costs?.value(record.itemId, date, record.quantity)?.toFixed(0) ?? null;
     rows.push({
       id: record.id,
       date,

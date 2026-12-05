@@ -170,7 +170,9 @@ export async function stockCardWorkbook(
   const workbook = new ExcelJS.Workbook();
   const overview = workbook.addWorksheet("Ringkasan");
   overview.addRow([`Pemakaian ${warehouse.name} ${period.label}`]).font = { bold: true, size: 14 };
-  overview.addRow([`Periode ${from} sampai ${to}. Jumlah dalam satuan barang.`]);
+  overview.addRow([
+    `Periode ${from} sampai ${to}. Jumlah dalam satuan barang; nilai menurut harga rata-rata tertimbang bulanan.`,
+  ]);
   styleHeader(
     overview.addRow([
       "Kode",
@@ -181,8 +183,15 @@ export async function stockCardWorkbook(
       "Masuk",
       "Keluar",
       "Stok akhir",
+      "Pemakaian",
+      "Waste",
+      "Nilai stok awal",
+      "Nilai pemakaian",
+      "Nilai waste",
+      "Nilai stok akhir",
     ]),
   );
+  const money = (value: string | null) => (value === null ? null : Number(value));
   for (const row of summary) {
     const added = overview.addRow([
       row.code,
@@ -193,11 +202,18 @@ export async function stockCardWorkbook(
       Number(row.in),
       Number(row.out),
       Number(row.closing),
+      Number(row.usage),
+      Number(row.waste),
+      money(row.openingValue),
+      money(row.usageValue),
+      money(row.wasteValue),
+      money(row.closingValue),
     ]);
-    for (let column = 5; column <= 8; column++) added.getCell(column).numFmt = QUANTITY;
+    for (let column = 5; column <= 10; column++) added.getCell(column).numFmt = QUANTITY;
+    for (let column = 11; column <= 14; column++) added.getCell(column).numFmt = RUPIAH;
   }
   overview.columns.forEach((column, index) => {
-    column.width = [12, 32, 16, 10, 12, 12, 12, 12][index] ?? 12;
+    column.width = [12, 32, 16, 10, 12, 12, 12, 12, 12, 12, 16, 16, 16, 16][index] ?? 12;
   });
 
   const ledger = workbook.addWorksheet("Mutasi");
@@ -253,7 +269,8 @@ export async function stockCardWorkbook(
   return workbook;
 }
 
-// Stok saat ini satu gudang (menu Stok Barang): stok, stok minimum, status, harga terakhir, dan nilai.
+// Stok saat ini satu gudang (menu Stok Barang): stok, stok minimum, status, harga rata-rata bulan
+// ini, dan nilai.
 export async function stockWorkbook(tx: Tx, user: UserContext, input: { warehouseId: number }) {
   assertSuperAdmin(user);
   const today = todayKey();
@@ -275,7 +292,7 @@ export async function stockWorkbook(tx: Tx, user: UserContext, input: { warehous
       "Stok",
       "Stok minimum",
       "Status",
-      "Harga per satuan",
+      "Harga rata-rata",
       "Nilai",
     ]),
   );

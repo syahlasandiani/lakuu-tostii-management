@@ -100,8 +100,24 @@ dan hapus butir yang digantikannya.
   baru opsional. — Laporan lama tidak berubah saat harga berubah.
 - **Harga terakhir** (`getPriceOn`, Tahap 2, 5 Des 2026): yang paling baru di antara harga
   pembelian terakhir (harga total baris / jumlah) dan harga master terakhir, keduanya tidak melewati
-  tanggal itu; tanggal sama → harga pembelian. Dipakai untuk nilai stok, nilai kiriman, nilai
-  waste, dan estimasi Daftar Belanja. — Harga master tetap cadangan untuk barang yang belum pernah
+  tanggal itu; tanggal sama → harga pembelian. Sejak M3 hanya dipakai untuk estimasi Daftar Belanja
+  dan panduan harga di form pembelian.
+- **Nilai persediaan = harga pokok rata-rata tertimbang per bulan** (Tahap 2 #9, keputusan user 5
+  Des 2026; `src/server/services/valuation.ts`). Per barang per bulan, satu harga untuk semua
+  lokasi: (nilai stok awal bulan + nilai pembelian bulan itu) / (jumlah stok awal + jumlah dibeli).
+  Stok awal bulan dinilai dengan rata-rata bulan sebelumnya (bulan pertama: harga master tanggal 1).
+  Barang masuk berharga = pembelian (harga di nota; pembelian lama: harga master) dan stok awal
+  gudang (harga master). Kiriman antarlokasi, opname, dan koreksi tidak mengubah rata-rata. Bulan
+  tanpa stok dan pembelian memakai rata-rata sebelumnya. Rata-rata 2 desimal; nilai per baris
+  dibulatkan ke rupiah. Dihitung saat dibaca (tanpa tabel), jadi pembelian yang dibetulkan ikut
+  terhitung; bulan yang diakhiri tidak bisa berubah lagi. — Per bulan supaya cocok dengan tutup
+  bulan dan mudah dihitung ulang dengan tangan (bab pengujian); satu harga untuk semua lokasi karena
+  memindahkan barang tidak mengubah harga pokoknya.
+- Dipakai untuk: nilai stok di Stok Barang (plus ringkasan nilai persediaan per lokasi), nilai
+  kiriman, nilai waste, dan halaman Pemakaian (nilai stok awal, pemakaian, waste, stok akhir per
+  gudang per bulan; kolom Nilai pemakaian), termasuk Excel Stok dan Pemakaian. Barang dalam
+  perjalanan (Disiapkan/Dikirim) tidak ada di stok lokasi mana pun, jadi tidak ikut nilai
+  persediaan. — Harga master tetap cadangan untuk barang yang belum pernah
   dibeli lewat sistem dan untuk stok awal (keputusan user 5 Des 2026).
 
 ## 5. Pembelian
@@ -337,11 +353,14 @@ dan hapus butir yang digantikannya.
   client ingin tempat beli wajib diisi.
 - Kenaikan harga (asumsi): ambang 20% dan jendela rata-rata 90 hari; hanya diperingatkan, tidak
   perlu alasan atau persetujuan.
+- Nilai persediaan (asumsi): stok awal tanpa harga pembelian dinilai dengan harga master; barang
+  tanpa harga sama sekali tidak ikut dijumlahkan ("belum berharga").
 
 ## 12. Perubahan terbaru
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Tahap 2 #9: nilai persediaan rata-rata tertimbang bulanan (satu harga semua lokasi) untuk Stok Barang, ringkasan per lokasi, kiriman, waste, Pemakaian, dan Excel. Tanpa migrasi.                                                                                                |
 | 2026-12-05 | Tahap 2 #8: peringatan kenaikan harga (> 20% dari rata-rata tertimbang 90 hari) di form, konfirmasi, rincian pembelian, dan notifikasi Super Admin. Tanpa migrasi.                                                                                                               |
 | 2026-12-05 | Tahap 2 #7: harga total dan tempat beli (teks bebas, pemasok tidak tetap) per baris pembelian, riwayat harga pembelian di rincian barang, harga terakhir = pembelian atau master yang lebih baru. Migrasi `20261205014550_harga_tempat_beli`.                                    |
 | 2026-12-03 | Target stok (maksimum Pusat, target outlet), Daftar Belanja Pusat, saran jumlah permintaan, dan notifikasi tambahan untuk Super Admin dan admin outlet. Migrasi `20261203220000_target_stok`.                                                                                    |

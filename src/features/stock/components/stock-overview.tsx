@@ -4,6 +4,8 @@ import { Download, Info, PackagePlus, Plus, Store, Warehouse as WarehouseIcon } 
 import { PageHeader } from "@/components/layout/page-header";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
+import { SummaryStrip } from "@/components/shared/summary-strip";
+import { formatRupiah } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { StockComparison } from "@/features/stock/components/stock-comparison";
 import { StockSummary } from "@/features/stock/components/stock-summary";
@@ -12,6 +14,7 @@ import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getStockComparison, getSuperStock } from "@/server/dto/stock";
+import { getAverageCosts } from "@/server/services/valuation";
 import { warehousesWithoutHistory } from "@/server/services/counts";
 import { todayKey } from "@/server/time";
 
@@ -30,10 +33,20 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
 
   const warehouses = await db.warehouse.findMany({ orderBy: [{ type: "asc" }, { id: "asc" }] });
   const active = warehouses.find((item) => String(item.id) === warehouse) ?? warehouses[0];
+  // Harga rata-rata dihitung sekali untuk semua lokasi (Tahap 2 #9).
+  const costs = await getAverageCosts(db, today);
   const [stocks, withoutHistory] = await Promise.all([
-    Promise.all(warehouses.map((item) => getSuperStock(db, user, item.id, today))),
+    Promise.all(warehouses.map((item) => getSuperStock(db, user, item.id, today, costs))),
     warehousesWithoutHistory(db),
   ]);
+  // Nilai persediaan per lokasi menurut harga rata-rata; lokasi tanpa nilai tidak ditampilkan.
+  const locationValues = warehouses
+    .map((item, index) => ({
+      name: item.name,
+      value: stocks[index].reduce((sum, row) => sum + Number(row.value ?? 0), 0),
+    }))
+    .filter((entry) => entry.value !== 0);
+  const totalValue = locationValues.reduce((sum, entry) => sum + entry.value, 0);
   const rows = toStockRows(stocks[warehouses.indexOf(active)]);
   // Jumlah barang menipis (di bawah stok minimum) di setiap lokasi, untuk lencana pilihan lokasi.
   const lowCounts = Object.fromEntries(
@@ -76,6 +89,23 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
           </Link>
         </Button>
       </PageHeader>
+
+      {compare ? null : (
+        <SummaryStrip
+          label="Nilai persediaan per lokasi"
+          items={[
+            {
+              label: "Nilai persediaan",
+              value: formatRupiah(totalValue),
+              note: "Semua lokasi, harga rata-rata bulan ini",
+            },
+            ...locationValues.map((entry) => ({
+              label: entry.name,
+              value: formatRupiah(entry.value),
+            })),
+          ]}
+        />
+      )}
 
       {/* Satu bilah pilihan: lokasi di kiri, tampilan di kanan. */}
       <PageToolbar

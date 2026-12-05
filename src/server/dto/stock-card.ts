@@ -7,7 +7,8 @@ import { wasteReasonLabel } from "@/lib/waste";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
-import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
+import { getAverageCosts } from "@/server/services/valuation";
+import { fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
 // Kartu stok (menu Pemakaian): setiap mutasi satu barang di satu gudang secara berurutan, dengan
 // stok sesudah tiap mutasi. Sumbernya buku mutasi (stock_movements), sumber yang sama dengan angka
@@ -25,6 +26,15 @@ export type StockCardSummaryRow = {
   out: string;
   closing: string;
   movements: number;
+  // Pemakaian (dari rekap stok) dan waste dalam rentang, sebagai jumlah keluar (positif).
+  usage: string;
+  waste: string;
+  // Nilai rupiah menurut harga rata-rata tertimbang (Tahap 2 #9): stok awal memakai rata-rata
+  // sehari sebelum rentang, sisanya rata-rata pada akhir rentang. null bila barang belum berharga.
+  openingValue: string | null;
+  usageValue: string | null;
+  wasteValue: string | null;
+  closingValue: string | null;
 };
 
 export type StockCardEntry = {
@@ -88,6 +98,12 @@ export async function getStockCardSummary(
     _count: { _all: true },
   });
 
+  const consumed = await tx.stockMovement.groupBy({
+    by: ["itemId", "type"],
+    where: { warehouseId, date: range, type: { in: ["usage", "waste"] } },
+    _sum: { quantity: true },
+  });
+
   const movedIds = [...new Set([...before, ...incoming, ...outgoing].map((row) => row.itemId))];
   const items = await tx.item.findMany({
     where: {
@@ -103,12 +119,23 @@ export async function getStockCardSummary(
   const openingOf = new Map(before.map((row) => [row.itemId, row._sum.quantity ?? zero]));
   const inOf = new Map(incoming.map((row) => [row.itemId, row]));
   const outOf = new Map(outgoing.map((row) => [row.itemId, row]));
+  const consumedOf = (itemId: number, type: "usage" | "waste") =>
+    (
+      consumed.find((row) => row.itemId === itemId && row.type === type)?._sum.quantity ?? zero
+    ).neg();
+  const costs = await getAverageCosts(tx, to);
+  const openingDate = previousDateKey(from);
+  const valueText = (itemId: number, date: DateKey, quantity: Prisma.Decimal) =>
+    costs.value(itemId, date, quantity)?.toFixed(0) ?? null;
 
   return items.map((item) => {
     const opening = openingOf.get(item.id) ?? zero;
     const totalIn = inOf.get(item.id)?._sum.quantity ?? zero;
     // Disimpan negatif di buku mutasi; ditampilkan sebagai jumlah keluar (positif).
     const totalOut = (outOf.get(item.id)?._sum.quantity ?? zero).neg();
+    const closing = opening.add(totalIn).sub(totalOut);
+    const usage = consumedOf(item.id, "usage");
+    const waste = consumedOf(item.id, "waste");
     return {
       itemId: item.id,
       code: item.code,
@@ -118,8 +145,14 @@ export async function getStockCardSummary(
       opening: opening.toString(),
       in: totalIn.toString(),
       out: totalOut.toString(),
-      closing: opening.add(totalIn).sub(totalOut).toString(),
+      closing: closing.toString(),
       movements: (inOf.get(item.id)?._count._all ?? 0) + (outOf.get(item.id)?._count._all ?? 0),
+      usage: usage.toString(),
+      waste: waste.toString(),
+      openingValue: valueText(item.id, openingDate, opening),
+      usageValue: valueText(item.id, to, usage),
+      wasteValue: valueText(item.id, to, waste),
+      closingValue: valueText(item.id, to, closing),
     };
   });
 }

@@ -201,8 +201,8 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
                       .join(" · "),
                   },
           {
-            label: "Nilai dikirim menurut harga terakhir",
-            value: formatRupiah(Number(shipment.totalMasterValue)),
+            label: "Nilai dikirim (harga rata-rata)",
+            value: formatRupiah(Number(shipment.totalValue)),
           },
         ]}
       />
@@ -259,7 +259,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
                   <ReceivedCell line={line} waiting={waiting} />
                 </td>
                 <td className={cn(bodyCell, numberCell)}>
-                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "–"}
+                  {line.value ? formatRupiah(Number(line.value)) : "–"}
                 </td>
               </tr>
             ))}

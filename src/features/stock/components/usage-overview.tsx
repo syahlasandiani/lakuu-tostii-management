@@ -11,7 +11,7 @@ import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Select } from "@/components/shared/select";
 import { SummaryStrip } from "@/components/shared/summary-strip";
 import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/table-styles";
-import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
+import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CloseMonthButton } from "@/features/stock/components/close-month-button";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -146,6 +146,8 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
         }
       />
 
+      {card ? null : <UsageValueStrip rows={summary} periodLabel={period.label} />}
+
       {card ? (
         <StockCardLedger card={card} periodLabel={period.label} filter={itemFilter} />
       ) : (
@@ -156,6 +158,41 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
         />
       )}
     </>
+  );
+}
+
+const rupiahOrDash = (value: string | null) =>
+  value === null ? "–" : Number(value) === 0 ? "–" : formatRupiah(Number(value));
+
+// Nilai rupiah gudang ini sebulan menurut harga rata-rata tertimbang (Tahap 2 #9).
+function UsageValueStrip({
+  rows,
+  periodLabel,
+}: {
+  rows: StockCardSummaryRow[];
+  periodLabel: string;
+}) {
+  const sum = (pick: (row: StockCardSummaryRow) => string | null) =>
+    rows.reduce((total, row) => total + Number(pick(row) ?? 0), 0);
+  const unpriced = rows.filter((row) => row.closingValue === null && Number(row.closing) !== 0);
+  return (
+    <SummaryStrip
+      label={`Nilai persediaan ${periodLabel}`}
+      items={[
+        { label: "Nilai stok awal", value: formatRupiah(sum((row) => row.openingValue)) },
+        {
+          label: "Nilai pemakaian",
+          value: formatRupiah(sum((row) => row.usageValue)),
+          note: "Harga rata-rata bulan ini",
+        },
+        { label: "Nilai waste", value: formatRupiah(sum((row) => row.wasteValue)) },
+        {
+          label: "Nilai stok akhir",
+          value: formatRupiah(sum((row) => row.closingValue)),
+          note: unpriced.length > 0 ? `${unpriced.length} barang belum berharga` : undefined,
+        },
+      ]}
+    />
   );
 }
 
@@ -186,6 +223,11 @@ function StockCardSummary({
                   <span className="text-xs text-muted-foreground">
                     Masuk {qtyOrDash(row.in, row.unit)} · Keluar {qtyOrDash(row.out, row.unit)}
                   </span>
+                  {row.usageValue !== null && Number(row.usage) !== 0 ? (
+                    <span className="text-xs text-muted-foreground">
+                      Pemakaian {qty(row.usage, row.unit)} · {rupiahOrDash(row.usageValue)}
+                    </span>
+                  ) : null}
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1 text-right">
@@ -199,7 +241,7 @@ function StockCardSummary({
       <div className="hidden md:block">
         <table className="w-full table-fixed border-collapse">
           <colgroup>
-            {[33, 14, 14, 14, 14, 11].map((width, index) => (
+            {[29, 12, 12, 12, 12, 14, 9].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -219,6 +261,9 @@ function StockCardSummary({
               </th>
               <th scope="col" className={cn(headCell, numberCell)}>
                 Stok akhir
+              </th>
+              <th scope="col" className={cn(headCell, numberCell)}>
+                Nilai pemakaian
               </th>
               <th scope="col" className={headCell}>
                 <span className="sr-only">Rincian</span>
@@ -249,6 +294,14 @@ function StockCardSummary({
                 <td className={cn(bodyCell, numberCell)}>{qtyOrDash(row.out, row.unit)}</td>
                 <td className={cn(bodyCell, numberCell, "font-medium")}>
                   {qty(row.closing, row.unit)}
+                </td>
+                <td className={cn(bodyCell, numberCell)}>
+                  {rupiahOrDash(row.usageValue)}
+                  {Number(row.usage) !== 0 ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {qty(row.usage, row.unit)} dipakai
+                    </span>
+                  ) : null}
                 </td>
                 <td className={cn(bodyCell, "text-right")}>
                   {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}

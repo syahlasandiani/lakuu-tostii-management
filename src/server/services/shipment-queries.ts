@@ -6,7 +6,7 @@ import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
-import { getPriceOn } from "@/server/services/prices";
+import { getAverageCosts } from "@/server/services/valuation";
 import { getStockLevels } from "@/server/services/stock";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
@@ -164,9 +164,9 @@ export type ShipmentDetail = {
     shortfallAction: ShortfallAction | null;
     shortfallNote: string | null;
     resolvedBy: string | null;
-    masterValue: string | null;
+    value: string | null;
   }[];
-  totalMasterValue: string;
+  totalValue: string;
 };
 
 export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: number) {
@@ -194,13 +194,15 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
 
   let total = new Prisma.Decimal(0);
   const items = [];
+  const costs = await getAverageCosts(
+    tx,
+    date,
+    shipment.items.map((line) => line.itemId),
+  );
   for (const line of shipment.items) {
-    // Nilai distribusi memakai harga master yang berlaku pada tanggal kirim.
-    const price = await getPriceOn(tx, line.itemId, date);
-    // Aturan B6: dibulatkan per baris, total = jumlah baris yang sudah dibulatkan.
-    const value = price
-      ? price.pricePerUnit.mul(line.quantity).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
-      : null;
+    // Nilai distribusi memakai harga rata-rata bulan kirim. Aturan B6: dibulatkan per baris,
+    // total = jumlah baris yang sudah dibulatkan.
+    const value = costs.value(line.itemId, date, line.quantity);
     if (value) total = total.add(value);
     const shortfall =
       line.receivedQuantity !== null && line.quantity.greaterThan(line.receivedQuantity)
@@ -218,7 +220,7 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
       shortfallAction: line.shortfallAction,
       shortfallNote: line.shortfallNote,
       resolvedBy: line.resolvedBy?.name ?? null,
-      masterValue: value?.toFixed(0) ?? null,
+      value: value?.toFixed(0) ?? null,
     });
   }
 
@@ -242,7 +244,7 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
     cancellation: cancellationOf(shipment),
     shippedAt: shipment.shippedAt,
     items,
-    totalMasterValue: total.toFixed(0),
+    totalValue: total.toFixed(0),
     shippedBy: shipment.shippedBy?.name ?? null,
   };
   return detail;
