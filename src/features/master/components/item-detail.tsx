@@ -91,6 +91,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
                     {row.store ?? "Tempat beli tidak diisi"} ·{" "}
                     {formatQuantity(Number(row.quantity), unit)} ·{" "}
                     {formatRupiah(Number(row.lineTotal))}
+                    {row.expiresOn ? ` · Kedaluwarsa ${formatDateKey(row.expiresOn)}` : ""}
                   </span>
                 </Link>
                 <span className="font-medium">

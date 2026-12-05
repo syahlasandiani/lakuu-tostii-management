@@ -167,7 +167,14 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
                 <td className={cn(bodyCell, numberCell)}>
                   {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
                 </td>
-                <td className={cn(bodyCell, "truncate")}>{line.store ?? "–"}</td>
+                <td className={bodyCell}>
+                  <span className="block truncate">{line.store ?? "–"}</span>
+                  {line.expiresOn ? (
+                    <span className="block text-xs text-muted-foreground">
+                      Kedaluwarsa {formatDateKey(line.expiresOn)}
+                    </span>
+                  ) : null}
+                </td>
                 <td className={cn(bodyCell, numberCell)}>
                   {line.lineTotal ? formatRupiah(Number(line.lineTotal)) : "–"}
                 </td>
@@ -192,6 +199,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
                 <span className="text-xs text-muted-foreground">
                   Ke {line.warehouse}
                   {line.store ? ` · ${line.store}` : ""}
+                  {line.expiresOn ? ` · Kedaluwarsa ${formatDateKey(line.expiresOn)}` : ""}
                 </span>
               </span>
               <span className="flex shrink-0 flex-col items-end">

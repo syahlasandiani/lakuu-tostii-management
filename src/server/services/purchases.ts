@@ -16,7 +16,7 @@ import {
   lockPairs,
   assertNotBeforeOpening,
 } from "@/server/services/stock-guard";
-import { fromDbDate, todayKey, toDbDate, type DateKey } from "@/server/time";
+import { fromDbDate, isValidDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type ReceiptInput = {
   // Nota yang sudah tersimpan (saat mengubah pembelian); kosong untuk nota baru.
@@ -34,6 +34,8 @@ export type PurchaseItemInput = {
   quantity: string;
   lineTotal: string;
   store: string | null;
+  // Tanggal kedaluwarsa opsional (Tahap 2 #10), tidak boleh sebelum tanggal belanja.
+  expiresOn?: DateKey | null;
 };
 
 export const STORE_MAX_LENGTH = 80;
@@ -95,6 +97,20 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
         "INVALID_INPUT",
         `Harga barang baris ${index + 1} harus rupiah bulat lebih dari 0.`,
       );
+    }
+    if (line.expiresOn) {
+      if (!isValidDateKey(line.expiresOn)) {
+        throw new BusinessError(
+          "INVALID_INPUT",
+          `Tanggal kedaluwarsa baris ${index + 1} belum benar.`,
+        );
+      }
+      if (line.expiresOn < input.date) {
+        throw new BusinessError(
+          "INVALID_INPUT",
+          `Tanggal kedaluwarsa baris ${index + 1} tidak boleh sebelum tanggal belanja.`,
+        );
+      }
     }
     if (line.store && line.store.length > STORE_MAX_LENGTH) {
       throw new BusinessError(
@@ -174,6 +190,7 @@ async function createItemsWithMovements(
         quantity: line.quantity,
         lineTotal: line.lineTotal,
         store: line.store,
+        expiresOn: line.expiresOn ? toDbDate(line.expiresOn) : null,
       },
     });
     if (typeOf.get(line.warehouseId) === "central") {
@@ -269,7 +286,11 @@ function snapshot(input: PurchaseInput) {
 }
 
 async function prepare(tx: Tx, input: PurchaseInput): Promise<PurchaseInput> {
-  const items = input.items.map((line) => ({ ...line, store: normalizeStore(line.store) }));
+  const items = input.items.map((line) => ({
+    ...line,
+    store: normalizeStore(line.store),
+    expiresOn: line.expiresOn || null,
+  }));
   return { ...input, items: await canonicalStores(tx, items) };
 }
 
@@ -404,7 +425,11 @@ export async function updatePurchase(
   for (const line of input.items.filter((entry) => locked.has(entry.warehouseId))) {
     await tx.purchaseItem.updateMany({
       where: { purchaseId, warehouseId: line.warehouseId, itemId: line.itemId },
-      data: { lineTotal: line.lineTotal, store: line.store },
+      data: {
+        lineTotal: line.lineTotal,
+        store: line.store,
+        expiresOn: line.expiresOn ? toDbDate(line.expiresOn) : null,
+      },
     });
   }
   await tx.purchaseItem.deleteMany({ where: { purchaseId, warehouseId: { notIn: lockedIds } } });
@@ -439,12 +464,13 @@ export async function updatePurchase(
       date: oldDate,
       note: before.note,
       receipts: before.receipts.map(({ fileName, amount }) => ({ fileName, amount })),
-      items: before.items.map(({ itemId, warehouseId, quantity, lineTotal, store }) => ({
+      items: before.items.map(({ itemId, warehouseId, quantity, lineTotal, store, expiresOn }) => ({
         itemId,
         warehouseId,
         quantity,
         lineTotal,
         store,
+        expiresOn: expiresOn ? fromDbDate(expiresOn) : null,
       })),
     },
     newValues: snapshot(input),

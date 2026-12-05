@@ -293,15 +293,18 @@ model PurchaseReceipt {
 // pemasok tidak tetap (toko mana saja, "Eceran", "Pasar"); tidak ada tabel pemasok. Harga per
 // satuan = harga total / jumlah, dihitung saat dibaca. Pembelian sebelum Tahap 2 harganya kosong.
 model PurchaseItem {
-  id          Int      @id @default(autoincrement())
-  purchaseId  Int      @map("purchase_id")
-  itemId      Int      @map("item_id")
-  warehouseId Int      @map("warehouse_id")
-  quantity    Decimal  @db.Decimal(14, 3)
-  lineTotal   Decimal? @map("line_total") @db.Decimal(16, 0)
+  id          Int       @id @default(autoincrement())
+  purchaseId  Int       @map("purchase_id")
+  itemId      Int       @map("item_id")
+  warehouseId Int       @map("warehouse_id")
+  quantity    Decimal   @db.Decimal(14, 3)
+  lineTotal   Decimal?  @map("line_total") @db.Decimal(16, 0)
   store       String?
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  // Tanggal kedaluwarsa opsional (Tahap 2 #10), untuk barang mudah basi. Tidak ada pelacakan batch:
+  // sisa stok diperkirakan dengan FIFO (lihat src/server/services/expiry.ts).
+  expiresOn   DateTime? @map("expires_on") @db.Date
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   purchase       Purchase        @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   item           Item            @relation(fields: [itemId], references: [id])

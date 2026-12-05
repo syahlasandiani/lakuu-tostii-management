@@ -30,7 +30,7 @@ function money(value: FormDataEntryValue | null) {
 }
 
 // Satu aksi untuk mencatat dan mengubah pembelian. Isian berulang dikirim sebagai daftar sejajar:
-// barang (itemId, warehouseId, quantity, lineTotal, store), nota baru (receiptFile, receiptAmount), dan nota lama yang
+// barang (itemId, warehouseId, quantity, lineTotal, store, expiresOn), nota baru (receiptFile, receiptAmount), dan nota lama yang
 // dipertahankan saat mengubah (keptReceiptId, keptReceiptAmount).
 export async function savePurchaseAction(
   _prev: ActionResult | null,
@@ -48,6 +48,7 @@ export async function savePurchaseAction(
   const quantities = form.getAll("quantity");
   const lineTotals = form.getAll("lineTotal");
   const stores = form.getAll("store");
+  const expiries = form.getAll("expiresOn");
   const items = [];
   for (let index = 0; index < itemIds.length; index++) {
     const itemId = id.safeParse(itemIds[index]);
@@ -67,12 +68,17 @@ export async function savePurchaseAction(
     if (store && store.length > STORE_MAX_LENGTH) {
       return fail(`Tempat beli baris ${index + 1} maksimal ${STORE_MAX_LENGTH} karakter.`);
     }
+    const expiresOn = String(expiries[index] ?? "").trim() || null;
+    if (expiresOn && !isValidDateKey(expiresOn)) {
+      return fail(`Tanggal kedaluwarsa baris ${index + 1} belum benar.`);
+    }
     items.push({
       itemId: itemId.data,
       warehouseId: warehouseId.data,
       quantity: quantity.text,
       lineTotal,
       store,
+      expiresOn,
     });
   }
 

@@ -44,6 +44,8 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await page.getByLabel("Jumlah baris 2").fill("12");
   await page.getByLabel("Tempat beli baris 2").fill("Eceran");
   await page.getByLabel("Harga total baris 2").fill("204000");
+  // Kedaluwarsa opsional untuk barang mudah basi (Tahap 2 #10).
+  await page.getByLabel("Kedaluwarsa baris 2").fill("2099-12-31");
 
   await page.getByRole("button", { name: "Simpan pembelian" }).click();
   const confirm = page.getByRole("alertdialog");
@@ -55,6 +57,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(page.getByText("Rp1.250.000").first()).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Toko Sembako Baru");
   await expect(page.getByRole("main")).toContainText("Eceran");
+  await expect(page.getByRole("main")).toContainText("Kedaluwarsa 31 Desember 2099");
   // Foto nota bisa dibuka Super Admin.
   const image = page.getByRole("img", { name: /Nota/ });
   await expect(image).toBeVisible();

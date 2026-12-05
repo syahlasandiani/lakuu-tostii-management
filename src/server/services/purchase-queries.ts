@@ -86,6 +86,7 @@ export type PurchaseDetail = {
     // Rata-rata harga pembelian lain dalam 90 hari, dan kenaikan (pecahan) bila lewat ambang.
     averagePrice: string | null;
     increase: number | null;
+    expiresOn: DateKey | null;
   }[];
   // Kiriman ke outlet yang dibuat dari pembelian ini, beserta statusnya.
   shipments: { id: number; destination: string; status: ShipmentDisplayStatus }[];
@@ -146,6 +147,7 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
       unitPrice: unitPrice?.toString() ?? null,
       store: line.store,
       averagePrice: average?.toString() ?? null,
+      expiresOn: line.expiresOn ? fromDbDate(line.expiresOn) : null,
       increase: unitPrice ? priceIncrease(unitPrice.toNumber(), average?.toNumber()) : null,
     };
   });
@@ -248,6 +250,7 @@ export type PurchasePriceHistoryRow = {
   quantity: string;
   lineTotal: string;
   unitPrice: string;
+  expiresOn: DateKey | null;
 };
 
 export async function getPurchasePriceHistory(
@@ -266,6 +269,7 @@ export async function getPurchasePriceHistory(
       quantity: true,
       lineTotal: true,
       store: true,
+      expiresOn: true,
       purchase: { select: { date: true } },
       warehouse: { select: { name: true } },
     },
@@ -278,6 +282,7 @@ export async function getPurchasePriceHistory(
     quantity: line.quantity.toString(),
     lineTotal: line.lineTotal!.toFixed(0),
     unitPrice: unitPriceOf(line.lineTotal!, line.quantity).toString(),
+    expiresOn: line.expiresOn ? fromDbDate(line.expiresOn) : null,
   }));
 }
 

@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toActionItem } from "@/features/dashboard/lib/attention";
+import { cn } from "@/lib/utils";
 import type { AttentionItem } from "@/server/services/attention";
 
 // Lonceng di bilah atas: hal yang perlu ditindaklanjuti, sama dengan daftar di Dashboard.
@@ -61,7 +62,12 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
             >
               <Link href={item.href}>
                 <span
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800"
+                  className={cn(
+                    "flex size-8 shrink-0 items-center justify-center rounded-full",
+                    item.tone === "urgent"
+                      ? "bg-red-100 text-red-700"
+                      : "bg-amber-100 text-amber-800",
+                  )}
                   aria-hidden
                 >
                   <item.icon className="size-4" />

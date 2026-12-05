@@ -6,6 +6,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { requestNumber, shipmentNumber } from "@/lib/shipment-number";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
+import { getExpiryAlerts, type ExpiryAlert } from "@/server/services/expiry";
 import { getPurchaseIncreases } from "@/server/services/purchase-queries";
 import { countShoppingItems } from "@/server/services/shopping-list";
 import { getStockLevels } from "@/server/services/stock";
@@ -51,6 +52,8 @@ export type AttentionItem =
       date: DateKey;
       items: { name: string; increase: number }[];
     }
+  // Perkiraan sisa pembelian (FIFO) yang kedaluwarsa dalam 7 hari atau sudah lewat (Tahap 2 #10).
+  | ({ kind: "expiry" } & ExpiryAlert)
   // Opname Pusat terakhir (atau stok awal) sudah lewat dari batas hari.
   | { kind: "stocktake_due"; since: DateKey; days: number }
   // Untuk admin outlet: Cek Stok hari ini belum dikirim setelah jam pengingat.
@@ -158,8 +161,13 @@ export async function getAttentionItems(
     outletName: row.warehouse.name,
     itemCount: row._count.items,
   }));
+  const expiring = (await getExpiryAlerts(tx, today)).map((alert): AttentionItem => ({
+    kind: "expiry",
+    ...alert,
+  }));
   return [
     ...late,
+    ...expiring,
     ...asked,
     ...shipments,
     ...(await centralAttention(tx, today)),

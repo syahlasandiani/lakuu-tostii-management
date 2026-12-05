@@ -161,6 +161,16 @@ dan hapus butir yang digantikannya.
   Harga turun tidak diperingatkan. Tanpa pembelian pembanding → tidak ada peringatan (harga master
   tidak dipakai sebagai pembanding). — Rata-rata tertimbang supaya pembelian eceran kecil tidak
   menggeser pembanding sebesar pembelian besar.
+- **Kedaluwarsa versi ringan** (Tahap 2 #10, keputusan user 5 Des 2026; `src/server/services/expiry.ts`,
+  batas di `src/lib/expiry.ts`): tanggal kedaluwarsa opsional per baris pembelian, tidak boleh
+  sebelum tanggal belanja. Tanpa pelacakan batch: stok gabungan semua lokasi dibagi ke pembelian
+  mulai dari yang terbaru (FIFO; pembelian tanpa tanggal ikut menghabiskan jatah). Pembelian lama
+  yang masih kebagian dengan kedaluwarsa ≤ H-7 menjadi notifikasi Super Admin ("±n kedaluwarsa …",
+  lokasi stok sekarang); H-3 dan yang sudah lewat ditandai merah. Yang sudah lewat diingatkan
+  selama sisanya dianggap ada (paling lama 30 hari), dengan saran mencatat waste Kedaluwarsa; tidak
+  ada waste otomatis. Peringatan hilang sendiri saat stok turun. — FIFO gabungan karena barang satu
+  belanjaan tersebar ke beberapa lokasi dan batch penuh di luar cakupan TA; admin outlet tidak
+  melihat peringatan karena lokasinya tidak bisa dipastikan.
 - Rincian barang menampilkan **Harga pembelian** (20 terakhir: tanggal, tempat beli, jumlah, total,
   harga per satuan) yang terbentuk otomatis, di atas Harga master. Form pembelian menampilkan harga
   per satuan dari isian dan harga pembelian terakhir barang itu sebagai panduan.
@@ -355,11 +365,14 @@ dan hapus butir yang digantikannya.
   perlu alasan atau persetujuan.
 - Nilai persediaan (asumsi): stok awal tanpa harga pembelian dinilai dengan harga master; barang
   tanpa harga sama sekali tidak ikut dijumlahkan ("belum berharga").
+- Kedaluwarsa (asumsi): peringatan mulai H-7, mendesak H-3, barang lewat diingatkan paling lama 30
+  hari; hanya Super Admin; tanggal kedaluwarsa tidak wajib.
 
 ## 12. Perubahan terbaru
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Tahap 2 #10: tanggal kedaluwarsa opsional di pembelian, perkiraan sisa FIFO atas stok gabungan, notifikasi H-7/H-3/lewat untuk Super Admin. Migrasi `20261205032517_kedaluwarsa_pembelian`.                                                                                      |
 | 2026-12-05 | Tahap 2 #9: nilai persediaan rata-rata tertimbang bulanan (satu harga semua lokasi) untuk Stok Barang, ringkasan per lokasi, kiriman, waste, Pemakaian, dan Excel. Tanpa migrasi.                                                                                                |
 | 2026-12-05 | Tahap 2 #8: peringatan kenaikan harga (> 20% dari rata-rata tertimbang 90 hari) di form, konfirmasi, rincian pembelian, dan notifikasi Super Admin. Tanpa migrasi.                                                                                                               |
 | 2026-12-05 | Tahap 2 #7: harga total dan tempat beli (teks bebas, pemasok tidak tetap) per baris pembelian, riwayat harga pembelian di rincian barang, harga terakhir = pembelian atau master yang lebih baru. Migrasi `20261205014550_harga_tempat_beli`.                                    |

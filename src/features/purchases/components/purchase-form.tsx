@@ -53,6 +53,8 @@ type ItemRow = {
   quantity: QuantityEntry;
   lineTotal: number | null;
   store: string;
+  // Tanggal kedaluwarsa opsional ("YYYY-MM-DD" atau kosong), untuk barang mudah basi.
+  expiresOn: string;
 };
 
 type PurchaseFormProps = {
@@ -78,6 +80,7 @@ function newItemRow(store = ""): ItemRow {
     quantity: emptyQuantityEntry,
     lineTotal: null,
     store,
+    expiresOn: "",
   };
 }
 
@@ -102,6 +105,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       quantity: { text: line.quantity.replace(".", ",") },
       lineTotal: line.lineTotal === null ? null : Number(line.lineTotal),
       store: line.store ?? "",
+      expiresOn: line.expiresOn ?? "",
     })) ?? [{ ...newItemRow(), key: "item-0" }],
   );
   const [localError, setLocalError] = useState<string | null>(null);
@@ -191,6 +195,8 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       if (quantity.kind !== "ready" || quantity.value <= 0)
         return `Jumlah di baris ${index + 1} harus lebih dari 0.`;
       if (!row.lineTotal) return `Isi harga barang baris ${index + 1} sesuai nota.`;
+      if (row.expiresOn && row.expiresOn < date)
+        return `Tanggal kedaluwarsa baris ${index + 1} tidak boleh sebelum tanggal belanja.`;
     }
     if (date > today) return "Tanggal tidak boleh lebih dari hari ini.";
     return null;
@@ -217,6 +223,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       form.append("quantity", quantity.kind === "ready" ? quantity.text : "");
       form.append("lineTotal", String(row.lineTotal ?? ""));
       form.append("store", row.store);
+      form.append("expiresOn", row.expiresOn);
     }
     setConfirming(false);
     startTransition(() => formAction(form));
@@ -439,7 +446,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 </div>
                 {/* Tempat beli: teks bebas karena pemasok tidak tetap. Nama yang pernah dipakai
                     muncul sebagai saran, tetapi nama baru tetap boleh diketik. */}
-                <div className="col-span-2 md:col-start-1 md:row-start-2">
+                <div className="col-span-2 md:col-span-1 md:col-start-1 md:row-start-2">
                   <Input
                     aria-label={`Tempat beli baris ${index + 1}`}
                     list={STORE_OPTIONS_ID}
@@ -450,6 +457,18 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     onChange={(event) => updateItem(row.key, { store: event.target.value })}
                     className="h-11"
                   />
+                </div>
+                {/* Kedaluwarsa opsional, hanya untuk barang mudah basi (Tahap 2 #10). */}
+                <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-2">
+                  <Input
+                    type="date"
+                    aria-label={`Kedaluwarsa baris ${index + 1}`}
+                    value={row.expiresOn}
+                    min={date}
+                    onChange={(event) => updateItem(row.key, { expiresOn: event.target.value })}
+                    className={cn("h-11", !row.expiresOn && "text-muted-foreground")}
+                  />
+                  <p className="text-xs text-muted-foreground">Kedaluwarsa (opsional)</p>
                 </div>
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-3 md:row-start-2">
                   <MoneyInput

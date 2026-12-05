@@ -1,5 +1,6 @@
 import {
   Ban,
+  CalendarClock,
   CalendarX,
   ClipboardCheck,
   PackagePlus,
@@ -10,8 +11,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { formatDateKey } from "@/lib/format";
+import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
 import { formatIncrease } from "@/lib/price-alert";
+import { expiryLevel } from "@/lib/expiry";
 import type { AttentionItem } from "@/server/services/attention";
 
 // Satu hal yang perlu ditindaklanjuti (Super Admin atau admin outlet), seperti yang tampil di lonceng notifikasi.
@@ -23,6 +25,8 @@ export type ActionItem = {
   href: string;
   // Teks tombol, misalnya "Periksa" atau "Koreksi".
   actionLabel: string;
+  // "urgent": ditandai merah di lonceng (misalnya kedaluwarsa H-3 atau sudah lewat).
+  tone?: "urgent";
 };
 
 // Teks, ikon, dan tautan untuk setiap hal yang perlu ditindaklanjuti di lonceng notifikasi.
@@ -85,6 +89,34 @@ export function toActionItem(item: AttentionItem): ActionItem {
       detail: "Stok di bawah minimum",
       href: "/super/stock/shopping",
       actionLabel: "Lihat",
+    };
+  }
+  if (item.kind === "expiry") {
+    const unit = formatUnit(item.unit);
+    const amount = `±${formatQuantity(Number(item.quantity), unit)}`;
+    const when =
+      item.daysLeft < 0
+        ? `sudah kedaluwarsa ${formatDateKey(item.expiresOn)}`
+        : item.daysLeft === 0
+          ? "kedaluwarsa hari ini"
+          : `kedaluwarsa ${formatDateKey(item.expiresOn)} (${item.daysLeft} hari lagi)`;
+    // Paling banyak tiga lokasi supaya notifikasi tetap ringkas.
+    const shown = item.locations
+      .slice(0, 3)
+      .map((location) => `${location.name} ${formatQuantity(Number(location.quantity), unit)}`);
+    const more = item.locations.length - shown.length;
+    const where = `${shown.join(", ")}${more > 0 ? `, +${more} lokasi lain` : ""}`;
+    return {
+      key: `expiry-${item.purchaseId}-${item.itemId}`,
+      icon: CalendarClock,
+      title: `${item.name} ${amount} ${when}`,
+      detail:
+        item.daysLeft < 0
+          ? `Stok sekarang: ${where}. Bila dibuang, catat sebagai waste Kedaluwarsa.`
+          : `Stok sekarang: ${where}. Dari pembelian ${formatDateKey(item.purchaseDate)}.`,
+      href: `/super/items/${item.itemId}`,
+      actionLabel: "Lihat",
+      tone: expiryLevel(item.daysLeft) === "soon" ? undefined : "urgent",
     };
   }
   if (item.kind === "price_increase") {
