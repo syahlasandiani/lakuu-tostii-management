@@ -94,10 +94,15 @@ dan hapus butir yang digantikannya.
   (keputusan 3 Des 2026).
 - **Daftar Belanja** (Stok › Daftar Belanja, `/super/stock/shopping`): barang Pusat yang stoknya di
   bawah minimum, dengan saran beli = maksimum − stok (tanpa maksimum: minimum − stok), rata-rata
-  keluar per minggu (kiriman dan waste 4 minggu terakhir), dan estimasi biaya menurut harga master
-  hari ini.
-- Harga per satuan dengan tanggal berlaku; harga baru = baris baru. Harga awal barang baru
-  opsional. — Laporan lama tidak berubah saat harga berubah.
+  keluar per minggu (kiriman dan waste 4 minggu terakhir), dan estimasi biaya menurut harga
+  terakhir hari ini.
+- Harga master: harga per satuan dengan tanggal berlaku; harga baru = baris baru. Harga awal barang
+  baru opsional. — Laporan lama tidak berubah saat harga berubah.
+- **Harga terakhir** (`getPriceOn`, Tahap 2, 5 Des 2026): yang paling baru di antara harga
+  pembelian terakhir (harga total baris / jumlah) dan harga master terakhir, keduanya tidak melewati
+  tanggal itu; tanggal sama → harga pembelian. Dipakai untuk nilai stok, nilai kiriman, nilai
+  waste, dan estimasi Daftar Belanja. — Harga master tetap cadangan untuk barang yang belum pernah
+  dibeli lewat sistem dan untuk stok awal (keputusan user 5 Des 2026).
 
 ## 5. Pembelian
 
@@ -117,6 +122,24 @@ dan hapus butir yang digantikannya.
   itu terkunci (`PURCHASE_ITEMS_RECEIVED`).
 - Pilihan barang di Catat Pembelian dan Kirim Barang bisa dicari dengan nama atau kode
   (`ItemCombobox`).
+- **Harga per baris** (Tahap 2 #7, 5 Des 2026): setiap barang pembelian wajib diisi harga total
+  baris sesuai nota (rupiah bulat, > 0); harga per satuan = total / jumlah, dibulatkan 2 desimal
+  setengah ke atas, dihitung saat dibaca. — Angka total selalu tertulis di nota, harga satuan sering
+  tidak (keputusan user). Pembelian lama tanpa harga tetap ada; rekap pembelian Excel menilainya
+  dengan harga master.
+- Jumlah harga barang dibandingkan dengan total nota. Selisih hanya diperingatkan, tidak
+  menghalangi simpan — nota bisa memuat ongkos, kantong, atau potongan. Pembanding lama (nota vs
+  harga master, ambang 20%) dihapus.
+- **Tempat beli** per baris, teks bebas 1–80 karakter, boleh kosong; tanpa tabel pemasok. —
+  Pemasok Lakuu/Tostii tidak tetap (permintaan user 5 Des 2026). Nama yang pernah dipakai muncul
+  sebagai saran (`<datalist>`), nama baru tetap diterima. Spasi dirapikan, dan nama yang sama
+  dengan huruf besar-kecil berbeda disamakan dengan penulisan terakhir supaya riwayat tidak
+  terpecah. Baris baru menyalin tempat beli baris sebelumnya.
+- Harga dan tempat beli barang outlet yang sudah diterima masih bisa dibetulkan (tidak mengubah
+  stok); jumlahnya tetap terkunci.
+- Rincian barang menampilkan **Harga pembelian** (20 terakhir: tanggal, tempat beli, jumlah, total,
+  harga per satuan) yang terbentuk otomatis, di atas Harga master. Form pembelian menampilkan harga
+  per satuan dari isian dan harga pembelian terakhir barang itu sebagai panduan.
 
 ## 6. Pengiriman dan penerimaan
 
@@ -301,11 +324,15 @@ dan hapus butir yang digantikannya.
 - Opname Pusat (asumsi): dilakukan Super Admin, boleh sebagian barang, selisih langsung menjadi
   penyesuaian tanpa persetujuan, catatan wajib hanya bila ada selisih. Jeda ideal opname (mingguan
   atau bulanan) belum ditentukan.
+- Harga pembelian (asumsi): harga diisi per baris sebagai total sesuai nota; tempat beli boleh
+  kosong; selisih total nota dan jumlah harga barang hanya diperingatkan. Belum dikonfirmasi apakah
+  client ingin tempat beli wajib diisi.
 
 ## 12. Perubahan terbaru
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Tahap 2 #7: harga total dan tempat beli (teks bebas, pemasok tidak tetap) per baris pembelian, riwayat harga pembelian di rincian barang, harga terakhir = pembelian atau master yang lebih baru. Migrasi `20261205014550_harga_tempat_beli`.                                    |
 | 2026-12-03 | Target stok (maksimum Pusat, target outlet), Daftar Belanja Pusat, saran jumlah permintaan, dan notifikasi tambahan untuk Super Admin dan admin outlet. Migrasi `20261203220000_target_stok`.                                                                                    |
 | 2026-12-03 | Waste berkategori (outlet dan Pusat), status kiriman Disiapkan → Dikirim → Diterima, permintaan "Diminta", delapan kategori barang FNB. Migrasi `20261203170000` sampai `20261203200100`.                                                                                        |
 | 2026-12-03 | Opname Gudang Pusat (Stok › Opname Pusat), sisa di akhir hari, selisih jadi penyesuaian. Migrasi `20261203150000_jenis_hitung_opname` dan `20261203150100_opname_pusat`.                                                                                                         |

@@ -40,8 +40,20 @@ describe("pembelian", () => {
         note: null,
         receipts: [receipt("1250000")],
         items: [
-          { itemId: gula.id, warehouseId: pusat.id, quantity: "50" },
-          { itemId: uht.id, warehouseId: tostii.id, quantity: "12" },
+          {
+            itemId: gula.id,
+            warehouseId: pusat.id,
+            quantity: "50",
+            lineTotal: "5000",
+            store: null,
+          },
+          {
+            itemId: uht.id,
+            warehouseId: tostii.id,
+            quantity: "12",
+            lineTotal: "1200",
+            store: null,
+          },
         ],
       });
       expect((await getStockLevels(tx, pusat.id, "2026-10-10")).get(gula.id)).toBe("50");
@@ -68,7 +80,15 @@ describe("pembelian", () => {
         date: "2026-10-10",
         note: "Pasar induk",
         receipts: [receipt("900000")],
-        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "50" }],
+        items: [
+          {
+            itemId: gula.id,
+            warehouseId: pusat.id,
+            quantity: "50",
+            lineTotal: "5000",
+            store: null,
+          },
+        ],
       });
       const movements = await tx.stockMovement.findMany({
         where: { purchaseItem: { purchaseId: purchase.id } },
@@ -92,7 +112,9 @@ describe("pembelian", () => {
         date: "2026-10-10",
         note: null,
         receipts: [receipt("100000")],
-        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5" }],
+        items: [
+          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
+        ],
       };
       await expect(createPurchase(tx, user, { ...base, receipts: [] })).rejects.toMatchObject({
         code: "RECEIPT_REQUIRED",
@@ -120,7 +142,15 @@ describe("pembelian", () => {
           date: "2026-10-10",
           note: null,
           receipts: [receipt("100000")],
-          items: [{ itemId: gula.id, warehouseId: tostii.id, quantity: "5" }],
+          items: [
+            {
+              itemId: gula.id,
+              warehouseId: tostii.id,
+              quantity: "5",
+              lineTotal: "500",
+              store: null,
+            },
+          ],
         }),
       ).rejects.toMatchObject({
         code: "ITEM_NOT_REGISTERED",
@@ -137,7 +167,9 @@ describe("pembelian", () => {
         date: "2026-10-10",
         note: null,
         receipts: [receipt("100000")],
-        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5" }],
+        items: [
+          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
+        ],
       };
       await expect(createPurchase(tx, admin, input)).rejects.toMatchObject({
         code: "UNAUTHORIZED",
@@ -153,7 +185,15 @@ describe("pembelian", () => {
         date: "2026-10-10",
         note: null,
         receipts: [receipt("900000")],
-        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "50" }],
+        items: [
+          {
+            itemId: gula.id,
+            warehouseId: pusat.id,
+            quantity: "50",
+            lineTotal: "5000",
+            store: null,
+          },
+        ],
       });
       const [kept] = await tx.purchaseReceipt.findMany({ where: { purchaseId: purchase.id } });
       await updatePurchase(tx, user, purchase.id, {
@@ -161,8 +201,14 @@ describe("pembelian", () => {
         note: "Koreksi jumlah",
         receipts: [{ ...receipt("950000"), id: kept.id }],
         items: [
-          { itemId: gula.id, warehouseId: pusat.id, quantity: "45" },
-          { itemId: uht.id, warehouseId: pusat.id, quantity: "6" },
+          {
+            itemId: gula.id,
+            warehouseId: pusat.id,
+            quantity: "45",
+            lineTotal: "4500",
+            store: null,
+          },
+          { itemId: uht.id, warehouseId: pusat.id, quantity: "6", lineTotal: "600", store: null },
         ],
       });
       const levels = await getStockLevels(tx, pusat.id, "2026-10-11");
@@ -187,7 +233,15 @@ describe("pembelian", () => {
         date: "2026-10-10",
         note: null,
         receipts: [receipt("300000")],
-        items: [{ itemId: uht.id, warehouseId: tostii.id, quantity: "12" }],
+        items: [
+          {
+            itemId: uht.id,
+            warehouseId: tostii.id,
+            quantity: "12",
+            lineTotal: "1200",
+            store: null,
+          },
+        ],
       });
       const first = await tx.shipment.findFirstOrThrow({ where: { purchaseId: purchase.id } });
 
@@ -196,7 +250,15 @@ describe("pembelian", () => {
         date: "2026-10-11",
         note: null,
         receipts: [receipt("350000")],
-        items: [{ itemId: uht.id, warehouseId: tostii.id, quantity: "14" }],
+        items: [
+          {
+            itemId: uht.id,
+            warehouseId: tostii.id,
+            quantity: "14",
+            lineTotal: "1400",
+            store: null,
+          },
+        ],
       });
       const reused = await tx.shipment.findUniqueOrThrow({
         where: { id: first.id },
@@ -211,7 +273,9 @@ describe("pembelian", () => {
         date: "2026-10-11",
         note: null,
         receipts: [receipt("350000")],
-        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5" }],
+        items: [
+          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
+        ],
       });
       const cancelled = await tx.shipment.findUniqueOrThrow({
         where: { id: first.id },
@@ -227,8 +291,8 @@ describe("pembelian", () => {
         note: null,
         receipts: [receipt("350000")],
         items: [
-          { itemId: gula.id, warehouseId: pusat.id, quantity: "5" },
-          { itemId: uht.id, warehouseId: tostii.id, quantity: "3" },
+          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
+          { itemId: uht.id, warehouseId: tostii.id, quantity: "3", lineTotal: "300", store: null },
         ],
       });
       const shipments = await tx.shipment.findMany({
@@ -280,7 +344,15 @@ describe("pembelian", () => {
         date: "2026-10-10",
         note: null,
         receipts: [receipt("900000")],
-        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "50" }],
+        items: [
+          {
+            itemId: gula.id,
+            warehouseId: pusat.id,
+            quantity: "50",
+            lineTotal: "5000",
+            store: null,
+          },
+        ],
       });
 
       // Stok menjadi 7 + 50 = 57

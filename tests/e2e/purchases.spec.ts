@@ -32,10 +32,18 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await chooseItem(page, "Barang baris 1", "Gula pasir");
   await chooseOption(page.getByLabel("Gudang tujuan baris 1"), "Pusat");
   await page.getByLabel("Jumlah baris 1").fill("50");
+  // Tempat beli teks bebas: nama toko baru diterima tanpa daftar pemasok.
+  await page.getByLabel("Tempat beli baris 1").fill("Toko Sembako Baru");
+  await page.getByLabel("Harga total baris 1").fill("1046000");
+  await expect(page.getByText("Harga total · Rp20.920 / kg")).toBeVisible();
   await page.getByRole("button", { name: "Tambah barang" }).click();
+  // Baris baru menyalin tempat beli baris sebelumnya.
+  await expect(page.getByLabel("Tempat beli baris 2")).toHaveValue("Toko Sembako Baru");
   await chooseItem(page, "Barang baris 2", "UHT");
   await chooseOption(page.getByLabel("Gudang tujuan baris 2"), "Tostii");
   await page.getByLabel("Jumlah baris 2").fill("12");
+  await page.getByLabel("Tempat beli baris 2").fill("Eceran");
+  await page.getByLabel("Harga total baris 2").fill("204000");
 
   await page.getByRole("button", { name: "Simpan pembelian" }).click();
   const confirm = page.getByRole("alertdialog");
@@ -45,6 +53,8 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
 
   await expect(page.getByText("Pembelian tersimpan.")).toBeVisible();
   await expect(page.getByText("Rp1.250.000").first()).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Toko Sembako Baru");
+  await expect(page.getByRole("main")).toContainText("Eceran");
   // Foto nota bisa dibuka Super Admin.
   const image = page.getByRole("img", { name: /Nota/ });
   await expect(image).toBeVisible();
@@ -76,6 +86,23 @@ test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo)
   await page.getByLabel("Jumlah baris 1").fill("30");
   await page.getByRole("button", { name: "Simpan pembelian" }).click();
   await expect(page.getByRole("main").getByText("Tambahkan minimal satu foto nota.")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+});
+
+test("pembelian tanpa harga barang tidak bisa disimpan", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+  await signIn(page, SUPER);
+  await page.goto("/super/stock/purchases/new");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#receipt-files").setInputFiles(fixture);
+  await page.getByLabel("Nominal nota 1").fill("60.000");
+  await chooseItem(page, "Barang baris 1", "Telur");
+  await chooseOption(page.getByLabel("Gudang tujuan baris 1"), "Pusat");
+  await page.getByLabel("Jumlah baris 1").fill("30");
+  await page.getByRole("button", { name: "Simpan pembelian" }).click();
+  await expect(
+    page.getByRole("main").getByText("Isi harga barang baris 1 sesuai nota."),
+  ).toBeVisible();
   await expect(page.getByRole("alertdialog")).toBeHidden();
 });
 

@@ -37,8 +37,9 @@ export async function toBuffer(workbook: ExcelJS.Workbook) {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
-// Rekap pembelian bulanan (KF-19): baris barang, kolom tanggal 1–31, total jumlah, dan nilai
-// menurut harga master pada tanggal pembeliannya.
+// Rekap pembelian bulanan (KF-19): baris barang, kolom tanggal 1–31, total jumlah, dan nilai.
+// Nilai memakai harga total baris pembelian; pembelian lama tanpa harga dinilai menurut harga
+// master pada tanggal pembeliannya.
 export async function purchaseRecapWorkbook(
   tx: Tx,
   user: UserContext,
@@ -81,7 +82,9 @@ export async function purchaseRecapWorkbook(
         candidate.itemId === line.itemId && candidate.effectiveFrom <= line.purchase.date,
     );
     // Aturan B6: nilai per baris pembelian dibulatkan, lalu dijumlah.
-    if (price) {
+    if (line.lineTotal) {
+      row.value = row.value.add(line.lineTotal);
+    } else if (price) {
       row.value = row.value.add(
         price.pricePerUnit.mul(line.quantity).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP),
       );
@@ -95,7 +98,7 @@ export async function purchaseRecapWorkbook(
   const sheet = workbook.addWorksheet("Rekap pembelian");
   sheet.addRow([`Rekap pembelian ${label}`]).font = { bold: true, size: 14 };
   sheet.addRow([
-    "Jumlah dibeli per tanggal (semua gudang); nilai memakai harga master pada tanggal pembelian.",
+    "Jumlah dibeli per tanggal (semua gudang); nilai = harga di nota (pembelian lama: harga master).",
   ]);
   styleHeader(
     sheet.addRow([
@@ -135,7 +138,7 @@ export async function purchaseRecapWorkbook(
   if (missing.size > 0) {
     sheet.addRow([]);
     sheet.addRow([
-      `Belum punya harga master (dinilai Rp0): ${[...missing].sort((a, b) => a.localeCompare(b, "id")).join(", ")}`,
+      `Belum punya harga (dinilai Rp0): ${[...missing].sort((a, b) => a.localeCompare(b, "id")).join(", ")}`,
     ]);
   }
   sheet.getColumn(2).width = 26;
@@ -250,7 +253,7 @@ export async function stockCardWorkbook(
   return workbook;
 }
 
-// Stok saat ini satu gudang (menu Stok Barang): stok, stok minimum, status, harga master, dan nilai.
+// Stok saat ini satu gudang (menu Stok Barang): stok, stok minimum, status, harga terakhir, dan nilai.
 export async function stockWorkbook(tx: Tx, user: UserContext, input: { warehouseId: number }) {
   assertSuperAdmin(user);
   const today = todayKey();

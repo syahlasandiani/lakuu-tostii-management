@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { savePurchaseAction } from "@/features/purchases/actions";
-import { formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import { formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { compressReceipt } from "@/lib/image";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import type { ActionResult } from "@/server/errors";
@@ -44,7 +44,15 @@ type ReceiptRow =
     }
   | { key: string; kind: "new"; file: File; previewUrl: string | null; amount: number | null };
 
-type ItemRow = { key: string; itemId: string; warehouseId: string; quantity: QuantityEntry };
+// lineTotal: harga total baris sesuai nota (rupiah bulat). store: tempat beli, teks bebas.
+type ItemRow = {
+  key: string;
+  itemId: string;
+  warehouseId: string;
+  quantity: QuantityEntry;
+  lineTotal: number | null;
+  store: string;
+};
 
 type PurchaseFormProps = {
   options: PurchaseFormOptions;
@@ -57,11 +65,19 @@ type PurchaseFormProps = {
 let counter = 0;
 const nextKey = () => `row-${++counter}`;
 
-// Selisih nominal nota dan nilai harga master yang dianggap perlu diperiksa ulang.
-const WARNING_RATIO = 0.2;
+const STORE_OPTIONS_ID = "purchase-store-options";
 
-function newItemRow(): ItemRow {
-  return { key: nextKey(), itemId: "", warehouseId: "", quantity: emptyQuantityEntry };
+// Baris baru menyalin tempat beli baris sebelumnya, karena biasanya beberapa barang dibeli di toko
+// yang sama.
+function newItemRow(store = ""): ItemRow {
+  return {
+    key: nextKey(),
+    itemId: "",
+    warehouseId: "",
+    quantity: emptyQuantityEntry,
+    lineTotal: null,
+    store,
+  };
 }
 
 export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
@@ -83,6 +99,8 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       itemId: String(line.itemId),
       warehouseId: String(line.warehouseId),
       quantity: { text: line.quantity.replace(".", ",") },
+      lineTotal: line.lineTotal === null ? null : Number(line.lineTotal),
+      store: line.store ?? "",
     })) ?? [{ ...newItemRow(), key: "item-0" }],
   );
   const [localError, setLocalError] = useState<string | null>(null);
@@ -118,17 +136,10 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   );
 
   const totalAmount = receipts.reduce((sum, receipt) => sum + (receipt.amount ?? 0), 0);
-  // Perkiraan nilai menurut harga master saat ini, hanya untuk pembanding dengan nominal nota.
-  const masterValue = items.reduce((sum, row) => {
-    const item = itemById.get(row.itemId);
-    const quantity = resolveQuantityEntry(row.quantity);
-    if (!item?.pricePerUnit || quantity.kind !== "ready") return sum;
-    return sum + Number(item.pricePerUnit) * quantity.value;
-  }, 0);
-  const farFromMaster =
-    masterValue > 0 &&
-    totalAmount > 0 &&
-    Math.abs(totalAmount - masterValue) / masterValue > WARNING_RATIO;
+  // Jumlah harga semua baris, dibandingkan dengan total nota. Selisih tidak menghalangi simpan
+  // (nota bisa memuat ongkos parkir, kantong plastik, atau potongan), tetapi diperlihatkan.
+  const linesTotal = items.reduce((sum, row) => sum + (row.lineTotal ?? 0), 0);
+  const noteDifference = totalAmount - linesTotal;
 
   async function addFiles(fileList: FileList | null) {
     if (!fileList?.length) return;
@@ -161,6 +172,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       if (quantity.kind === "invalid") return `Baris ${index + 1}: ${quantity.message}`;
       if (quantity.kind !== "ready" || quantity.value <= 0)
         return `Jumlah di baris ${index + 1} harus lebih dari 0.`;
+      if (!row.lineTotal) return `Isi harga barang baris ${index + 1} sesuai nota.`;
     }
     if (date > today) return "Tanggal tidak boleh lebih dari hari ini.";
     return null;
@@ -185,6 +197,8 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       form.append("itemId", row.itemId);
       form.append("warehouseId", row.warehouseId);
       form.append("quantity", quantity.kind === "ready" ? quantity.text : "");
+      form.append("lineTotal", String(row.lineTotal ?? ""));
+      form.append("store", row.store);
     }
     setConfirming(false);
     startTransition(() => formAction(form));
@@ -199,7 +213,13 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
         .map((row) => {
           const item = itemById.get(row.itemId);
           const quantity = resolveQuantityEntry(row.quantity);
-          return `${item?.name ?? ""} ${quantity.kind === "ready" ? formatQuantity(quantity.value, formatUnit(item?.unit ?? "")) : ""}`;
+          const amount =
+            quantity.kind === "ready"
+              ? formatQuantity(quantity.value, formatUnit(item?.unit ?? ""))
+              : "";
+          const price = row.lineTotal ? ` · ${formatRupiah(row.lineTotal)}` : "";
+          const store = row.store.trim() ? ` · ${row.store.trim()}` : "";
+          return `${item?.name ?? ""} ${amount}${price}${store}`;
         }),
     }),
   );
@@ -223,7 +243,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               id="purchase-note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="Misalnya nama toko"
+              placeholder="Misalnya belanja mingguan"
               autoComplete="off"
               className="h-11"
             />
@@ -322,34 +342,44 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
           <span>Jumlah</span>
           <span className="w-11" />
         </div>
-        <ul className="flex flex-col gap-fib-2 md:gap-fib-1">
+        <ul className="flex flex-col gap-fib-2">
           {items.map((row, index) => {
             const item = itemById.get(row.itemId);
+            const quantity = resolveQuantityEntry(row.quantity);
+            const unitLabel = formatUnit(item?.unit ?? "");
+            const unitPrice =
+              row.lineTotal && quantity.kind === "ready" && quantity.value > 0
+                ? row.lineTotal / quantity.value
+                : null;
             return (
               <li
                 key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 max-md:border-b max-md:pb-fib-2 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_14rem_auto] md:gap-fib-2"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 border-b pb-fib-2 last:border-0 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_14rem_auto] md:gap-x-fib-2"
               >
-                <ItemCombobox
-                  aria-label={`Barang baris ${index + 1}`}
-                  value={row.itemId}
-                  placeholder="Cari nama atau kode barang"
-                  options={itemOptions}
-                  onChange={(itemId) => {
-                    const nextItem = itemById.get(itemId);
-                    // Gudang tujuan disetel ulang bila barang baru tidak terdaftar di gudang yang dipilih.
-                    const keepWarehouse = nextItem?.warehouseIds.includes(Number(row.warehouseId));
-                    updateItem(row.key, {
-                      itemId,
-                      warehouseId: keepWarehouse ? row.warehouseId : "",
-                    });
-                  }}
-                />
+                <div className="md:col-start-1 md:row-start-1">
+                  <ItemCombobox
+                    aria-label={`Barang baris ${index + 1}`}
+                    value={row.itemId}
+                    placeholder="Cari nama atau kode barang"
+                    options={itemOptions}
+                    onChange={(itemId) => {
+                      const nextItem = itemById.get(itemId);
+                      // Gudang tujuan disetel ulang bila barang baru tidak terdaftar di gudang yang dipilih.
+                      const keepWarehouse = nextItem?.warehouseIds.includes(
+                        Number(row.warehouseId),
+                      );
+                      updateItem(row.key, {
+                        itemId,
+                        warehouseId: keepWarehouse ? row.warehouseId : "",
+                      });
+                    }}
+                  />
+                </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon-lg"
-                  className="size-11 md:order-last"
+                  className="size-11 md:col-start-4 md:row-start-1"
                   aria-label={`Hapus barang baris ${index + 1}`}
                   disabled={items.length === 1}
                   onClick={() =>
@@ -358,7 +388,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 >
                   <Trash2 aria-hidden />
                 </Button>
-                <div className="col-span-2 md:col-span-1">
+                <div className="col-span-2 md:col-span-1 md:col-start-2 md:row-start-1">
                   <Select
                     aria-label={`Gudang tujuan baris ${index + 1}`}
                     value={row.warehouseId}
@@ -377,7 +407,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                       ))}
                   </Select>
                 </div>
-                <div className="col-span-2 md:col-span-1">
+                <div className="col-span-2 md:col-span-1 md:col-start-3 md:row-start-1">
                   <QuantityField
                     id={`quantity-${row.key}`}
                     label={`Jumlah baris ${index + 1}`}
@@ -387,15 +417,55 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     onChange={(quantity) => updateItem(row.key, { quantity })}
                   />
                 </div>
+                {/* Tempat beli: teks bebas karena pemasok tidak tetap. Nama yang pernah dipakai
+                    muncul sebagai saran, tetapi nama baru tetap boleh diketik. */}
+                <div className="col-span-2 md:col-start-1 md:row-start-2">
+                  <Input
+                    aria-label={`Tempat beli baris ${index + 1}`}
+                    list={STORE_OPTIONS_ID}
+                    value={row.store}
+                    maxLength={80}
+                    autoComplete="off"
+                    placeholder="Tempat beli, misalnya Eceran"
+                    onChange={(event) => updateItem(row.key, { store: event.target.value })}
+                    className="h-11"
+                  />
+                </div>
+                <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-3 md:row-start-2">
+                  <MoneyInput
+                    aria-label={`Harga total baris ${index + 1}`}
+                    value={row.lineTotal}
+                    disabled={!item}
+                    onChange={(lineTotal) => updateItem(row.key, { lineTotal })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {unitPrice !== null
+                      ? `Harga total · ${formatPrice(Math.round(unitPrice * 100) / 100)} / ${unitLabel}`
+                      : "Harga total sesuai nota"}
+                  </p>
+                  {item?.lastPrice ? (
+                    <p className="text-xs text-muted-foreground">
+                      Terakhir {formatPrice(Number(item.lastPrice.pricePerUnit))} / {unitLabel}
+                      {item.lastPrice.store ? ` di ${item.lastPrice.store}` : ""}
+                    </p>
+                  ) : null}
+                </div>
               </li>
             );
           })}
         </ul>
+        <datalist id={STORE_OPTIONS_ID}>
+          {options.stores.map((store) => (
+            <option key={store} value={store} />
+          ))}
+        </datalist>
         <Button
           type="button"
           variant="outline"
           className="h-11 self-start px-fib-2"
-          onClick={() => setItems((current) => [...current, newItemRow()])}
+          onClick={() =>
+            setItems((current) => [...current, newItemRow(current.at(-1)?.store ?? "")])
+          }
         >
           <Plus aria-hidden />
           Tambah barang
@@ -410,7 +480,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               Total nota <span className="font-semibold">{formatRupiah(totalAmount)}</span>
             </p>
             <p className="text-xs text-muted-foreground">
-              Nilai menurut harga master {formatRupiah(Math.round(masterValue))}
+              Jumlah harga barang {formatRupiah(linesTotal)}
             </p>
           </div>
           <Button
@@ -455,11 +525,15 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               <p>
                 Total nota <span className="font-medium">{formatRupiah(totalAmount)}</span>
               </p>
-              {farFromMaster ? (
+              <p>
+                Jumlah harga barang <span className="font-medium">{formatRupiah(linesTotal)}</span>
+              </p>
+              {noteDifference !== 0 ? (
                 <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-fib-1 text-amber-800">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  Selisih lebih dari 20% dari harga master ({formatRupiah(Math.round(masterValue))}
-                  ).
+                  Total nota {noteDifference > 0 ? "lebih besar" : "lebih kecil"}{" "}
+                  {formatRupiah(Math.abs(noteDifference))} dari jumlah harga barang. Periksa lagi
+                  bila bukan karena ongkos atau potongan.
                 </p>
               ) : null}
             </div>

@@ -4,6 +4,11 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
+import { lastPurchasePrices } from "@/server/services/prices";
+import {
+  getPurchasePriceHistory,
+  type PurchasePriceHistoryRow,
+} from "@/server/services/purchase-queries";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
 // Data halaman master. Hanya Super Admin; semua angka dikirim sebagai teks desimal.
@@ -17,7 +22,13 @@ export type MasterItem = {
   unit: string;
   status: string;
   hasMovements: boolean;
-  currentPrice: { pricePerUnit: string; effectiveFrom: DateKey } | null;
+  // Harga terkini: yang paling baru antara harga pembelian terakhir dan harga master (lihat
+  // getPriceOn). prices hanya riwayat harga master.
+  currentPrice: {
+    pricePerUnit: string;
+    effectiveFrom: DateKey;
+    source: "purchase" | "master";
+  } | null;
   prices: { pricePerUnit: string; effectiveFrom: DateKey }[];
   // targetStock: stok maksimum di Pusat, target stok di outlet; null bila belum diatur.
   warehouses: { warehouseId: number; name: string; minStock: string; targetStock: string | null }[];
@@ -34,11 +45,31 @@ const itemInclude = {
 
 type ItemWithMaster = Prisma.ItemGetPayload<{ include: typeof itemInclude }>;
 
-function toMasterItem(item: ItemWithMaster, hasMovements: boolean, today: DateKey): MasterItem {
+type LastPurchasePrices = Awaited<ReturnType<typeof lastPurchasePrices>>;
+
+function toMasterItem(
+  item: ItemWithMaster,
+  hasMovements: boolean,
+  today: DateKey,
+  purchasePrices: LastPurchasePrices,
+): MasterItem {
   const prices = item.prices.map((price) => ({
     pricePerUnit: price.pricePerUnit.toString(),
     effectiveFrom: fromDbDate(price.effectiveFrom),
   }));
+  const master = prices.find((price) => price.effectiveFrom <= today);
+  const bought = purchasePrices.get(item.id);
+  // Tanggal sama: harga pembelian yang dipakai (sama dengan getPriceOn).
+  const currentPrice =
+    bought && (!master || bought.effectiveFrom >= master.effectiveFrom)
+      ? {
+          pricePerUnit: bought.pricePerUnit.toString(),
+          effectiveFrom: bought.effectiveFrom,
+          source: "purchase" as const,
+        }
+      : master
+        ? { ...master, source: "master" as const }
+        : null;
   return {
     id: item.id,
     code: item.code,
@@ -48,7 +79,7 @@ function toMasterItem(item: ItemWithMaster, hasMovements: boolean, today: DateKe
     unit: item.unit,
     status: item.status,
     hasMovements,
-    currentPrice: prices.find((price) => price.effectiveFrom <= today) ?? null,
+    currentPrice,
     prices,
     warehouses: item.warehouseItems.map((entry) => ({
       warehouseId: entry.warehouseId,
@@ -77,7 +108,7 @@ export async function getItemFormOptions(tx: Tx, user: UserContext) {
 
 export async function getMasterItems(tx: Tx, user: UserContext, today: DateKey) {
   assertSuperAdmin(user);
-  const [items, [categories, warehouses], movementCounts] = await Promise.all([
+  const [items, [categories, warehouses], movementCounts, purchasePrices] = await Promise.all([
     tx.item.findMany({
       where: { status: { in: ["active", "inactive"] } },
       orderBy: { code: "asc" },
@@ -85,9 +116,12 @@ export async function getMasterItems(tx: Tx, user: UserContext, today: DateKey) 
     }),
     masterOptions(tx),
     tx.stockMovement.groupBy({ by: ["itemId"], _count: { _all: true } }),
+    lastPurchasePrices(tx, today),
   ]);
   const withMovements = new Set(movementCounts.map((row) => row.itemId));
-  const rows = items.map((item) => toMasterItem(item, withMovements.has(item.id), today));
+  const rows = items.map((item) =>
+    toMasterItem(item, withMovements.has(item.id), today, purchasePrices),
+  );
   return { items: rows, categories, warehouses };
 }
 
@@ -95,7 +129,7 @@ export async function getMasterItems(tx: Tx, user: UserContext, today: DateKey) 
 // gudang beserta stok minimumnya.
 export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, today: DateKey) {
   assertSuperAdmin(user);
-  const [item, [categories, warehouses], stock] = await Promise.all([
+  const [item, [categories, warehouses], stock, purchasePrices, priceHistory] = await Promise.all([
     tx.item.findFirst({
       where: { id: itemId, status: { in: ["active", "inactive"] } },
       include: itemInclude,
@@ -106,11 +140,14 @@ export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, t
       where: { itemId, date: { lte: toDbDate(today) } },
       _sum: { quantity: true },
     }),
+    lastPurchasePrices(tx, today),
+    getPurchasePriceHistory(tx, user, itemId),
   ]);
   if (!item) return null;
-  const master = toMasterItem(item, stock.length > 0, today);
+  const master = toMasterItem(item, stock.length > 0, today, purchasePrices);
   return {
     item: master,
+    priceHistory: priceHistory satisfies PurchasePriceHistoryRow[],
     categories,
     warehouses,
     stock: warehouses.map((warehouse) => {

@@ -144,7 +144,15 @@ describe("opname Gudang Pusat", () => {
           date: "2026-10-10",
           note: null,
           receipts: [{ fileId: "2026-10/opname.jpg", fileName: "nota.jpg", amount: "10000" }],
-          items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "1" }],
+          items: [
+            {
+              itemId: gula.id,
+              warehouseId: pusat.id,
+              quantity: "1",
+              lineTotal: "100",
+              store: null,
+            },
+          ],
         }),
       ).rejects.toMatchObject({ code: "STOCKTAKE_DAY_LOCKED" });
       await shipment("2026-10-11");
@@ -165,7 +173,9 @@ describe("opname Gudang Pusat", () => {
         date: "2026-10-08",
         note: null,
         receipts: [{ fileId: "2026-10/telat.jpg", fileName: "nota.jpg", amount: "10000" }],
-        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5" }],
+        items: [
+          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
+        ],
       });
       expect(await level(tx, pusat.id, gula.id, "2026-10-08")).toBe("45");
       expect(await level(tx, pusat.id, gula.id, "2026-10-10")).toBe("37");

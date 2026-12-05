@@ -199,7 +199,8 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
                       <p>{priceLabel(item)}</p>
                       {item.currentPrice ? (
                         <p className="text-xs whitespace-nowrap text-muted-foreground">
-                          sejak {formatDateKey(item.currentPrice.effectiveFrom)}
+                          {item.currentPrice.source === "purchase" ? "dibeli" : "sejak"}{" "}
+                          {formatDateKey(item.currentPrice.effectiveFrom)}
                         </p>
                       ) : null}
                     </td>

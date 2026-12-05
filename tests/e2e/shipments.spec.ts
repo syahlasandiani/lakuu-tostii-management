@@ -68,8 +68,10 @@ test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }, testIn
   await page.getByRole("button", { name: "Batalkan" }).click();
   await page.getByLabel("Alasan pembatalan").fill("Salah outlet tujuan");
   await page.getByRole("button", { name: "Batalkan pengiriman" }).click();
-  // Pengiriman yang dibatalkan dihapus (spesifikasi 3.7), jadi kembali ke daftar.
-  await expect(page).toHaveURL(/\/super\/stock\/shipments$/);
+  // Kiriman yang dibatalkan tidak dihapus (Tahap 1 #4): tetap di rinciannya dengan status dan alasan.
+  await expect(page).toHaveURL(/\/super\/stock\/shipments\/\d+$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Dibatalkan");
+  await expect(page.getByText("Alasan: Salah outlet tujuan")).toBeVisible();
 });
 
 test("halaman pengiriman tidak bisa digeser ke samping", async ({ page }) => {

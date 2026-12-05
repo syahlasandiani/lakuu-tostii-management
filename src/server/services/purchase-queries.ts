@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
-import { getPriceOn } from "@/server/services/prices";
+import { lastPurchasePrices, unitPriceOf } from "@/server/services/prices";
 import { displayStatus, type ShipmentDisplayStatus } from "@/server/services/shipment-queries";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
@@ -17,6 +17,7 @@ export type PurchaseListRow = {
   itemSummary: string;
   itemCount: number;
   warehouses: string[];
+  stores: string[];
   receiptCount: number;
   totalAmount: string;
 };
@@ -36,7 +37,11 @@ export async function listPurchases(
       createdBy: { select: { name: true } },
       receipts: { select: { amount: true } },
       items: {
-        select: { item: { select: { name: true } }, warehouse: { select: { name: true } } },
+        select: {
+          store: true,
+          item: { select: { name: true } },
+          warehouse: { select: { name: true } },
+        },
         orderBy: { id: "asc" },
       },
     },
@@ -51,6 +56,7 @@ export async function listPurchases(
       .join(", "),
     itemCount: purchase.items.length,
     warehouses: [...new Set(purchase.items.map((line) => line.warehouse.name))],
+    stores: [...new Set(purchase.items.flatMap((line) => (line.store ? [line.store] : [])))],
     receiptCount: purchase.receipts.length,
     totalAmount: purchase.receipts
       .reduce((sum, receipt) => sum.add(receipt.amount), new Prisma.Decimal(0))
@@ -72,13 +78,17 @@ export type PurchaseDetail = {
     warehouseId: number;
     warehouse: string;
     quantity: string;
-    pricePerUnit: string | null;
-    masterValue: string | null;
+    // Harga total baris sesuai nota dan harga per satuan turunannya; kosong pada pembelian lama.
+    lineTotal: string | null;
+    unitPrice: string | null;
+    store: string | null;
   }[];
   // Kiriman ke outlet yang dibuat dari pembelian ini, beserta statusnya.
   shipments: { id: number; destination: string; status: ShipmentDisplayStatus }[];
   totalAmount: string;
-  totalMasterValue: string;
+  // Jumlah harga semua baris yang berharga, dan banyaknya baris tanpa harga (pembelian lama).
+  totalLines: string;
+  unpricedCount: number;
 };
 
 export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: number) {
@@ -107,17 +117,12 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
   if (!purchase) return null;
   const date = fromDbDate(purchase.date);
 
-  let totalMasterValue = new Prisma.Decimal(0);
-  const items = [];
-  for (const line of purchase.items) {
-    // Nilai master memakai harga yang berlaku pada tanggal pembelian.
-    const price = await getPriceOn(tx, line.itemId, date);
-    // Aturan B6: dibulatkan per baris, total = jumlah baris yang sudah dibulatkan.
-    const value = price
-      ? price.pricePerUnit.mul(line.quantity).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
-      : null;
-    if (value) totalMasterValue = totalMasterValue.add(value);
-    items.push({
+  let totalLines = new Prisma.Decimal(0);
+  let unpricedCount = 0;
+  const items = purchase.items.map((line) => {
+    if (line.lineTotal) totalLines = totalLines.add(line.lineTotal);
+    else unpricedCount++;
+    return {
       itemId: line.itemId,
       code: line.item.code,
       name: line.item.name,
@@ -125,10 +130,11 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
       warehouseId: line.warehouseId,
       warehouse: line.warehouse.name,
       quantity: line.quantity.toString(),
-      pricePerUnit: price?.pricePerUnit.toString() ?? null,
-      masterValue: value?.toFixed(0) ?? null,
-    });
-  }
+      lineTotal: line.lineTotal?.toFixed(0) ?? null,
+      unitPrice: line.lineTotal ? unitPriceOf(line.lineTotal, line.quantity).toString() : null,
+      store: line.store,
+    };
+  });
 
   const detail: PurchaseDetail = {
     id: purchase.id,
@@ -150,16 +156,23 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
     totalAmount: purchase.receipts
       .reduce((sum, receipt) => sum.add(receipt.amount), new Prisma.Decimal(0))
       .toFixed(0),
-    totalMasterValue: totalMasterValue.toFixed(0),
+    totalLines: totalLines.toFixed(0),
+    unpricedCount,
   };
   return detail;
 }
 
-// Pilihan untuk form pembelian: barang aktif beserta gudang tempat barang itu terdaftar, dan harga
-// terkini untuk perbandingan dengan nominal nota.
-export async function getPurchaseFormOptions(tx: Tx, user: UserContext, date: DateKey) {
+// Pilihan untuk form pembelian: barang aktif beserta gudang tempat barang itu terdaftar dan harga
+// pembelian terakhirnya (sebagai panduan saat mengisi harga), serta nama tempat beli yang pernah
+// dipakai sebagai saran. Saran tidak membatasi isian: tempat beli baru tetap boleh diketik.
+export async function getPurchaseFormOptions(
+  tx: Tx,
+  user: UserContext,
+  date: DateKey,
+  editingPurchaseId?: number,
+) {
   assertSuperAdmin(user);
-  const [items, warehouses] = await Promise.all([
+  const [items, warehouses, lastPrices, stores] = await Promise.all([
     tx.item.findMany({
       where: { status: "active" },
       orderBy: { name: "asc" },
@@ -175,18 +188,78 @@ export async function getPurchaseFormOptions(tx: Tx, user: UserContext, date: Da
       orderBy: [{ type: "asc" }, { id: "asc" }],
       select: { id: true, name: true },
     }),
+    lastPurchasePrices(tx, date, editingPurchaseId),
+    tx.$queryRaw<{ store: string }[]>`
+      SELECT store FROM purchase_items
+      WHERE store IS NOT NULL
+      GROUP BY store
+      ORDER BY max(id) DESC
+      LIMIT 200`,
   ]);
-  const withPrices = await Promise.all(
-    items.map(async (item) => ({
-      id: item.id,
-      code: item.code,
-      name: item.name,
-      unit: item.unit,
-      warehouseIds: item.warehouseItems.map((entry) => entry.warehouseId),
-      pricePerUnit: (await getPriceOn(tx, item.id, date))?.pricePerUnit.toString() ?? null,
-    })),
-  );
-  return { items: withPrices, warehouses };
+  return {
+    items: items.map((item) => {
+      const last = lastPrices.get(item.id);
+      return {
+        id: item.id,
+        code: item.code,
+        name: item.name,
+        unit: item.unit,
+        warehouseIds: item.warehouseItems.map((entry) => entry.warehouseId),
+        lastPrice: last
+          ? {
+              pricePerUnit: last.pricePerUnit.toString(),
+              date: last.effectiveFrom,
+              store: last.store,
+            }
+          : null,
+      };
+    }),
+    warehouses,
+    stores: stores.map((row) => row.store),
+  };
 }
 
 export type PurchaseFormOptions = Awaited<ReturnType<typeof getPurchaseFormOptions>>;
+
+// Riwayat harga pembelian satu barang (rincian barang), terbaru dulu. Terbentuk otomatis dari baris
+// pembelian yang berharga.
+export type PurchasePriceHistoryRow = {
+  purchaseId: number;
+  date: DateKey;
+  store: string | null;
+  warehouse: string;
+  quantity: string;
+  lineTotal: string;
+  unitPrice: string;
+};
+
+export async function getPurchasePriceHistory(
+  tx: Tx,
+  user: UserContext,
+  itemId: number,
+  limit = 20,
+) {
+  assertSuperAdmin(user);
+  const lines = await tx.purchaseItem.findMany({
+    where: { itemId, lineTotal: { not: null } },
+    orderBy: [{ purchase: { date: "desc" } }, { id: "desc" }],
+    take: limit,
+    select: {
+      purchaseId: true,
+      quantity: true,
+      lineTotal: true,
+      store: true,
+      purchase: { select: { date: true } },
+      warehouse: { select: { name: true } },
+    },
+  });
+  return lines.map((line): PurchasePriceHistoryRow => ({
+    purchaseId: line.purchaseId,
+    date: fromDbDate(line.purchase.date),
+    store: line.store,
+    warehouse: line.warehouse.name,
+    quantity: line.quantity.toString(),
+    lineTotal: line.lineTotal!.toFixed(0),
+    unitPrice: unitPriceOf(line.lineTotal!, line.quantity).toString(),
+  }));
+}

@@ -9,12 +9,12 @@ import { SummaryStrip } from "@/components/shared/summary-strip";
 import { cn } from "@/lib/utils";
 import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
-import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import { formatDateKey, formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import type { PurchaseDetail as Detail } from "@/server/services/purchase-queries";
 import { PageHeader } from "@/components/layout/page-header";
 
 export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; justSaved: boolean }) {
-  const difference = Number(purchase.totalAmount) - Number(purchase.totalMasterValue);
+  const difference = Number(purchase.totalAmount) - Number(purchase.totalLines);
 
   return (
     <>
@@ -39,11 +39,15 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
         items={[
           { label: "Total nota (uang keluar)", value: formatRupiah(Number(purchase.totalAmount)) },
           {
-            label: "Nilai menurut harga master",
-            value: formatRupiah(Number(purchase.totalMasterValue)),
+            label: "Jumlah harga barang",
+            value: formatRupiah(Number(purchase.totalLines)),
+            note:
+              purchase.unpricedCount > 0
+                ? `${purchase.unpricedCount} barang belum berharga`
+                : undefined,
           },
           {
-            label: "Selisih nota dan master",
+            label: "Selisih nota dan barang",
             value: `${difference > 0 ? "+" : ""}${formatRupiah(difference)}`,
           },
         ]}
@@ -109,7 +113,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
       <SectionCard title="Barang">
         <table className="hidden w-full table-fixed border-collapse md:table">
           <colgroup>
-            {[34, 20, 16, 15, 15].map((width, index) => (
+            {[26, 15, 13, 18, 14, 14].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -124,11 +128,14 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
               <th scope="col" className={cn(headCell, numberCell)}>
                 Jumlah
               </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Harga master
+              <th scope="col" className={headCell}>
+                Tempat beli
               </th>
               <th scope="col" className={cn(headCell, numberCell)}>
-                Nilai
+                Harga
+              </th>
+              <th scope="col" className={cn(headCell, numberCell)}>
+                Per satuan
               </th>
             </tr>
           </thead>
@@ -143,13 +150,14 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
                 <td className={cn(bodyCell, numberCell)}>
                   {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
                 </td>
+                <td className={cn(bodyCell, "truncate")}>{line.store ?? "–"}</td>
                 <td className={cn(bodyCell, numberCell)}>
-                  {line.pricePerUnit
-                    ? `${formatRupiah(Number(line.pricePerUnit))} / ${formatUnit(line.unit)}`
-                    : "–"}
+                  {line.lineTotal ? formatRupiah(Number(line.lineTotal)) : "–"}
                 </td>
                 <td className={cn(bodyCell, numberCell)}>
-                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "–"}
+                  {line.unitPrice
+                    ? `${formatPrice(Number(line.unitPrice))} / ${formatUnit(line.unit)}`
+                    : "–"}
                 </td>
               </tr>
             ))}
@@ -163,14 +171,17 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
             >
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="font-medium">{line.name}</span>
-                <span className="text-xs text-muted-foreground">Ke {line.warehouse}</span>
+                <span className="text-xs text-muted-foreground">
+                  Ke {line.warehouse}
+                  {line.store ? ` · ${line.store}` : ""}
+                </span>
               </span>
               <span className="flex shrink-0 flex-col items-end">
                 <span className="font-medium">
                   {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {line.masterValue ? formatRupiah(Number(line.masterValue)) : "–"}
+                  {line.lineTotal ? formatRupiah(Number(line.lineTotal)) : "Belum berharga"}
                 </span>
               </span>
             </li>

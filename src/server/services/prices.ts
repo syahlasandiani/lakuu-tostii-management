@@ -2,22 +2,106 @@ import "server-only";
 
 import { formatDateKey } from "@/lib/format";
 
+import { Prisma } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
-import { toDbDate, type DateKey } from "@/server/time";
+import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
-// Harga yang berlaku pada tanggal tertentu: baris dengan tanggal berlaku terakhir yang tidak melewati tanggal itu.
-export async function getPriceOn(tx: Tx, itemId: number, dateKey: DateKey) {
-  const price = await tx.itemPrice.findFirst({
-    where: { itemId, effectiveFrom: { lte: toDbDate(dateKey) } },
-    orderBy: { effectiveFrom: "desc" },
-    select: { pricePerUnit: true, effectiveFrom: true },
+// Asal harga: dari pembelian (harga total baris / jumlah) atau dari harga master yang diisi manual.
+export type PriceSource = "purchase" | "master";
+
+export type PriceOn = {
+  pricePerUnit: Prisma.Decimal;
+  effectiveFrom: Date;
+  source: PriceSource;
+};
+
+// Harga per satuan dari satu baris pembelian, dibulatkan ke 2 angka desimal (setengah ke atas).
+export function unitPriceOf(lineTotal: Prisma.Decimal, quantity: Prisma.Decimal) {
+  return lineTotal.div(quantity).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+}
+
+// Harga pembelian terakhir yang tidak melewati tanggal itu (pembelian dengan harga saja).
+async function lastPurchasePrice(tx: Tx, itemId: number, dateKey: DateKey) {
+  return tx.purchaseItem.findFirst({
+    where: {
+      itemId,
+      lineTotal: { not: null },
+      purchase: { date: { lte: toDbDate(dateKey) } },
+    },
+    orderBy: [{ purchase: { date: "desc" } }, { id: "desc" }],
+    select: { lineTotal: true, quantity: true, purchase: { select: { date: true } } },
   });
-  return price;
+}
+
+// Harga yang berlaku pada tanggal tertentu (Tahap 2, 5 Desember 2026): yang paling baru di antara
+// harga pembelian terakhir dan harga master terakhir, keduanya tidak melewati tanggal itu. Bila
+// tanggalnya sama, harga pembelian yang dipakai. Harga master tetap menjadi cadangan untuk barang
+// yang belum pernah dibeli lewat sistem dan untuk menilai stok awal.
+export async function getPriceOn(
+  tx: Tx,
+  itemId: number,
+  dateKey: DateKey,
+): Promise<PriceOn | null> {
+  const [master, purchase] = await Promise.all([
+    tx.itemPrice.findFirst({
+      where: { itemId, effectiveFrom: { lte: toDbDate(dateKey) } },
+      orderBy: { effectiveFrom: "desc" },
+      select: { pricePerUnit: true, effectiveFrom: true },
+    }),
+    lastPurchasePrice(tx, itemId, dateKey),
+  ]);
+  const fromPurchase: PriceOn | null =
+    purchase?.lineTotal != null
+      ? {
+          pricePerUnit: unitPriceOf(purchase.lineTotal, purchase.quantity),
+          effectiveFrom: purchase.purchase.date,
+          source: "purchase",
+        }
+      : null;
+  const fromMaster: PriceOn | null = master ? { ...master, source: "master" } : null;
+  if (fromPurchase && fromMaster) {
+    return fromMaster.effectiveFrom > fromPurchase.effectiveFrom ? fromMaster : fromPurchase;
+  }
+  return fromPurchase ?? fromMaster;
+}
+
+// Harga pembelian terakhir semua barang sampai tanggal itu, sekali kueri (untuk daftar barang).
+// excludePurchaseId: pembelian yang sedang diubah tidak dihitung sebagai "harga terakhir".
+export async function lastPurchasePrices(tx: Tx, dateKey: DateKey, excludePurchaseId = 0) {
+  const rows = await tx.$queryRaw<
+    {
+      item_id: number;
+      line_total: Prisma.Decimal;
+      quantity: Prisma.Decimal;
+      store: string | null;
+      date: Date;
+    }[]
+  >`
+    SELECT DISTINCT ON (pi.item_id) pi.item_id, pi.line_total, pi.quantity, pi.store, p.date
+    FROM purchase_items pi
+    JOIN purchases p ON p.id = pi.purchase_id
+    WHERE pi.line_total IS NOT NULL
+      AND p.date <= ${toDbDate(dateKey)}
+      AND p.id <> ${excludePurchaseId}
+    ORDER BY pi.item_id, p.date DESC, pi.id DESC`;
+  return new Map(
+    rows.map((row) => [
+      row.item_id,
+      {
+        pricePerUnit: unitPriceOf(
+          new Prisma.Decimal(row.line_total),
+          new Prisma.Decimal(row.quantity),
+        ),
+        effectiveFrom: fromDbDate(row.date),
+        store: row.store,
+      },
+    ]),
+  );
 }
 
 // Mengubah harga berarti menambah baris baru; harga lama tidak diubah (briefing: Satuan dan harga).

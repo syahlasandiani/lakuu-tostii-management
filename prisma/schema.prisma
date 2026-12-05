@@ -288,13 +288,18 @@ model PurchaseReceipt {
   @@map("purchase_receipts")
 }
 
-// pembelian_item: gudang tujuan per barang.
+// pembelian_item: gudang tujuan per barang. Sejak Tahap 2 (5 Desember 2026) tiap baris membawa
+// harga total baris sesuai nota (rupiah bulat) dan tempat beli. Tempat beli teks bebas karena
+// pemasok tidak tetap (toko mana saja, "Eceran", "Pasar"); tidak ada tabel pemasok. Harga per
+// satuan = harga total / jumlah, dihitung saat dibaca. Pembelian sebelum Tahap 2 harganya kosong.
 model PurchaseItem {
   id          Int      @id @default(autoincrement())
   purchaseId  Int      @map("purchase_id")
   itemId      Int      @map("item_id")
   warehouseId Int      @map("warehouse_id")
   quantity    Decimal  @db.Decimal(14, 3)
+  lineTotal   Decimal? @map("line_total") @db.Decimal(16, 0)
+  store       String?
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -306,6 +311,7 @@ model PurchaseItem {
   shipmentItem   ShipmentItem?
 
   @@index([purchaseId])
+  @@index([itemId])
   @@map("purchase_items")
 }
 

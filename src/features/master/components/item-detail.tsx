@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Pencil, Plus, RotateCcw, Trash2, Warehouse } from "lucide-react";
@@ -20,7 +21,7 @@ import {
 } from "@/features/master/components/items-view";
 import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
 import { getStockStatus } from "@/features/stock/lib/stock-status";
-import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import { formatDateKey, formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import type { MasterItemDetail } from "@/server/services/master-queries";
 
 type Dialog = "edit" | "price" | "warehouses" | "delete" | "activate" | null;
@@ -28,7 +29,7 @@ type Dialog = "edit" | "price" | "warehouses" | "delete" | "activate" | null;
 // Rincian satu barang (spesifikasi 5.3): semua tindakan untuk barang ini ada di sini sebagai tombol.
 export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today: string }) {
   const router = useRouter();
-  const { item, categories, warehouses, stock } = detail;
+  const { item, categories, warehouses, stock, priceHistory } = detail;
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   const unit = formatUnit(item.unit);
@@ -64,8 +65,45 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         <p className="rounded-lg bg-zinc-100 p-fib-2 text-sm text-zinc-800">Barang ini nonaktif.</p>
       )}
 
+      <SectionCard title="Harga pembelian">
+        {priceHistory.length === 0 ? (
+          <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
+            Belum ada pembelian berharga.
+          </p>
+        ) : (
+          <ul className="flex flex-col">
+            {priceHistory.map((row, index) => (
+              <li
+                key={`${row.purchaseId}-${index}`}
+                className="flex flex-wrap items-center justify-between gap-fib-1 border-b py-fib-1 text-sm last:border-0"
+              >
+                <Link
+                  href={`/super/stock/purchases/${row.purchaseId}`}
+                  className="flex min-w-0 flex-col leading-tight transition-colors hover:text-primary"
+                >
+                  <span className="flex items-center gap-fib-1">
+                    {formatDateKey(row.date)}
+                    {index === 0 && item.currentPrice?.source === "purchase" ? (
+                      <StatusBadge tone="done" label="Berlaku" />
+                    ) : null}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {row.store ?? "Tempat beli tidak diisi"} ·{" "}
+                    {formatQuantity(Number(row.quantity), unit)} ·{" "}
+                    {formatRupiah(Number(row.lineTotal))}
+                  </span>
+                </Link>
+                <span className="font-medium">
+                  {formatPrice(Number(row.unitPrice))} / {unit}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
+
       <SectionCard
-        title="Harga per satuan"
+        title="Harga master"
         action={
           <Button variant="outline" className="h-11 px-fib-2" onClick={() => setDialog("price")}>
             <Plus aria-hidden />
@@ -75,12 +113,14 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
       >
         {item.prices.length === 0 ? (
           <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
-            Belum ada harga.
+            Belum ada harga master.
           </p>
         ) : (
           <ul className="flex flex-col">
             {item.prices.map((price) => {
-              const current = price.effectiveFrom === item.currentPrice?.effectiveFrom;
+              const current =
+                item.currentPrice?.source === "master" &&
+                price.effectiveFrom === item.currentPrice.effectiveFrom;
               return (
                 <li
                   key={price.effectiveFrom}

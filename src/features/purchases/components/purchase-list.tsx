@@ -102,7 +102,14 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
                     className="relative border-b transition-colors hover:bg-surface/60"
                   >
                     <td className={cn(bodyCell, "whitespace-nowrap")}>{formatDateKey(row.date)}</td>
-                    <td className={cn(bodyCell, "truncate")}>{itemsLabel(row)}</td>
+                    <td className={bodyCell}>
+                      <p className="truncate">{itemsLabel(row)}</p>
+                      {row.stores.length > 0 ? (
+                        <p className="truncate text-xs text-muted-foreground">
+                          {row.stores.join(", ")}
+                        </p>
+                      ) : null}
+                    </td>
                     <td className={cn(bodyCell, "truncate")}>{row.warehouses.join(", ")}</td>
                     <td className={cn(bodyCell, "truncate")}>{row.createdBy}</td>
                     <td className={cn(bodyCell, numberCell)}>
@@ -139,6 +146,11 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
                       <span className="text-xs text-muted-foreground">
                         {formatDateKey(row.date)} · {row.warehouses.join(", ")}
                       </span>
+                      {row.stores.length > 0 ? (
+                        <span className="truncate text-xs text-muted-foreground">
+                          {row.stores.join(", ")}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
                       <span className="font-medium">{formatRupiah(Number(row.totalAmount))}</span>

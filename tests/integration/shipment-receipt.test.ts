@@ -325,9 +325,9 @@ describe("pembelian langsung ke outlet", () => {
       note: null,
       receipts: [{ fileId: "uji/nota-langsung.jpg", fileName: "nota.jpg", amount: "150000" }],
       items: [
-        { itemId: gula.id, warehouseId: pusat.id, quantity: "6" },
-        { itemId: gula.id, warehouseId: outlet.id, quantity: "4" },
-        { itemId: cup.id, warehouseId: outlet.id, quantity: "20" },
+        { itemId: gula.id, warehouseId: pusat.id, quantity: "6", lineTotal: "600", store: null },
+        { itemId: gula.id, warehouseId: outlet.id, quantity: "4", lineTotal: "400", store: null },
+        { itemId: cup.id, warehouseId: outlet.id, quantity: "20", lineTotal: "2000", store: null },
       ],
     };
     const purchase = await createPurchase(tx, boss, input);

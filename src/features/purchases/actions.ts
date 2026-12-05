@@ -8,7 +8,13 @@ import { parseQuantity } from "@/lib/quantity";
 import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { BusinessError, errorMessages, type ActionResult } from "@/server/errors";
-import { createPurchase, updatePurchase, type ReceiptInput } from "@/server/services/purchases";
+import {
+  createPurchase,
+  normalizeStore,
+  STORE_MAX_LENGTH,
+  updatePurchase,
+  type ReceiptInput,
+} from "@/server/services/purchases";
 import { isAllowedReceipt, saveReceipt } from "@/server/storage/receipts";
 import { isValidDateKey } from "@/server/time";
 
@@ -24,7 +30,7 @@ function money(value: FormDataEntryValue | null) {
 }
 
 // Satu aksi untuk mencatat dan mengubah pembelian. Isian berulang dikirim sebagai daftar sejajar:
-// barang (itemId, warehouseId, quantity), nota baru (receiptFile, receiptAmount), dan nota lama yang
+// barang (itemId, warehouseId, quantity, lineTotal, store), nota baru (receiptFile, receiptAmount), dan nota lama yang
 // dipertahankan saat mengubah (keptReceiptId, keptReceiptAmount).
 export async function savePurchaseAction(
   _prev: ActionResult | null,
@@ -40,6 +46,8 @@ export async function savePurchaseAction(
   const itemIds = form.getAll("itemId");
   const warehouseIds = form.getAll("warehouseId");
   const quantities = form.getAll("quantity");
+  const lineTotals = form.getAll("lineTotal");
+  const stores = form.getAll("store");
   const items = [];
   for (let index = 0; index < itemIds.length; index++) {
     const itemId = id.safeParse(itemIds[index]);
@@ -51,7 +59,21 @@ export async function savePurchaseAction(
     if (quantity.kind !== "valid" || quantity.value <= 0) {
       return fail(`Jumlah barang baris ${index + 1} harus angka lebih dari 0.`);
     }
-    items.push({ itemId: itemId.data, warehouseId: warehouseId.data, quantity: quantity.text });
+    const lineTotal = money(lineTotals[index] ?? null);
+    if (lineTotal === null || /^0+$/.test(lineTotal)) {
+      return fail(`Isi harga barang baris ${index + 1} sesuai nota.`);
+    }
+    const store = normalizeStore(String(stores[index] ?? ""));
+    if (store && store.length > STORE_MAX_LENGTH) {
+      return fail(`Tempat beli baris ${index + 1} maksimal ${STORE_MAX_LENGTH} karakter.`);
+    }
+    items.push({
+      itemId: itemId.data,
+      warehouseId: warehouseId.data,
+      quantity: quantity.text,
+      lineTotal,
+      store,
+    });
   }
 
   const receipts: ReceiptInput[] = [];

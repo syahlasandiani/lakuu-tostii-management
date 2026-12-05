@@ -26,7 +26,45 @@ export type ReceiptInput = {
   amount: string;
 };
 
-export type PurchaseItemInput = { itemId: number; warehouseId: number; quantity: string };
+// lineTotal: harga total baris sesuai nota, rupiah bulat (wajib, lebih dari 0). store: tempat beli,
+// teks bebas karena pemasok tidak tetap; kosong boleh.
+export type PurchaseItemInput = {
+  itemId: number;
+  warehouseId: number;
+  quantity: string;
+  lineTotal: string;
+  store: string | null;
+};
+
+export const STORE_MAX_LENGTH = 80;
+
+// Tempat beli dirapikan: spasi di awal/akhir dibuang dan spasi ganda dijadikan satu.
+export function normalizeStore(text: string | null | undefined) {
+  const cleaned = (text ?? "").replace(/\s+/g, " ").trim();
+  return cleaned === "" ? null : cleaned;
+}
+
+// Nama toko yang sudah pernah dipakai dengan huruf besar-kecil berbeda ("indomaret" dan
+// "Indomaret") disamakan dengan penulisan yang terakhir dipakai, supaya riwayat harga tidak
+// terpecah. Nama baru diterima apa adanya.
+async function canonicalStores(tx: Tx, items: PurchaseItemInput[]) {
+  const spelling = new Map<string, string>();
+  for (const line of items) {
+    if (!line.store) continue;
+    const key = line.store.toLocaleLowerCase("id");
+    if (spelling.has(key)) continue;
+    const existing = await tx.purchaseItem.findFirst({
+      where: { store: { equals: line.store, mode: "insensitive" } },
+      orderBy: { id: "desc" },
+      select: { store: true },
+    });
+    spelling.set(key, existing?.store ?? line.store);
+  }
+  return items.map((line) => ({
+    ...line,
+    store: line.store ? spelling.get(line.store.toLocaleLowerCase("id"))! : null,
+  }));
+}
 
 export type PurchaseInput = {
   date: DateKey;
@@ -51,7 +89,19 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
   }
 
   const seen = new Set<string>();
-  for (const line of input.items) {
+  for (const [index, line] of input.items.entries()) {
+    if (!/^\d{1,16}$/.test(line.lineTotal) || /^0+$/.test(line.lineTotal)) {
+      throw new BusinessError(
+        "INVALID_INPUT",
+        `Harga barang baris ${index + 1} harus rupiah bulat lebih dari 0.`,
+      );
+    }
+    if (line.store && line.store.length > STORE_MAX_LENGTH) {
+      throw new BusinessError(
+        "INVALID_INPUT",
+        `Tempat beli baris ${index + 1} maksimal ${STORE_MAX_LENGTH} karakter.`,
+      );
+    }
     const registration = await tx.warehouseItem.findUnique({
       where: { itemId_warehouseId: { itemId: line.itemId, warehouseId: line.warehouseId } },
       select: {
@@ -122,6 +172,8 @@ async function createItemsWithMovements(
         itemId: line.itemId,
         warehouseId: line.warehouseId,
         quantity: line.quantity,
+        lineTotal: line.lineTotal,
+        store: line.store,
       },
     });
     if (typeOf.get(line.warehouseId) === "central") {
@@ -216,10 +268,16 @@ function snapshot(input: PurchaseInput) {
   };
 }
 
+async function prepare(tx: Tx, input: PurchaseInput): Promise<PurchaseInput> {
+  const items = input.items.map((line) => ({ ...line, store: normalizeStore(line.store) }));
+  return { ...input, items: await canonicalStores(tx, items) };
+}
+
 // Stok Gudang Pusat langsung bertambah saat pembelian disimpan; tidak ada persetujuan. Barang untuk
 // outlet menunggu diterima outlet.
-export async function createPurchase(tx: Tx, user: UserContext, input: PurchaseInput) {
+export async function createPurchase(tx: Tx, user: UserContext, rawInput: PurchaseInput) {
   assertSuperAdmin(user);
+  const input = await prepare(tx, rawInput);
   await validate(tx, input);
   await lockPairs(tx, pairsOf(input.items));
   await assertNoStocktakeOn(tx, pairsOf(input.items), [input.date]);
@@ -257,9 +315,10 @@ export async function updatePurchase(
   tx: Tx,
   user: UserContext,
   purchaseId: number,
-  input: PurchaseInput,
+  rawInput: PurchaseInput,
 ) {
   assertSuperAdmin(user);
+  const input = await prepare(tx, rawInput);
   // Kunci kirimannya dulu, supaya outlet tidak menekan Diterima di tengah perubahan.
   await tx.$queryRaw`SELECT id FROM shipments WHERE purchase_id = ${purchaseId} FOR UPDATE`;
   const before = await tx.purchase.findUnique({
@@ -340,6 +399,14 @@ export async function updatePurchase(
     });
     await markCancelled(tx, user, shipment, "Barang untuk outlet ini dihapus dari pembelian.");
   }
+  // Harga dan tempat beli tetap boleh dibetulkan pada barang yang sudah diterima outlet, karena tidak
+  // mengubah stok: barisnya diperbarui di tempat.
+  for (const line of input.items.filter((entry) => locked.has(entry.warehouseId))) {
+    await tx.purchaseItem.updateMany({
+      where: { purchaseId, warehouseId: line.warehouseId, itemId: line.itemId },
+      data: { lineTotal: line.lineTotal, store: line.store },
+    });
+  }
   await tx.purchaseItem.deleteMany({ where: { purchaseId, warehouseId: { notIn: lockedIds } } });
   await createItemsWithMovements(
     tx,
@@ -372,10 +439,12 @@ export async function updatePurchase(
       date: oldDate,
       note: before.note,
       receipts: before.receipts.map(({ fileName, amount }) => ({ fileName, amount })),
-      items: before.items.map(({ itemId, warehouseId, quantity }) => ({
+      items: before.items.map(({ itemId, warehouseId, quantity, lineTotal, store }) => ({
         itemId,
         warehouseId,
         quantity,
+        lineTotal,
+        store,
       })),
     },
     newValues: snapshot(input),

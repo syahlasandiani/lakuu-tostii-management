@@ -33,7 +33,7 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
     page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-  await expect(section("Harga per satuan").getByText(/Rp18\.000 \/ kg/)).toBeVisible();
+  await expect(section("Harga master").getByText(/Rp18\.000 \/ kg/)).toBeVisible();
   await expect(section("Gudang").getByText("Belum terdaftar")).toHaveCount(0);
 
   // Barang yang belum dipakai dihapus permanen dan hilang dari daftar.

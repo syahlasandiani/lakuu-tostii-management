@@ -40,7 +40,7 @@ export async function ShoppingList() {
           {
             label: "Estimasi biaya",
             value: formatRupiah(Number(total)),
-            note: "Menurut harga master hari ini",
+            note: "Menurut harga terakhir",
           },
           {
             label: "Belum punya stok minimum",

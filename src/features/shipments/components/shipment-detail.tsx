@@ -201,7 +201,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
                       .join(" · "),
                   },
           {
-            label: "Nilai dikirim menurut harga master",
+            label: "Nilai dikirim menurut harga terakhir",
             value: formatRupiah(Number(shipment.totalMasterValue)),
           },
         ]}
