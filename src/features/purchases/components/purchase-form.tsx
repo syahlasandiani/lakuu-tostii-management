@@ -266,12 +266,11 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               className="h-11"
             />
           </Field>
-          <Field label="Catatan (opsional)" htmlFor="purchase-note">
+          <Field label="Catatan" htmlFor="purchase-note">
             <Input
               id="purchase-note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="Misalnya belanja mingguan"
               autoComplete="off"
               className="h-11"
             />

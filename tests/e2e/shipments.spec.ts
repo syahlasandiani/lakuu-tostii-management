@@ -18,8 +18,7 @@ async function fillShipment(page: Page, outlet: string, quantity: string) {
 test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Diterima", async ({
   browser,
   page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
+}) => {
   await signIn(page, SUPER);
   await fillShipment(page, "Lakuu", "2");
   await expect(page.getByText("Pengiriman tersimpan.")).toBeVisible();
@@ -46,18 +45,9 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
   await page.reload();
   await expect(page.locator("h1").getByText("Diterima", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ubah" })).toHaveCount(0);
-
-  // Tahap 3 #12: rata-rata waktu pengiriman Lakuu bulan ini muncul di atas daftar.
-  await page.goto("/super/stock/shipments");
-  const times = page.getByRole("region", { name: /Rata-rata waktu pengiriman/ });
-  await expect(times.getByText("Lakuu: dikirim → diterima")).toBeVisible();
-  await expect(times.getByText(/^Rata-rata \d+ kiriman$/).first()).toBeVisible();
 });
 
-test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({ page }) => {
   await signIn(page, SUPER);
   await fillShipment(page, "Tostii", "999999");
   await expect(
@@ -66,8 +56,7 @@ test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({
   await expect(page).toHaveURL(/\/super\/stock\/shipments\/new$/);
 });
 
-test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }) => {
   await signIn(page, SUPER);
   await fillShipment(page, "Tostii", "1");
   await expect(page.getByText(/Pengiriman tersimpan/)).toBeVisible();

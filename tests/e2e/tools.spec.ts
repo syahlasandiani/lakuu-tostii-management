@@ -11,8 +11,7 @@ test("ekspor hanya untuk Super Admin", async ({ page }) => {
   expect(response.status()).toBe(403);
 });
 
-test("Super Admin mengunduh rekap pembelian bulanan", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+test("Super Admin mengunduh rekap pembelian bulanan", async ({ page }) => {
   await signIn(page, SUPER);
   await page.goto("/super/stock/purchases");
   const download = page.waitForEvent("download");
@@ -20,8 +19,7 @@ test("Super Admin mengunduh rekap pembelian bulanan", async ({ page }, testInfo)
   expect((await download).suggestedFilename()).toMatch(/^rekap-pembelian-\d{4}-\d{2}\.xlsx$/);
 });
 
-test("riwayat aktivitas bisa disaring per jenis data", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+test("riwayat aktivitas bisa disaring per jenis data", async ({ page }) => {
   const name = `Riwayat ${unique()}`;
   await signIn(page, SUPER);
   await page.goto("/super/items/categories");
@@ -32,7 +30,13 @@ test("riwayat aktivitas bisa disaring per jenis data", async ({ page }, testInfo
 
   await page.goto("/super/audit?table=categories");
   // Aktivitas tertulis sebagai kalimat biasa, bukan nama tabel.
-  await expect(page.getByText(`Menambah kategori ${name}`).first()).toBeVisible();
+  await expect(
+    page.getByText(`Menambah kategori ${name}`).filter({ visible: true }).first(),
+  ).toBeVisible();
+  // Jumlah total ditulis samar di atas tabel; saringan bisa dihapus sekaligus.
+  await expect(page.getByText(/^Total \(\d+\)$/)).toBeVisible();
+  await page.getByRole("link", { name: "Hapus filter" }).click();
+  await expect(page).toHaveURL(/\/super\/audit$/);
 });
 
 test("halaman alat Super Admin tidak bisa digeser ke samping", async ({ page }) => {

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { itemTabs, outletNav, stockTabs, superNav } from "../../src/config/navigation";
+import { outletNav, sectionTabs, superNav } from "../../src/config/navigation";
 import { expectNoHorizontalScroll, freshOutlet, signIn, SUPER } from "./helpers";
 
 // Setiap menu terbuka tanpa galat, punya judul halaman, dan tidak bisa digeser ke samping.
@@ -14,37 +14,53 @@ test("semua menu Super Admin terbuka dengan rapi", async ({ page }) => {
   }
 });
 
-// Menu Super Admin versi modul stok: lima menu, halaman lain lewat submenu di dalamnya.
-test("menu Super Admin ringkas dan setiap submenu terbuka dengan rapi", async ({
-  page,
-}, testInfo) => {
+// Susunan menu 6 Desember 2026: menu rata tanpa submenu; halaman satu alur menjadi tab di dalam
+// menunya, dan menu itu tetap tersorot di setiap tabnya.
+const superSections = [
+  { menu: "Stok", tabs: sectionTabs.stock },
+  { menu: "Rekap Stok", tabs: sectionTabs.recap },
+  { menu: "Pengiriman", tabs: sectionTabs.shipping },
+  { menu: "Data Master", tabs: sectionTabs.master },
+];
+
+test("menu Super Admin ringkas dan setiap tab terbuka dengan rapi", async ({ page }) => {
   expect(superNav.flatMap((group) => group.items).map((item) => item.title)).toEqual([
     "Dashboard",
     "Stok",
-    "Barang",
-    "Akun",
+    "Rekap Stok",
+    "Pengiriman",
+    "Pembelian",
+    "Data Master",
     "Riwayat Aktivitas",
   ]);
   await signIn(page, SUPER);
-  for (const tab of [...stockTabs, ...itemTabs]) {
-    const response = await page.goto(tab.href);
-    expect(response?.status(), tab.href).toBeLessThan(400);
-    // Laptop: submenu halaman yang sedang dibuka tersorot di sidebar.
-    if (testInfo.project.name !== "hp") {
-      const link = page
-        .getByRole("navigation", { name: "Menu utama" })
-        .getByRole("link", { name: tab.title, exact: true });
-      await expect(link, tab.href).toHaveAttribute("aria-current", "page");
+  for (const { menu, tabs } of superSections) {
+    for (const tab of tabs) {
+      const response = await page.goto(tab.href);
+      expect(response?.status(), tab.href).toBeLessThan(400);
+      await expect(page.getByRole("heading", { level: 1 }), tab.href).toHaveText(menu);
+      // Tab halaman yang sedang dibuka tersorot.
+      await expect(
+        page
+          .getByRole("navigation", { name: "Halaman di menu ini" })
+          .getByRole("link", { name: tab.title, exact: true }),
+        tab.href,
+      ).toHaveAttribute("aria-current", "page");
+      // Menunya tersorot di sidebar.
+      await expect(
+        page
+          .getByRole("navigation", { name: "Menu utama" })
+          .getByRole("link", { name: menu, exact: true }),
+        tab.href,
+      ).toHaveAttribute("aria-current", "page");
+      await expectNoHorizontalScroll(page);
     }
-    await expect(page.getByRole("heading", { level: 1 }), tab.href).toBeVisible();
-    await expectNoHorizontalScroll(page);
   }
 });
 
 test("sidebar bisa dikecilkan sampai hanya ikon dan diingat setelah dimuat ulang", async ({
   page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Sidebar hanya tampil di laptop.");
+}) => {
   await signIn(page, SUPER);
   const sidebar = page.locator("#app-sidebar");
   const nav = sidebar.getByRole("navigation", { name: "Menu utama" });
@@ -79,21 +95,14 @@ test("admin outlet tidak bisa membuka halaman Super Admin mana pun", async ({ pa
   await signIn(page, freshOutlet().account);
   for (const href of [
     ...superNav.flatMap((group) => group.items.map((item) => item.href)),
-    ...[...stockTabs, ...itemTabs].map((tab) => tab.href),
+    ...[
+      ...sectionTabs.stock,
+      ...sectionTabs.recap,
+      ...sectionTabs.shipping,
+      ...sectionTabs.master,
+    ].map((tab) => tab.href),
   ]) {
     await page.goto(href);
     await expect(page, href).toHaveURL(/\/outlet\/dashboard$/);
   }
-});
-
-test("Super Admin di HP membuka semua menu lewat tombol Menu", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "hp", "Tombol Menu hanya ada di HP.");
-  await signIn(page, SUPER);
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Menu" });
-  await expect(sheet.getByRole("link", { name: "Akun" })).toBeVisible();
-  await sheet.getByRole("link", { name: "Riwayat Aktivitas" }).click();
-  await expect(page).toHaveURL(/\/super\/audit$/);
-  await expect(sheet).toBeHidden();
-  await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveClass(/text-primary/);
 });

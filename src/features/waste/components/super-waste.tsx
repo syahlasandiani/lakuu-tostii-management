@@ -1,6 +1,7 @@
 import { Layers, Store, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { MonthForm } from "@/components/shared/month-form";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
@@ -50,7 +51,8 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
 
   return (
     <>
-      <PageHeader title="Waste" />
+      <PageHeader title="Rekap Stok" />
+      <SectionTabs section="recap" />
       <PageToolbar
         start={
           <SegmentedNav
@@ -76,10 +78,10 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
         }
       />
       <SummaryStrip
-        label="Ringkasan waste"
+        label="Ringkasan barang terbuang"
         items={[
           {
-            label: `Waste ${period.label}`,
+            label: `Barang terbuang ${period.label}`,
             value: formatRupiah(total),
             note: `${live.length} kejadian`,
           },
@@ -96,7 +98,7 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
         today={today}
       />
       <WasteList
-        title={`Daftar waste ${period.label}`}
+        title={`Daftar barang terbuang ${period.label}`}
         rows={rows}
         showLocation={!active}
         canCancel={() => true}

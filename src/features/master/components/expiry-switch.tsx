@@ -19,9 +19,6 @@ export function ExpirySwitch({
         onChange={onChange}
         className="w-full"
       />
-      <p className="text-xs text-muted-foreground">
-        Untuk barang mudah basi: tanggal kedaluwarsa harus diisi saat pembelian.
-      </p>
       <input type="hidden" name="requiresExpiry" value={checked ? "true" : "false"} />
     </div>
   );

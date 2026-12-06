@@ -38,9 +38,9 @@ export const errorMessages = {
   STOCKTAKE_DAY_LOCKED:
     "Opname Pusat tanggal ini sudah dicatat, jadi barang masuk atau keluar Pusat bertanggal ini tidak bisa diubah lagi. Catat dengan tanggal besok, atau koreksi opname-nya.",
   WASTE_COUNT_SENT:
-    "Rekap stok tanggal ini sudah dikirim, jadi waste-nya tidak bisa diubah dari outlet. Hubungi Super Admin.",
-  WASTE_EXCEEDS_STOCK: "Jumlah waste melebihi stok yang tercatat.",
-  WASTE_CANCELLED: "Catatan waste ini sudah dibatalkan.",
+    "Rekap stok tanggal ini sudah dikirim, jadi catatan barang terbuangnya tidak bisa diubah dari outlet. Hubungi Super Admin.",
+  WASTE_EXCEEDS_STOCK: "Jumlah barang terbuang melebihi stok yang tercatat.",
+  WASTE_CANCELLED: "Catatan barang terbuang ini sudah dibatalkan.",
   SHIPMENT_SENT:
     "Kiriman ini sudah dikirim, jadi isinya tidak bisa diubah lagi. Batalkan bila memang keliru.",
   SHIPMENT_NOT_SENT: "Kiriman ini masih disiapkan di Gudang Pusat dan belum dikirim.",

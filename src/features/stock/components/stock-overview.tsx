@@ -2,12 +2,12 @@ import Link from "next/link";
 import { Download, Info, PackagePlus, Plus, Store, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SummaryStrip } from "@/components/shared/summary-strip";
 import { formatRupiah } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { IdleStock } from "@/features/stock/components/idle-stock";
 import { StockComparison } from "@/features/stock/components/stock-comparison";
 import { StockSummary } from "@/features/stock/components/stock-summary";
 import { StockTable } from "@/features/stock/components/stock-table";
@@ -15,7 +15,6 @@ import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getStockComparison, getSuperStock } from "@/server/dto/stock";
-import { getIdleStock } from "@/server/services/idle-stock";
 import { getAverageCosts } from "@/server/services/valuation";
 import { warehousesWithoutHistory } from "@/server/services/counts";
 import { todayKey } from "@/server/time";
@@ -27,8 +26,6 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   const user = await requirePageUser("super_admin");
   const { warehouse, q, view, status } = await searchParams;
   const compare = view === "compare";
-  // Tahap 3 #13: barang yang lama tidak keluar.
-  const idle = view === "idle";
   // Kata kunci dari pencarian di bilah atas.
   const initialQuery = typeof q === "string" ? q : "";
   // ?status=restock dari Dashboard: langsung tampilkan barang menipis dan habis.
@@ -61,8 +58,8 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   );
   const activeWithoutHistory = withoutHistory.some((item) => item.id === active.id);
 
-  const viewKey = compare ? "compare" : idle ? "idle" : "now";
-  const keepView: Record<string, string> = viewKey === "now" ? {} : { view: viewKey };
+  const viewKey = compare ? "compare" : "now";
+  const keepView: Record<string, string> = compare ? { view: "compare" } : {};
   const locationHref = (id: number) =>
     `/super/stock?${new URLSearchParams({ warehouse: String(id), ...keepView })}`;
 
@@ -93,15 +90,15 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
           </Link>
         </Button>
       </PageHeader>
+      <SectionTabs section="stock" />
 
-      {compare || idle ? null : (
+      {compare ? null : (
         <SummaryStrip
           label="Nilai persediaan per lokasi"
           items={[
             {
               label: "Nilai persediaan",
               value: formatRupiah(totalValue),
-              note: "Semua lokasi, harga rata-rata bulan ini",
             },
             ...locationValues.map((entry) => ({
               label: entry.name,
@@ -135,18 +132,12 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
               {
                 key: "now",
                 label: "Stok saat ini",
-                shortLabel: "Saat ini",
                 href: `/super/stock?warehouse=${active.id}`,
               },
               {
                 key: "compare",
                 label: "Perbandingan",
                 href: `/super/stock?warehouse=${active.id}&view=compare`,
-              },
-              {
-                key: "idle",
-                label: "Tidak bergerak",
-                href: `/super/stock?warehouse=${active.id}&view=idle`,
               },
             ]}
           />
@@ -170,11 +161,6 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
 
       {compare ? (
         <StockComparison {...await getStockComparison(db, user, active.id, today)} />
-      ) : idle ? (
-        <IdleStock
-          location={active.name}
-          rows={await getIdleStock(db, user, active.id, today, stocks[warehouses.indexOf(active)])}
-        />
       ) : (
         <>
           <StockSummary rows={rows} showValue opened={!activeWithoutHistory} />

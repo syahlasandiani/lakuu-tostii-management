@@ -17,7 +17,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -173,13 +172,12 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
               id="shipment-carrier"
               value={carrierName}
               onChange={(event) => setCarrierName(event.target.value)}
-              placeholder="Contoh: Budi Santoso"
               autoComplete="off"
               maxLength={80}
               className="h-11"
             />
           </Field>
-          <Field label="Catatan (opsional)" htmlFor="shipment-note">
+          <Field label="Catatan" htmlFor="shipment-note">
             <Input
               id="shipment-note"
               value={note}
@@ -213,7 +211,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             return (
               <li
                 key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 max-md:border-b max-md:pb-fib-2 md:grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] md:gap-fib-2"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 md:grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] md:gap-fib-2"
               >
                 <ItemCombobox
                   aria-label={`Barang baris ${index + 1}`}
@@ -245,7 +243,6 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                 </Button>
                 <div className="col-span-2 flex flex-col text-sm text-muted-foreground md:col-span-1 md:min-h-11 md:justify-center md:text-foreground">
                   <span>
-                    <span className="md:hidden">Tersedia di Pusat: </span>
                     {available === null ? "–" : formatQuantity(available, formatUnit(item!.unit))}
                   </span>
                   {/* Stok dan target outlet tujuan, sebagai panduan jumlah kirim. */}
@@ -331,10 +328,6 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Kirim ke {destination?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Stok Gudang Pusat langsung berkurang. Stok {destination?.name} bertambah setelah
-              barang diperiksa dan diterima outlet.
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm">
             Dibawa oleh <span className="font-medium">{formatPersonName(carrierName)}</span>

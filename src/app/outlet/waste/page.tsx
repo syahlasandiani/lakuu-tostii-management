@@ -1,15 +1,6 @@
-import { Suspense } from "react";
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { PageSkeleton } from "@/components/shared/page-skeleton";
-import { OutletWaste } from "@/features/waste/components/outlet-waste";
-
-export const metadata: Metadata = { title: "Waste" };
-
-export default function OutletWastePage() {
-  return (
-    <Suspense fallback={<PageSkeleton />}>
-      <OutletWaste />
-    </Suspense>
-  );
+// Alamat lama menu Waste: pencatatan barang terbuang outlet sekarang tab di Rekap Stok.
+export default function OldOutletWastePage() {
+  redirect("/outlet/counts/waste");
 }

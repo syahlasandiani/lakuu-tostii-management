@@ -16,7 +16,7 @@ test("Super Admin masuk ke dashboard dan bisa keluar", async ({ page }) => {
   await expectNoHorizontalScroll(page);
 
   await page.goto("/super/items");
-  await expect(page.getByRole("heading", { name: "Barang", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Data Master" })).toBeVisible();
 });
 
 // Memakai akun outlet uji yang baru tiap jalannya pengujian, supaya percobaan gagal tidak
@@ -27,8 +27,7 @@ test("kata sandi salah ditolak dengan pesan yang jelas", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("login dikunci setelah 5 kali gagal", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+test("login dikunci setelah 5 kali gagal", async ({ page }) => {
   const account = { email: `kunci.${unique()}@example.com`, password: "salah-sekali" };
   for (let attempt = 0; attempt < 5; attempt++) {
     await login(page, account);

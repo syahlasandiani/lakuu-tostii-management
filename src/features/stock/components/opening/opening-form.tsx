@@ -188,11 +188,7 @@ function OpeningStockFormBody({
 
   return (
     <>
-      <LeaveGuard
-        when={dirty && !pending}
-        title={`Stok awal ${warehouseName} belum disimpan`}
-        description="Isian tetap tersimpan sementara di perangkat ini."
-      />
+      <LeaveGuard when={dirty && !pending} title={`Stok awal ${warehouseName} belum disimpan`} />
 
       {restored ? (
         <div className="flex flex-col gap-fib-2 rounded-xl bg-latte p-fib-3 sm:flex-row sm:items-center sm:justify-between">
@@ -304,13 +300,7 @@ function OpeningStockFormBody({
         )}
       >
         <div className="px-fib-1">
-          {error ? (
-            <FormError message={error} />
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Kolom kosong dihitung 0. Hanya bisa diatur sekali.
-            </p>
-          )}
+          <FormError message={error} />
         </div>
         <Button
           className={cn("h-11 shrink-0 px-fib-3", done && "disabled:opacity-100")}

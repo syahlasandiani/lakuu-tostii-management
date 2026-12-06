@@ -208,15 +208,11 @@ export function StocktakeForm({
               save();
             }}
           >
-            <Field
-              label={noteRequired ? "Catatan opname" : "Catatan opname (opsional)"}
-              htmlFor="stocktake-note"
-            >
+            <Field label="Catatan" htmlFor="stocktake-note">
               <Input
                 id="stocktake-note"
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder="Opname akhir bulan, gula tumpah 1 kg"
                 autoComplete="off"
                 autoFocus
                 className="h-11"

@@ -11,7 +11,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -47,16 +46,12 @@ export function RejectRequestButton({ requestId, outlet }: { requestId: number; 
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Tolak permintaan {outlet}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Tidak ada barang yang dikirim. Alasannya terlihat oleh admin {outlet}.
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <Field label="Alasan penolakan" htmlFor="reject-reason">
             <Input
               id="reject-reason"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Misalnya stok Pusat sedang kosong"
               maxLength={300}
               className="h-11"
             />
@@ -114,9 +109,6 @@ export function CancelRequestButton({ requestId }: { requestId: number }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Batalkan permintaan ini?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Super Admin tidak akan memprosesnya. Bila masih butuh barang, buat permintaan baru.
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <FormError message={error} />
           <AlertDialogFooter>

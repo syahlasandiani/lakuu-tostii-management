@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { CalendarOff, ClipboardList, Store } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { DayNav } from "@/components/shared/day-nav";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
@@ -63,7 +64,8 @@ export async function CorrectionOverview({
 
   return (
     <>
-      <PageHeader title="Koreksi Rekap Stok" />
+      <PageHeader title="Rekap Stok" />
+      <SectionTabs section="recap" />
 
       {/* Baris pilihan yang sama dengan halaman lain: outlet di kiri, tanggal di kanan. */}
       <PageToolbar

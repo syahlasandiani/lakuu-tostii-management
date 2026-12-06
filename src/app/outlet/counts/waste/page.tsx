@@ -2,14 +2,14 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { PageSkeleton } from "@/components/shared/page-skeleton";
-import { ShoppingList } from "@/features/stock/components/shopping-list";
+import { OutletWaste } from "@/features/waste/components/outlet-waste";
 
-export const metadata: Metadata = { title: "Daftar Belanja" };
+export const metadata: Metadata = { title: "Barang Terbuang" };
 
-export default function ShoppingListPage() {
+export default function OutletWastePage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <ShoppingList />
+      <OutletWaste />
     </Suspense>
   );
 }

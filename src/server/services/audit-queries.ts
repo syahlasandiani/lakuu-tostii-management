@@ -75,7 +75,9 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
     orderBy: { id: "desc" },
     skip: (page - 1) * AUDIT_PAGE_SIZE,
     take: AUDIT_PAGE_SIZE,
-    include: { changedBy: { select: { name: true } } },
+    include: {
+      changedBy: { select: { name: true, role: true, warehouse: { select: { name: true } } } },
+    },
   });
   const tables = await tx.auditLog.findMany({
     where: scope,
@@ -106,6 +108,12 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
       changedById: row.changedById,
       warehouseId: row.warehouseId,
       changedBy: row.changedBy?.name ?? "Sistem",
+      // Peran di bawah nama pengguna: "Super Admin", "Admin outlet · Tostii", atau "Otomatis".
+      changedByRole: !row.changedBy
+        ? "Otomatis"
+        : row.changedBy.role === "super_admin"
+          ? "Super Admin"
+          : `Admin outlet · ${row.changedBy.warehouse?.name ?? "-"}`,
       changedAt: row.changedAt.toISOString(),
     })),
   };

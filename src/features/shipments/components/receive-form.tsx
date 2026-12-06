@@ -126,7 +126,6 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
             id="receipt-note"
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="Misalnya 1 botol pecah di jalan"
             className="h-11"
           />
         </Field>

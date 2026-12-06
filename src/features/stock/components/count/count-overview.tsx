@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Truck } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { CountForm } from "@/features/stock/components/count/count-form";
 import { formatDateKey, formatUnit, weekdayOfKey } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -37,6 +38,7 @@ export async function CountOverview({ date: requested }: { date: string | undefi
         title="Rekap Stok"
         description={`${weekdayOfKey(date)}, ${formatDateKey(date)}`}
       />
+      <SectionTabs section="outletRecap" />
       {pendingShipments > 0 && !sheet.session ? (
         <div
           role="status"

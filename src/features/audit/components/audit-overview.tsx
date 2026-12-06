@@ -13,22 +13,27 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import Link from "next/link";
+
 import { PageHeader } from "@/components/layout/page-header";
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LinkPagination } from "@/components/shared/pagination";
 import { Field } from "@/components/shared/field";
 import { Select } from "@/components/shared/select";
-import { cardClass, SectionCard } from "@/components/shared/section-card";
+import { cardClass } from "@/components/shared/section-card";
+import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
+import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { describeAudit, type AuditLookups } from "@/features/audit/lib/describe";
+import { describeAudit, type AuditDetail, type AuditLookups } from "@/features/audit/lib/describe";
 import { formatClock, formatDateKey, toDateKey } from "@/lib/format";
+import { nameInitials } from "@/lib/person-name";
 import type { AuditAction } from "@/generated/prisma/enums";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { AUDIT_PAGE_SIZE, listAuditLogs } from "@/server/services/audit-queries";
-import { isValidDateKey, todayKey, previousDateKey } from "@/server/time";
+import { isValidDateKey } from "@/server/time";
 
 const tableLabel: Record<string, string> = {
   count_sessions: "Rekap Stok",
@@ -40,14 +45,14 @@ const tableLabel: Record<string, string> = {
   warehouse_items: "Barang per gudang",
   warehouses: "Gudang/outlet",
   purchases: "Pembelian",
-  shipments: "Pengiriman dan penerimaan",
+  shipments: "Pengiriman",
   stock_requests: "Permintaan stok",
-  waste_records: "Waste",
+  waste_records: "Barang terbuang",
   periods: "Akhiri bulan",
   users: "Akun",
 };
 
-// Saringan jenis perubahan di Riwayat Aktivitas (spesifikasi 5.3): tambah, ubah, hapus.
+// Saringan aksi di Riwayat Aktivitas (spesifikasi 5.3): tambah, ubah, hapus.
 const actionLabel: Record<AuditAction, string> = {
   create: "Tambah",
   update: "Ubah",
@@ -104,21 +109,6 @@ export async function AuditOverview({
     categories: new Map(categories.map((item) => [item.id, item.name])),
     users: new Map(data.users.map((person) => [person.id, person.name])),
   };
-  // Aktivitas dikelompokkan per hari, terbaru di atas, seperti daftar riwayat di iPhone.
-  const today = todayKey();
-  const yesterday = previousDateKey(today);
-  const days: { key: string; label: string; rows: typeof data.rows }[] = [];
-  for (const row of data.rows) {
-    const key = toDateKey(new Date(row.changedAt));
-    const last = days.at(-1);
-    if (last?.key === key) last.rows.push(row);
-    else
-      days.push({
-        key,
-        label: key === today ? "Hari ini" : key === yesterday ? "Kemarin" : formatDateKey(key),
-        rows: [row],
-      });
-  }
   const pageLink = (page: number) => {
     const query = new URLSearchParams(
       Object.entries({
@@ -129,10 +119,16 @@ export async function AuditOverview({
     return `${basePath}?${query}`;
   };
 
+  const anyFilter = Boolean(
+    filter.table || filter.action || filter.userId || filter.from || filter.to,
+  );
+  const described = data.rows.map((row) => ({ row, ...describeAudit(row, lookups) }));
+
   return (
     <>
       <PageHeader title="Riwayat Aktivitas" />
-      <SectionCard>
+      <section className={cn(cardClass, "flex flex-col gap-fib-2 p-fib-2 sm:p-fib-3")}>
+        {/* Saringan di satu baris; pilihan pertama setiap daftar sudah menjelaskan dirinya. */}
         <AutoSubmitForm
           action={basePath}
           className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-5 lg:items-end"
@@ -147,9 +143,9 @@ export async function AuditOverview({
               ))}
             </Select>
           </Field>
-          <Field label="Jenis perubahan" htmlFor="audit-action">
+          <Field label="Aksi" htmlFor="audit-action">
             <Select id="audit-action" name="action" defaultValue={filter.action ?? ""}>
-              <option value="">Semua perubahan</option>
+              <option value="">Semua aksi</option>
               {Object.entries(actionLabel).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -157,7 +153,7 @@ export async function AuditOverview({
               ))}
             </Select>
           </Field>
-          <Field label="Oleh" htmlFor="audit-user">
+          <Field label="Pengguna" htmlFor="audit-user">
             <Select id="audit-user" name="user" defaultValue={filter.userId ?? ""}>
               <option value="">Semua pengguna</option>
               {data.users.map((person) => (
@@ -180,80 +176,89 @@ export async function AuditOverview({
             <Input id="audit-to" type="date" name="to" defaultValue={filter.to} className="h-11" />
           </Field>
         </AutoSubmitForm>
-      </SectionCard>
 
-      <h2 className="text-lg">Aktivitas</h2>
-      {data.rows.length === 0 ? (
-        <SectionCard>
+        {/* Jumlah total ditulis samar, seperti keterangan kecil di atas tabel. */}
+        <div className="flex items-center justify-between gap-fib-2">
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Total ({data.total.toLocaleString("id-ID")})
+          </p>
+          {anyFilter ? (
+            <Link
+              href={basePath}
+              className="text-xs font-medium tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
+            >
+              Hapus filter
+            </Link>
+          ) : null}
+        </div>
+
+        {data.rows.length === 0 ? (
           <EmptyState plain icon={History} title="Tidak ada aktivitas" />
-        </SectionCard>
-      ) : (
-        days.map((day) => (
-          <section key={day.key} aria-label={day.label} className="flex flex-col gap-fib-1">
-            <h3 className="px-1 text-sm font-semibold text-muted-foreground">{day.label}</h3>
-            <ul className={cn(cardClass, "flex flex-col divide-y overflow-hidden")}>
-              {day.rows.map((row) => {
-                const { title, details, more } = describeAudit(row, lookups);
-                const Icon = tableIcon[row.tableName] ?? History;
-                const heading = (
-                  <>
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-latte text-latte-foreground">
-                      <Icon className="size-[1.125rem]" aria-hidden />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="font-medium">{title}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {row.changedBy} · {formatClock(new Date(row.changedAt))}
-                      </span>
-                      {row.reason ? (
-                        <span className="text-sm text-muted-foreground">Alasan: {row.reason}</span>
-                      ) : null}
-                    </span>
-                  </>
-                );
-                return (
-                  <li key={row.id}>
-                    {details.length === 0 ? (
-                      <div className="flex items-start gap-fib-2 px-fib-2 py-fib-2 sm:px-fib-3">
-                        {heading}
-                      </div>
-                    ) : (
-                      <details className="group">
-                        <summary className="flex cursor-pointer list-none items-start gap-fib-2 px-fib-2 py-fib-2 transition-colors outline-none hover:bg-surface/60 focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-fib-3 [&::-webkit-details-marker]:hidden">
-                          {heading}
-                          <ChevronDown
-                            className="mt-2 size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out group-open:rotate-180"
-                            aria-hidden
-                          />
-                        </summary>
-                        {/* Rincian sejajar dengan judul (melewati ikon), baris bersekat tipis. */}
-                        <dl className="mx-fib-2 mb-fib-2 divide-y rounded-lg bg-surface/70 px-fib-2 text-sm sm:mr-fib-3 sm:ml-[4.125rem]">
-                          {details.map((detail, index) => (
-                            <div
-                              key={`${detail.label}-${index}`}
-                              className="flex items-baseline justify-between gap-fib-2 py-fib-1"
-                            >
-                              <dt className="min-w-0 truncate text-muted-foreground">
-                                {detail.label}
-                              </dt>
-                              <dd className="shrink-0 text-right font-medium">{detail.value}</dd>
-                            </div>
-                          ))}
-                          {more > 0 ? (
-                            <p className="py-fib-1 text-muted-foreground">
-                              dan {more} barang lainnya
-                            </p>
-                          ) : null}
-                        </dl>
-                      </details>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))
-      )}
+        ) : (
+          <>
+            {/* Laptop: tabel lima kolom. */}
+            <table className="w-full table-fixed border-collapse">
+              <colgroup>
+                {[16, 19, 17, 9, 39].map((width, index) => (
+                  <col key={index} style={{ width: `${width}%` }} />
+                ))}
+              </colgroup>
+              <thead>
+                <tr className={headRow}>
+                  <th scope="col" className={headCell}>
+                    Waktu
+                  </th>
+                  <th scope="col" className={headCell}>
+                    Pengguna
+                  </th>
+                  <th scope="col" className={headCell}>
+                    Jenis data
+                  </th>
+                  <th scope="col" className={headCell}>
+                    Aksi
+                  </th>
+                  <th scope="col" className={headCell}>
+                    Keterangan
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {described.map(({ row, title, details, more }) => {
+                  const at = new Date(row.changedAt);
+                  return (
+                    <tr key={row.id} className="border-b align-top last:border-0">
+                      <td className={cn(bodyCell, "py-fib-2")}>
+                        <p className="whitespace-nowrap">{formatDateKey(toDateKey(at))}</p>
+                        <p className="text-xs text-muted-foreground">{formatClock(at)} WIB</p>
+                      </td>
+                      <td className={cn(bodyCell, "py-fib-2")}>
+                        <Person name={row.changedBy} role={row.changedByRole} />
+                      </td>
+                      <td className={cn(bodyCell, "py-fib-2")}>
+                        <TableBadge table={row.tableName} />
+                      </td>
+                      <td className={cn(bodyCell, "py-fib-2")}>
+                        <StatusBadge
+                          tone={actionTone[row.action]}
+                          label={actionLabel[row.action]}
+                        />
+                      </td>
+                      <td className={cn(bodyCell, "py-fib-2")}>
+                        <Description
+                          title={title}
+                          reason={row.reason}
+                          details={details}
+                          more={more}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </>
+        )}
+      </section>
       {data.pages > 1 ? (
         <LinkPagination
           page={data.page}
@@ -264,5 +269,86 @@ export async function AuditOverview({
         />
       ) : null}
     </>
+  );
+}
+
+// Warna aksi: tambah hijau, ubah kuning, hapus merah.
+const actionTone: Record<AuditAction, StatusTone> = {
+  create: "done",
+  update: "pending",
+  delete: "late",
+};
+
+// Pengguna: inisial dalam lingkaran, nama, dan perannya.
+function Person({ name, role }: { name: string; role: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-fib-1">
+      <span
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-latte text-xs font-medium text-latte-foreground"
+        aria-hidden
+      >
+        {nameInitials(name)}
+      </span>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate font-medium">{name}</span>
+        <span className="truncate text-xs text-muted-foreground">{role}</span>
+      </span>
+    </span>
+  );
+}
+
+// Jenis data sebagai label berikon.
+function TableBadge({ table }: { table: string }) {
+  const Icon = tableIcon[table] ?? History;
+  return (
+    <span className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-latte px-fib-2 text-xs font-medium text-latte-foreground">
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">{tableLabel[table] ?? table}</span>
+    </span>
+  );
+}
+
+// Keterangan aktivitas; rincian nilai lama dan baru bisa dibuka.
+function Description({
+  title,
+  reason,
+  details,
+  more,
+}: {
+  title: string;
+  reason: string | null;
+  details: AuditDetail[];
+  more: number;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <p>{title}</p>
+      {reason ? <p className="text-xs text-muted-foreground">Alasan: {reason}</p> : null}
+      {details.length > 0 ? (
+        <details className="group">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-0.5 text-xs font-medium text-primary outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
+            Rincian
+            <ChevronDown
+              className="size-3.5 transition-transform duration-200 ease-out group-open:rotate-180"
+              aria-hidden
+            />
+          </summary>
+          <dl className="mt-fib-1 divide-y rounded-lg bg-surface/70 px-fib-2 text-sm">
+            {details.map((detail, index) => (
+              <div
+                key={`${detail.label}-${index}`}
+                className="flex items-baseline justify-between gap-fib-2 py-fib-1"
+              >
+                <dt className="min-w-0 truncate text-muted-foreground">{detail.label}</dt>
+                <dd className="shrink-0 text-right font-medium">{detail.value}</dd>
+              </div>
+            ))}
+            {more > 0 ? (
+              <p className="py-fib-1 text-muted-foreground">dan {more} barang lainnya</p>
+            ) : null}
+          </dl>
+        </details>
+      ) : null}
+    </div>
   );
 }

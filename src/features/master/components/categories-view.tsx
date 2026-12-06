@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { SectionCard } from "@/components/shared/section-card";
@@ -22,12 +23,13 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
 
   return (
     <>
-      <PageHeader title="Kategori">
+      <PageHeader title="Data Master">
         <Button className="h-11 px-fib-2" onClick={() => setCreating(true)}>
           <Plus aria-hidden />
           Tambah kategori
         </Button>
       </PageHeader>
+      <SectionTabs section="master" />
 
       <SectionCard>
         {categories.length === 0 ? (

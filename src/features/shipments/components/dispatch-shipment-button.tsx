@@ -53,8 +53,7 @@ export function DispatchShipmentButton({
           <AlertDialogHeader>
             <AlertDialogTitle>Kirim barang ke {destination}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Setelah dikirim, isi kiriman tidak bisa diubah lagi. {destination} bisa memeriksa
-              barang lalu menekan Diterima.
+              Setelah dikirim, isi kiriman tidak bisa diubah lagi.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field label="Pengantar" htmlFor="dispatch-carrier">

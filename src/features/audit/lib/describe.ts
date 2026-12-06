@@ -299,7 +299,9 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
       const where = warehouse(values.warehouse_id);
       const reason = wasteReasonLabel[text(values.reason) as WasteReason] ?? text(values.reason);
       const title =
-        row.action === "create" ? `Mencatat waste di ${where}` : `Membatalkan waste di ${where}`;
+        row.action === "create"
+          ? `Mencatat barang terbuang di ${where}`
+          : `Membatalkan catatan barang terbuang di ${where}`;
       return result(withDate(title, values.date), [
         {
           label: itemName(values.item_id),

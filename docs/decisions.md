@@ -93,8 +93,8 @@ dan hapus butir yang digantikannya.
   oleh migrasi `20261203170000_kategori_barang_fnb` menurut kodenya; pemetaan per barang adalah
   ASUMSI dari nama barang dan bisa diubah di menu Barang.
 - **Target stok** per barang per lokasi (`warehouse_items.target_stock`, boleh kosong, tidak boleh
-  di bawah stok minimum): di Gudang Pusat berarti stok maksimum, di outlet berarti stok yang
-  diinginkan. Diatur bersama stok minimum di rincian barang. — Min-max praktik gudang umum
+  di bawah stok minimum): hanya untuk outlet, berarti stok yang diinginkan (Pusat cukup stok
+  minimum sejak Daftar Belanja dihapus 6 Des 2026). Diatur bersama stok minimum di rincian barang. — Min-max praktik gudang umum
   (keputusan 3 Des 2026).
 - **Saran stok minimum dan target outlet** (6 Des 2026, `src/lib/stock-suggestion.ts`; client
   menyerahkan ke praktik umum): konsep par level F&B. Rata-rata pemakaian harian 14 hari terakhir
@@ -108,16 +108,15 @@ dan hapus butir yang digantikannya.
   Bahan Olahan (migrasi `20261206094803_wajib_kedaluwarsa`, seed, dan form Tambah barang mengikuti
   kategori); bisa diubah per barang lewat sakelar di form barang. Pembelian barang bertanda ditolak
   tanpa tanggal kedaluwarsa (form menulis "Kedaluwarsa (wajib)").
-- **Daftar Belanja** (Stok › Daftar Belanja, `/super/stock/shopping`): barang Pusat yang stoknya di
-  bawah minimum, dengan saran beli = maksimum − stok (tanpa maksimum: minimum − stok), rata-rata
-  keluar per minggu (kiriman dan waste 4 minggu terakhir), dan estimasi biaya menurut harga
-  terakhir hari ini.
+- **Fitur yang dihapus** (6 Des 2026, permintaan user: fitur tumpang tindih, cukup memoles yang
+  dibutuhkan): Daftar Belanja (tumpang tindih dengan Stok Barang › Pusat › Stok Rendah; notifikasi
+  "barang Pusat perlu dibeli" kini membuka halaman itu), tampilan Tidak bergerak di Stok, pilihan
+  Pemakaian Mingguan, dan ringkasan rata-rata waktu pengiriman.
 - Harga master: harga per satuan dengan tanggal berlaku; harga baru = baris baru. Harga awal barang
   baru opsional. — Laporan lama tidak berubah saat harga berubah.
 - **Harga terakhir** (`getPriceOn`, Tahap 2, 5 Des 2026): yang paling baru di antara harga
   pembelian terakhir (harga total baris / jumlah) dan harga master terakhir, keduanya tidak melewati
-  tanggal itu; tanggal sama → harga pembelian. Sejak M3 hanya dipakai untuk estimasi Daftar Belanja
-  dan panduan harga di form pembelian.
+  tanggal itu; tanggal sama → harga pembelian. Dipakai untuk panduan harga di form pembelian.
 - **Nilai persediaan = harga pokok rata-rata tertimbang per bulan** (Tahap 2 #9, keputusan user 5
   Des 2026; `src/server/services/valuation.ts`). Per barang per bulan, satu harga untuk semua
   lokasi: (nilai stok awal bulan + nilai pembelian bulan itu) / (jumlah stok awal + jumlah dibeli).
@@ -246,15 +245,6 @@ dan hapus butir yang digantikannya.
   diputuskan dilihat lewat Pengiriman atau Riwayat Aktivitas. — Transkrip client: admin cabang bisa meminta stok
   dengan persetujuan Super Admin, atau Super Admin mengirim langsung.
 
-- **Rata-rata waktu pengiriman** (Tahap 3 #12, 5 Des 2026; `getDeliveryTimes` di
-  `src/server/services/shipment-queries.ts`): ringkasan di atas daftar Pengiriman, per outlet untuk
-  bulan dan outlet yang dipilih. Dua angka: **dikirim → diterima** (tombol Kirim sampai outlet
-  menekan Diterima) dan **diminta → diterima** (khusus kiriman dari permintaan, dari permintaan
-  dibuat sampai diterima). Dasarnya kiriman bertanggal kirim di bulan itu yang sudah diterima;
-  kiriman disiapkan, dikirim, dan dibatalkan tidak dihitung. Kiriman otomatis dari pembelian langsung
-  ke outlet tidak dihitung karena jam "dikirim"-nya adalah jam pembelian dicatat. Ditulis "45 menit",
-  "3 jam 20 menit", atau "1 hari 4 jam" (`formatDuration`). Tanpa migrasi.
-
 ## 7. Rekap stok harian dan perhitungan
 
 - **Pemakaian tidak wajar** (Tahap 3 #11, 5 Des 2026; aturan di `src/lib/usage-alert.ts`, rata-rata
@@ -311,6 +301,10 @@ dan hapus butir yang digantikannya.
   melihat nilai rupiah menurut harga master; waste yang dicatat sesudah rekap terkirim memindahkan
   sebagian pemakaian menjadi waste. Tidak dihapus: salah catat dibatalkan dengan alasan, mutasinya
   dihapus. Tanpa persetujuan. Waste ikut di Riwayat Aktivitas outlet (tanpa nilai rupiah).
+- Di tampilan ditulis **Barang Terbuang** (6 Des 2026, permintaan user: lebih formal dan umum);
+  nama di kode dan database tetap `waste`. Admin outlet tidak punya menu sendiri lagi: pencatatan
+  ada di tab kedua menu Rekap Stok (`/outlet/counts/waste`; alamat lama `/outlet/waste`
+  dialihkan), supaya menu outlet tetap ringkas dan cakupan tidak bertambah.
 
 ## 8. Laporan, periode, dan riwayat
 
@@ -325,7 +319,11 @@ dan hapus butir yang digantikannya.
   × tanggal 1–31, total, nilai harga master), kartu stok, dan stok saat ini.
 - Nilai rupiah memakai harga master pada tanggalnya, dibulatkan setengah ke atas per baris.
 - Riwayat Aktivitas (`/super/audit`): aksi Buat, Ubah, Hapus dengan data lama, data baru, alasan,
-  pengguna, dan waktu; ditulis sebagai kalimat dan dikelompokkan per hari. Login tidak dicatat;
+  pengguna, dan waktu; ditulis sebagai kalimat. Bentuk tabel (6 Des 2026, mengikuti contoh dari
+  user): saringan sebaris (jenis data, aksi, pengguna, rentang tanggal), jumlah total ditulis samar
+  ("TOTAL (437)"), kolom Waktu, Pengguna (inisial, nama, peran), Jenis data (label berikon), Aksi
+  (pil hijau/kuning/merah), Keterangan (dengan Rincian yang bisa dibuka). Di HP berupa daftar per
+  hari. Tanpa ekspor CSV/PDF supaya cakupan tidak bertambah. Login tidak dicatat;
   simpan tanpa perubahan tidak menulis log; ganti kata sandi sendiri tidak ditampilkan.
 - Riwayat Aktivitas admin outlet (`/outlet/audit`): log yang menyangkut outletnya saja (kolom
   `audit_logs.warehouse_id`), oleh siapa pun termasuk Super Admin, dan hanya rekap stok, koreksi
@@ -333,7 +331,7 @@ dan hapus butir yang digantikannya.
   tidak ada nilai rupiah. Log lama diberi outlet saat migrasi `20261128090000_permintaan_stok`.
 - Lonceng notifikasi Super Admin (`getAttentionItems`) berisi hal yang perlu ditindaklanjuti:
   rekap yang belum dikirim, permintaan stok yang menunggu, kiriman lama yang masih Disiapkan atau
-  belum diterima, selisih belum diputuskan, barang Pusat di bawah minimum (ke Daftar Belanja), dan
+  belum diterima, selisih belum diputuskan, barang Pusat di bawah minimum (ke Stok Barang › Pusat › Stok Rendah), dan
   opname Pusat bulanan: mulai tanggal 25 bila bulan itu belum ada opname (client, 6 Des 2026:
   opname bulanan; sebelumnya > 30 hari sejak opname terakhir). Tombol Akhiri bulan memperingatkan
   bila bulan itu belum diopname (tidak mencegah).
@@ -342,25 +340,13 @@ dan hapus butir yang digantikannya.
   belum dalam kiriman (ke Permintaan Stok), serta permintaan ditolak dan kiriman dibatalkan selama
   3 hari beserta alasannya. Semua notifikasi dihitung dari keadaan data, jadi hilang sendiri saat
   urusannya selesai; tanpa tabel notifikasi dan tanpa push (pengembangan lanjutan).
+- Form Minta Barang (6 Des 2026): bagian "Data permintaan" seperti kepala dokumen (tanggal
+  permintaan, outlet, diminta oleh: terisi otomatis dan hanya dibaca; catatan), lalu barang yang
+  diminta. Semua kolom catatan di aplikasi cukup berlabel "Catatan", tanpa "(opsional)" dan tanpa
+  contoh isian.
 - Permintaan Stok outlet: barang yang punya target mendapat saran jumlah (target − stok), terisi
   saat barang dipilih; tombol "Isi sesuai target" menambahkan semua barang di bawah target. Form
   kiriman Super Admin menampilkan stok dan target outlet tujuan di samping stok Pusat.
-
-- **Barang tidak bergerak** (Tahap 3 #13, 6 Des 2026; aturan di `src/lib/idle-stock.ts`, data di
-  `src/server/services/idle-stock.ts`): tampilan ketiga di halaman Stok ("Tidak bergerak"), per
-  lokasi. Barang dengan stok > 0 yang tidak keluar lebih dari 14 hari = **Lambat**, lebih dari 6
-  bulan (180 hari) = **Mati** (client, 6 Des 2026: setelah 6 bulan barangnya pasti kedaluwarsa). "Keluar" = pemakaian (rekap harian) dan kiriman keluar; waste dan penyesuaian
-  opname tidak dihitung. Belum pernah keluar → dihitung dari mutasi pertama di lokasi itu.
-  Ditampilkan tanggal terakhir keluar, lama diam, dan nilai menurut harga rata-rata (Tahap 2 #9);
-  ringkasan jumlah barang dan nilai per golongan. Tanpa migrasi.
-
-- **Pemakaian mingguan** (Tahap 3 #14, 6 Des 2026; minggu di `src/lib/weeks.ts`, data di
-  `src/server/dto/weekly-usage.ts`): pilihan Bulanan/Mingguan di halaman Pemakaian. Mingguan =
-  pemakaian dari rekap harian (sama dengan "Nilai pemakaian" bulanan; waste tidak termasuk) per
-  barang per minggu **Senin–Minggu**, dipotong di batas bulan (minggu pertama dan terakhir bisa
-  kurang dari 7 hari). Nilai = jumlah × harga rata-rata bulan itu, dibulatkan per sel; baris bawah
-  = nilai pemakaian per minggu. Hanya barang yang dipakai bulan itu. Pusat tidak punya pemakaian
-  harian (barang keluar lewat kiriman). Unduh Excel tetap bulanan. Tanpa migrasi.
 
 ## 9. Angka dan format
 
@@ -371,19 +357,28 @@ dan hapus butir yang digantikannya.
 
 ## 10. Tampilan
 
+- **Hanya laptop** (6 Des 2026, keputusan user: semua admin memakai sistem dari laptop): tampilan
+  khusus HP dihapus (header atas, navigasi bawah, daftar versi HP di samping tabel, label pendek).
+  Sidebar selalu tampil; tabel selalu tampil. Pengujian browser hanya satu ukuran layar (laptop).
+  Catatan tentang HP di bawah ini adalah riwayat keputusan sebelumnya.
+
 - Gaya: marun #5d010c, krem #fefcef, cokelat latte #f3ebe1 untuk penanda lembut, huruf Inter di
   semua tempat (termasuk dropdown Radix buatan sendiri, toast, dan Excel). Arah tenang dan premium
   khas iOS, bukan efek kaca. — Keputusan pemilik; referensi UI Fixoria.
 - Kartu bergaris tepi tipis tanpa bayangan (bayangan hanya untuk dialog, menu tarik-turun, laci HP,
   dan bilah yang menempel); `--radius` 8 px. Sidebar marun dengan menu aktif putih, bisa dikecilkan
   sampai ikon (Ctrl+B, disimpan di localStorage, dibaca sebelum halaman tampil).
-- Menu Super Admin: Dashboard, Stok (Stok Barang, Koreksi Rekap, Opname Pusat, Waste, Pemakaian,
-  Daftar Belanja, Pembelian, Pengiriman, Permintaan Outlet), Barang (Daftar Barang, Kategori), Akun, Riwayat
-  Aktivitas. Menu admin outlet dikelompokkan sama: Operasional Harian (Dashboard, Kiriman Masuk,
-  Rekap Stok, Waste, Permintaan Stok) dan Pengawasan (Riwayat Aktivitas); di HP empat menu harian
-  tampil di navigasi bawah, sisanya di tab Menu (enam tab terlalu sempit). Kedua dashboard
-  berjudul "Dashboard", dan kedua peran punya lonceng notifikasi (admin outlet: kiriman yang belum
-  diterima dan rekap kemarin yang belum dikirim).
+- **Susunan menu** (6 Des 2026, permintaan user: menu berantakan, halaman satu alur disatukan):
+  menu sidebar rata tanpa submenu; halaman satu alur menjadi tab bergaris bawah di bawah judul
+  (`SectionTabs`, daftar di `src/config/navigation.ts`), judul halaman = nama menu, alamat halaman
+  tidak berubah. Super Admin (7): Dashboard, Stok (Stok Barang · Pemakaian), Rekap Stok (Rekap
+  Outlet · Opname Pusat · Barang Terbuang), Pengiriman (Kiriman · Permintaan), Pembelian, Data
+  Master (Barang · Kategori · Akun), Riwayat Aktivitas. Admin outlet (4): Dashboard, Pengiriman
+  (Kiriman Masuk · Permintaan), Rekap Stok (Rekap Stok · Barang Terbuang), Riwayat Aktivitas. Nama
+  dan pola sama di kedua peran. HP: Super Admin empat menu + tombol Menu; admin outlet keempat menu
+  langsung. Dashboard Super Admin: empat angka ringkas sebaris, lalu Rekap Stok 7 Hari (termasuk
+  hari ini) dan Stok Rendah per Lokasi; kotak besar dan kartu "Rekap Stok Hari Ini" yang dobel
+  dihapus.
 - Pola bersama: kontrol segmen untuk pilihan lokasi dan tampilan, pencarian dan saringan di dalam
   kartu tabel, status berupa pil bertitik (`StatusBadge`), tabel berangka rata kanan, kaki tabel
   dengan pilihan 10/25/50 baris, pemilih bulan berupa tombol panah dan "Bulan ini" di kepala
@@ -434,9 +429,7 @@ umum gudang F&B dan tetap ditandai asumsi.
 - Waste: admin outlet mencatat waste outletnya, Super Admin mencatat waste Pusat, tanpa persetujuan.
 - Opname Pusat bulanan (pengingat mulai tanggal 25).
 - Tempat beli boleh kosong. Kenaikan harga cukup notifikasi.
-- Barang mati: lebih dari 6 bulan tidak keluar.
-- Pemakaian mingguan Senin–Minggu; pengingat Cek Stok mulai 21.00; jam diterima kiriman = saat
-  admin menekan Diterima.
+- Pengingat Cek Stok mulai 21.00.
 
 **Masih asumsi (praktik umum F&B, diserahkan client)**
 
@@ -447,28 +440,31 @@ umum gudang F&B dan tetap ditandai asumsi.
 - Wajib tanggal kedaluwarsa: bawaan kategori Bahan Baku Segar dan Bahan Olahan; peringatan mulai
   H-7, mendesak H-3, barang lewat diingatkan paling lama 30 hari.
 - Pemakaian tidak wajar: lebih dari 2× rata-rata harian 7 hari, minimal 3 hari rekap.
-- Barang lambat: lebih dari 14 hari tidak keluar; waste tidak dihitung sebagai keluar.
 - Kenaikan harga: ambang 20% dari rata-rata 90 hari.
 - Nilai persediaan: stok awal tanpa harga pembelian dinilai harga master; barang tanpa harga tidak
   ikut dijumlahkan.
 
 ## 13. Perubahan terbaru
 
-| Tanggal    | Keputusan                                                                                                                                                                                                                                                                                                                  |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-06 | Penulisan skripsi: design science research dibuang dari Bab III dan outline (metode cukup ICONIX); Bab III disesuaikan arahan dosen dan dilepas dari nomor UC/FR (bagian 11).                                                                                                                                              |
-| 2026-12-06 | Jawaban client: opname Pusat bulanan (pengingat mulai tgl 25, peringatan di Akhiri bulan), barang mati 6 bulan, matcha Lakuu–Tostii digabung (per gram), wajib tanggal kedaluwarsa untuk barang bertanda, saran stok minimum/target outlet. Migrasi `20261206090000_gabung_matcha` dan `20261206094803_wajib_kedaluwarsa`. |
-| 2026-12-06 | Tahap 3 #14: pilihan Bulanan/Mingguan di Pemakaian (minggu Senin–Minggu dipotong batas bulan) dengan nilai per minggu. Tanpa migrasi.                                                                                                                                                                                      |
-| 2026-12-06 | Tahap 3 #13: tampilan Tidak bergerak di halaman Stok (lambat > 14 hari, mati > 30 hari tanpa barang keluar) dengan nilai rata-rata. Tanpa migrasi.                                                                                                                                                                         |
-| 2026-12-05 | Tahap 3 #12: rata-rata waktu pengiriman per outlet per bulan (dikirim → diterima, diminta → diterima) di halaman Pengiriman. Tanpa migrasi.                                                                                                                                                                                |
-| 2026-12-05 | Tahap 3 #11: peringatan pemakaian tidak wajar (> 2× rata-rata 7 hari) di konfirmasi Cek Stok dan notifikasi Super Admin. Tanpa migrasi.                                                                                                                                                                                    |
-| 2026-12-05 | Tahap 2 #10: tanggal kedaluwarsa opsional di pembelian, perkiraan sisa FIFO atas stok gabungan, notifikasi H-7/H-3/lewat untuk Super Admin. Migrasi `20261205032517_kedaluwarsa_pembelian`.                                                                                                                                |
-| 2026-12-05 | Tahap 2 #9: nilai persediaan rata-rata tertimbang bulanan (satu harga semua lokasi) untuk Stok Barang, ringkasan per lokasi, kiriman, waste, Pemakaian, dan Excel. Tanpa migrasi.                                                                                                                                          |
-| 2026-12-05 | Tahap 2 #8: peringatan kenaikan harga (> 20% dari rata-rata tertimbang 90 hari) di form, konfirmasi, rincian pembelian, dan notifikasi Super Admin. Tanpa migrasi.                                                                                                                                                         |
-| 2026-12-05 | Tahap 2 #7: harga total dan tempat beli (teks bebas, pemasok tidak tetap) per baris pembelian, riwayat harga pembelian di rincian barang, harga terakhir = pembelian atau master yang lebih baru. Migrasi `20261205014550_harga_tempat_beli`.                                                                              |
-| 2026-12-03 | Target stok (maksimum Pusat, target outlet), Daftar Belanja Pusat, saran jumlah permintaan, dan notifikasi tambahan untuk Super Admin dan admin outlet. Migrasi `20261203220000_target_stok`.                                                                                                                              |
-| 2026-12-03 | Waste berkategori (outlet dan Pusat), status kiriman Disiapkan → Dikirim → Diterima, permintaan "Diminta", delapan kategori barang FNB. Migrasi `20261203170000` sampai `20261203200100`.                                                                                                                                  |
-| 2026-12-03 | Opname Gudang Pusat (Stok › Opname Pusat), sisa di akhir hari, selisih jadi penyesuaian. Migrasi `20261203150000_jenis_hitung_opname` dan `20261203150100_opname_pusat`.                                                                                                                                                   |
-| 2026-12-03 | Kiriman yang dibatalkan tidak lagi dihapus (status Dibatalkan + alasan), termasuk kiriman dari pembelian. Migrasi `20261203120000_status_kiriman_dibatalkan` dan `20261203120100_kiriman_dibatalkan`.                                                                                                                      |
-| 2026-11-28 | Permintaan stok dari admin outlet (setujui lewat kiriman, boleh ubah jumlah; tolak beralasan) dan Riwayat Aktivitas admin outlet. Migrasi `20261128090000_permintaan_stok`.                                                                                                                                                |
-| 2026-11-27 | Project dibersihkan: empat migrasi digabung jadi `20261127120000_init`; database demo, UAT, dan volume Docker lama dihapus; database uji dikosongkan; foto nota uji yang tidak dipakai dan cache build dihapus; berkas ini diringkas dari 280 KB menjadi keputusan yang berlaku.                                           |
+| Tanggal    | Keputusan                                                                                                                                                                                                                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-06 | Penulisan skripsi: design science research dibuang dari Bab III dan outline (metode cukup ICONIX); Bab III disesuaikan arahan dosen dan dilepas dari nomor UC/FR (bagian 11).                                                                                                                                                         |
+| 2026-12-06 | Hanya laptop: tampilan khusus HP dihapus (navigasi bawah, header HP, daftar versi HP); Playwright hanya proyek laptop. Tanpa migrasi.                                                                                                                                                                                                 |
+| 2026-12-06 | Susunan menu baru: 7 menu Super Admin dan 4 menu outlet tanpa submenu, halaman satu alur jadi tab (Rekap Stok, Pengiriman, Data Master, Stok); Dashboard tanpa bagian dobel. Tanpa migrasi.                                                                                                                                           |
+| 2026-12-06 | Polesan Super Admin: Daftar Belanja, tampilan Tidak bergerak, Pemakaian Mingguan, dan ringkasan waktu pengiriman dihapus (tumpang tindih); target Pusat (stok maksimum) tidak dipakai lagi; deskripsi halaman, kalimat penjelasan di pop up (kecuali peringatan yang tidak bisa dibatalkan), dan contoh isian dihapus. Tanpa migrasi. |
+| 2026-12-06 | Perbaikan halaman admin outlet: Waste ditulis Barang Terbuang dan pindah ke tab Rekap Stok, form Minta Barang berkepala dokumen, label catatan diseragamkan, Riwayat Aktivitas berbentuk tabel dengan total samar. Tanpa migrasi.                                                                                                     |
+| 2026-12-06 | Jawaban client: opname Pusat bulanan (pengingat mulai tgl 25, peringatan di Akhiri bulan), barang mati 6 bulan, matcha Lakuu–Tostii digabung (per gram), wajib tanggal kedaluwarsa untuk barang bertanda, saran stok minimum/target outlet. Migrasi `20261206090000_gabung_matcha` dan `20261206094803_wajib_kedaluwarsa`.            |
+| 2026-12-06 | Tahap 3 #14: pilihan Bulanan/Mingguan di Pemakaian (minggu Senin–Minggu dipotong batas bulan) dengan nilai per minggu. Tanpa migrasi.                                                                                                                                                                                                 |
+| 2026-12-06 | Tahap 3 #13: tampilan Tidak bergerak di halaman Stok (lambat > 14 hari, mati > 30 hari tanpa barang keluar) dengan nilai rata-rata. Tanpa migrasi.                                                                                                                                                                                    |
+| 2026-12-05 | Tahap 3 #12: rata-rata waktu pengiriman per outlet per bulan (dikirim → diterima, diminta → diterima) di halaman Pengiriman. Tanpa migrasi.                                                                                                                                                                                           |
+| 2026-12-05 | Tahap 3 #11: peringatan pemakaian tidak wajar (> 2× rata-rata 7 hari) di konfirmasi Cek Stok dan notifikasi Super Admin. Tanpa migrasi.                                                                                                                                                                                               |
+| 2026-12-05 | Tahap 2 #10: tanggal kedaluwarsa opsional di pembelian, perkiraan sisa FIFO atas stok gabungan, notifikasi H-7/H-3/lewat untuk Super Admin. Migrasi `20261205032517_kedaluwarsa_pembelian`.                                                                                                                                           |
+| 2026-12-05 | Tahap 2 #9: nilai persediaan rata-rata tertimbang bulanan (satu harga semua lokasi) untuk Stok Barang, ringkasan per lokasi, kiriman, waste, Pemakaian, dan Excel. Tanpa migrasi.                                                                                                                                                     |
+| 2026-12-05 | Tahap 2 #8: peringatan kenaikan harga (> 20% dari rata-rata tertimbang 90 hari) di form, konfirmasi, rincian pembelian, dan notifikasi Super Admin. Tanpa migrasi.                                                                                                                                                                    |
+| 2026-12-05 | Tahap 2 #7: harga total dan tempat beli (teks bebas, pemasok tidak tetap) per baris pembelian, riwayat harga pembelian di rincian barang, harga terakhir = pembelian atau master yang lebih baru. Migrasi `20261205014550_harga_tempat_beli`.                                                                                         |
+| 2026-12-03 | Target stok (maksimum Pusat, target outlet), Daftar Belanja Pusat, saran jumlah permintaan, dan notifikasi tambahan untuk Super Admin dan admin outlet. Migrasi `20261203220000_target_stok`.                                                                                                                                         |
+| 2026-12-03 | Waste berkategori (outlet dan Pusat), status kiriman Disiapkan → Dikirim → Diterima, permintaan "Diminta", delapan kategori barang FNB. Migrasi `20261203170000` sampai `20261203200100`.                                                                                                                                             |
+| 2026-12-03 | Opname Gudang Pusat (Stok › Opname Pusat), sisa di akhir hari, selisih jadi penyesuaian. Migrasi `20261203150000_jenis_hitung_opname` dan `20261203150100_opname_pusat`.                                                                                                                                                              |
+| 2026-12-03 | Kiriman yang dibatalkan tidak lagi dihapus (status Dibatalkan + alasan), termasuk kiriman dari pembelian. Migrasi `20261203120000_status_kiriman_dibatalkan` dan `20261203120100_kiriman_dibatalkan`.                                                                                                                                 |
+| 2026-11-28 | Permintaan stok dari admin outlet (setujui lewat kiriman, boleh ubah jumlah; tolak beralasan) dan Riwayat Aktivitas admin outlet. Migrasi `20261128090000_permintaan_stok`.                                                                                                                                                           |
+| 2026-11-27 | Project dibersihkan: empat migrasi digabung jadi `20261127120000_init`; database demo, UAT, dan volume Docker lama dihapus; database uji dikosongkan; foto nota uji yang tidak dipakai dan cache build dihapus; berkas ini diringkas dari 280 KB menjadi keputusan yang berlaku.                                                      |

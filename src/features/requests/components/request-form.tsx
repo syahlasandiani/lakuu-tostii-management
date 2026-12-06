@@ -15,7 +15,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -23,7 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createStockRequestAction } from "@/features/requests/actions";
-import { formatQuantity, formatUnit } from "@/lib/format";
+import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import { cn } from "@/lib/utils";
 import type { RequestFormItem } from "@/server/services/stock-request-queries";
@@ -46,9 +45,14 @@ const newRow = (): ItemRow => ({
 export function RequestForm({
   items: options,
   outlet,
+  today,
+  requester,
 }: {
   items: RequestFormItem[];
   outlet: string;
+  // Tanggal permintaan (hari ini) dan nama admin yang meminta, untuk bagian Data permintaan.
+  today: string;
+  requester: string;
 }) {
   const [rows, setRows] = useState<ItemRow[]>([{ ...newRow(), key: "item-0" }]);
   const [note, setNote] = useState("");
@@ -126,8 +130,34 @@ export function RequestForm({
 
   const filled = rows.filter((row) => row.itemId).length;
 
+  // Kolom yang terisi otomatis: hanya dibaca, tampil seperti kolom isian supaya formnya rapi.
+  const fixedField = (id: string, label: string, value: string) => (
+    <Field label={label} htmlFor={id}>
+      <Input id={id} value={value} readOnly tabIndex={-1} className="h-11 bg-surface" />
+    </Field>
+  );
+
   return (
     <>
+      {/* Data permintaan, seperti kepala dokumen: tanggal, outlet, peminta, dan catatan. */}
+      <SectionCard title="Data permintaan">
+        <div className="grid gap-fib-2 md:grid-cols-2 xl:grid-cols-4">
+          {fixedField("request-date", "Tanggal permintaan", formatDateKey(today))}
+          {fixedField("request-outlet", "Outlet", outlet)}
+          {fixedField("request-by", "Diminta oleh", requester)}
+          <Field label="Catatan" htmlFor="request-note">
+            <Input
+              id="request-note"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              autoComplete="off"
+              maxLength={300}
+              className="h-11"
+            />
+          </Field>
+        </div>
+      </SectionCard>
+
       <SectionCard
         title="Barang yang diminta"
         action={
@@ -159,7 +189,7 @@ export function RequestForm({
             return (
               <li
                 key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 max-md:border-b max-md:pb-fib-2 md:grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] md:gap-fib-2"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 md:grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] md:gap-fib-2"
               >
                 <ItemCombobox
                   aria-label={`Barang baris ${index + 1}`}
@@ -197,7 +227,6 @@ export function RequestForm({
                 </Button>
                 <p className="col-span-2 text-sm text-muted-foreground md:col-span-1 md:flex md:min-h-11 md:flex-col md:justify-center md:text-foreground">
                   <span>
-                    <span className="md:hidden">Stok {outlet} sekarang: </span>
                     {item ? formatQuantity(Number(item.stock), formatUnit(item.unit)) : "–"}
                   </span>
                   {item?.target ? (
@@ -232,20 +261,6 @@ export function RequestForm({
         </Button>
       </SectionCard>
 
-      <SectionCard>
-        <Field label="Catatan untuk Super Admin (opsional)" htmlFor="request-note">
-          <Input
-            id="request-note"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="Misalnya untuk acara hari Sabtu"
-            autoComplete="off"
-            maxLength={300}
-            className="h-11"
-          />
-        </Field>
-      </SectionCard>
-
       <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>
         <FormError message={error} />
         <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
@@ -271,10 +286,6 @@ export function RequestForm({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Kirim permintaan ke Super Admin?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Stok belum berubah. Barang masuk stok {outlet} setelah kirimannya datang dan Anda
-              menekan Diterima.
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="list-disc pl-fib-3 text-sm">
             {rows.map((row) => {

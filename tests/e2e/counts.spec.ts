@@ -5,8 +5,7 @@ import { expectNoHorizontalScroll, freshOutlet, signIn, SUPER } from "./helpers"
 test.describe.configure({ mode: "serial" });
 
 // Alur go-live sampai rekap stok pertama, memakai outlet baru dari global-setup.
-test("Super Admin mengatur stok awal outlet baru", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
+test("Super Admin mengatur stok awal outlet baru", async ({ page }) => {
   const outlet = freshOutlet();
   await signIn(page, SUPER);
   await page.goto("/super/stock");
@@ -40,10 +39,7 @@ test("Super Admin mengatur stok awal outlet baru", async ({ page }, testInfo) =>
   await expect(page.getByRole("heading", { name: "Stok", exact: true })).toBeVisible();
 });
 
-test("admin outlet mengirim rekap stok: terpakai, selisih, lalu terkunci", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
+test("admin outlet mengirim rekap stok: terpakai, selisih, lalu terkunci", async ({ page }) => {
   const outlet = freshOutlet();
   await signIn(page, outlet.account);
   await page.goto("/outlet/counts");
@@ -57,7 +53,10 @@ test("admin outlet mengirim rekap stok: terpakai, selisih, lalu terkunci", async
   await page.getByLabel("Cup 12").fill("");
 
   await page.getByLabel("Gula pasir").fill("1");
-  await expect(page.getByText("Terpakai 2 kg")).toBeVisible();
+  // Kolom Terpakai di baris gula: tercatat 3 kg, sisa 1 kg.
+  await expect(
+    page.locator("li", { has: page.getByLabel("Gula pasir") }).getByText("2 kg", { exact: true }),
+  ).toBeVisible();
   await page.getByLabel("UHT").fill("6");
   await page.getByRole("button", { name: "Kirim laporan" }).click();
 
@@ -76,8 +75,7 @@ test("admin outlet mengirim rekap stok: terpakai, selisih, lalu terkunci", async
   await expect(page.getByLabel("Gula pasir")).toHaveValue("1");
 });
 
-test("admin outlet menandai kemarin libur", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
+test("admin outlet menandai kemarin libur", async ({ page }) => {
   const outlet = freshOutlet();
   await signIn(page, outlet.account);
   await page.goto("/outlet/dashboard");
@@ -92,7 +90,7 @@ test("admin outlet menandai kemarin libur", async ({ page }, testInfo) => {
 test("halaman rekap stok tidak bisa digeser ke samping", async ({ page }) => {
   await signIn(page, freshOutlet().account);
   await page.goto("/outlet/counts");
-  await expect(page.getByRole("heading", { name: /Rekap Stok/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Rekap Stok" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 
@@ -103,17 +101,5 @@ test("halaman stok dan stok awal Super Admin tidak bisa digeser ke samping", asy
   await expectNoHorizontalScroll(page);
   await page.goto("/super/stock");
   await expect(page.getByRole("heading", { name: "Stok", exact: true })).toBeVisible();
-  await expectNoHorizontalScroll(page);
-});
-
-// Tahap 3 #13: tampilan barang tidak bergerak di halaman Stok.
-test("Super Admin melihat barang tidak bergerak per lokasi", async ({ page }) => {
-  await signIn(page, SUPER);
-  await page.goto("/super/stock");
-  await page.getByRole("link", { name: "Tidak bergerak" }).click();
-  await expect(page).toHaveURL(/view=idle/);
-  await expect(page.getByRole("heading", { name: "Tidak bergerak" })).toBeVisible();
-  const summary = page.getByRole("region", { name: /Barang tidak bergerak di/ });
-  await expect(summary.getByText(/^Mati: lebih dari 6 bulan/)).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

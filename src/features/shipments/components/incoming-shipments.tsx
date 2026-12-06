@@ -3,6 +3,7 @@ import { ChevronRight, FileText, Truck } from "lucide-react";
 
 import { BackLink } from "@/components/shared/back-link";
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SectionCard } from "@/components/shared/section-card";
 import { ReceiveForm } from "@/features/shipments/components/receive-form";
@@ -64,7 +65,8 @@ export function IncomingShipmentList({ rows }: { rows: IncomingShipmentRow[] }) 
   const done = rows.filter((row) => !open(row));
   return (
     <>
-      <PageHeader title="Kiriman Masuk" />
+      <PageHeader title="Pengiriman" />
+      <SectionTabs section="outletShipping" />
       {waiting.length === 0 ? (
         <EmptyState icon={Truck} title="Tidak ada kiriman yang menunggu" />
       ) : (
@@ -119,10 +121,7 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
       ) : prepared ? (
         // Barang masih disiapkan di Gudang Pusat: belum bisa diterima sampai Super Admin menekan Kirim.
         <SectionCard>
-          <p className="text-sm text-muted-foreground">
-            Barang sedang disiapkan di Gudang Pusat dan belum dikirim. Kiriman bisa diterima setelah
-            barangnya berangkat.
-          </p>
+          <p className="text-sm text-muted-foreground">Belum dikirim dari Gudang Pusat.</p>
           <ul className="flex flex-col">
             {shipment.items.map((line) => (
               <li

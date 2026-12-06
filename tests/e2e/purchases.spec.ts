@@ -19,8 +19,7 @@ test.describe.configure({ mode: "serial" });
 test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async ({
   browser,
   page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
+}) => {
   await signIn(page, SUPER);
   await page.goto("/super/stock/purchases/new");
   // Form harus sudah aktif di browser sebelum file dipilih.
@@ -85,8 +84,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
 // Tahap 2 #8: berjalan sesudah tes di atas, jadi Gula pasir sudah punya pembelian sebagai pembanding.
 test("harga yang naik lebih dari 20% diperingatkan sebelum dan sesudah disimpan", async ({
   page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+}) => {
   await signIn(page, SUPER);
   await page.goto("/super/stock/purchases/new");
   await page.waitForLoadState("networkidle");
@@ -111,8 +109,7 @@ test("harga yang naik lebih dari 20% diperingatkan sebelum dan sesudah disimpan"
   ).toBeVisible();
 });
 
-test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }) => {
   await signIn(page, SUPER);
   await page.goto("/super/stock/purchases/new");
   await chooseItem(page, "Barang baris 1", "Telur");
@@ -123,8 +120,7 @@ test("pembelian tanpa foto nota tidak bisa disimpan", async ({ page }, testInfo)
   await expect(page.getByRole("alertdialog")).toBeHidden();
 });
 
-test("pembelian tanpa harga barang tidak bisa disimpan", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Cukup diuji sekali di laptop.");
+test("pembelian tanpa harga barang tidak bisa disimpan", async ({ page }) => {
   await signIn(page, SUPER);
   await page.goto("/super/stock/purchases/new");
   await page.waitForLoadState("networkidle");

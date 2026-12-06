@@ -184,10 +184,10 @@ export async function stockCardWorkbook(
       "Keluar",
       "Stok akhir",
       "Pemakaian",
-      "Waste",
+      "Barang terbuang",
       "Nilai stok awal",
       "Nilai pemakaian",
-      "Nilai waste",
+      "Nilai barang terbuang",
       "Nilai stok akhir",
     ]),
   );

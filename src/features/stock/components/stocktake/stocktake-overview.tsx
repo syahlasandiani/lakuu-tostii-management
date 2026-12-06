@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, ClipboardCheck, Warehouse } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { DayNav } from "@/components/shared/day-nav";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
@@ -57,17 +58,13 @@ export async function StocktakeOverview({
 
   return (
     <>
-      <PageHeader title="Opname Pusat" />
+      <PageHeader title="Rekap Stok" />
+      <SectionTabs section="recap" />
       <PageToolbar end={<DayNav action="/super/stock/stocktake" date={date} />} />
 
       {!opening || fromDbDate(opening.date) > date ? (
         <SectionCard title={title}>
-          <EmptyState
-            plain
-            icon={Warehouse}
-            title="Stok awal Pusat belum tercatat"
-            description="Opname mencocokkan sisa fisik dengan catatan, jadi stok awal Pusat perlu diisi dulu."
-          />
+          <EmptyState plain icon={Warehouse} title="Stok awal Pusat belum tercatat" />
         </SectionCard>
       ) : session ? (
         <>

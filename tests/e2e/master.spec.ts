@@ -4,10 +4,7 @@ import { chooseOption, expectNoHorizontalScroll, login, signIn, SUPER, unique } 
 
 test.describe.configure({ mode: "serial" });
 
-test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
+test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async ({ page }) => {
   const code = `TES-${unique()}`.toUpperCase();
 
   await signIn(page, SUPER);
@@ -48,8 +45,7 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
   await expect(page.getByRole("link", { name: `Barang uji ${code}` })).toHaveCount(0);
 });
 
-test("Super Admin menambah dan mengganti nama kategori", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
+test("Super Admin menambah dan mengganti nama kategori", async ({ page }) => {
   const name = `Kategori ${unique()}`;
 
   await signIn(page, SUPER);
@@ -75,8 +71,7 @@ test("Super Admin menambah dan mengganti nama kategori", async ({ page }, testIn
 test("Super Admin membuat akun admin outlet yang wajib ganti kata sandi saat login pertama", async ({
   browser,
   page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
+}) => {
   const id = unique();
   const name = `Admin ${id}`;
   const email = `uji.${id}@example.com`;

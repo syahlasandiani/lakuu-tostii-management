@@ -38,7 +38,7 @@ export function CountRow(props: CountRowProps) {
       className={cn(
         "grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-fib-2 gap-y-fib-1 border-b py-fib-2 transition-colors duration-200 ease-out last:border-0 md:py-fib-1",
         countGrid,
-        ready && "bg-cream max-md:-mx-fib-1 max-md:rounded-lg max-md:px-fib-1",
+        ready && "bg-cream",
       )}
     >
       <div className="flex min-w-0 items-center gap-fib-2">
@@ -58,16 +58,10 @@ export function CountRow(props: CountRowProps) {
         </span>
         <div className="flex min-w-0 flex-col leading-tight">
           {/* HP: nama panjang turun baris (kolom sempit); laptop: dipotong satu baris. */}
-          <label
-            htmlFor={countInputId(item)}
-            className="font-medium break-words max-md:line-clamp-2 md:truncate"
-          >
+          <label htmlFor={countInputId(item)} className="font-medium break-words md:truncate">
             {item.name}
           </label>
-          <p className="text-xs text-muted-foreground">
-            {item.code}
-            <span className="md:hidden"> · Tercatat {expected}</span>
-          </p>
+          <p className="text-xs text-muted-foreground">{item.code}</p>
         </div>
       </div>
       <p className="hidden text-sm md:block">{expected}</p>

@@ -180,8 +180,8 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
                       {Number(row.minStock) > 0
                         ? `Minimum ${formatQuantity(Number(row.minStock), unit)}`
                         : "Minimum belum diatur"}
-                      {row.targetStock !== null
-                        ? ` · ${row.central ? "maks." : "target"} ${formatQuantity(Number(row.targetStock), unit)}`
+                      {row.targetStock !== null && !row.central
+                        ? ` · target ${formatQuantity(Number(row.targetStock), unit)}`
                         : ""}
                     </span>
                     <span className="sm:justify-self-end">
@@ -218,16 +218,13 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         open={dialog === "delete"}
         onOpenChange={(open) => !open && close()}
         title={`Hapus ${item.name}?`}
-        description={[
-          "Barang yang punya riwayat stok dinonaktifkan, bukan dihapus.",
+        description={
           remaining.length > 0
             ? `Masih ada stok di ${remaining
                 .map((row) => `${row.name} (${formatQuantity(Number(row.quantity), unit)})`)
                 .join(", ")}.`
-            : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
+            : undefined
+        }
         confirmLabel="Hapus"
         destructive
         onConfirm={async () => {

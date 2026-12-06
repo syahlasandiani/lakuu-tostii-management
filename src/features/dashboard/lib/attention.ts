@@ -88,7 +88,7 @@ export function toActionItem(item: AttentionItem): ActionItem {
       icon: ShoppingCart,
       title: `${item.itemCount} barang Pusat perlu dibeli`,
       detail: "Stok di bawah minimum",
-      href: "/super/stock/shopping",
+      href: `/super/stock?warehouse=${item.warehouseId}&status=restock`,
       actionLabel: "Lihat",
     };
   }
@@ -113,7 +113,7 @@ export function toActionItem(item: AttentionItem): ActionItem {
       title: `${item.name} ${amount} ${when}`,
       detail:
         item.daysLeft < 0
-          ? `Stok sekarang: ${where}. Bila dibuang, catat sebagai waste Kedaluwarsa.`
+          ? `Stok sekarang: ${where}. Bila dibuang, catat sebagai barang terbuang (kedaluwarsa).`
           : `Stok sekarang: ${where}. Dari pembelian ${formatDateKey(item.purchaseDate)}.`,
       href: `/super/items/${item.itemId}`,
       actionLabel: "Lihat",

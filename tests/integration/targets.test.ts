@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { setWarehouseItems } from "@/server/services/items";
 import { getShipmentFormOptions } from "@/server/services/shipment-queries";
-import { getShoppingList } from "@/server/services/shopping-list";
 import { getRequestFormOptions } from "@/server/services/stock-request-queries";
 import { todayKey } from "@/server/time";
-import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
+import { createTestOutlet, inRollback } from "../support/db";
 
-// Target stok (keputusan 3 Desember 2026): stok maksimum di Pusat untuk daftar belanja, dan target
-// di outlet untuk saran jumlah permintaan stok.
+// Target stok outlet (keputusan 3 Desember 2026) untuk saran jumlah permintaan stok.
 
 const today = todayKey();
 
@@ -37,37 +35,6 @@ describe("target stok", () => {
           ["0", null],
         ]),
       );
-    });
-  });
-
-  it("daftar belanja Pusat: di bawah minimum, saran beli sampai maksimum", async () => {
-    await inRollback(async (tx) => {
-      const { boss, outlet, pusat, gula, cup } = await createTestOutlet(tx);
-      for (const [itemId, quantity] of [
-        [gula.id, "8"],
-        [cup.id, "120"],
-      ] as const) {
-        await addPurchaseMovement(tx, {
-          userId: boss.userId,
-          itemId,
-          warehouseId: pusat.id,
-          quantity,
-          date: today,
-        });
-      }
-      await setWarehouseItems(tx, boss, gula.id, [
-        { warehouseId: pusat.id, minStock: "10", targetStock: "40" },
-        { warehouseId: outlet.id, minStock: "0" },
-      ]);
-      await setWarehouseItems(tx, boss, cup.id, [
-        { warehouseId: pusat.id, minStock: "100", targetStock: "300" },
-        { warehouseId: outlet.id, minStock: "0" },
-      ]);
-      const list = await getShoppingList(tx, boss, today);
-      const gulaRow = list.rows.find((row) => row.itemId === gula.id);
-      expect(gulaRow).toMatchObject({ stock: "8", suggestion: "32" });
-      // Cup masih 120, di atas minimum 100: tidak perlu dibeli.
-      expect(list.rows.some((row) => row.itemId === cup.id)).toBe(false);
     });
   });
 

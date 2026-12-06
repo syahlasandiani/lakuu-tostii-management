@@ -73,7 +73,7 @@ export function WasteForm({
         return;
       }
       toast.success(
-        `Waste ${item.name} ${formatQuantity(parsed.value, formatUnit(item.unit))} tercatat.`,
+        `Barang terbuang ${item.name} ${formatQuantity(parsed.value, formatUnit(item.unit))} tercatat.`,
       );
       setItemId("");
       setQuantity(emptyQuantityEntry);
@@ -82,7 +82,7 @@ export function WasteForm({
   }
 
   return (
-    <SectionCard title="Catat waste">
+    <SectionCard title="Catat barang terbuang">
       <form onSubmit={submit} className="flex flex-col gap-fib-3">
         <div className="grid gap-fib-3 sm:grid-cols-2">
           {locations.length > 1 ? (
@@ -140,7 +140,7 @@ export function WasteForm({
           <Field label="Jumlah" htmlFor="waste-quantity">
             <QuantityField
               id="waste-quantity"
-              label="Jumlah waste"
+              label="Jumlah terbuang"
               entry={quantity}
               onChange={setQuantity}
               unit={item?.unit ?? "pcs"}
@@ -161,12 +161,11 @@ export function WasteForm({
               ))}
             </Select>
           </Field>
-          <Field label="Catatan (opsional)" htmlFor="waste-note">
+          <Field label="Catatan" htmlFor="waste-note">
             <Input
               id="waste-note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="Susu basi, lupa masuk kulkas"
               autoComplete="off"
               className="h-11"
             />
@@ -175,7 +174,7 @@ export function WasteForm({
         <FormError message={error} />
         <div className="flex justify-end">
           <Button type="submit" className="h-11 px-fib-3" disabled={pending || !ready}>
-            <ButtonStatus pending={pending}>Catat waste</ButtonStatus>
+            <ButtonStatus pending={pending}>Catat barang terbuang</ButtonStatus>
           </Button>
         </div>
       </form>

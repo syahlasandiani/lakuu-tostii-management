@@ -77,7 +77,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
 
       {request.note ? (
         <p className="text-sm">
-          <span className="text-muted-foreground">Catatan dari outlet: </span>
+          <span className="text-muted-foreground">Catatan: </span>
           {request.note}
         </p>
       ) : null}
@@ -112,7 +112,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
       ) : null}
 
       <SectionCard title="Barang">
-        <table className="hidden w-full table-fixed border-collapse md:table">
+        <table className="w-full table-fixed border-collapse">
           <thead>
             <tr className={headRow}>
               <th scope="col" className={cn(headCell, "w-1/2")}>
@@ -155,32 +155,6 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
             ))}
           </tbody>
         </table>
-        <ul className="flex flex-col md:hidden">
-          {request.items.map((line) => (
-            <li
-              key={line.itemId}
-              className="flex flex-col gap-1 border-b py-fib-2 first:pt-0 last:border-0"
-            >
-              <div className="flex items-start justify-between gap-fib-2">
-                <span className="font-medium">{line.name}</span>
-                <span className="shrink-0 text-sm">Diminta {qty(line.quantity, line.unit)}</span>
-              </div>
-              {showStock && line.stock !== null ? (
-                <span
-                  className={cn("text-xs text-muted-foreground", short(line) && "text-amber-800")}
-                >
-                  {stockLabel}: {qty(line.stock, line.unit)}
-                </span>
-              ) : null}
-              {approved ? (
-                <span className="text-sm">
-                  <span className="text-muted-foreground">Dikirim </span>
-                  <ApprovedQuantity line={line} />
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
       </SectionCard>
     </>
   );

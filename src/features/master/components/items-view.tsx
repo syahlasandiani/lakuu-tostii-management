@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, PackageSearch, Plus, Search } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
@@ -78,7 +79,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
 
   return (
     <>
-      <PageHeader title="Barang">
+      <PageHeader title="Data Master">
         <Button asChild className="h-11 px-fib-2">
           <Link href="/super/items/new">
             <Plus aria-hidden />
@@ -86,6 +87,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
           </Link>
         </Button>
       </PageHeader>
+      <SectionTabs section="master" />
 
       <SectionCard>
         <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center">
@@ -143,7 +145,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
           <EmptyState plain icon={PackageSearch} title="Tidak ada barang yang cocok" />
         ) : (
           <>
-            <table className="hidden w-full table-fixed border-collapse lg:table">
+            <table className="w-full table-fixed border-collapse">
               <colgroup>
                 {[35, 11, 8, 17, 19, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
@@ -224,31 +226,6 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
               </tbody>
             </table>
 
-            <ul className="flex flex-col lg:hidden">
-              {visible.map((item) => (
-                <li key={item.id} className="border-b last:border-0">
-                  <Link
-                    href={`/super/items/${item.id}`}
-                    className="flex items-center justify-between gap-fib-2 py-fib-2"
-                  >
-                    <div className="flex min-w-0 items-center gap-fib-2">
-                      <ItemIcon category={item.category} />
-                      <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                        <p className="truncate font-medium">{item.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.code} · {item.category} · {formatUnit(item.unit)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{priceLabel(item)}</p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <ItemStatusBadge status={item.status} />
-                      <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
             <Pagination
               page={page}
               pageSize={pageSize}
@@ -462,9 +439,8 @@ export function WarehousesDialog({
   );
 }
 
-// Satu lokasi: dicentang bila barang dikelola di sana, dengan stok minimum dan target. Di Gudang
-// Pusat target berarti stok maksimum (untuk daftar belanja); di outlet berarti stok yang diinginkan
-// (untuk saran jumlah permintaan). Target boleh kosong.
+// Satu lokasi: dicentang bila barang dikelola di sana, dengan stok minimum. Outlet juga punya target
+// (stok yang diinginkan, untuk saran jumlah permintaan); boleh kosong. Pusat tanpa target.
 function WarehouseRow({
   warehouse,
   unit,
@@ -483,14 +459,15 @@ function WarehouseRow({
   const parsedMin = parseQuantity(minStock, { wholeOnly });
   const parsedTarget = parseQuantity(target, { wholeOnly });
   const central = warehouse.type === "central";
-  const targetLabel = central ? "Maksimum" : "Target";
-  const targetError =
-    parsedTarget.kind === "invalid"
+  // Target hanya untuk outlet (saran jumlah permintaan); Pusat cukup stok minimum.
+  const targetError = central
+    ? null
+    : parsedTarget.kind === "invalid"
       ? parsedTarget.message
       : parsedTarget.kind === "valid" &&
           parsedMin.kind === "valid" &&
           parsedTarget.value < parsedMin.value
-        ? `${targetLabel} tidak boleh di bawah minimum.`
+        ? "Target tidak boleh di bawah minimum."
         : null;
 
   const field = (props: {
@@ -539,7 +516,7 @@ function WarehouseRow({
         />
         {warehouse.name}
       </label>
-      <div className="grid grid-cols-2 gap-fib-2">
+      <div className={cn("grid gap-fib-2", central ? "grid-cols-1" : "grid-cols-2")}>
         {field({
           id: `min-stock-${warehouse.id}`,
           name: `minStock-${warehouse.id}`,
@@ -548,15 +525,17 @@ function WarehouseRow({
           invalid: parsedMin.kind === "invalid",
           onChange: setMinStock,
         })}
-        {field({
-          id: `target-stock-${warehouse.id}`,
-          name: `targetStock-${warehouse.id}`,
-          label: `${central ? "Stok maksimum" : "Target stok"} di ${warehouse.name}`,
-          value: target,
-          placeholder: "–",
-          invalid: targetError !== null,
-          onChange: setTarget,
-        })}
+        {central
+          ? null
+          : field({
+              id: `target-stock-${warehouse.id}`,
+              name: `targetStock-${warehouse.id}`,
+              label: `Target stok di ${warehouse.name}`,
+              value: target,
+              placeholder: "–",
+              invalid: targetError !== null,
+              onChange: setTarget,
+            })}
       </div>
       {suggestion ? (
         <div className="flex flex-wrap items-center justify-between gap-fib-1 rounded-lg bg-surface px-fib-2 py-fib-1 text-xs text-muted-foreground">

@@ -67,7 +67,7 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
           <EmptyState plain icon={ReceiptText} title={`Belum ada pembelian ${monthLabel}`} />
         ) : (
           <>
-            <table className="hidden w-full table-fixed border-collapse lg:table">
+            <table className="w-full table-fixed border-collapse">
               <colgroup>
                 {[16, 28, 18, 14, 14, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
@@ -133,33 +133,6 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
                 ))}
               </tbody>
             </table>
-
-            <ul className="flex flex-col lg:hidden">
-              {rows.map((row) => (
-                <li key={row.id} className="border-b first:pt-0">
-                  <Link
-                    href={`/super/stock/purchases/${row.id}`}
-                    className="flex items-start justify-between gap-fib-2 py-fib-2"
-                  >
-                    <span className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                      <span className="truncate font-medium">{itemsLabel(row)}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {formatDateKey(row.date)} · {row.warehouses.join(", ")}
-                      </span>
-                      {row.stores.length > 0 ? (
-                        <span className="truncate text-xs text-muted-foreground">
-                          {row.stores.join(", ")}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      <span className="font-medium">{formatRupiah(Number(row.totalAmount))}</span>
-                      <span className="text-xs text-muted-foreground">{row.receiptCount} nota</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
           </>
         )}
       </SectionCard>

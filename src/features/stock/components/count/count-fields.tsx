@@ -73,7 +73,7 @@ export function CountInput({
   );
 }
 
-// Kolom Terpakai: tercatat dikurangi sisa yang diisi. Di HP berlabel karena tidak ada judul kolom.
+// Kolom Terpakai: tercatat dikurangi sisa yang diisi.
 // Sisa lebih banyak dari catatan ditandai kuning; angka salah tampil sebagai pesan galat.
 export function CountFeedback({
   item,
@@ -109,7 +109,6 @@ export function CountFeedback({
   }
   return (
     <p className="text-sm">
-      <span className="text-muted-foreground md:hidden">Terpakai </span>
       {usage === 0 ? (
         <span className="text-muted-foreground">0 {item.baseUnit}</span>
       ) : (

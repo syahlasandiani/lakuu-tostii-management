@@ -10,7 +10,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -18,7 +17,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelHolidayAction } from "@/features/stock/actions";
-import { formatDateKey } from "@/lib/format";
 import { ButtonStatus } from "@/components/shared/button-status";
 
 export function CancelHolidayButton({
@@ -65,10 +63,6 @@ export function CancelHolidayButton({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Batalkan libur {outletName}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Status libur pada {formatDateKey(date)} akan dihapus. Anda dapat mengisi rekap stok
-              setelahnya.
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex flex-col gap-fib-2 py-fib-1">
             <Field label="Alasan pembatalan" htmlFor="cancel-holiday-reason">
@@ -76,7 +70,6 @@ export function CancelHolidayButton({
                 id="cancel-holiday-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Contoh: Outlet ternyata tetap buka"
                 className="h-11"
               />
             </Field>

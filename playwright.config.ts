@@ -13,17 +13,8 @@ export default defineConfig({
   workers: 1,
   use: { baseURL },
   projects: [
+    // Sistem dipakai dari laptop (keputusan user 6 Desember 2026), jadi hanya satu ukuran layar.
     { name: "laptop", use: { ...devices["Desktop Chrome"] } },
-    // Lebar 360 piksel, ukuran HP terkecil yang didukung.
-    {
-      name: "hp",
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 360, height: 780 },
-        isMobile: true,
-        hasTouch: true,
-      },
-    },
   ],
   webServer: {
     command: `npx next build && npx next start -p ${port}`,

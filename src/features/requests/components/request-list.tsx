@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, PackagePlus, Plus, Store } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SectionCard } from "@/components/shared/section-card";
@@ -67,12 +68,13 @@ export function OutletRequestList({ rows }: { rows: StockRequestRow[] }) {
   const href = (id: number) => `/outlet/requests/${id}`;
   return (
     <>
-      <PageHeader title="Permintaan Stok">
+      <PageHeader title="Pengiriman">
         <Link href="/outlet/requests/new" className={primaryLink}>
           <Plus className="size-4" aria-hidden />
           Minta barang
         </Link>
       </PageHeader>
+      <SectionTabs section="outletShipping" />
       {waiting.length === 0 ? (
         <EmptyState icon={PackagePlus} title="Tidak ada permintaan yang menunggu" />
       ) : (
@@ -103,7 +105,8 @@ export function SuperRequestList({ pending, outlets, outlet }: SuperRequestListP
   const href = (id: number) => `/super/stock/requests/${id}`;
   return (
     <>
-      <PageHeader title="Permintaan Outlet" />
+      <PageHeader title="Pengiriman" />
+      <SectionTabs section="shipping" />
       <PageToolbar
         start={
           <SegmentedNav

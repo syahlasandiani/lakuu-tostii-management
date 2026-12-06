@@ -128,7 +128,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
       </SectionCard>
 
       <SectionCard title="Barang">
-        <table className="hidden w-full table-fixed border-collapse md:table">
+        <table className="w-full table-fixed border-collapse">
           <colgroup>
             {[26, 15, 13, 18, 14, 14].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
@@ -188,32 +188,6 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
             ))}
           </tbody>
         </table>
-        <ul className="flex flex-col md:hidden">
-          {purchase.items.map((line, index) => (
-            <li
-              key={index}
-              className="flex items-start justify-between gap-fib-2 border-b py-fib-2 first:pt-0"
-            >
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="font-medium">{line.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  Ke {line.warehouse}
-                  {line.store ? ` · ${line.store}` : ""}
-                  {line.expiresOn ? ` · Kedaluwarsa ${formatDateKey(line.expiresOn)}` : ""}
-                </span>
-              </span>
-              <span className="flex shrink-0 flex-col items-end">
-                <span className="font-medium">
-                  {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {line.lineTotal ? formatRupiah(Number(line.lineTotal)) : "Belum berharga"}
-                </span>
-                <PriceIncreaseNote line={line} />
-              </span>
-            </li>
-          ))}
-        </ul>
       </SectionCard>
     </>
   );

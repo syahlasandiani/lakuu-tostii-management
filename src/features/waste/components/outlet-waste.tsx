@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { WasteForm } from "@/features/waste/components/waste-form";
 import { WasteList } from "@/features/waste/components/waste-list";
 import { formatDateKey } from "@/lib/format";
@@ -8,7 +9,7 @@ import { allowedCountDates } from "@/server/services/counts";
 import { getWasteFormOptions, listWaste } from "@/server/services/waste-queries";
 import { fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
-// Menu Waste admin outlet: catat barang terbuang per kejadian untuk hari ini atau kemarin, selama
+// Tab Barang Terbuang di Rekap Stok admin outlet: catat barang terbuang per kejadian untuk hari ini atau kemarin, selama
 // rekap stok tanggal itu belum dikirim, dan lihat catatan 14 hari terakhir tanpa harga.
 export async function OutletWaste() {
   const user = await requirePageUser("outlet_admin");
@@ -38,17 +39,18 @@ export async function OutletWaste() {
 
   return (
     <>
-      <PageHeader title="Waste" />
+      <PageHeader title="Rekap Stok" />
+      <SectionTabs section="outletRecap" />
       {dates.length > 0 ? (
         <WasteForm locations={locations} dates={dates} today={today} />
       ) : (
         <p className="text-sm text-muted-foreground">
-          Rekap stok hari ini dan kemarin sudah dikirim, jadi waste tidak bisa dicatat dari outlet.
-          Hubungi Super Admin bila ada yang terlewat.
+          Rekap stok hari ini dan kemarin sudah dikirim, jadi barang terbuang tidak bisa dicatat
+          dari outlet. Hubungi Super Admin bila ada yang terlewat.
         </p>
       )}
       <WasteList
-        title="Waste 14 hari terakhir"
+        title="Barang terbuang 14 hari terakhir"
         rows={rows}
         canCancel={(row) => open.includes(row.date)}
       />

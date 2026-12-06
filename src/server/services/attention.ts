@@ -8,7 +8,7 @@ import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { getExpiryAlerts, type ExpiryAlert } from "@/server/services/expiry";
 import { getPurchaseIncreases } from "@/server/services/purchase-queries";
-import { countShoppingItems } from "@/server/services/shopping-list";
+import { countCentralLowStock } from "@/server/services/central-low-stock";
 import { averageDailyUsage } from "@/server/services/usage-stats";
 import { isUnusualUsage } from "@/lib/usage-alert";
 import { getStockLevels } from "@/server/services/stock";
@@ -45,7 +45,7 @@ export type AttentionItem =
   // Untuk admin outlet: rekap stok kemarin outletnya yang belum dikirim (bukan libur).
   | { kind: "own_late_report"; date: DateKey }
   // Barang Gudang Pusat di bawah stok minimum (daftar belanja).
-  | { kind: "shopping_needed"; itemCount: number }
+  | { kind: "shopping_needed"; itemCount: number; warehouseId: number }
   // Pembelian yang dicatat beberapa hari terakhir dengan harga naik melewati ambang (Tahap 2 #8).
   | {
       kind: "price_increase";
@@ -268,8 +268,10 @@ async function priceNews(tx: Tx, now: Date): Promise<AttentionItem[]> {
 // Gudang Pusat: daftar belanja dan opname yang sudah waktunya.
 async function centralAttention(tx: Tx, today: DateKey): Promise<AttentionItem[]> {
   const items: AttentionItem[] = [];
-  const shopping = await countShoppingItems(tx, today);
-  if (shopping > 0) items.push({ kind: "shopping_needed", itemCount: shopping });
+  const low = await countCentralLowStock(tx, today);
+  if (low.count > 0) {
+    items.push({ kind: "shopping_needed", itemCount: low.count, warehouseId: low.warehouseId });
+  }
   if (Number(today.slice(8)) < STOCKTAKE_REMINDER_DAY) return items;
   const todayDate = toDbDate(today);
   const [opening, lastStocktake] = await Promise.all([

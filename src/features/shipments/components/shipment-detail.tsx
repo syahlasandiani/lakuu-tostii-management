@@ -141,7 +141,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
                 Ubah
               </Link>
             ) : null}
-            <CancelShipmentButton shipmentId={shipment.id} destination={shipment.destination} />
+            <CancelShipmentButton shipmentId={shipment.id} />
             {prepared ? (
               <DispatchShipmentButton
                 shipmentId={shipment.id}
@@ -171,7 +171,6 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
               ? {
                   label: "Disiapkan di Gudang Pusat",
                   value: "Belum dikirim",
-                  note: "Tekan Kirim saat barang berangkat ke outlet.",
                 }
               : inTransit
                 ? {
@@ -179,12 +178,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
                     value: shipment.shippedAt
                       ? formatDateTime(shipment.shippedAt)
                       : formatDateKey(shipment.date),
-                    note: [
-                      shipment.shippedBy ? `oleh ${shipment.shippedBy}` : null,
-                      "menunggu outlet menekan Diterima",
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
+                    note: shipment.shippedBy ? `oleh ${shipment.shippedBy}` : undefined,
                   }
                 : {
                     label: "Diterima",
@@ -225,7 +219,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
       ) : null}
 
       <SectionCard title="Barang">
-        <table className="hidden w-full table-fixed border-collapse md:table">
+        <table className="w-full table-fixed border-collapse">
           <colgroup>
             {[34, 18, 30, 18].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
@@ -265,22 +259,6 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
             ))}
           </tbody>
         </table>
-        <ul className="flex flex-col md:hidden">
-          {shipment.items.map((line) => (
-            <li
-              key={line.itemId}
-              className="flex flex-col gap-fib-1 border-b py-fib-2 first:pt-0 last:border-0"
-            >
-              <div className="flex items-start justify-between gap-fib-2">
-                <span className="font-medium">{line.name}</span>
-                <span className="shrink-0 text-sm text-muted-foreground">
-                  Dikirim {qty(line.quantity, line.unit)}
-                </span>
-              </div>
-              <ReceivedCell line={line} waiting={waiting} labelled />
-            </li>
-          ))}
-        </ul>
       </SectionCard>
     </>
   );

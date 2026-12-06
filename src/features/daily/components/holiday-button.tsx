@@ -9,7 +9,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -50,9 +49,6 @@ export function HolidayButton({
             <AlertDialogTitle>
               Tandai {outletName} libur {formatDateKey(date)}?
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              Rekap stok tanggal ini tidak perlu diisi.
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>

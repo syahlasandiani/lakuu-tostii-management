@@ -26,13 +26,6 @@ const choiceText: Record<Choice, { button: string; title: string }> = {
   lost: { button: "Catat hilang", title: "Catat sebagai hilang atau rusak?" },
 };
 
-// Akibatnya pada stok. Selisih sudah tidak tercatat di gudang mana pun (keluar dari Pusat saat
-// dikirim, atau dari pembelian langsung), jadi aturannya sama untuk semua kiriman.
-const effect: Record<Choice, string> = {
-  returned: "Stok Gudang Pusat bertambah hari ini.",
-  lost: "Stok tidak berubah. Alasan wajib diisi.",
-};
-
 // Keputusan Super Admin untuk satu barang yang diterima kurang. Tidak bisa diubah setelah disimpan.
 export function ShortfallResolver({
   shipmentItemId,
@@ -76,18 +69,17 @@ export function ShortfallResolver({
           <AlertDialogHeader>
             <AlertDialogTitle>{text?.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              {itemName} kurang {shortfallLabel}. {choice ? effect[choice] : null}
+              {itemName} kurang {shortfallLabel}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field
-            label={choice === "lost" ? "Alasan" : "Catatan (boleh kosong)"}
+            label={choice === "lost" ? "Alasan" : "Catatan"}
             htmlFor={`shortfall-note-${shipmentItemId}`}
           >
             <Input
               id={`shortfall-note-${shipmentItemId}`}
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder={choice === "lost" ? "Misalnya botol pecah di jalan" : ""}
               className="h-11"
             />
           </Field>

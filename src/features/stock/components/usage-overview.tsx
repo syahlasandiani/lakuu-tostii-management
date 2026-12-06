@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, Download, Lock, Store, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { ItemIcon } from "@/components/shared/item-icon";
 import { PageToolbar } from "@/components/shared/page-toolbar";
@@ -14,7 +15,6 @@ import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/tab
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CloseMonthButton } from "@/features/stock/components/close-month-button";
-import { WeeklyUsageTable } from "@/features/stock/components/weekly-usage";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import {
@@ -23,7 +23,6 @@ import {
   type StockCard,
   type StockCardSummaryRow,
 } from "@/server/dto/stock-card";
-import { getWeeklyUsage } from "@/server/dto/weekly-usage";
 import { isMonthClosed } from "@/server/services/periods";
 import { monthFromParam, toDbDate, todayKey, type DateKey } from "@/server/time";
 
@@ -57,18 +56,16 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
   if (!active) {
     return (
       <>
-        <PageHeader title="Pemakaian" />
+        <PageHeader title="Stok" />
+        <SectionTabs section="stock" />
         <p className="text-sm text-muted-foreground">Belum ada gudang.</p>
       </>
     );
   }
 
-  // Tahap 3 #14: Bulanan (kartu stok) atau Mingguan (pemakaian per minggu, semua barang).
-  const weekly = text("view") === "weekly";
   const summary = await getStockCardSummary(db, user, active.id, from, to);
   const itemId = Number(text("item"));
-  const selected = weekly ? null : (summary.find((row) => row.itemId === itemId) ?? null);
-  const weeklyUsage = weekly ? await getWeeklyUsage(db, user, active.id, from, to) : null;
+  const selected = summary.find((row) => row.itemId === itemId) ?? null;
   const card = selected ? await getStockCard(db, user, active.id, selected.itemId, from, to) : null;
   // Akhiri bulan mengunci data stok bulan itu; tombolnya muncul mulai hari terakhir bulan.
   const monthClosed = await isMonthClosed(db, from);
@@ -117,7 +114,7 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
 
   return (
     <>
-      <PageHeader title="Pemakaian">
+      <PageHeader title="Stok">
         <a
           href={exportHref}
           aria-label={`Unduh Excel pemakaian ${active.name} ${period.label}`}
@@ -127,6 +124,7 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
           Unduh Excel
         </a>
       </PageHeader>
+      <SectionTabs section="stock" />
 
       <PageToolbar
         start={
@@ -136,36 +134,19 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
             items={warehouses.map((item) => ({
               key: String(item.id),
               label: item.name,
-              href: `/super/stock/usage?${new URLSearchParams({ warehouse: String(item.id), month: period.month, ...(selected ? { item: String(selected.itemId) } : {}), ...(weekly ? { view: "weekly" } : {}) })}`,
+              href: `/super/stock/usage?${new URLSearchParams({ warehouse: String(item.id), month: period.month, ...(selected ? { item: String(selected.itemId) } : {}) })}`,
               icon: item.type === "central" ? WarehouseIcon : Store,
             }))}
           />
         }
         end={
           <>
-            <SegmentedNav
-              label="Pilih rentang pemakaian"
-              active={weekly ? "weekly" : "monthly"}
-              items={[
-                {
-                  key: "monthly",
-                  label: "Bulanan",
-                  href: `/super/stock/usage?${query({})}`,
-                },
-                {
-                  key: "weekly",
-                  label: "Mingguan",
-                  href: `/super/stock/usage?${query({ view: "weekly" })}`,
-                },
-              ]}
-            />
             <MonthForm
               action="/super/stock/usage"
               month={period.month}
               hidden={{
                 warehouse: String(active.id),
                 ...(selected ? { item: String(selected.itemId) } : {}),
-                ...(weekly ? { view: "weekly" } : {}),
               }}
             />
             {monthClosed ? (
@@ -184,16 +165,9 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
         }
       />
 
-      {card || weeklyUsage ? null : <UsageValueStrip rows={summary} periodLabel={period.label} />}
+      {card ? null : <UsageValueStrip rows={summary} periodLabel={period.label} />}
 
-      {weeklyUsage ? (
-        <WeeklyUsageTable
-          usage={weeklyUsage}
-          location={active.name}
-          periodLabel={period.label}
-          central={active.type === "central"}
-        />
-      ) : card ? (
+      {card ? (
         <StockCardLedger card={card} periodLabel={period.label} filter={itemFilter} />
       ) : (
         <StockCardSummary
@@ -228,9 +202,8 @@ function UsageValueStrip({
         {
           label: "Nilai pemakaian",
           value: formatRupiah(sum((row) => row.usageValue)),
-          note: "Harga rata-rata bulan ini",
         },
-        { label: "Nilai waste", value: formatRupiah(sum((row) => row.wasteValue)) },
+        { label: "Nilai barang terbuang", value: formatRupiah(sum((row) => row.wasteValue)) },
         {
           label: "Nilai stok akhir",
           value: formatRupiah(sum((row) => row.closingValue)),
@@ -253,37 +226,7 @@ function StockCardSummary({
   return (
     <SectionCard>
       {filter}
-      {/* HP: satu baris per barang, stok akhir di kanan; masuk dan keluar di bawah nama. */}
-      <ul className="flex flex-col md:hidden">
-        {rows.map((row) => (
-          <li key={row.itemId} className="border-b last:border-0">
-            <Link
-              href={itemHref(row.itemId)}
-              className="flex items-center justify-between gap-fib-2 py-fib-2"
-            >
-              <span className="flex min-w-0 items-center gap-fib-2">
-                <ItemIcon category={row.category} />
-                <span className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                  <span className="font-medium">{row.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    Masuk {qtyOrDash(row.in, row.unit)} · Keluar {qtyOrDash(row.out, row.unit)}
-                  </span>
-                  {row.usageValue !== null && Number(row.usage) !== 0 ? (
-                    <span className="text-xs text-muted-foreground">
-                      Pemakaian {qty(row.usage, row.unit)} · {rupiahOrDash(row.usageValue)}
-                    </span>
-                  ) : null}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1 text-right">
-                <span className="font-medium">{qty(row.closing, row.unit)}</span>
-                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <div className="hidden md:block">
+      <div>
         <table className="w-full table-fixed border-collapse">
           <colgroup>
             {[29, 12, 12, 12, 12, 14, 9].map((width, index) => (
@@ -398,38 +341,7 @@ function StockCardLedger({
           </p>
         ) : null}
 
-        {/* HP: satu baris per mutasi, jumlah bertanda di kanan dan stok sesudahnya di bawahnya. */}
-        <ul className={cn("flex flex-col md:hidden", card.entries.length === 0 && "hidden")}>
-          {card.entries.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex items-start justify-between gap-fib-2 border-b py-fib-2 first:pt-0 last:border-0"
-            >
-              <span className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                <span className="font-medium">{entry.label}</span>
-                <span className="text-xs text-muted-foreground">
-                  {formatDateKey(entry.date)}
-                  {entry.reference ? ` · ${entry.reference}` : ""}
-                </span>
-                {entry.href ? (
-                  <Link href={entry.href} className="text-xs font-medium text-primary">
-                    Buka dokumen
-                  </Link>
-                ) : null}
-              </span>
-              <span className="flex shrink-0 flex-col items-end gap-0.5 text-right leading-tight">
-                <span className={cn("font-medium", entry.out && "text-destructive")}>
-                  {entry.in ? `+${qty(entry.in, unit)}` : `-${qty(entry.out ?? "0", unit)}`}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Stok {qty(entry.balance, unit)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        <div className={cn("hidden", card.entries.length > 0 && "md:block")}>
+        <div className={cn(card.entries.length === 0 && "hidden")}>
           <table className="w-full table-fixed border-collapse">
             <colgroup>
               {[16, 42, 14, 14, 14].map((width, index) => (

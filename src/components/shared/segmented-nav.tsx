@@ -7,8 +7,6 @@ import { cn } from "@/lib/utils";
 export type SegmentItem = {
   key: string;
   label: string;
-  // Label pendek untuk HP, supaya semua pilihan muat dalam satu baris.
-  shortLabel?: string;
   href: string;
   icon?: LucideIcon;
   // Angka kecil di samping label, misalnya jumlah barang stok rendah.
@@ -58,14 +56,7 @@ export function SegmentedNav({
             )}
           >
             {item.icon ? <item.icon className="size-4 shrink-0" aria-hidden /> : null}
-            {item.shortLabel ? (
-              <>
-                <span className="sm:hidden">{item.shortLabel}</span>
-                <span className="hidden sm:inline">{item.label}</span>
-              </>
-            ) : (
-              item.label
-            )}
+            {item.label}
             {item.badge ? (
               <span
                 className={cn(

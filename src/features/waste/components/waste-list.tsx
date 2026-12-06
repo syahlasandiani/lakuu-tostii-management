@@ -26,7 +26,7 @@ export function WasteList({
   return (
     <SectionCard title={title}>
       {rows.length === 0 ? (
-        <EmptyState plain icon={Trash2} title="Belum ada waste" />
+        <EmptyState plain icon={Trash2} title="Belum ada barang terbuang" />
       ) : (
         <ul className="flex flex-col">
           {rows.map((row) => {

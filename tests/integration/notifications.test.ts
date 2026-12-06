@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getAttentionItems, getOutletAttentionItems } from "@/server/services/attention";
 import { setWarehouseItems } from "@/server/services/items";
 import { cancelShipment, createShipment } from "@/server/services/shipments";
-import { countShoppingItems } from "@/server/services/shopping-list";
+import { countCentralLowStock } from "@/server/services/central-low-stock";
 import { createStockRequest, rejectStockRequest } from "@/server/services/stock-requests";
 import { todayKey, zonedDateTime } from "@/server/time";
 import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
@@ -23,7 +23,7 @@ describe("notifikasi Super Admin", () => {
         { warehouseId: outlet.id, minStock: "0" },
       ]);
       const items = await getAttentionItems(tx, boss, today);
-      const shoppingBefore = await countShoppingItems(tx, today);
+      const shoppingBefore = (await countCentralLowStock(tx, today)).count;
       expect(items).toContainEqual(expect.objectContaining({ kind: "shopping_needed" }));
 
       // Setelah dibeli sampai di atas minimum, gula uji tidak lagi dihitung.
@@ -35,7 +35,7 @@ describe("notifikasi Super Admin", () => {
         date: today,
       });
       // Barang Pusat lain di database uji bisa saja di bawah minimum; gula uji tidak lagi.
-      expect(await countShoppingItems(tx, today)).toBe(shoppingBefore - 1);
+      expect((await countCentralLowStock(tx, today)).count).toBe(shoppingBefore - 1);
     });
   });
 

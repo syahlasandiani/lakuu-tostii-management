@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Check, Copy, KeyRound, Pencil, Plus, Trash2, UserSearch, UserX } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
@@ -35,6 +36,7 @@ import {
 } from "@/features/master/actions";
 import { cn } from "@/lib/utils";
 import type { OutletAccount } from "@/server/services/master-queries";
+import { nameInitials } from "@/lib/person-name";
 
 type Outlet = { id: number; name: string };
 
@@ -54,15 +56,6 @@ type DialogState =
   | null;
 
 type Issued = IssuedPassword & { title: string };
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
 
 function AccountStatus({ account }: { account: OutletAccount }) {
   if (!account.active) return <StatusBadge tone="holiday" label="Nonaktif" />;
@@ -155,12 +148,13 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
 
   return (
     <>
-      <PageHeader title="Akun">
+      <PageHeader title="Data Master">
         <Button className="h-11 px-fib-2" onClick={() => setDialog({ kind: "create" })}>
           <Plus aria-hidden />
           Tambah akun
         </Button>
       </PageHeader>
+      <SectionTabs section="master" />
 
       <SectionCard
         title="Akun admin outlet"
@@ -191,7 +185,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
           <EmptyState plain icon={UserSearch} title="Belum ada akun admin outlet" />
         ) : (
           <>
-            <table className="hidden w-full table-fixed border-collapse lg:table">
+            <table className="w-full table-fixed border-collapse">
               <colgroup>
                 {[25, 15, 26, 14, 20].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
@@ -225,7 +219,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
                           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-latte text-xs font-medium text-latte-foreground"
                           aria-hidden
                         >
-                          {initials(account.name)}
+                          {nameInitials(account.name)}
                         </span>
                         <span className="truncate font-medium">{account.name}</span>
                       </div>
@@ -246,27 +240,6 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
                 ))}
               </tbody>
             </table>
-
-            <ul className="flex flex-col lg:hidden">
-              {filtered.map((account) => (
-                <li
-                  key={account.userId}
-                  className="flex flex-col gap-fib-2 border-b py-fib-2 last:border-0"
-                >
-                  <div className="flex items-start justify-between gap-fib-2">
-                    <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                      <span className="truncate font-medium">{account.name}</span>
-                      <span className="text-xs text-muted-foreground">{account.outlet}</span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {account.email}
-                      </span>
-                    </div>
-                    <AccountStatus account={account} />
-                  </div>
-                  <AccountActions account={account} onOpen={setDialog} />
-                </li>
-              ))}
-            </ul>
           </>
         )}
       </SectionCard>
@@ -312,11 +285,6 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
         open={dialog?.kind === "deactivate"}
         onOpenChange={(open) => !open && close()}
         title="Nonaktifkan akun?"
-        description={
-          dialog?.kind === "deactivate"
-            ? `${dialog.account.name} langsung tidak bisa login. Riwayatnya tetap tersimpan.`
-            : ""
-        }
         confirmLabel="Nonaktifkan"
         destructive
         onConfirm={async () => {
@@ -330,7 +298,6 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
         open={dialog?.kind === "delete"}
         onOpenChange={(open) => !open && close()}
         title={dialog?.kind === "delete" ? `Hapus akun ${dialog.account.name}?` : "Hapus akun?"}
-        description="Akun yang punya riwayat dinonaktifkan, bukan dihapus."
         confirmLabel="Hapus"
         destructive
         onConfirm={async () => {
@@ -440,11 +407,6 @@ function ResetPasswordDialog({
         account
           ? `${reactivate ? "Aktifkan akun" : "Reset kata sandi"} ${account.name}`
           : "Reset kata sandi"
-      }
-      description={
-        reactivate
-          ? "Akun aktif kembali dengan kata sandi sementara yang baru."
-          : "Sesi login yang sedang aktif akan berakhir."
       }
       action={resetPasswordAction}
       onSuccess={(data) =>

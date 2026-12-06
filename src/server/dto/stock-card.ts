@@ -253,7 +253,7 @@ export async function getStockCard(
         href = shipment ? `/super/stock/shipments/${shipment.id}` : null;
         break;
       case "waste":
-        label = `Waste: ${wasteReasonLabel[row.wasteRecord?.reason ?? "damaged"].toLowerCase()}`;
+        label = `Barang terbuang: ${wasteReasonLabel[row.wasteRecord?.reason ?? "damaged"].toLowerCase()}`;
         reference = row.wasteRecord?.note ?? null;
         href = `/super/stock/waste?warehouse=${warehouseId}&month=${date.slice(0, 7)}`;
         break;

@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { BrandLogo } from "@/components/layout/brand";
 import { LogoMark } from "@/components/layout/logo-mark";
 import { cardClass } from "@/components/shared/section-card";
 import { siteConfig } from "@/config/site";
@@ -40,7 +39,6 @@ export default function LoginPage() {
             "flex w-full max-w-md animate-rise flex-col gap-fib-4 p-fib-3 sm:p-fib-4",
           )}
         >
-          <BrandLogo className="lg:hidden" />
           <h1 className="text-xl">Masuk</h1>
           <LoginForm />
           <Suspense fallback={null}>

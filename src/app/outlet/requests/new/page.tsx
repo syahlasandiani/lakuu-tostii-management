@@ -14,8 +14,16 @@ export const metadata: Metadata = { title: "Minta Barang" };
 
 async function NewRequest() {
   const user = await requirePageUser("outlet_admin");
-  const items = await getRequestFormOptions(db, user, todayKey());
-  return <RequestForm items={items} outlet={user.warehouseName ?? "outlet"} />;
+  const today = todayKey();
+  const items = await getRequestFormOptions(db, user, today);
+  return (
+    <RequestForm
+      items={items}
+      outlet={user.warehouseName ?? "outlet"}
+      today={today}
+      requester={user.name}
+    />
+  );
 }
 
 export default function NewRequestPage() {

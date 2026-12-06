@@ -6,23 +6,21 @@ import { expectNoHorizontalScroll, freshOutlet, signIn, SUPER, TOSTII } from "./
 // (Gula pasir sisa 1 kg, UHT lebih 1 liter).
 test.describe.configure({ mode: "serial" });
 
-test("Super Admin melihat status rekap dan mengoreksi rekap stok", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur isi data cukup diuji sekali di laptop.");
+test("Super Admin melihat status rekap dan mengoreksi rekap stok", async ({ page }) => {
   const outlet = freshOutlet();
   await signIn(page, SUPER);
 
-  // Dashboard: rekap stok outlet uji sudah dikirim hari ini.
+  // Dashboard: rekap stok outlet uji sudah dikirim hari ini (baris pertama tabel 7 hari).
   await page.goto("/super/dashboard");
-  const card = page
-    .locator("section", { hasText: "Rekap Stok Hari Ini" })
-    .locator("li", { hasText: outlet.name })
-    .filter({ has: page.getByRole("link", { name: "Lihat rekap stok hari ini" }) });
-  await expect(card.getByText(/^Terkirim pukul /)).toHaveCount(1);
-  await expect(card.getByText("Belum dikirim")).toHaveCount(0);
+  const todayCell = page
+    .locator("section", { hasText: "Rekap Stok 7 Hari Terakhir" })
+    .getByRole("link", { name: new RegExp(`rekap stok ${outlet.name} \\d`) })
+    .filter({ visible: true })
+    .first();
+  await expect(todayCell).toContainText(/Selesai|Tanpa perubahan/);
 
-  // Koreksi rekap stok dibuka dari kartu Dashboard.
-  await page.goto("/super/dashboard");
-  await card.getByRole("link", { name: "Lihat rekap stok hari ini" }).click();
+  // Koreksi rekap stok dibuka dari tabel Dashboard.
+  await todayCell.click();
   await expect(page).toHaveURL(new RegExp(`/super/stock/counts/${outlet.id}`));
   await expect(page.getByRole("heading", { name: "Laporan rekap stok" })).toBeVisible();
   // Status laporan berupa pil di kepala daftar: "Terkirim · 09.23".

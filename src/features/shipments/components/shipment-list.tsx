@@ -5,61 +5,29 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SectionCard } from "@/components/shared/section-card";
-import { SummaryStrip, type SummaryItem } from "@/components/shared/summary-strip";
 import { headCell, headRow, bodyCell } from "@/components/shared/table-styles";
 import { MonthForm } from "@/components/shared/month-form";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
-import { formatDateKey, formatDuration } from "@/lib/format";
+import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type {
-  DeliveryTimeRow,
-  DurationAverage,
-  ShipmentListRow,
-} from "@/server/services/shipment-queries";
+import type { ShipmentListRow } from "@/server/services/shipment-queries";
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionTabs } from "@/components/shared/section-tabs";
 
 function itemsLabel(row: ShipmentListRow) {
   const more = row.itemCount - 2;
   return more > 0 ? `${row.itemSummary} +${more} lainnya` : row.itemSummary;
 }
 
-// Rata-rata waktu pengiriman per outlet, dua angka per outlet.
-function deliveryItems(rows: DeliveryTimeRow[]): SummaryItem[] {
-  const item = (label: string, average: DurationAverage | null, empty: string): SummaryItem =>
-    average
-      ? {
-          label,
-          value: formatDuration(average.minutes),
-          note: `Rata-rata ${average.count} kiriman`,
-        }
-      : { label, value: "—", note: empty };
-  return rows.flatMap((row) => [
-    item(`${row.outletName}: dikirim → diterima`, row.shipped, "Belum ada kiriman diterima"),
-    item(
-      `${row.outletName}: diminta → diterima`,
-      row.requested,
-      "Belum ada kiriman dari permintaan",
-    ),
-  ]);
-}
-
 type ShipmentListProps = {
   rows: ShipmentListRow[];
-  deliveryTimes: DeliveryTimeRow[];
   month: string;
   monthLabel: string;
   outlets: { id: number; name: string }[];
   outlet: string;
 };
 
-export function ShipmentList({
-  rows,
-  deliveryTimes,
-  month,
-  monthLabel,
-  outlets,
-  outlet,
-}: ShipmentListProps) {
+export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: ShipmentListProps) {
   return (
     <>
       <PageHeader title="Pengiriman">
@@ -71,6 +39,7 @@ export function ShipmentList({
           Kirim barang
         </Link>
       </PageHeader>
+      <SectionTabs section="shipping" />
 
       {/* Baris pilihan yang sama dengan halaman lain: outlet tujuan di kiri, bulan di kanan. */}
       <PageToolbar
@@ -102,19 +71,12 @@ export function ShipmentList({
         }
       />
 
-      {deliveryTimes.length > 0 ? (
-        <SummaryStrip
-          label={`Rata-rata waktu pengiriman ${monthLabel}`}
-          items={deliveryItems(deliveryTimes)}
-        />
-      ) : null}
-
       <SectionCard>
         {rows.length === 0 ? (
           <EmptyState plain icon={Truck} title={`Belum ada pengiriman ${monthLabel}`} />
         ) : (
           <>
-            <table className="hidden w-full table-fixed border-collapse lg:table">
+            <table className="w-full table-fixed border-collapse">
               <colgroup>
                 {[16, 23, 14, 12, 25, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
@@ -178,27 +140,6 @@ export function ShipmentList({
                 ))}
               </tbody>
             </table>
-
-            <ul className="flex flex-col lg:hidden">
-              {rows.map((row) => (
-                <li key={row.id} className="border-b first:pt-0">
-                  <Link
-                    href={`/super/stock/shipments/${row.id}`}
-                    className="flex items-start justify-between gap-fib-2 py-fib-2"
-                  >
-                    <span className="flex min-w-0 flex-col gap-1 leading-tight">
-                      <span className="truncate font-medium">{itemsLabel(row)}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {row.number} · {formatDateKey(row.date)} · ke {row.destination}
-                        {row.purchaseId ? " · dari pembelian" : ""}
-                      </span>
-                      <ShipmentStatusBadge status={row.status} />
-                    </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
           </>
         )}
       </SectionCard>

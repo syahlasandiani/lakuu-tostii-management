@@ -10,7 +10,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -22,13 +21,7 @@ import { ButtonStatus } from "@/components/shared/button-status";
 
 // Pembatalan menghapus perpindahan stok, tetapi surat jalannya tetap ada dengan status Dibatalkan;
 // alasan wajib dan tercatat di log perubahan.
-export function CancelShipmentButton({
-  shipmentId,
-  destination,
-}: {
-  shipmentId: number;
-  destination: string;
-}) {
+export function CancelShipmentButton({ shipmentId }: { shipmentId: number }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -54,17 +47,12 @@ export function CancelShipmentButton({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Batalkan pengiriman ini?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Barang dianggap tidak pernah dikirim: stok Gudang Pusat kembali seperti semula, dan
-              stok {destination} tidak berubah.
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <Field label="Alasan pembatalan" htmlFor="cancel-reason">
             <Input
               id="cancel-reason"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Misalnya salah outlet tujuan"
               className="h-11"
             />
           </Field>

@@ -19,7 +19,7 @@ const wasteSchema = z.object({
 });
 
 function refresh() {
-  revalidatePath("/outlet/waste");
+  revalidatePath("/outlet/counts/waste");
   revalidatePath("/outlet/counts");
   revalidatePath("/outlet/dashboard");
   revalidatePath("/super/stock", "layout");

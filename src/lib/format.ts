@@ -135,15 +135,3 @@ export function formatDateKey(key: string) {
   const { year, month, day } = partsOf(key);
   return `${day} ${MONTH_NAMES[month - 1]} ${year}`;
 }
-
-// Lama waktu dari menit, dibulatkan ke menit: "45 menit", "3 jam 20 menit", "1 hari 4 jam".
-// Mulai 1 hari, menit tidak ditulis lagi.
-export function formatDuration(minutes: number) {
-  const total = Math.max(0, Math.round(minutes));
-  const days = Math.floor(total / 1440);
-  const hours = Math.floor((total % 1440) / 60);
-  const rest = total % 60;
-  if (days > 0) return hours > 0 ? `${days} hari ${hours} jam` : `${days} hari`;
-  if (hours > 0) return rest > 0 ? `${hours} jam ${rest} menit` : `${hours} jam`;
-  return `${rest} menit`;
-}

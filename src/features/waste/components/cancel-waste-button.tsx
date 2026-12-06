@@ -10,7 +10,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -45,11 +44,7 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Batalkan waste {label}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Stok kembali seperti sebelum waste ini dicatat. Catatannya tetap terlihat sebagai
-              dibatalkan.
-            </AlertDialogDescription>
+            <AlertDialogTitle>Batalkan catatan {label}?</AlertDialogTitle>
           </AlertDialogHeader>
           <Field label="Alasan pembatalan" htmlFor={`cancel-waste-${wasteId}`}>
             <Input
@@ -70,14 +65,14 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
                 startTransition(async () => {
                   const result = await cancelWasteAction(wasteId, reason);
                   if (result.ok) {
-                    toast.success("Waste dibatalkan.");
+                    toast.success("Catatan barang terbuang dibatalkan.");
                     setOpen(false);
                   } else setError(result.message);
                 })
               }
             >
               <ButtonStatus pending={pending} pendingLabel="Membatalkan...">
-                Batalkan waste
+                Batalkan catatan
               </ButtonStatus>
             </Button>
           </AlertDialogFooter>

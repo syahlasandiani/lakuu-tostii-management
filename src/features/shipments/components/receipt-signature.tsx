@@ -167,7 +167,6 @@ export function ReceiptSignatureForm({ shipmentId }: { shipmentId: number }) {
           id="receiver-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Contoh: Budi Santoso"
           autoComplete="off"
           maxLength={80}
           className="h-11"

@@ -147,7 +147,7 @@ export function StockTable({
       ) : (
         <>
           {/* Laptop: tabel */}
-          <table className="hidden w-full table-fixed border-collapse md:table">
+          <table className="w-full table-fixed border-collapse">
             {/* Kolom terbagi rata dan semuanya rata kiri, supaya jarak antar kolom seragam. */}
             <colgroup>
               {(showValue ? [34, 16, 14, 14, 13, 9] : [40, 18, 15, 17, 10]).map((width, index) => (
@@ -230,36 +230,6 @@ export function StockTable({
               ))}
             </tbody>
           </table>
-
-          {/* HP: daftar */}
-          <ul className="flex flex-col md:hidden">
-            {visible.map((row) => (
-              <li key={row.code} className="border-b first:pt-0">
-                <Link
-                  href={detailHref(row.itemId)}
-                  className="flex items-start justify-between gap-fib-2 py-fib-2"
-                >
-                  <div className="flex min-w-0 items-center gap-fib-2">
-                    <ItemIcon category={row.category} />
-                    <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                      <p className="truncate font-medium">{row.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {row.code} · {row.category}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-fib-1">
-                    <p className="font-medium">{formatQuantity(row.quantity, row.baseUnit)}</p>
-                    {opened ? (
-                      <StockStatusBadge status={row.status} />
-                    ) : (
-                      <StatusBadge tone="idle" label="Belum diatur" />
-                    )}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
 
           <Pagination
             page={page}

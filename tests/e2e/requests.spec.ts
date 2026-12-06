@@ -9,15 +9,14 @@ const LAKUU = { email: "admin.lakuu@example.com", password: "password123" };
 test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman", async ({
   browser,
   page,
-}, testInfo) => {
-  test.skip(testInfo.project.name === "hp", "Alur tambah data cukup diuji sekali di laptop.");
+}) => {
   const lakuu = await (await browser.newContext()).newPage();
   await signIn(lakuu, LAKUU);
   await lakuu.goto("/outlet/requests/new");
   await lakuu.waitForLoadState("networkidle");
   await chooseItem(lakuu, "Barang baris 1", "Gula pasir");
   await lakuu.getByLabel("Jumlah baris 1").fill("1");
-  await lakuu.getByLabel("Catatan untuk Super Admin (opsional)").fill("Uji permintaan");
+  await lakuu.getByLabel("Catatan", { exact: true }).fill("Uji permintaan");
   await lakuu.getByRole("button", { name: "Kirim permintaan" }).click();
   await lakuu.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
   await expect(lakuu.getByText("Permintaan terkirim ke Super Admin.")).toBeVisible();
@@ -26,7 +25,7 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
 
   await signIn(page, SUPER);
   await page.goto(`/super/stock/requests/${requestId}`);
-  await expect(page.getByText("Catatan dari outlet: Uji permintaan")).toBeVisible();
+  await expect(page.getByText("Catatan: Uji permintaan")).toBeVisible();
   await page.getByRole("link", { name: "Setujui dan kirim" }).click();
   await expect(page.getByLabel("Outlet tujuan")).toBeDisabled();
   await expect(page.getByLabel("Jumlah baris 1")).toHaveValue("1");
@@ -41,9 +40,15 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await expect(lakuu.locator("h1").getByText("Disetujui", { exact: true })).toBeVisible();
   await expect(lakuu.getByText(/^Dikirim sebagai SJ-/)).toBeVisible();
   await lakuu.goto("/outlet/audit");
-  await expect(lakuu.getByText("Menyetujui permintaan stok Lakuu").first()).toBeVisible();
+  // Riwayat berbentuk tabel; yang dicek hanya yang terlihat.
   await expect(
-    lakuu.getByText("Meminta barang dari Gudang Pusat untuk Lakuu").first(),
+    lakuu.getByText("Menyetujui permintaan stok Lakuu").filter({ visible: true }).first(),
+  ).toBeVisible();
+  await expect(
+    lakuu
+      .getByText("Meminta barang dari Gudang Pusat untuk Lakuu")
+      .filter({ visible: true })
+      .first(),
   ).toBeVisible();
 });
 
@@ -56,4 +61,26 @@ test("menu permintaan dan riwayat outlet muat di layar tanpa geser ke samping", 
     await expect(page.locator("h1")).toBeVisible();
     await expectNoHorizontalScroll(page);
   }
+});
+
+// Perbaikan halaman admin outlet (6 Desember 2026).
+test("form permintaan berkepala dokumen dan barang terbuang ada di tab Rekap Stok", async ({
+  page,
+}) => {
+  await signIn(page, LAKUU);
+  await page.goto("/outlet/requests/new");
+  await expect(page.getByLabel("Outlet", { exact: true })).toHaveValue("Lakuu");
+  await expect(page.getByLabel("Diminta oleh")).not.toHaveValue("");
+  await expect(page.getByLabel("Tanggal permintaan")).toHaveAttribute("readonly", "");
+
+  // Alamat lama menu Waste diarahkan ke tab Barang Terbuang di Rekap Stok.
+  await page.goto("/outlet/waste");
+  await expect(page).toHaveURL(/\/outlet\/counts\/waste$/);
+  const tabs = page.getByRole("navigation", { name: "Halaman di menu ini" });
+  await expect(tabs.getByRole("link", { name: "Barang Terbuang" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByText("Catat barang terbuang").first()).toBeVisible();
+  await expectNoHorizontalScroll(page);
 });
