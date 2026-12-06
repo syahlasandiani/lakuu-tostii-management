@@ -335,6 +335,14 @@ dan hapus butir yang digantikannya.
   Ditampilkan tanggal terakhir keluar, lama diam, dan nilai menurut harga rata-rata (Tahap 2 #9);
   ringkasan jumlah barang dan nilai per golongan. Tanpa migrasi.
 
+- **Pemakaian mingguan** (Tahap 3 #14, 6 Des 2026; minggu di `src/lib/weeks.ts`, data di
+  `src/server/dto/weekly-usage.ts`): pilihan Bulanan/Mingguan di halaman Pemakaian. Mingguan =
+  pemakaian dari rekap harian (sama dengan "Nilai pemakaian" bulanan; waste tidak termasuk) per
+  barang per minggu **Senin–Minggu**, dipotong di batas bulan (minggu pertama dan terakhir bisa
+  kurang dari 7 hari). Nilai = jumlah × harga rata-rata bulan itu, dibulatkan per sel; baris bawah
+  = nilai pemakaian per minggu. Hanya barang yang dipakai bulan itu. Pusat tidak punya pemakaian
+  harian (barang keluar lewat kiriman). Unduh Excel tetap bulanan. Tanpa migrasi.
+
 ## 9. Angka dan format
 
 - Kolom jumlah membaca titik dan koma sebagai desimal (satu pemisah, maks. 3 desimal, maks. 11
@@ -397,6 +405,8 @@ dan hapus butir yang digantikannya.
   tiba bila admin terlambat menekan); kiriman dari pembelian langsung ke outlet tidak dihitung.
 - Barang tidak bergerak (asumsi): lambat > 14 hari, mati > 30 hari tanpa pemakaian atau kiriman
   keluar; waste tidak dihitung sebagai keluar.
+- Pemakaian mingguan (asumsi): minggu Senin–Minggu dan dipotong di batas bulan (bukan minggu ke-1
+  sampai ke-4 per 7 hari).
 - Kedaluwarsa (asumsi): peringatan mulai H-7, mendesak H-3, barang lewat diingatkan paling lama 30
   hari; hanya Super Admin; tanggal kedaluwarsa tidak wajib.
 
@@ -404,6 +414,7 @@ dan hapus butir yang digantikannya.
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-06 | Tahap 3 #14: pilihan Bulanan/Mingguan di Pemakaian (minggu Senin–Minggu dipotong batas bulan) dengan nilai per minggu. Tanpa migrasi.                                                                                                                                            |
 | 2026-12-06 | Tahap 3 #13: tampilan Tidak bergerak di halaman Stok (lambat > 14 hari, mati > 30 hari tanpa barang keluar) dengan nilai rata-rata. Tanpa migrasi.                                                                                                                               |
 | 2026-12-05 | Tahap 3 #12: rata-rata waktu pengiriman per outlet per bulan (dikirim → diterima, diminta → diterima) di halaman Pengiriman. Tanpa migrasi.                                                                                                                                      |
 | 2026-12-05 | Tahap 3 #11: peringatan pemakaian tidak wajar (> 2× rata-rata 7 hari) di konfirmasi Cek Stok dan notifikasi Super Admin. Tanpa migrasi.                                                                                                                                          |

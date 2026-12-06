@@ -14,6 +14,7 @@ import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/tab
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CloseMonthButton } from "@/features/stock/components/close-month-button";
+import { WeeklyUsageTable } from "@/features/stock/components/weekly-usage";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import {
@@ -22,6 +23,7 @@ import {
   type StockCard,
   type StockCardSummaryRow,
 } from "@/server/dto/stock-card";
+import { getWeeklyUsage } from "@/server/dto/weekly-usage";
 import { isMonthClosed } from "@/server/services/periods";
 import { monthFromParam, todayKey, type DateKey } from "@/server/time";
 
@@ -61,9 +63,12 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
     );
   }
 
+  // Tahap 3 #14: Bulanan (kartu stok) atau Mingguan (pemakaian per minggu, semua barang).
+  const weekly = text("view") === "weekly";
   const summary = await getStockCardSummary(db, user, active.id, from, to);
   const itemId = Number(text("item"));
-  const selected = summary.find((row) => row.itemId === itemId) ?? null;
+  const selected = weekly ? null : (summary.find((row) => row.itemId === itemId) ?? null);
+  const weeklyUsage = weekly ? await getWeeklyUsage(db, user, active.id, from, to) : null;
   const card = selected ? await getStockCard(db, user, active.id, selected.itemId, from, to) : null;
   // Akhiri bulan mengunci data stok bulan itu; tombolnya muncul mulai hari terakhir bulan.
   const monthClosed = await isMonthClosed(db, from);
@@ -119,19 +124,36 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
             items={warehouses.map((item) => ({
               key: String(item.id),
               label: item.name,
-              href: `/super/stock/usage?${new URLSearchParams({ warehouse: String(item.id), month: period.month, ...(selected ? { item: String(selected.itemId) } : {}) })}`,
+              href: `/super/stock/usage?${new URLSearchParams({ warehouse: String(item.id), month: period.month, ...(selected ? { item: String(selected.itemId) } : {}), ...(weekly ? { view: "weekly" } : {}) })}`,
               icon: item.type === "central" ? WarehouseIcon : Store,
             }))}
           />
         }
         end={
           <>
+            <SegmentedNav
+              label="Pilih rentang pemakaian"
+              active={weekly ? "weekly" : "monthly"}
+              items={[
+                {
+                  key: "monthly",
+                  label: "Bulanan",
+                  href: `/super/stock/usage?${query({})}`,
+                },
+                {
+                  key: "weekly",
+                  label: "Mingguan",
+                  href: `/super/stock/usage?${query({ view: "weekly" })}`,
+                },
+              ]}
+            />
             <MonthForm
               action="/super/stock/usage"
               month={period.month}
               hidden={{
                 warehouse: String(active.id),
                 ...(selected ? { item: String(selected.itemId) } : {}),
+                ...(weekly ? { view: "weekly" } : {}),
               }}
             />
             {monthClosed ? (
@@ -146,9 +168,16 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
         }
       />
 
-      {card ? null : <UsageValueStrip rows={summary} periodLabel={period.label} />}
+      {card || weeklyUsage ? null : <UsageValueStrip rows={summary} periodLabel={period.label} />}
 
-      {card ? (
+      {weeklyUsage ? (
+        <WeeklyUsageTable
+          usage={weeklyUsage}
+          location={active.name}
+          periodLabel={period.label}
+          central={active.type === "central"}
+        />
+      ) : card ? (
         <StockCardLedger card={card} periodLabel={period.label} filter={itemFilter} />
       ) : (
         <StockCardSummary

@@ -40,3 +40,27 @@ test("Super Admin melihat pemakaian (kartu stok) per gudang dan per bulan", asyn
   await expect(page).toHaveURL(/warehouse=2/);
   await expect(page.getByRole("heading", { level: 1, name: "Pemakaian" })).toBeVisible();
 });
+
+// Tahap 3 #14: pemakaian per minggu (Senin–Minggu) dalam bulan terpilih.
+test("Super Admin melihat pemakaian mingguan", async ({ page }) => {
+  await signIn(page, SUPER);
+  await page.goto("/super/stock/usage?warehouse=2");
+  await page
+    .getByRole("navigation", { name: "Pilih rentang pemakaian" })
+    .getByRole("link", { name: "Mingguan" })
+    .click();
+  await expect(page).toHaveURL(/view=weekly/);
+  // Tabel per minggu, atau keterangan bila bulan ini belum ada pemakaian.
+  await expect(
+    page
+      .getByRole("heading", { name: /^Pemakaian per minggu/ })
+      .or(page.getByText(/^Belum ada pemakaian di Tostii/)),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  // Pilihan gudang tetap di tampilan mingguan.
+  await page
+    .getByRole("navigation", { name: "Pilih gudang" })
+    .getByRole("link", { name: /Pusat/ })
+    .click();
+  await expect(page).toHaveURL(/view=weekly/);
+});
