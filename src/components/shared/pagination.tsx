@@ -49,7 +49,9 @@ export function Pagination({
 
   return (
     <div className="grid items-center gap-fib-2 lg:grid-cols-[1fr_auto_1fr]">
-      <p className="text-sm font-medium whitespace-nowrap">
+      {/* role="status": pembaca layar mengumumkan ringkasan ini saat halaman, jumlah baris per
+          halaman, atau filter berubah, karena isi tabel berganti tanpa pindah halaman. */}
+      <p role="status" className="text-sm font-medium whitespace-nowrap">
         {pageCount === 1
           ? `${total} ${noun}`
           : `Menampilkan ${first}–${last} dari ${total} ${noun}`}
@@ -146,7 +148,9 @@ export function LinkPagination({
 
   return (
     <div className="grid items-center gap-fib-2 lg:grid-cols-[1fr_auto_1fr]">
-      <p className="text-sm font-medium whitespace-nowrap">
+      {/* role="status": pembaca layar mengumumkan ringkasan ini saat halaman, jumlah baris per
+          halaman, atau filter berubah, karena isi tabel berganti tanpa pindah halaman. */}
+      <p role="status" className="text-sm font-medium whitespace-nowrap">
         {pageCount === 1
           ? `${total} ${noun}`
           : `Menampilkan ${first}–${last} dari ${total} ${noun}`}
