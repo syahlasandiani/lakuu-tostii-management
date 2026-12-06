@@ -141,7 +141,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
                   <p className="text-xs text-muted-foreground">{line.code}</p>
                 </td>
                 {showStock ? (
-                  <td className={cn(bodyCell, numberCell, short(line) && "text-amber-800")}>
+                  <td className={cn(bodyCell, numberCell, short(line) && "text-warning")}>
                     {line.stock === null ? "–" : qty(line.stock, line.unit)}
                   </td>
                 ) : null}
@@ -165,9 +165,9 @@ function ApprovedQuantity({ line }: { line: StockRequestDetail["items"][number] 
   if (line.approvedQuantity === null) return null;
   const changed = Number(line.approvedQuantity) !== Number(line.quantity);
   if (Number(line.approvedQuantity) === 0) {
-    return <span className="text-amber-800">Tidak dikirim</span>;
+    return <span className="text-warning">Tidak dikirim</span>;
   }
   return (
-    <span className={cn(changed && "text-amber-800")}>{qty(line.approvedQuantity, line.unit)}</span>
+    <span className={cn(changed && "text-warning")}>{qty(line.approvedQuantity, line.unit)}</span>
   );
 }

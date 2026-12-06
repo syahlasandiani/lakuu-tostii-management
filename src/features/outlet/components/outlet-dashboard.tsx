@@ -59,7 +59,7 @@ function TaskCard({ task }: { task: Task }) {
 function LateReminder({ tasks }: { tasks: { href: string; title: string }[] }) {
   if (tasks.length === 0) return null;
   return (
-    <div className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
+    <div className="flex items-start gap-fib-1 rounded-lg bg-warning-soft p-fib-2 text-sm text-warning">
       <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
       <p>
         {tasks.map((task, index) => (

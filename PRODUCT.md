@@ -9,11 +9,11 @@ web
 ## Users
 
 - **Admin outlet (pengguna utama).** Karyawan gerai Tostii atau Lakuu, satu akun per karyawan,
-  selalu memakai HP. Tugasnya: memeriksa dan menerima kiriman dari Gudang Pusat (Kiriman Masuk),
+  memakai laptop. Tugasnya: memeriksa dan menerima kiriman dari Gudang Pusat (Kiriman Masuk),
   mengirim Rekap Stok sisa barang setiap malam saat gerai tutup, menandai hari libur, dan meminta
   barang ke Pusat (Permintaan Stok). Bila kebutuhan kedua peran bertabrakan, pengalaman admin
-  outlet di HP yang didahulukan.
-- **Super Admin.** Pemilik usaha (Fasya dan Ninuk), memakai laptop atau HP. Mengelola data barang
+  outlet yang didahulukan.
+- **Super Admin.** Pemilik usaha (Fasya dan Ninuk), memakai laptop. Mengelola data barang
   dan akun, mencatat pembelian dengan foto nota, mengirim barang dari Pusat ke outlet, menyetujui
   atau menolak permintaan outlet, mengoreksi rekap stok, dan mengawasi stok semua lokasi.
 
@@ -39,7 +39,9 @@ diperiksa dan dikonfirmasi penerimanya; setiap perubahan tercatat dengan pelaku 
 - Alur barang: semua bahan dibeli pemilik (uang pribadi, dengan nota), masuk ke Gudang Pusat atau
   langsung ke outlet, lalu dikirim ke gerai. Karyawan tidak membeli bahan dan tidak memindahkan
   barang antarlokasi.
-- Rekap Stok diisi malam hari saat gerai tutup, di HP, satu kali per tanggal, lalu terkunci.
+- Rekap Stok diisi malam hari saat gerai tutup, satu kali per tanggal, lalu terkunci.
+- Semua pengguna memakai sistem dari laptop (keputusan 6 Desember 2026); tidak ada tampilan khusus
+  HP.
 - Surat jalan A4 (tanpa harga) mengawal setiap kiriman; penerima menandatangani di layar.
 - Dokumen acuan: `docs/Spesifikasi-Sistem-Laku-Kopi-Tosti.pdf`; keputusan yang berlaku dan
   penyimpangan yang disengaja di `docs/decisions.md`; skenario uji di `docs/skenario-pengujian.md`;
@@ -82,7 +84,7 @@ diperiksa dan dikonfirmasi penerimanya; setiap perubahan tercatat dengan pelaku 
 
 ## Product Principles
 
-1. Admin outlet di HP didahulukan: tugas malam harus cepat, jelas, dan sulit salah.
+1. Admin outlet didahulukan: tugas malam harus cepat, jelas, dan sulit salah.
 2. Angka stok harus bisa dipercaya: satu sumber (buku mutasi), tidak ada angka yang diubah diam-diam,
    setiap koreksi beralasan dan tercatat.
 3. Setiap orang hanya melihat yang menjadi haknya; harga tetap di sisi Super Admin.
@@ -92,6 +94,7 @@ diperiksa dan dikonfirmasi penerimanya; setiap perubahan tercatat dengan pelaku 
 
 ## Accessibility & Inclusion
 
-- Semua halaman nyaman di HP lebar 360 px tanpa geser ke samping (diuji Playwright).
+- Semua halaman nyaman di layar laptop mulai lebar 1280 px tanpa geser ke samping (diuji
+  Playwright).
 - Mengikuti WCAG 2.1 AA: kontras, fokus keyboard yang terlihat, label untuk pembaca layar.
 - Tata letak rapi dan pengalaman pakai yang enak menjadi syarat, bukan tambahan.

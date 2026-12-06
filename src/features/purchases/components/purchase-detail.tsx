@@ -18,7 +18,7 @@ import { PageHeader } from "@/components/layout/page-header";
 function PriceIncreaseNote({ line }: { line: Detail["items"][number] }) {
   if (line.increase === null || line.averagePrice === null) return null;
   return (
-    <span className="mt-0.5 block text-right text-xs text-amber-700">
+    <span className="mt-0.5 block text-right text-xs text-warning">
       <span className="inline-flex items-center gap-1 font-medium">
         <TrendingUp className="size-3.5 shrink-0" aria-hidden />
         Naik {formatIncrease(line.increase)}

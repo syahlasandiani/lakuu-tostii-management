@@ -93,7 +93,7 @@ export function CountFeedback({
     return usage === 0 ? (
       <p className="text-sm text-muted-foreground">Sesuai catatan</p>
     ) : (
-      <p className="flex items-center gap-1.5 text-sm text-amber-700">
+      <p className="flex items-center gap-1.5 text-sm text-warning">
         <TriangleAlert className="size-4 shrink-0" aria-hidden />
         {usage > 0 ? "Kurang" : "Lebih"} {formatQuantity(Math.abs(usage), item.baseUnit)}
       </p>
@@ -101,7 +101,7 @@ export function CountFeedback({
   }
   if (usage < 0) {
     return (
-      <p className="flex items-center gap-1.5 text-sm text-amber-700">
+      <p className="flex items-center gap-1.5 text-sm text-warning">
         <TriangleAlert className="size-4 shrink-0" aria-hidden />
         Lebih {formatQuantity(-usage, item.baseUnit)} dari catatan
       </p>

@@ -62,7 +62,7 @@ export function CloseMonthButton({
             </AlertDialogDescription>
           </AlertDialogHeader>
           {stocktakeDone ? null : (
-            <p className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
+            <p className="flex items-start gap-fib-1 rounded-lg bg-warning-soft p-fib-2 text-sm text-warning">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
                 Gudang Pusat belum diopname {label}. Sebaiknya{" "}

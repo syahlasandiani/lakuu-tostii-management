@@ -80,6 +80,12 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -117,7 +123,16 @@
   --muted-foreground: #666664;
   --accent: #fefcef;
   --accent-foreground: #5d010c;
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Warna status. Teks berwarna dipakai di atas latar putih atau latar "-soft"-nya; semua lolos
+     kontras 4,5:1. Hijau = sudah/berhasil, kuning = perlu dicek, merah = lewat batas/hapus/galat.
+     "-strong" hanya untuk titik dan ikon kecil, bukan untuk teks. */
+  --destructive: oklch(0.505 0.213 27.518);
+  --destructive-soft: oklch(0.971 0.013 17.38);
+  --success: oklch(0.508 0.118 165.612);
+  --success-soft: oklch(0.979 0.021 166.113);
+  --warning: oklch(0.473 0.137 46.201);
+  --warning-soft: oklch(0.987 0.022 95.277);
+  --warning-strong: oklch(0.769 0.188 70.08);
   --border: #e8e8e6;
   --input: #e0e0de;
   --ring: #5d010c;

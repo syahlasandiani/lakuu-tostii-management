@@ -65,7 +65,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
       </PageHeader>
 
       {item.status === "active" ? null : (
-        <p className="rounded-lg bg-zinc-100 p-fib-2 text-sm text-zinc-800">Barang ini nonaktif.</p>
+        <p className="rounded-lg bg-surface p-fib-2 text-sm text-foreground">Barang ini nonaktif.</p>
       )}
 
       <SectionCard title="Harga pembelian">

@@ -84,7 +84,7 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
             className={cn(
               cardClass,
               "flex flex-col gap-fib-2 p-fib-2 sm:flex-row sm:items-center sm:justify-between",
-              (over || short > 0) && "ring-amber-300",
+              (over || short > 0) && "ring-warning-strong/50",
             )}
           >
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -93,7 +93,7 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
                 Dikirim {formatQuantity(Number(line.quantity), formatUnit(line.unit))}
               </span>
               {short > 0 ? (
-                <span className="text-sm font-medium text-amber-800">
+                <span className="text-sm font-medium text-warning">
                   Kurang {formatQuantity(short, formatUnit(line.unit))}
                 </span>
               ) : null}

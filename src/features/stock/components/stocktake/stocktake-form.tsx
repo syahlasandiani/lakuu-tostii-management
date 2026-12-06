@@ -191,7 +191,7 @@ export function StocktakeForm({
                       <span className="font-semibold">
                         {formatQuantity(physical, item.baseUnit)}
                       </span>
-                      <span className="pl-1.5 text-amber-700">
+                      <span className="pl-1.5 text-warning">
                         ({gap > 0 ? "+" : "−"}
                         {formatQuantity(Math.abs(gap), item.baseUnit)})
                       </span>

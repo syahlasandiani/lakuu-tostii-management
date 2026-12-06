@@ -42,7 +42,7 @@ export async function CountOverview({ date: requested }: { date: string | undefi
       {pendingShipments > 0 && !sheet.session ? (
         <div
           role="status"
-          className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-900"
+          className="flex items-start gap-fib-1 rounded-lg bg-warning-soft p-fib-2 text-sm text-warning"
         >
           <Truck className="mt-0.5 size-4 shrink-0" aria-hidden />
           <p>

@@ -61,7 +61,7 @@ export function SegmentedNav({
               <span
                 className={cn(
                   "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs",
-                  "bg-amber-100 text-amber-800",
+                  "bg-warning-strong/20 text-warning",
                 )}
                 aria-label={item.badgeLabel}
               >

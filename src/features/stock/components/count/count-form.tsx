@@ -288,7 +288,7 @@ function CountFormBody({
       />
 
       {hasDraft && !locked ? (
-        <div className="flex items-center justify-between gap-fib-2 rounded-lg border border-amber-200 bg-amber-50 px-fib-2 py-2 text-xs text-amber-900">
+        <div className="flex items-center justify-between gap-fib-2 rounded-lg border border-warning-strong/40 bg-warning-soft px-fib-2 py-2 text-xs text-warning">
           <span>Melanjutkan isian draf sebelumnya yang belum dikirim.</span>
           <button
             type="button"
@@ -297,7 +297,7 @@ function CountFormBody({
               setEntries(initialSubmitted);
               toast.info("Draf isian dibersihkan.");
             }}
-            className="font-medium underline hover:text-amber-950"
+            className="font-medium underline hover:text-foreground"
           >
             Bersihkan draf
           </button>
@@ -310,8 +310,8 @@ function CountFormBody({
           className={cn(
             "flex items-start gap-fib-1 rounded-lg p-fib-2 text-sm",
             session.status === "holiday"
-              ? "bg-zinc-100 text-zinc-800"
-              : "bg-emerald-50 text-emerald-800",
+              ? "bg-surface text-foreground"
+              : "bg-success-soft text-success",
           )}
         >
           {holiday ? (
@@ -338,7 +338,7 @@ function CountFormBody({
           </div>
         </div>
       ) : late ? (
-        <p className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
+        <p className="flex items-start gap-fib-1 rounded-lg bg-warning-soft p-fib-2 text-sm text-warning">
           <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
           Rekap kemarin, dicatat terlambat.
         </p>
@@ -448,7 +448,7 @@ function CountFormBody({
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle className="flex items-center gap-fib-1">
-                  <TriangleAlert className="size-5 text-amber-600" aria-hidden />
+                  <TriangleAlert className="size-5 text-warning-strong" aria-hidden />
                   {confirm.rows.length > 0 ? "Selisih terdeteksi" : "Pemakaian tidak biasa"}
                 </AlertDialogTitle>
                 <AlertDialogDescription>

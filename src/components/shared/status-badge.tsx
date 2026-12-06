@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
 export type StatusTone = "done" | "pending" | "late" | "holiday" | "idle";
 
 export const toneStyle: Record<StatusTone, { pill: string; dot: string }> = {
-  done: { pill: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-600" },
-  pending: { pill: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
-  late: { pill: "bg-red-50 text-red-700", dot: "bg-red-600" },
-  holiday: { pill: "bg-zinc-100 text-zinc-700", dot: "bg-zinc-500" },
-  idle: { pill: "bg-zinc-100 text-zinc-600", dot: "bg-zinc-400" },
+  done: { pill: "bg-success-soft text-success", dot: "bg-success" },
+  pending: { pill: "bg-warning-soft text-warning", dot: "bg-warning-strong" },
+  late: { pill: "bg-destructive-soft text-destructive", dot: "bg-destructive" },
+  holiday: { pill: "bg-surface text-foreground/80", dot: "bg-muted-foreground" },
+  idle: { pill: "bg-surface text-muted-foreground", dot: "bg-muted-foreground/50" },
 };
 
 export function StatusBadge({

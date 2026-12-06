@@ -35,7 +35,7 @@ export function StatTile({
       <p
         className={cn(
           "mt-fib-1 text-xl font-semibold",
-          tone === "warning" && "text-amber-800",
+          tone === "warning" && "text-warning",
           tone === "danger" && "text-destructive",
         )}
       >

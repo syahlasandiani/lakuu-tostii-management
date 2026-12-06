@@ -54,7 +54,7 @@ export function StockComparison({ dates, rows }: ComparisonProps) {
                   return (
                     <td
                       key={dates[index]}
-                      className={cn(bodyCell, "text-right", low && "font-medium text-amber-700")}
+                      className={cn(bodyCell, "text-right", low && "font-medium text-warning")}
                     >
                       {formatQuantity(Number(quantity), formatUnit(row.unit))}
                     </td>

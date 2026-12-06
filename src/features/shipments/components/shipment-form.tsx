@@ -272,7 +272,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                     onChange={(entry) => updateRow(row.key, { quantity: entry })}
                   />
                   {over ? (
-                    <p className="flex items-center gap-1 text-xs text-amber-700">
+                    <p className="flex items-center gap-1 text-xs text-warning">
                       <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
                       Melebihi stok Pusat yang tersedia
                     </p>

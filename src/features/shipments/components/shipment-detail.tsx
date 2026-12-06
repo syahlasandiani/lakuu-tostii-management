@@ -51,7 +51,7 @@ function ReceivedCell({
       </span>
       {line.shortfall ? (
         <>
-          <span className="text-sm font-medium text-amber-800">
+          <span className="text-sm font-medium text-warning">
             Kurang {qty(line.shortfall, line.unit)}
           </span>
           {line.shortfallAction ? (

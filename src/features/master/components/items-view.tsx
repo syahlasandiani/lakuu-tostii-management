@@ -210,7 +210,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
                     </td>
                     <td className={cn(bodyCell, "truncate")}>
                       {item.warehouses.length === 0 ? (
-                        <span className="text-amber-700">Belum terdaftar</span>
+                        <span className="text-warning">Belum terdaftar</span>
                       ) : (
                         item.warehouses.map((entry) => entry.name).join(", ")
                       )}

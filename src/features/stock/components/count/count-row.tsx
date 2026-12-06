@@ -47,7 +47,7 @@ export function CountRow(props: CountRowProps) {
           {ready ? (
             <span
               className={cn(
-                "absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-emerald-600 text-white ring-2 ring-cream",
+                "absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-success text-white ring-2 ring-cream",
                 typed && "animate-pop",
               )}
               aria-hidden

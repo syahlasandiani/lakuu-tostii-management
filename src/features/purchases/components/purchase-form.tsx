@@ -475,7 +475,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     className={cn(
                       "text-xs",
                       item?.requiresExpiry && !row.expiresOn
-                        ? "font-medium text-amber-800"
+                        ? "font-medium text-warning"
                         : "text-muted-foreground",
                     )}
                   >
@@ -495,7 +495,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                       : "Harga total sesuai nota"}
                   </p>
                   {increase !== null ? (
-                    <p className="flex items-start gap-1 text-xs font-medium text-amber-700">
+                    <p className="flex items-start gap-1 text-xs font-medium text-warning">
                       <TrendingUp className="mt-px size-3.5 shrink-0" aria-hidden />
                       Naik {formatIncrease(increase)} dari rata-rata 90 hari (
                       {formatRupiah(Math.round(Number(item?.averagePrice)))} / {unitLabel})
@@ -587,7 +587,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 Jumlah harga barang <span className="font-medium">{formatRupiah(linesTotal)}</span>
               </p>
               {increases.length > 0 ? (
-                <div className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-fib-1 text-amber-800">
+                <div className="flex items-start gap-1.5 rounded-lg bg-warning-soft p-fib-1 text-warning">
                   <TrendingUp className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <div>
                     <p className="font-medium">Harga naik lebih dari 20% dari rata-rata 90 hari</p>
@@ -601,7 +601,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 </div>
               ) : null}
               {noteDifference !== 0 ? (
-                <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-fib-1 text-amber-800">
+                <p className="flex items-start gap-1.5 rounded-lg bg-warning-soft p-fib-1 text-warning">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                   Total nota {noteDifference > 0 ? "lebih besar" : "lebih kecil"}{" "}
                   {formatRupiah(Math.abs(noteDifference))} dari jumlah harga barang. Periksa lagi

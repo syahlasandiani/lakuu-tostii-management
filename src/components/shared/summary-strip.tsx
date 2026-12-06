@@ -33,7 +33,7 @@ export function SummaryStrip({ label, items }: { label: string; items: SummaryIt
           <p
             className={cn(
               "col-start-2 row-start-1 text-right text-lg font-semibold sm:text-left sm:text-xl",
-              item.tone === "warning" && "text-amber-800",
+              item.tone === "warning" && "text-warning",
               item.tone === "danger" && "text-destructive",
             )}
           >

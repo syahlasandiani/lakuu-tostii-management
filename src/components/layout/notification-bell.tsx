@@ -50,7 +50,7 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
         <DropdownMenuSeparator />
         {actions.length === 0 ? (
           <p className="flex items-center gap-fib-1 px-fib-2 py-fib-2 text-sm text-muted-foreground">
-            <CircleCheck className="size-4 text-emerald-600" aria-hidden />
+            <CircleCheck className="size-4 text-success" aria-hidden />
             Semua rekap, kiriman, dan permintaan sudah beres.
           </p>
         ) : (
@@ -65,8 +65,8 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
                   className={cn(
                     "flex size-8 shrink-0 items-center justify-center rounded-full",
                     item.tone === "urgent"
-                      ? "bg-red-100 text-red-700"
-                      : "bg-amber-100 text-amber-800",
+                      ? "bg-destructive/10 text-destructive"
+                      : "bg-warning-strong/20 text-warning",
                   )}
                   aria-hidden
                 >

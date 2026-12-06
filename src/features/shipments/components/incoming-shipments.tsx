@@ -187,7 +187,7 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
                       Diterima {formatQuantity(received, formatUnit(line.unit))}
                     </span>
                     {short > 0 ? (
-                      <span className="text-xs text-amber-800">
+                      <span className="text-xs text-warning">
                         Kurang {formatQuantity(short, formatUnit(line.unit))}
                       </span>
                     ) : null}
