@@ -5,12 +5,17 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SectionCard } from "@/components/shared/section-card";
+import { SummaryStrip, type SummaryItem } from "@/components/shared/summary-strip";
 import { headCell, headRow, bodyCell } from "@/components/shared/table-styles";
 import { MonthForm } from "@/components/shared/month-form";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
-import { formatDateKey } from "@/lib/format";
+import { formatDateKey, formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { ShipmentListRow } from "@/server/services/shipment-queries";
+import type {
+  DeliveryTimeRow,
+  DurationAverage,
+  ShipmentListRow,
+} from "@/server/services/shipment-queries";
 import { PageHeader } from "@/components/layout/page-header";
 
 function itemsLabel(row: ShipmentListRow) {
@@ -18,15 +23,43 @@ function itemsLabel(row: ShipmentListRow) {
   return more > 0 ? `${row.itemSummary} +${more} lainnya` : row.itemSummary;
 }
 
+// Rata-rata waktu pengiriman per outlet, dua angka per outlet.
+function deliveryItems(rows: DeliveryTimeRow[]): SummaryItem[] {
+  const item = (label: string, average: DurationAverage | null, empty: string): SummaryItem =>
+    average
+      ? {
+          label,
+          value: formatDuration(average.minutes),
+          note: `Rata-rata ${average.count} kiriman`,
+        }
+      : { label, value: "—", note: empty };
+  return rows.flatMap((row) => [
+    item(`${row.outletName}: dikirim → diterima`, row.shipped, "Belum ada kiriman diterima"),
+    item(
+      `${row.outletName}: diminta → diterima`,
+      row.requested,
+      "Belum ada kiriman dari permintaan",
+    ),
+  ]);
+}
+
 type ShipmentListProps = {
   rows: ShipmentListRow[];
+  deliveryTimes: DeliveryTimeRow[];
   month: string;
   monthLabel: string;
   outlets: { id: number; name: string }[];
   outlet: string;
 };
 
-export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: ShipmentListProps) {
+export function ShipmentList({
+  rows,
+  deliveryTimes,
+  month,
+  monthLabel,
+  outlets,
+  outlet,
+}: ShipmentListProps) {
   return (
     <>
       <PageHeader title="Pengiriman">
@@ -68,6 +101,13 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
           />
         }
       />
+
+      {deliveryTimes.length > 0 ? (
+        <SummaryStrip
+          label={`Rata-rata waktu pengiriman ${monthLabel}`}
+          items={deliveryItems(deliveryTimes)}
+        />
+      ) : null}
 
       <SectionCard>
         {rows.length === 0 ? (

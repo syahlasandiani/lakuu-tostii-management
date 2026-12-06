@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatDateKey,
+  formatDuration,
   formatLongDate,
   formatMonth,
   formatQuantity,
@@ -46,5 +47,17 @@ describe("menu aktif", () => {
     expect(activeHref("/super/stock/opening", hrefs)).toBe("/super/stock");
     expect(activeHref("/super/dashboard", hrefs)).toBeNull();
     expect(activeHref(null, hrefs)).toBeNull();
+  });
+});
+
+describe("lama waktu", () => {
+  it("menit, jam, lalu hari", () => {
+    expect(formatDuration(0)).toBe("0 menit");
+    expect(formatDuration(44.6)).toBe("45 menit");
+    expect(formatDuration(120)).toBe("2 jam");
+    expect(formatDuration(200)).toBe("3 jam 20 menit");
+    expect(formatDuration(1440)).toBe("1 hari");
+    // Mulai 1 hari, menit tidak ditulis.
+    expect(formatDuration(1440 + 4 * 60 + 30)).toBe("1 hari 4 jam");
   });
 });

@@ -46,6 +46,12 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
   await page.reload();
   await expect(page.locator("h1").getByText("Diterima", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ubah" })).toHaveCount(0);
+
+  // Tahap 3 #12: rata-rata waktu pengiriman Lakuu bulan ini muncul di atas daftar.
+  await page.goto("/super/stock/shipments");
+  const times = page.getByRole("region", { name: /Rata-rata waktu pengiriman/ });
+  await expect(times.getByText("Lakuu: dikirim → diterima")).toBeVisible();
+  await expect(times.getByText(/^Rata-rata \d+ kiriman$/).first()).toBeVisible();
 });
 
 test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({

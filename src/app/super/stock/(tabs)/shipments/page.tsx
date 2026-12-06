@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { ShipmentList } from "@/features/shipments/components/shipment-list";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { listShipments } from "@/server/services/shipment-queries";
+import { getDeliveryTimes, listShipments } from "@/server/services/shipment-queries";
 import { monthFromParam } from "@/server/time";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 
@@ -17,8 +17,10 @@ async function Shipments({
   const params = await searchParams;
   const { month, from, to, label } = monthFromParam(params.month);
   const outlet = typeof params.outlet === "string" ? params.outlet : "";
-  const [rows, outlets] = await Promise.all([
-    listShipments(db, user, { from, to, toWarehouseId: outlet ? Number(outlet) : undefined }),
+  const filter = { from, to, toWarehouseId: outlet ? Number(outlet) : undefined };
+  const [rows, deliveryTimes, outlets] = await Promise.all([
+    listShipments(db, user, filter),
+    getDeliveryTimes(db, user, filter),
     db.warehouse.findMany({
       where: { type: "outlet" },
       orderBy: { id: "asc" },
@@ -26,7 +28,14 @@ async function Shipments({
     }),
   ]);
   return (
-    <ShipmentList rows={rows} month={month} monthLabel={label} outlets={outlets} outlet={outlet} />
+    <ShipmentList
+      rows={rows}
+      deliveryTimes={deliveryTimes}
+      month={month}
+      monthLabel={label}
+      outlets={outlets}
+      outlet={outlet}
+    />
   );
 }
 

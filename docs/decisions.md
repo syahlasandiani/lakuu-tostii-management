@@ -229,6 +229,15 @@ dan hapus butir yang digantikannya.
   diputuskan dilihat lewat Pengiriman atau Riwayat Aktivitas. — Transkrip client: admin cabang bisa meminta stok
   dengan persetujuan Super Admin, atau Super Admin mengirim langsung.
 
+- **Rata-rata waktu pengiriman** (Tahap 3 #12, 5 Des 2026; `getDeliveryTimes` di
+  `src/server/services/shipment-queries.ts`): ringkasan di atas daftar Pengiriman, per outlet untuk
+  bulan dan outlet yang dipilih. Dua angka: **dikirim → diterima** (tombol Kirim sampai outlet
+  menekan Diterima) dan **diminta → diterima** (khusus kiriman dari permintaan, dari permintaan
+  dibuat sampai diterima). Dasarnya kiriman bertanggal kirim di bulan itu yang sudah diterima;
+  kiriman disiapkan, dikirim, dan dibatalkan tidak dihitung. Kiriman otomatis dari pembelian langsung
+  ke outlet tidak dihitung karena jam "dikirim"-nya adalah jam pembelian dicatat. Ditulis "45 menit",
+  "3 jam 20 menit", atau "1 hari 4 jam" (`formatDuration`). Tanpa migrasi.
+
 ## 7. Rekap stok harian dan perhitungan
 
 - **Pemakaian tidak wajar** (Tahap 3 #11, 5 Des 2026; aturan di `src/lib/usage-alert.ts`, rata-rata
@@ -376,6 +385,8 @@ dan hapus butir yang digantikannya.
   tanpa harga sama sekali tidak ikut dijumlahkan ("belum berharga").
 - Pemakaian tidak wajar (asumsi): ambang 2× rata-rata harian 7 hari, minimal 3 hari rekap; hanya
   peringatan, tanpa alasan wajib.
+- Waktu pengiriman (asumsi): jam diterima = saat admin outlet menekan Diterima (bukan saat barang
+  tiba bila admin terlambat menekan); kiriman dari pembelian langsung ke outlet tidak dihitung.
 - Kedaluwarsa (asumsi): peringatan mulai H-7, mendesak H-3, barang lewat diingatkan paling lama 30
   hari; hanya Super Admin; tanggal kedaluwarsa tidak wajib.
 
@@ -383,6 +394,7 @@ dan hapus butir yang digantikannya.
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Tahap 3 #12: rata-rata waktu pengiriman per outlet per bulan (dikirim → diterima, diminta → diterima) di halaman Pengiriman. Tanpa migrasi.                                                                                                                                      |
 | 2026-12-05 | Tahap 3 #11: peringatan pemakaian tidak wajar (> 2× rata-rata 7 hari) di konfirmasi Cek Stok dan notifikasi Super Admin. Tanpa migrasi.                                                                                                                                          |
 | 2026-12-05 | Tahap 2 #10: tanggal kedaluwarsa opsional di pembelian, perkiraan sisa FIFO atas stok gabungan, notifikasi H-7/H-3/lewat untuk Super Admin. Migrasi `20261205032517_kedaluwarsa_pembelian`.                                                                                      |
 | 2026-12-05 | Tahap 2 #9: nilai persediaan rata-rata tertimbang bulanan (satu harga semua lokasi) untuk Stok Barang, ringkasan per lokasi, kiriman, waste, Pemakaian, dan Excel. Tanpa migrasi.                                                                                                |
