@@ -1,0 +1,306 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T15:02:21+00:00",
+  "title": "Design System: Lakuu & Tostii — Manajemen Stok",
+  "extensions": {
+    "colorMeta": {
+      "maroon-tinta": {
+        "role": "primary",
+        "displayName": "Maroon Tinta",
+        "canonical": "#5d010c",
+        "tonalRamp": [
+          "oklch(0.18 0.15 23.5)",
+          "oklch(0.28 0.15 23.5)",
+          "oklch(0.38 0.15 23.5)",
+          "oklch(0.48 0.15 23.5)",
+          "oklch(0.60 0.15 23.5)",
+          "oklch(0.72 0.15 23.5)",
+          "oklch(0.85 0.15 23.5)",
+          "oklch(0.95 0.15 23.5)"
+        ]
+      },
+      "latte": {
+        "role": "secondary",
+        "displayName": "Latte",
+        "canonical": "#f3ebe1",
+        "tonalRamp": [
+          "oklch(0.18 0.03 65)",
+          "oklch(0.28 0.03 65)",
+          "oklch(0.38 0.03 65)",
+          "oklch(0.48 0.03 65)",
+          "oklch(0.60 0.03 65)",
+          "oklch(0.72 0.03 65)",
+          "oklch(0.85 0.03 65)",
+          "oklch(0.95 0.03 65)"
+        ]
+      },
+      "krem-kertas": {
+        "role": "secondary",
+        "displayName": "Krem Kertas",
+        "canonical": "#fefcef",
+        "tonalRamp": [
+          "oklch(0.18 0.03 100)",
+          "oklch(0.28 0.03 100)",
+          "oklch(0.38 0.03 100)",
+          "oklch(0.48 0.03 100)",
+          "oklch(0.60 0.03 100)",
+          "oklch(0.72 0.03 100)",
+          "oklch(0.85 0.03 100)",
+          "oklch(0.95 0.03 100)"
+        ]
+      },
+      "hijau-sudah": {
+        "role": "tertiary",
+        "displayName": "Hijau Sudah",
+        "canonical": "oklch(0.508 0.118 165.612)",
+        "tonalRamp": [
+          "oklch(0.18 0.11 165.6)",
+          "oklch(0.28 0.11 165.6)",
+          "oklch(0.38 0.11 165.6)",
+          "oklch(0.48 0.11 165.6)",
+          "oklch(0.60 0.11 165.6)",
+          "oklch(0.72 0.11 165.6)",
+          "oklch(0.85 0.11 165.6)",
+          "oklch(0.95 0.11 165.6)"
+        ]
+      },
+      "kuning-cek": {
+        "role": "tertiary",
+        "displayName": "Kuning Cek",
+        "canonical": "oklch(0.473 0.137 46.201)",
+        "tonalRamp": [
+          "oklch(0.18 0.13 60)",
+          "oklch(0.28 0.13 60)",
+          "oklch(0.38 0.13 60)",
+          "oklch(0.48 0.13 60)",
+          "oklch(0.60 0.13 60)",
+          "oklch(0.72 0.13 60)",
+          "oklch(0.85 0.13 60)",
+          "oklch(0.95 0.13 60)"
+        ]
+      },
+      "merah-batas": {
+        "role": "tertiary",
+        "displayName": "Merah Batas",
+        "canonical": "oklch(0.505 0.213 27.518)",
+        "tonalRamp": [
+          "oklch(0.18 0.18 27.5)",
+          "oklch(0.28 0.18 27.5)",
+          "oklch(0.38 0.18 27.5)",
+          "oklch(0.48 0.18 27.5)",
+          "oklch(0.60 0.18 27.5)",
+          "oklch(0.72 0.18 27.5)",
+          "oklch(0.85 0.18 27.5)",
+          "oklch(0.95 0.18 27.5)"
+        ]
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#1f1f1f",
+        "tonalRamp": [
+          "oklch(0.18 0.003 100)",
+          "oklch(0.28 0.003 100)",
+          "oklch(0.38 0.003 100)",
+          "oklch(0.48 0.003 100)",
+          "oklch(0.60 0.003 100)",
+          "oklch(0.72 0.003 100)",
+          "oklch(0.85 0.003 100)",
+          "oklch(0.95 0.003 100)"
+        ]
+      },
+      "meja-abu": {
+        "role": "neutral",
+        "displayName": "Meja Abu",
+        "canonical": "#f5f5f4",
+        "tonalRamp": [
+          "oklch(0.18 0.003 100)",
+          "oklch(0.28 0.003 100)",
+          "oklch(0.38 0.003 100)",
+          "oklch(0.48 0.003 100)",
+          "oklch(0.60 0.003 100)",
+          "oklch(0.72 0.003 100)",
+          "oklch(0.85 0.003 100)",
+          "oklch(0.95 0.003 100)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Total nilai stok di halaman Stok saja; bukan untuk judul."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Judul halaman dan angka utama kartu ringkasan."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Judul kartu dan bagian."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Isi tabel, isian, tombol, teks biasa."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Kepala tabel, keterangan, label status, label grup menu."
+      }
+    },
+    "shadows": [
+      {
+        "name": "keping-aktif",
+        "value": "0 3px 8px rgb(0 0 0 / 0.12), 0 1px 1px rgb(0 0 0 / 0.04)",
+        "purpose": "Keping terpilih pada kontrol bersegmen."
+      },
+      {
+        "name": "melayang",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1), 0 0 0 1px rgb(31 31 31 / 0.1)",
+        "purpose": "Dialog, menu tarik-turun, daftar pilihan."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Semua transisi UI (150–300 ms)."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Sorotan menu sidebar yang bergeser."
+      },
+      {
+        "name": "pop",
+        "value": "pop-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "purpose": "Centang 'Tersimpan' yang muncul sekali."
+      },
+      {
+        "name": "spinner",
+        "value": "0.7s linear, muncul setelah 200 ms",
+        "purpose": "Ikon putar tombol saat menyimpan."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "laptop-min",
+        "value": "1280px"
+      },
+      {
+        "name": "content-max",
+        "value": "1424px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Tombol Utama",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Satu aksi utama per bagian, misalnya Simpan pembelian.",
+      "html": "<button class=\"ds-btn-primary\">Simpan pembelian</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 13px;border:1px solid transparent;border-radius:8px;background:var(--primary,#5d010c);color:var(--primary-foreground,#fefcef);font:500 16px/1 Inter,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.23,1,.32,1),transform .15s cubic-bezier(.23,1,.32,1)}.ds-btn-primary:hover{background:var(--primary-hover,#7a1622)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in oklch,var(--ring,#5d010c) 50%,transparent)}.ds-btn-primary:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Tombol Berbingkai",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Aksi kedua, misalnya Tambah barang.",
+      "html": "<button class=\"ds-btn-outline\">+ Tambah barang</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 13px;border:1px solid var(--border,#e8e8e6);border-radius:8px;background:#fff;color:var(--foreground,#1f1f1f);font:500 16px/1 Inter,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.23,1,.32,1)}.ds-btn-outline:hover{background:var(--muted,#f5f5f4)}.ds-btn-outline:focus-visible{outline:none;border-color:var(--ring,#5d010c);box-shadow:0 0 0 3px color-mix(in oklch,var(--ring,#5d010c) 50%,transparent)}.ds-btn-outline:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Isian",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Kolom isian 44 px dengan label di atasnya.",
+      "html": "<label class=\"ds-field\"><span>Tempat beli</span><input class=\"ds-input\" placeholder=\"Tempat beli\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:8px;font:500 16px/1.4 Inter,sans-serif;color:var(--foreground,#1f1f1f)}.ds-input{height:44px;padding:0 13px;border:1px solid var(--input,#e0e0de);border-radius:8px;background:#fff;font:400 16px Inter,sans-serif;color:var(--foreground,#1f1f1f);caret-color:var(--primary,#5d010c);outline:none;transition:border-color .15s,box-shadow .15s}.ds-input::placeholder{color:var(--muted-foreground,#666664)}.ds-input:focus-visible{border-color:var(--ring,#5d010c);box-shadow:0 0 0 3px color-mix(in oklch,var(--ring,#5d010c) 50%,transparent)}"
+    },
+    {
+      "name": "Label Status",
+      "kind": "chip",
+      "refersTo": "status-pill-pending",
+      "description": "Lonjong bertitik; warna selalu disertai teks.",
+      "html": "<span class=\"ds-pill ds-done\"><i></i>Diterima</span> <span class=\"ds-pill ds-pending\"><i></i>Belum diisi</span> <span class=\"ds-pill ds-late\"><i></i>Lewat batas</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 13px;border-radius:9999px;font:500 13px/1 Inter,sans-serif;white-space:nowrap}.ds-pill i{width:6px;height:6px;border-radius:9999px;background:currentColor}.ds-done{background:var(--success-soft,oklch(.979 .021 166.113));color:var(--success,oklch(.508 .118 165.612))}.ds-pending{background:var(--warning-soft,oklch(.987 .022 95.277));color:var(--warning,oklch(.473 .137 46.201))}.ds-pending i{background:var(--warning-strong,oklch(.769 .188 70.08))}.ds-late{background:var(--destructive-soft,oklch(.971 .013 17.38));color:var(--destructive,oklch(.505 .213 27.518))}"
+    },
+    {
+      "name": "Kartu Bagian",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Kertas putih berbingkai tipis, tanpa bayangan.",
+      "html": "<section class=\"ds-card\"><h2>Data pembelian</h2><p>Tanggal belanja, catatan.</p></section>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:21px;padding:21px;border:1px solid var(--border,#e8e8e6);border-radius:11.2px;background:#fff;font-family:Inter,sans-serif}.ds-card h2{margin:0;font-size:20px;line-height:1.4;font-weight:600;letter-spacing:-.012em;color:var(--foreground,#1f1f1f)}.ds-card p{margin:0;font-size:16px;color:var(--muted-foreground,#666664)}"
+    },
+    {
+      "name": "Tabel Stok",
+      "kind": "custom",
+      "refersTo": "table-head",
+      "description": "Kepala tabel berupa pita latte; baris 55 px.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Barang</th><th>Satuan</th><th class=\"n\">Stok</th></tr></thead><tbody><tr><td>Susu UHT</td><td>liter</td><td class=\"n\">24</td></tr><tr><td>Bubuk matcha</td><td>gram</td><td class=\"n\">850</td></tr></tbody></table>",
+      "css": ".ds-table{width:100%;border-collapse:collapse;font:400 16px Inter,sans-serif;color:var(--foreground,#1f1f1f)}.ds-table th{height:55px;padding:0 13px;background:var(--latte,#f3ebe1);color:var(--latte-foreground,#5a3a22);font-size:13px;font-weight:600;text-align:left}.ds-table th:first-child{border-radius:8px 0 0 8px}.ds-table th:last-child{border-radius:0 8px 8px 0}.ds-table td{height:55px;padding:8px 13px;border-bottom:1px solid var(--border,#e8e8e6)}.ds-table .n{text-align:right}.ds-table tbody tr:hover td{background:var(--surface,#f5f5f4)}"
+    },
+    {
+      "name": "Menu Sidebar",
+      "kind": "nav",
+      "refersTo": "sidebar-item-active",
+      "description": "Sidebar maroon; menu aktif kartu putih bertulisan maroon.",
+      "html": "<nav class=\"ds-nav\"><p>Operasional harian</p><a class=\"on\" href=\"#\">Dashboard</a><a href=\"#\">Stok</a><a href=\"#\">Rekap Stok</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:4px;width:246px;padding:13px;background:var(--sidebar,#5d010c);font:400 16px Inter,sans-serif}.ds-nav p{margin:0 0 8px;padding:0 10px;font-size:13px;letter-spacing:.025em;text-transform:uppercase;color:rgb(255 255 255/.55)}.ds-nav a{display:flex;align-items:center;height:40px;padding:0 10px;border-radius:8px;color:rgb(255 255 255/.75);text-decoration:none;transition:background-color .2s,color .2s}.ds-nav a:hover{background:rgb(255 255 255/.1);color:#fff}.ds-nav a:focus-visible{outline:none;box-shadow:0 0 0 2px rgb(255 255 255/.5)}.ds-nav a.on{background:#fff;color:var(--sidebar,#5d010c);font-weight:500}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Buku Gudang Kafe",
+    "overview": "Sistem ini dirancang seperti buku catatan gudang milik sebuah kafe yang dirawat dengan baik:\nkertas putih di atas meja abu muda, tinta maroon untuk hal yang penting, dan tabel yang tertib dari\nhalaman ke halaman. Setiap angka stok berasal dari satu buku mutasi, jadi tampilannya pun harus\nterasa seperti satu buku: rapi, tenang, dan dapat dipercaya. Tidak ada yang berteriak; warna baru\nmuncul ketika ada yang perlu dicek.\n\nKepadatan informasinya tinggi (tabel stok, rekap harian, pembelian), tetapi tetap lega karena jarak\nmengikuti deret Fibonacci dan ukuran huruf mengikuti golden ratio. Nuansa kopi hadir lewat maroon,\nlatte, dan krem, tidak lewat ilustrasi. Hiasan bergerak hanya ada di panel login; setelah masuk,\nsemuanya datar dan bersahaja.\n\nSistem dipakai dari laptop (mulai lebar 1280 px) oleh pemilik dan admin outlet; tidak ada tampilan\nkhusus HP.",
+    "keyCharacteristics": [
+      "Kertas putih berbingkai tipis di atas meja abu muda; tanpa bayangan pada kartu.",
+      "Maroon untuk aksi dan penanda aktif; latte untuk penanda lembut seperti kepala tabel.",
+      "Satu huruf untuk semuanya: Inter.",
+      "Tangga huruf golden ratio dan jarak Fibonacci.",
+      "Warna status (hijau, kuning, merah) selalu disertai teks, tidak pernah warna saja."
+    ],
+    "rules": [
+      {
+        "name": "The One Ink Rule",
+        "body": "Maroon adalah satu-satunya warna aksi. Jika sesuatu bisa ditekan dan penting, ia maroon; jika tidak, ia bukan maroon.",
+        "section": "colors"
+      },
+      {
+        "name": "The Meaning-Only Status Rule",
+        "body": "Hijau, kuning, dan merah hanya muncul untuk status yang nyata, dan selalu bersama teksnya (\"Diterima\", \"Stok rendah\", \"Lewat batas\"). Warna status ditulis lewat token, tidak pernah dengan warna Tailwind mentah.",
+        "section": "colors"
+      },
+      {
+        "name": "The Plain Inter Rule",
+        "body": "Inter dipakai apa adanya: tanpa `tabular-nums` dan tanpa `tracking-tight`. Hanya judul yang dirapatkan sedikit (h1 −0,022em, h2/h3 −0,012em).",
+        "section": "typography"
+      },
+      {
+        "name": "The No Subtitle Rule",
+        "body": "Judul halaman berdiri sendiri, tanpa kalimat penjelasan di bawahnya.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Paper Rule",
+        "body": "Kartu tidak pernah berbayang. Jika butuh pemisah, pakai garis tepi 1 px.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do memakai token warna (`primary`, `success`, `warning`, `destructive`, `latte`, `surface`)",
+      "Do menyertakan teks pada setiap warna status.",
+      "Do memakai jarak Fibonacci (8, 13, 21, 34, 55 px) dan tangga huruf 13/16/20/26/33 px.",
+      "Do membuat kontrol utama setinggi 44 px dan baris tabel setinggi 55 px.",
+      "Do membuat gerak singkat (150–300 ms, ease-out) dan hanya saat sesuatu muncul atau disentuh;"
+    ],
+    "donts": [
+      "Don't memakai huruf selain Inter, `tabular-nums`, atau `tracking-tight`.",
+      "Don't memberi bayangan pada kartu.",
+      "Don't menulis warna Tailwind mentah (`emerald-`, `amber-`, `red-`, `zinc-`) di komponen",
+      "Don't menaruh kalimat penjelasan di bawah judul halaman atau contoh isian di kolom.",
+      "Don't membuat tampilan khusus HP.",
+      "Don't menambah hiasan bergerak di dalam aplikasi; hiasan hanya di panel login."
+    ]
+  }
+}
