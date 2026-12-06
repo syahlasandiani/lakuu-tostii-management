@@ -7,8 +7,8 @@ import { getAttentionItems } from "@/server/services/attention";
 import { submitDailyCount } from "@/server/services/counts";
 import { recalculateFrom } from "@/server/services/recalc";
 import { averageDailyUsage } from "@/server/services/usage-stats";
-import { previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
-import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
+import { previousDateKey, todayKey, type DateKey } from "@/server/time";
+import { addPurchaseMovement, createTestOutlet, inRollback, pastCount } from "../support/db";
 
 // Tahap 3 #11: pemakaian hari ini dibandingkan dengan rata-rata harian 7 hari sebelumnya.
 
@@ -18,33 +18,6 @@ const daysAgo = (count: number) => {
   for (let day = 0; day < count; day++) date = previousDateKey(date);
   return date;
 };
-
-// Rekap harian lampau langsung ke database (admin outlet hanya boleh hari ini dan kemarin).
-async function pastCount(
-  tx: Tx,
-  input: { warehouseId: number; itemId: number; userId: number; date: DateKey; physical: string },
-) {
-  await tx.countSession.create({
-    data: {
-      date: toDbDate(input.date),
-      warehouseId: input.warehouseId,
-      type: "daily",
-      status: "completed",
-      completedById: input.userId,
-      completedAt: new Date(),
-    },
-  });
-  await tx.stockCount.create({
-    data: {
-      date: toDbDate(input.date),
-      warehouseId: input.warehouseId,
-      itemId: input.itemId,
-      type: "daily",
-      physicalQuantity: input.physical,
-      createdById: input.userId,
-    },
-  });
-}
 
 async function history(tx: Tx, physicals: [number, string][]) {
   const base = await createTestOutlet(tx);

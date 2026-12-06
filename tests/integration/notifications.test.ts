@@ -15,32 +15,18 @@ const noon = zonedDateTime(today, "12:00");
 const night = zonedDateTime(today, "21:30");
 
 describe("notifikasi Super Admin", () => {
-  it("barang Pusat di bawah minimum dan opname yang sudah lewat 30 hari", async () => {
+  it("barang Pusat di bawah minimum", async () => {
     await inRollback(async (tx) => {
       const { boss, outlet, pusat, gula } = await createTestOutlet(tx);
       await setWarehouseItems(tx, boss, gula.id, [
         { warehouseId: pusat.id, minStock: "5", targetStock: "20" },
         { warehouseId: outlet.id, minStock: "0" },
       ]);
-      // Stok awal Pusat lama, belum pernah opname.
-      await tx.countSession.create({
-        data: {
-          date: new Date("2026-01-01T00:00:00Z"),
-          warehouseId: pusat.id,
-          type: "opening",
-          status: "completed",
-          completedById: boss.userId,
-          completedAt: new Date(),
-        },
-      });
       const items = await getAttentionItems(tx, boss, today);
       const shoppingBefore = await countShoppingItems(tx, today);
       expect(items).toContainEqual(expect.objectContaining({ kind: "shopping_needed" }));
-      expect(items).toContainEqual(
-        expect.objectContaining({ kind: "stocktake_due", since: "2026-01-01" }),
-      );
 
-      // Setelah dibeli sampai di atas minimum dan diopname hari ini, keduanya hilang.
+      // Setelah dibeli sampai di atas minimum, gula uji tidak lagi dihitung.
       await addPurchaseMovement(tx, {
         userId: boss.userId,
         itemId: gula.id,
@@ -48,20 +34,43 @@ describe("notifikasi Super Admin", () => {
         quantity: "20",
         date: today,
       });
-      await tx.countSession.create({
-        data: {
-          date: new Date(`${today}T00:00:00Z`),
-          warehouseId: pusat.id,
-          type: "stocktake",
-          status: "completed",
-          completedById: boss.userId,
-          completedAt: new Date(),
-        },
-      });
-      const after = (await getAttentionItems(tx, boss, today)).map((item) => item.kind);
-      expect(after).not.toContain("stocktake_due");
       // Barang Pusat lain di database uji bisa saja di bawah minimum; gula uji tidak lagi.
       expect(await countShoppingItems(tx, today)).toBe(shoppingBefore - 1);
+    });
+  });
+
+  // Opname Pusat bulanan (client, 6 Desember 2026): diingatkan mulai tanggal 25 bila bulan itu
+  // belum ada opname. Memakai bulan yang belum tersentuh data pengujian lain.
+  it("opname bulanan diingatkan mulai tanggal 25 sampai bulan itu diopname", async () => {
+    await inRollback(async (tx) => {
+      const { boss, pusat } = await createTestOutlet(tx);
+      const session = (type: "opening" | "stocktake", date: string) =>
+        tx.countSession.create({
+          data: {
+            date: new Date(`${date}T00:00:00Z`),
+            warehouseId: pusat.id,
+            type,
+            status: "completed",
+            completedById: boss.userId,
+            completedAt: new Date(),
+          },
+        });
+      const due = async (date: string) =>
+        (await getAttentionItems(tx, boss, date)).find((item) => item.kind === "stocktake_due");
+
+      // Pengingat baru ada setelah stok awal Pusat tercatat.
+      const opening = await tx.countSession.findFirst({
+        where: { type: "opening", warehouseId: pusat.id },
+      });
+      if (!opening) await session("opening", "2031-01-01");
+      await session("stocktake", "2031-02-27");
+      // Tanggal 24 belum diingatkan; tanggal 25 diingatkan karena Maret belum diopname.
+      expect(await due("2031-03-24")).toBeUndefined();
+      expect(await due("2031-03-25")).toMatchObject({ month: "2031-03", last: "2031-02-27" });
+      // Setelah opname tanggal 28, pengingat hilang sampai tanggal 25 bulan berikutnya.
+      await session("stocktake", "2031-03-28");
+      expect(await due("2031-03-29")).toBeUndefined();
+      expect(await due("2031-04-25")).toMatchObject({ month: "2031-04", last: "2031-03-28" });
     });
   });
 });

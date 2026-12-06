@@ -29,7 +29,7 @@ type Dialog = "edit" | "price" | "warehouses" | "delete" | "activate" | null;
 // Rincian satu barang (spesifikasi 5.3): semua tindakan untuk barang ini ada di sini sebagai tombol.
 export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today: string }) {
   const router = useRouter();
-  const { item, categories, warehouses, stock, priceHistory } = detail;
+  const { item, categories, warehouses, stock, priceHistory, suggestions } = detail;
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   const unit = formatUnit(item.unit);
@@ -38,7 +38,10 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
   return (
     <>
       <BackLink href="/super/items">Semua barang</BackLink>
-      <PageHeader title={item.name} description={`${item.code} · ${item.category} · ${unit}`}>
+      <PageHeader
+        title={item.name}
+        description={`${item.code} · ${item.category} · ${unit}${item.requiresExpiry ? " · wajib tanggal kedaluwarsa" : ""}`}
+      >
         <ItemStatusBadge status={item.status} />
         <Button variant="outline" className="h-11 px-fib-2" onClick={() => setDialog("edit")}>
           <Pencil aria-hidden />
@@ -196,7 +199,9 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         </ul>
       </SectionCard>
 
+      {/* key: isian kembali ke data tersimpan setiap kali jendela dibuka. */}
       <ItemFormDialog
+        key={dialog === "edit" ? "edit-open" : "edit-closed"}
         open={dialog === "edit"}
         item={item}
         categories={categories}
@@ -206,6 +211,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
       <WarehousesDialog
         item={dialog === "warehouses" ? item : null}
         warehouses={warehouses}
+        suggestions={suggestions}
         onClose={close}
       />
       <ConfirmDialog

@@ -1,6 +1,11 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
+import {
+  SUGGEST_MIN_RECAP_DAYS,
+  SUGGEST_WINDOW_DAYS,
+  suggestStockLevels,
+} from "@/lib/stock-suggestion";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
@@ -9,6 +14,7 @@ import {
   getPurchasePriceHistory,
   type PurchasePriceHistoryRow,
 } from "@/server/services/purchase-queries";
+import { averageDailyUsage } from "@/server/services/usage-stats";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
 // Data halaman master. Hanya Super Admin; semua angka dikirim sebagai teks desimal.
@@ -21,6 +27,8 @@ export type MasterItem = {
   category: string;
   unit: string;
   status: string;
+  // Tanggal kedaluwarsa wajib diisi saat pembelian.
+  requiresExpiry: boolean;
   hasMovements: boolean;
   // Harga terkini: yang paling baru antara harga pembelian terakhir dan harga master (lihat
   // getPriceOn). prices hanya riwayat harga master.
@@ -78,6 +86,7 @@ function toMasterItem(
     category: item.category.name,
     unit: item.unit,
     status: item.status,
+    requiresExpiry: item.requiresExpiry,
     hasMovements,
     currentPrice,
     prices,
@@ -125,6 +134,13 @@ export async function getMasterItems(tx: Tx, user: UserContext, today: DateKey) 
   return { items: rows, categories, warehouses };
 }
 
+export type StockSuggestion = {
+  warehouseId: number;
+  averageDaily: string;
+  minStock: string;
+  targetStock: string;
+};
+
 // Rincian satu barang (spesifikasi 5.3): data master, riwayat harga, dan stok saat ini di setiap
 // gudang beserta stok minimumnya.
 export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, today: DateKey) {
@@ -145,7 +161,26 @@ export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, t
   ]);
   if (!item) return null;
   const master = toMasterItem(item, stock.length > 0, today, purchasePrices);
+  // Saran stok minimum dan target per outlet dari pemakaian 14 hari terakhir (src/lib/stock-suggestion.ts).
+  const suggestions: StockSuggestion[] = [];
+  for (const warehouse of warehouses.filter((entry) => entry.type === "outlet")) {
+    const average = (
+      await averageDailyUsage(tx, warehouse.id, today, [itemId], {
+        days: SUGGEST_WINDOW_DAYS,
+        minDays: SUGGEST_MIN_RECAP_DAYS,
+      })
+    ).get(itemId);
+    if (!average) continue;
+    const levels = suggestStockLevels(average.toNumber(), item.unit);
+    suggestions.push({
+      warehouseId: warehouse.id,
+      averageDaily: average.toString(),
+      minStock: String(levels.minStock),
+      targetStock: String(levels.targetStock),
+    });
+  }
   return {
+    suggestions,
     item: master,
     priceHistory: priceHistory satisfies PurchasePriceHistoryRow[],
     categories,

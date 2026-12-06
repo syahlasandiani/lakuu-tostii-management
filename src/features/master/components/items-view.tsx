@@ -21,11 +21,13 @@ import {
   setWarehouseItemsAction,
   updateItemAction,
 } from "@/features/master/actions";
-import { formatDateKey, formatPrice, formatUnit } from "@/lib/format";
+import { ExpirySwitch } from "@/features/master/components/expiry-switch";
+import { formatDateKey, formatPrice, formatQuantity, formatUnit } from "@/lib/format";
+import { SUGGEST_WINDOW_DAYS } from "@/lib/stock-suggestion";
 import { parseQuantity, rewriteQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import { ITEM_UNITS } from "@/features/master/units";
-import type { MasterItem } from "@/server/services/master-queries";
+import type { MasterItem, StockSuggestion } from "@/server/services/master-queries";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { headCell, headRow, bodyCell } from "@/components/shared/table-styles";
 
@@ -265,7 +267,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
   );
 }
 
-// Ubah data barang (kode, nama, kategori, satuan). Barang baru ditambah lewat halaman
+// Ubah data barang (kode, nama, kategori, satuan, wajib tanggal kedaluwarsa). Barang baru ditambah lewat halaman
 // /super/items/new.
 export function ItemFormDialog({
   open,
@@ -279,6 +281,7 @@ export function ItemFormDialog({
   onClose: () => void;
 }) {
   const unitLocked = item.hasMovements;
+  const [requiresExpiry, setRequiresExpiry] = useState(item.requiresExpiry);
 
   return (
     <FormDialog
@@ -352,6 +355,7 @@ export function ItemFormDialog({
           {unitLocked ? <input type="hidden" name="unit" value={item.unit} /> : null}
         </Field>
       </div>
+      <ExpirySwitch checked={requiresExpiry} onChange={setRequiresExpiry} />
     </FormDialog>
   );
 }
@@ -420,10 +424,13 @@ export function PriceDialog({
 export function WarehousesDialog({
   item,
   warehouses,
+  suggestions = [],
   onClose,
 }: {
   item: MasterItem | null;
   warehouses: Option[];
+  // Saran stok minimum dan target outlet dari pemakaian (src/lib/stock-suggestion.ts).
+  suggestions?: StockSuggestion[];
   onClose: () => void;
 }) {
   return (
@@ -445,6 +452,7 @@ export function WarehousesDialog({
                 warehouse={warehouse}
                 unit={item.unit}
                 current={item.warehouses.find((entry) => entry.warehouseId === warehouse.id)}
+                suggestion={suggestions.find((entry) => entry.warehouseId === warehouse.id)}
               />
             ))}
           </ul>
@@ -461,10 +469,12 @@ function WarehouseRow({
   warehouse,
   unit,
   current,
+  suggestion,
 }: {
   warehouse: Option;
   unit: string;
   current?: { minStock: string; targetStock: string | null };
+  suggestion?: StockSuggestion;
 }) {
   const [checked, setChecked] = useState(Boolean(current));
   const [minStock, setMinStock] = useState(current ? current.minStock.replace(".", ",") : "0");
@@ -548,6 +558,27 @@ function WarehouseRow({
           onChange: setTarget,
         })}
       </div>
+      {suggestion ? (
+        <div className="flex flex-wrap items-center justify-between gap-fib-1 rounded-lg bg-surface px-fib-2 py-fib-1 text-xs text-muted-foreground">
+          <span>
+            Saran dari pemakaian {SUGGEST_WINDOW_DAYS} hari (±
+            {formatQuantity(Number(suggestion.averageDaily), formatUnit(unit))}/hari): minimum{" "}
+            {formatQuantity(Number(suggestion.minStock), formatUnit(unit))}, target{" "}
+            {formatQuantity(Number(suggestion.targetStock), formatUnit(unit))}
+          </span>
+          <button
+            type="button"
+            className="font-medium text-primary"
+            onClick={() => {
+              setChecked(true);
+              setMinStock(suggestion.minStock.replace(".", ","));
+              setTarget(suggestion.targetStock.replace(".", ","));
+            }}
+          >
+            Pakai saran
+          </button>
+        </div>
+      ) : null}
       {checked && parsedMin.kind === "invalid" ? (
         <span className="text-xs text-destructive">{parsedMin.message}</span>
       ) : checked && targetError ? (

@@ -5,7 +5,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { SummaryStrip } from "@/components/shared/summary-strip";
 import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/table-styles";
-import { DEAD_STOCK_DAYS, SLOW_MOVING_DAYS, type IdleLevel } from "@/lib/idle-stock";
+import { DEAD_STOCK_MONTHS, SLOW_MOVING_DAYS, type IdleLevel } from "@/lib/idle-stock";
 import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { IdleStockRow } from "@/server/services/idle-stock";
@@ -44,13 +44,13 @@ export function IdleStock({ rows, location }: { rows: IdleStockRow[]; location: 
         label={`Barang tidak bergerak di ${location}`}
         items={[
           {
-            label: `Mati: lebih dari ${DEAD_STOCK_DAYS} hari tidak keluar`,
+            label: `Mati: lebih dari ${DEAD_STOCK_MONTHS} bulan tidak keluar`,
             value: formatRupiah(dead.value),
             note: countNote(dead),
             tone: dead.count > 0 ? "warning" : undefined,
           },
           {
-            label: `Lambat: ${SLOW_MOVING_DAYS + 1}–${DEAD_STOCK_DAYS} hari tidak keluar`,
+            label: `Lambat: ${SLOW_MOVING_DAYS + 1} hari–${DEAD_STOCK_MONTHS} bulan tidak keluar`,
             value: formatRupiah(slow.value),
             note: countNote(slow),
           },

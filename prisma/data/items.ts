@@ -55,10 +55,8 @@ export const lakuuItems: SeedItem[] = [
   { code: "BHN-112", name: "Sirup Tofico Pistachio", category: "Bahan Olahan", unit: "pack", price: 110000, warehouses: LAKUU },
   { code: "BHN-113", name: "Sirup Tofico Butterscotch", category: "Bahan Olahan", unit: "pack", price: 110000, warehouses: LAKUU },
   { code: "BHN-114", name: "Sirup Peppermint", category: "Bahan Olahan", unit: "pack", price: 35000, warehouses: LAKUU },
-  { code: "BHN-115", name: "Matcha Powder (Porsi)", category: "Bahan Minuman", unit: "pcs", price: 2200, warehouses: LAKUU },
   { code: "BHN-116", name: "Choco Powder (Porsi)", category: "Bahan Minuman", unit: "pcs", price: 2800, warehouses: LAKUU },
   { code: "BHN-117", name: "Bubuk Milo Sachet", category: "Bahan Minuman", unit: "pcs", price: 3500, warehouses: BOTH },
-  { code: "BHN-119", name: "Matcha Strawberry 500 Gram", category: "Bahan Minuman", unit: "pack", price: 40000, warehouses: LAKUU },
   { code: "BHN-120", name: "Hydrococo", category: "Bahan Minuman", unit: "pcs", price: 7500, warehouses: LAKUU },
   { code: "BHN-121", name: "Es Krim (Ice Cream)", category: "Bahan Olahan", unit: "pack", price: 155000, warehouses: LAKUU },
   { code: "BHN-122", name: "Gula Pasir", category: "Bahan Kering", unit: "kg", price: 17000, warehouses: BOTH },
@@ -142,9 +140,12 @@ export const tostiiItems: SeedItem[] = [
   { code: "BHN-202", name: "Bubuk Kopi", category: "Bahan Kering", unit: "gram", price: null, warehouses: TOSTII },
   { code: "BHN-203", name: "Biang Teh", category: "Bahan Baku Segar", unit: "ml", price: null, warehouses: TOSTII },
   { code: "BHN-204", name: "Biang Kopi", category: "Bahan Baku Segar", unit: "ml", price: null, warehouses: TOSTII },
-  { code: "BHN-205", name: "Bubuk Matcha", category: "Bahan Minuman", unit: "gram", price: null, warehouses: TOSTII },
+  // Matcha Lakuu dan Tostii satu barang yang sama, per gram (keputusan client 6 Desember 2026).
+  // Menggantikan BHN-115 "Matcha Powder (Porsi)" Lakuu.
+  { code: "BHN-205", name: "Bubuk Matcha", category: "Bahan Minuman", unit: "gram", price: null, warehouses: BOTH },
   { code: "BHN-206", name: "Matcha Ice Cream", category: "Bahan Minuman", unit: "gram", price: null, warehouses: TOSTII },
-  { code: "BHN-207", name: "Matcha Strawberry", category: "Bahan Minuman", unit: "gram", price: null, warehouses: TOSTII },
+  // Menggantikan BHN-119 "Matcha Strawberry 500 Gram" Lakuu; harga Rp40.000 per pack 500 gram = Rp80/gram.
+  { code: "BHN-207", name: "Matcha Strawberry", category: "Bahan Minuman", unit: "gram", price: 80, warehouses: BOTH },
   { code: "BHN-208", name: "Susu Evaporasi", category: "Bahan Olahan", unit: "pack", price: null, warehouses: TOSTII },
   { code: "BHN-209", name: "Premix Waffle", category: "Bahan Kering", unit: "pack", price: null, warehouses: TOSTII },
   { code: "BHN-210", name: "Adonan Waffle (Porsi)", category: "Bahan Baku Segar", unit: "pcs", price: null, warehouses: TOSTII },

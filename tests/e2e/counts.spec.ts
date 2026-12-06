@@ -114,6 +114,6 @@ test("Super Admin melihat barang tidak bergerak per lokasi", async ({ page }) =>
   await expect(page).toHaveURL(/view=idle/);
   await expect(page.getByRole("heading", { name: "Tidak bergerak" })).toBeVisible();
   const summary = page.getByRole("region", { name: /Barang tidak bergerak di/ });
-  await expect(summary.getByText(/^Mati: lebih dari 30 hari/)).toBeVisible();
+  await expect(summary.getByText(/^Mati: lebih dari 6 bulan/)).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

@@ -1,39 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { Tx } from "@/server/db";
 import { getWeeklyUsage } from "@/server/dto/weekly-usage";
 import { recalculateFrom } from "@/server/services/recalc";
 import { recordWaste } from "@/server/services/waste";
-import { toDbDate, type DateKey } from "@/server/time";
-import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
+import { addPurchaseMovement, createTestOutlet, inRollback, pastCount } from "../support/db";
 
 // Tahap 3 #14: pemakaian per minggu Senin–Minggu, dipotong di batas bulan.
-
-async function pastCount(
-  tx: Tx,
-  input: { warehouseId: number; itemId: number; userId: number; date: DateKey; physical: string },
-) {
-  await tx.countSession.create({
-    data: {
-      date: toDbDate(input.date),
-      warehouseId: input.warehouseId,
-      type: "daily",
-      status: "completed",
-      completedById: input.userId,
-      completedAt: new Date(),
-    },
-  });
-  await tx.stockCount.create({
-    data: {
-      date: toDbDate(input.date),
-      warehouseId: input.warehouseId,
-      itemId: input.itemId,
-      type: "daily",
-      physicalQuantity: input.physical,
-      createdById: input.userId,
-    },
-  });
-}
 
 describe("pemakaian mingguan", () => {
   it("November 2026: enam minggu, nilai dari harga rata-rata", async () => {

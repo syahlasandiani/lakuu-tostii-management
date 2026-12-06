@@ -6,6 +6,7 @@ import { getExpiryAlerts } from "@/server/services/expiry";
 import { getPurchaseDetail } from "@/server/services/purchase-queries";
 import { createPurchase } from "@/server/services/purchases";
 import { createShipment } from "@/server/services/shipments";
+import { updateItem } from "@/server/services/items";
 import { recordWaste } from "@/server/services/waste";
 import {
   contextFor,
@@ -164,6 +165,34 @@ describe("kedaluwarsa versi ringan (FIFO)", () => {
       const purchase = await buy("2026-10-05", "12", "2026-10-05");
       expect((await getPurchaseDetail(tx, user, purchase.id))?.items[0].expiresOn).toBe(
         "2026-10-05",
+      );
+    });
+  });
+
+  it("barang bertanda wajib kedaluwarsa ditolak tanpa tanggal (keputusan 6 Desember 2026)", async () => {
+    await inRollback(async (tx) => {
+      const { user, item, buy } = await setup(tx);
+      await updateItem(tx, user, item.id, {
+        code: "UJI-BASI",
+        name: "UHT uji",
+        categoryId: item.categoryId,
+        unit: "liter",
+        requiresExpiry: true,
+      });
+      await expect(buy("2026-10-05", "12", null)).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+        message: expect.stringContaining("wajib diisi"),
+      });
+      await expect(buy("2026-10-05", "12", "2026-10-20")).resolves.toBeDefined();
+      // Mengubah data lain tanpa menyebut tanda tidak mematikannya.
+      await updateItem(tx, user, item.id, {
+        code: "UJI-BASI",
+        name: "UHT uji 1 liter",
+        categoryId: item.categoryId,
+        unit: "liter",
+      });
+      expect((await tx.item.findUniqueOrThrow({ where: { id: item.id } })).requiresExpiry).toBe(
+        true,
       );
     });
   });

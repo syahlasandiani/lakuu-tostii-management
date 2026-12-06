@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
+import { formatDateKey, formatMonth, formatQuantity, formatUnit } from "@/lib/format";
 import { formatIncrease } from "@/lib/price-alert";
 import { expiryLevel } from "@/lib/expiry";
 import type { AttentionItem } from "@/server/services/attention";
@@ -153,8 +153,8 @@ export function toActionItem(item: AttentionItem): ActionItem {
     return {
       key: "stocktake-due",
       icon: ClipboardCheck,
-      title: "Waktunya opname Gudang Pusat",
-      detail: `Terakhir ${formatDateKey(item.since)} · ${item.days} hari lalu`,
+      title: "Waktunya opname bulanan Gudang Pusat",
+      detail: `Belum ada opname ${formatMonth(item.month)}${item.last ? ` · terakhir ${formatDateKey(item.last)}` : ""}`,
       href: "/super/stock/stocktake",
       actionLabel: "Opname",
     };

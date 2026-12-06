@@ -9,7 +9,15 @@ import { assertSuperAdmin } from "@/server/permissions";
 import { addPrice } from "@/server/services/prices";
 import type { DateKey } from "@/server/time";
 
-type ItemFields = { code: string; name: string; categoryId: number; unit: Unit };
+type ItemFields = {
+  code: string;
+  name: string;
+  categoryId: number;
+  unit: Unit;
+  // Tanggal kedaluwarsa wajib diisi saat pembelian (barang mudah basi). Kosong = tidak diubah
+  // (barang baru: tidak wajib).
+  requiresExpiry?: boolean;
+};
 
 // Kode barang (spesifikasi 3.3): maksimal 30 karakter, hanya huruf, angka, titik, strip, dan garis
 // bawah; selalu huruf besar; unik tanpa membedakan huruf besar-kecil.
@@ -41,13 +49,25 @@ export async function createItem(
   input = { ...input, code: input.code.toUpperCase() };
   await assertCodeFree(tx, input.code);
   const item = await tx.item.create({
-    data: { code: input.code, name: input.name, categoryId: input.categoryId, unit: input.unit },
+    data: {
+      code: input.code,
+      name: input.name,
+      categoryId: input.categoryId,
+      unit: input.unit,
+      requiresExpiry: input.requiresExpiry ?? false,
+    },
   });
   await writeAudit(tx, {
     tableName: "items",
     recordId: item.id,
     action: "create",
-    newValues: { code: item.code, name: item.name, categoryId: item.categoryId, unit: item.unit },
+    newValues: {
+      code: item.code,
+      name: item.name,
+      categoryId: item.categoryId,
+      unit: item.unit,
+      requiresExpiry: item.requiresExpiry,
+    },
     userId: user.userId,
   });
   if (input.pricePerUnit !== null) {
@@ -65,7 +85,11 @@ export async function updateItem(tx: Tx, user: UserContext, itemId: number, inpu
   assertSuperAdmin(user);
   const before = await tx.item.findUnique({ where: { id: itemId } });
   if (!before) throw new BusinessError("NOT_FOUND");
-  input = { ...input, code: input.code.toUpperCase() };
+  input = {
+    ...input,
+    code: input.code.toUpperCase(),
+    requiresExpiry: input.requiresExpiry ?? before.requiresExpiry,
+  };
   await assertCodeFree(tx, input.code, itemId);
 
   // Simpan tanpa perubahan tidak menulis log (spesifikasi 3.18).
@@ -73,7 +97,8 @@ export async function updateItem(tx: Tx, user: UserContext, itemId: number, inpu
     before.code === input.code &&
     before.name === input.name &&
     before.categoryId === input.categoryId &&
-    before.unit === input.unit
+    before.unit === input.unit &&
+    before.requiresExpiry === input.requiresExpiry
   ) {
     return before;
   }
@@ -93,12 +118,14 @@ export async function updateItem(tx: Tx, user: UserContext, itemId: number, inpu
       name: before.name,
       categoryId: before.categoryId,
       unit: before.unit,
+      requiresExpiry: before.requiresExpiry,
     },
     newValues: {
       code: after.code,
       name: after.name,
       categoryId: after.categoryId,
       unit: after.unit,
+      requiresExpiry: after.requiresExpiry,
     },
     userId: user.userId,
   });

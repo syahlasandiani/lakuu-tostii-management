@@ -17,7 +17,12 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
   await expect(page).toHaveURL(/\/super\/items\/new$/);
   await page.getByLabel("Kode").fill(code);
   await page.getByLabel("Nama barang").fill(`Barang uji ${code}`);
+  // Sakelar wajib kedaluwarsa mengikuti kategori: menyala untuk barang mudah basi.
+  const expiry = page.getByRole("switch", { name: "Wajib tanggal kedaluwarsa" });
+  await chooseOption(page.getByLabel("Kategori", { exact: true }), "Bahan Olahan");
+  await expect(expiry).toHaveAttribute("aria-checked", "true");
   await chooseOption(page.getByLabel("Kategori", { exact: true }), "Bahan Kering");
+  await expect(expiry).toHaveAttribute("aria-checked", "false");
   await chooseOption(page.getByLabel("Satuan", { exact: true }), "kg");
   await page.getByLabel("Harga per satuan").fill("18.000");
   // Barang baru langsung didaftarkan ke semua gudang (sakelar bawaan menyala).

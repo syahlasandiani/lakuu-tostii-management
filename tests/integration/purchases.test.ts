@@ -49,6 +49,7 @@ describe("pembelian", () => {
           },
           {
             itemId: uht.id,
+            expiresOn: "2027-01-31",
             warehouseId: tostii.id,
             quantity: "12",
             lineTotal: "1200",
@@ -208,7 +209,14 @@ describe("pembelian", () => {
             lineTotal: "4500",
             store: null,
           },
-          { itemId: uht.id, warehouseId: pusat.id, quantity: "6", lineTotal: "600", store: null },
+          {
+            itemId: uht.id,
+            expiresOn: "2027-01-31",
+            warehouseId: pusat.id,
+            quantity: "6",
+            lineTotal: "600",
+            store: null,
+          },
         ],
       });
       const levels = await getStockLevels(tx, pusat.id, "2026-10-11");
@@ -236,6 +244,7 @@ describe("pembelian", () => {
         items: [
           {
             itemId: uht.id,
+            expiresOn: "2027-01-31",
             warehouseId: tostii.id,
             quantity: "12",
             lineTotal: "1200",
@@ -253,6 +262,7 @@ describe("pembelian", () => {
         items: [
           {
             itemId: uht.id,
+            expiresOn: "2027-01-31",
             warehouseId: tostii.id,
             quantity: "14",
             lineTotal: "1400",
@@ -292,7 +302,14 @@ describe("pembelian", () => {
         receipts: [receipt("350000")],
         items: [
           { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
-          { itemId: uht.id, warehouseId: tostii.id, quantity: "3", lineTotal: "300", store: null },
+          {
+            itemId: uht.id,
+            expiresOn: "2027-01-31",
+            warehouseId: tostii.id,
+            quantity: "3",
+            lineTotal: "300",
+            store: null,
+          },
         ],
       });
       const shipments = await tx.shipment.findMany({

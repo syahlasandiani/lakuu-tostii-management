@@ -34,7 +34,8 @@ export type PurchaseItemInput = {
   quantity: string;
   lineTotal: string;
   store: string | null;
-  // Tanggal kedaluwarsa opsional (Tahap 2 #10), tidak boleh sebelum tanggal belanja.
+  // Tanggal kedaluwarsa (Tahap 2 #10), tidak boleh sebelum tanggal belanja. Wajib untuk barang
+  // bertanda requiresExpiry, opsional untuk yang lain.
   expiresOn?: DateKey | null;
 };
 
@@ -121,7 +122,7 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
     const registration = await tx.warehouseItem.findUnique({
       where: { itemId_warehouseId: { itemId: line.itemId, warehouseId: line.warehouseId } },
       select: {
-        item: { select: { name: true, status: true, unit: true } },
+        item: { select: { name: true, status: true, unit: true, requiresExpiry: true } },
         warehouse: { select: { name: true } },
       },
     });
@@ -137,6 +138,13 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
     }
     if (registration.item.status !== "active") {
       throw new BusinessError("ITEM_INACTIVE", `${registration.item.name} sudah tidak aktif.`);
+    }
+    // Barang mudah basi wajib bertanggal kedaluwarsa (keputusan 6 Desember 2026).
+    if (registration.item.requiresExpiry && !line.expiresOn) {
+      throw new BusinessError(
+        "INVALID_INPUT",
+        `Tanggal kedaluwarsa ${registration.item.name} (baris ${index + 1}) wajib diisi.`,
+      );
     }
     assertQuantity(registration.item, line.quantity);
     // Barang yang sama ke gudang yang sama tidak boleh dua kali (spesifikasi 3.6).

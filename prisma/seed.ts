@@ -8,6 +8,7 @@ import { hash } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient, type Unit } from "../src/generated/prisma/client";
+import { EXPIRY_REQUIRED_CATEGORIES } from "../src/lib/expiry";
 import { pgConfig } from "../src/server/db-config";
 import {
   CENTRAL,
@@ -151,6 +152,7 @@ async function main() {
         name: entry.name,
         categoryId: categories.get(entry.category)!,
         unit: entry.unit,
+        requiresExpiry: EXPIRY_REQUIRED_CATEGORIES.includes(entry.category),
       },
     });
     if (entry.price !== null) {

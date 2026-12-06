@@ -100,6 +100,11 @@ const itemSchema = z.object({
   name: text("Nama barang"),
   categoryId: id,
   unit: z.enum(units, { message: "Pilih satuan." }),
+  // Sakelar "Wajib tanggal kedaluwarsa" mengirim "true" atau "false".
+  requiresExpiry: z
+    .string()
+    .optional()
+    .transform((value) => value === "true"),
 });
 
 // Barang baru langsung bisa didaftarkan ke beberapa gudang (centang "warehouse"), stok minimum 0.

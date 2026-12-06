@@ -196,14 +196,16 @@ model Category {
 // barang. Yang sudah punya riwayat tidak dihapus, hanya dinonaktifkan. Satuan terkunci setelah
 // punya mutasi.
 model Item {
-  id         Int        @id @default(autoincrement())
-  code       String     @unique
-  name       String
-  categoryId Int        @map("category_id")
-  unit       Unit
-  status     ItemStatus @default(active)
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  id             Int        @id @default(autoincrement())
+  code           String     @unique
+  name           String
+  categoryId     Int        @map("category_id")
+  unit           Unit
+  status         ItemStatus @default(active)
+  // Tanggal kedaluwarsa wajib diisi saat pembelian (barang mudah basi; keputusan 6 Desember 2026).
+  requiresExpiry Boolean    @default(false) @map("requires_expiry")
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
   category       Category           @relation(fields: [categoryId], references: [id])
   warehouseItems WarehouseItem[]

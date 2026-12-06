@@ -197,6 +197,7 @@ export async function getPurchaseFormOptions(
         code: true,
         name: true,
         unit: true,
+        requiresExpiry: true,
         warehouseItems: { select: { warehouseId: true } },
       },
     }),
@@ -221,6 +222,8 @@ export async function getPurchaseFormOptions(
         code: item.code,
         name: item.name,
         unit: item.unit,
+        // Barang mudah basi: tanggal kedaluwarsa wajib diisi.
+        requiresExpiry: item.requiresExpiry,
         warehouseIds: item.warehouseItems.map((entry) => entry.warehouseId),
         lastPrice: last
           ? {

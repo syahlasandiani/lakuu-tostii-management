@@ -14,16 +14,15 @@ import { isUnusualUsage } from "@/lib/usage-alert";
 import { getStockLevels } from "@/server/services/stock";
 import { clockKey, fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
-// Batas notifikasi (ASUMSI, menunggu konfirmasi client; keputusan 3 Desember 2026):
-// opname Pusat diingatkan bila sudah lebih dari 30 hari, pengingat Cek Stok mulai pukul 21.00,
-// dan kabar permintaan ditolak, kiriman dibatalkan, atau harga naik tampil selama 3 hari.
-export const STOCKTAKE_INTERVAL_DAYS = 30;
+// Batas notifikasi (keputusan 3 Desember 2026, dikonfirmasi client 6 Desember 2026): pengingat
+// Cek Stok mulai pukul 21.00, dan kabar permintaan ditolak, kiriman dibatalkan, atau harga naik tampil
+// selama 3 hari. Opname Pusat BULANAN (client, 6 Desember 2026): diingatkan mulai tanggal 25 bila
+// bulan itu belum ada opname, supaya opname dilakukan sebelum bulan diakhiri.
+export const STOCKTAKE_REMINDER_DAY = 25;
 export const COUNT_REMINDER_CLOCK = "21:00";
 const NEWS_DAYS = 3;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const daysBetween = (from: DateKey, to: DateKey) =>
-  Math.round((toDbDate(to).getTime() - toDbDate(from).getTime()) / DAY_MS);
 
 export type AttentionItem =
   | {
@@ -65,7 +64,7 @@ export type AttentionItem =
   // Perkiraan sisa pembelian (FIFO) yang kedaluwarsa dalam 7 hari atau sudah lewat (Tahap 2 #10).
   | ({ kind: "expiry" } & ExpiryAlert)
   // Opname Pusat terakhir (atau stok awal) sudah lewat dari batas hari.
-  | { kind: "stocktake_due"; since: DateKey; days: number }
+  | { kind: "stocktake_due"; month: string; last: DateKey | null }
   // Untuk admin outlet: Cek Stok hari ini belum dikirim setelah jam pengingat.
   | { kind: "own_today_report"; date: DateKey }
   // Untuk admin outlet: barang di bawah stok minimum yang belum diminta dan belum dalam kiriman.
@@ -271,25 +270,24 @@ async function centralAttention(tx: Tx, today: DateKey): Promise<AttentionItem[]
   const items: AttentionItem[] = [];
   const shopping = await countShoppingItems(tx, today);
   if (shopping > 0) items.push({ kind: "shopping_needed", itemCount: shopping });
+  if (Number(today.slice(8)) < STOCKTAKE_REMINDER_DAY) return items;
+  const todayDate = toDbDate(today);
   const [opening, lastStocktake] = await Promise.all([
     tx.countSession.findFirst({
-      where: { type: "opening", warehouse: { type: "central" } },
+      where: { type: "opening", warehouse: { type: "central" }, date: { lte: todayDate } },
       select: { date: true },
     }),
     tx.countSession.findFirst({
-      where: { type: "stocktake" },
+      where: { type: "stocktake", date: { lte: todayDate } },
       orderBy: { date: "desc" },
       select: { date: true },
     }),
   ]);
   // Sebelum stok awal Pusat tercatat, belum ada yang bisa diopname.
-  const since = lastStocktake ?? opening;
-  if (since) {
-    const sinceKey = fromDbDate(since.date);
-    const days = daysBetween(sinceKey, today);
-    if (days > STOCKTAKE_INTERVAL_DAYS)
-      items.push({ kind: "stocktake_due", since: sinceKey, days });
-  }
+  if (!opening) return items;
+  const last = lastStocktake ? fromDbDate(lastStocktake.date) : null;
+  const month = today.slice(0, 7);
+  if (!last || last.slice(0, 7) !== month) items.push({ kind: "stocktake_due", month, last });
   return items;
 }
 

@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Lock } from "lucide-react";
+import Link from "next/link";
+import { Lock, TriangleAlert } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
@@ -21,7 +22,17 @@ import { closeMonthAction } from "@/features/stock/actions";
 import { ButtonStatus } from "@/components/shared/button-status";
 
 // Akhiri bulan: tidak bisa dibatalkan, jadi diminta mengetik nama bulannya.
-export function CloseMonthButton({ month, label }: { month: string; label: string }) {
+// stocktakeDone: Gudang Pusat sudah diopname di bulan itu. Opname bulanan dilakukan sebelum bulan
+// diakhiri (client, 6 Desember 2026); bila belum, hanya diperingatkan, tidak dicegah.
+export function CloseMonthButton({
+  month,
+  label,
+  stocktakeDone,
+}: {
+  month: string;
+  label: string;
+  stocktakeDone: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +61,18 @@ export function CloseMonthButton({ month, label }: { month: string; label: strin
               orang. Tindakan ini tidak bisa dibatalkan.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {stocktakeDone ? null : (
+            <p className="flex items-start gap-fib-1 rounded-lg bg-amber-50 p-fib-2 text-sm text-amber-800">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                Gudang Pusat belum diopname {label}. Sebaiknya{" "}
+                <Link href="/super/stock/stocktake" className="font-medium underline">
+                  opname dulu
+                </Link>{" "}
+                sebelum mengakhiri bulan.
+              </span>
+            </p>
+          )}
           <Field label={`Ketik "${label}" untuk melanjutkan`} htmlFor="close-month-confirm">
             <Input
               id="close-month-confirm"

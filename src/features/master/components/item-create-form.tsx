@@ -15,7 +15,9 @@ import { Select } from "@/components/shared/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createItemAction } from "@/features/master/actions";
+import { ExpirySwitch } from "@/features/master/components/expiry-switch";
 import { ITEM_UNITS } from "@/features/master/units";
+import { EXPIRY_REQUIRED_CATEGORIES } from "@/lib/expiry";
 import { formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/server/errors";
@@ -36,6 +38,9 @@ export function ItemCreateForm({
   const router = useRouter();
   // Barang baru langsung terdaftar di semua gudang; bisa dimatikan per gudang.
   const [selected, setSelected] = useState(() => new Set(warehouses.map((item) => item.id)));
+  // Wajib tanggal kedaluwarsa: ikut kategori (barang mudah basi) sampai sakelarnya diubah sendiri.
+  const [requiresExpiry, setRequiresExpiry] = useState(false);
+  const [expiryTouched, setExpiryTouched] = useState(false);
   const [state, formAction, pending] = useActionState<
     ActionResult<{ itemId: number }> | null,
     FormData
@@ -78,7 +83,19 @@ export function ItemCreateForm({
         </div>
         <div className="grid gap-fib-2 sm:grid-cols-2">
           <Field label="Kategori" htmlFor="item-category">
-            <Select id="item-category" name="categoryId" defaultValue="" required>
+            <Select
+              id="item-category"
+              name="categoryId"
+              defaultValue=""
+              required
+              onChange={(event) => {
+                if (expiryTouched) return;
+                const name = categories.find(
+                  (item) => String(item.id) === event.target.value,
+                )?.name;
+                setRequiresExpiry(name ? EXPIRY_REQUIRED_CATEGORIES.includes(name) : false);
+              }}
+            >
               <option value="" disabled>
                 Pilih kategori
               </option>
@@ -102,6 +119,13 @@ export function ItemCreateForm({
             </Select>
           </Field>
         </div>
+        <ExpirySwitch
+          checked={requiresExpiry}
+          onChange={(checked) => {
+            setExpiryTouched(true);
+            setRequiresExpiry(checked);
+          }}
+        />
       </SectionCard>
 
       <SectionCard

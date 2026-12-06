@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import type { UserContext } from "@/server/auth/current-user";
 import { db, type Tx } from "@/server/db";
 import { dispatchShipment, receiveShipment } from "@/server/services/shipments";
+import { toDbDate, type DateKey } from "@/server/time";
 
 class Rollback extends Error {}
 
@@ -119,4 +120,32 @@ export async function receiveSent(...args: Parameters<typeof receiveShipment>) {
     await dispatchShipment(tx, await contextFor(tx, SUPER_EMAIL), shipmentId);
   }
   return receiveShipment(...args);
+}
+
+// Rekap harian lampau langsung ke database (admin outlet hanya boleh hari ini dan kemarin).
+// Panggil recalculateFrom sesudahnya supaya mutasi pemakaiannya terbentuk.
+export async function pastCount(
+  tx: Tx,
+  input: { warehouseId: number; itemId: number; userId: number; date: DateKey; physical: string },
+) {
+  await tx.countSession.create({
+    data: {
+      date: toDbDate(input.date),
+      warehouseId: input.warehouseId,
+      type: "daily",
+      status: "completed",
+      completedById: input.userId,
+      completedAt: new Date(),
+    },
+  });
+  await tx.stockCount.create({
+    data: {
+      date: toDbDate(input.date),
+      warehouseId: input.warehouseId,
+      itemId: input.itemId,
+      type: "daily",
+      physicalQuantity: input.physical,
+      createdById: input.userId,
+    },
+  });
 }

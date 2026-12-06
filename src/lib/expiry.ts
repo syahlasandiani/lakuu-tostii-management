@@ -10,3 +10,7 @@ export function expiryLevel(daysLeft: number) {
   if (daysLeft <= EXPIRY_URGENT_DAYS) return "urgent" as const;
   return "soon" as const;
 }
+
+// Kategori yang barangnya ditandai "wajib tanggal kedaluwarsa" secara bawaan (keputusan 6 Desember
+// 2026; ASUMSI, tanda bisa diubah per barang). Dipakai migrasi, seed, dan form Tambah barang.
+export const EXPIRY_REQUIRED_CATEGORIES = ["Bahan Baku Segar", "Bahan Olahan"];

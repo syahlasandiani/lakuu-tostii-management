@@ -44,7 +44,9 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await page.getByLabel("Jumlah baris 2").fill("12");
   await page.getByLabel("Tempat beli baris 2").fill("Eceran");
   await page.getByLabel("Harga total baris 2").fill("204000");
-  // Kedaluwarsa opsional untuk barang mudah basi (Tahap 2 #10).
+  // UHT (Bahan Olahan) wajib bertanggal kedaluwarsa; gula tidak (keputusan 6 Desember 2026).
+  await expect(page.getByText("Kedaluwarsa (wajib)")).toBeVisible();
+  await expect(page.getByText("Kedaluwarsa (opsional)")).toBeVisible();
   await page.getByLabel("Kedaluwarsa baris 2").fill("2099-12-31");
 
   await page.getByRole("button", { name: "Simpan pembelian" }).click();

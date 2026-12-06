@@ -25,7 +25,7 @@ import {
 } from "@/server/dto/stock-card";
 import { getWeeklyUsage } from "@/server/dto/weekly-usage";
 import { isMonthClosed } from "@/server/services/periods";
-import { monthFromParam, todayKey, type DateKey } from "@/server/time";
+import { monthFromParam, toDbDate, todayKey, type DateKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -73,6 +73,18 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
   // Akhiri bulan mengunci data stok bulan itu; tombolnya muncul mulai hari terakhir bulan.
   const monthClosed = await isMonthClosed(db, from);
   const canClose = !monthClosed && today >= period.to;
+  // Opname Pusat bulanan: diperingatkan di Akhiri bulan bila bulan itu belum diopname.
+  const stocktakeDone = canClose
+    ? (await db.countSession.count({
+        where: {
+          type: "stocktake",
+          date: {
+            gte: toDbDate(period.from),
+            lte: toDbDate(period.to),
+          },
+        },
+      })) > 0
+    : true;
 
   const query = (extra: Record<string, string>) =>
     new URLSearchParams({ warehouse: String(active.id), month: period.month, ...extra });
@@ -162,7 +174,11 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
                 {period.label} sudah diakhiri
               </p>
             ) : canClose ? (
-              <CloseMonthButton month={period.month} label={period.label} />
+              <CloseMonthButton
+                month={period.month}
+                label={period.label}
+                stocktakeDone={stocktakeDone}
+              />
             ) : null}
           </>
         }

@@ -6,10 +6,10 @@ import { getSuperStock } from "@/server/dto/stock";
 import { getIdleStock } from "@/server/services/idle-stock";
 import { recalculateFrom } from "@/server/services/recalc";
 import { recordWaste } from "@/server/services/waste";
-import { previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
-import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
+import { previousDateKey, todayKey, type DateKey } from "@/server/time";
+import { addPurchaseMovement, createTestOutlet, inRollback, pastCount } from "../support/db";
 
-// Tahap 3 #13: barang tidak bergerak (lambat > 14 hari, mati > 30 hari tanpa barang keluar).
+// Tahap 3 #13: barang tidak bergerak (lambat > 14 hari, mati > 180 hari tanpa barang keluar).
 
 const today = todayKey();
 const daysAgo = (count: number) => {
@@ -18,43 +18,20 @@ const daysAgo = (count: number) => {
   return date;
 };
 
-// Rekap harian lampau langsung ke database (admin outlet hanya boleh hari ini dan kemarin).
-async function pastCount(
-  tx: Tx,
-  input: { warehouseId: number; itemId: number; userId: number; date: DateKey; physical: string },
-) {
-  await tx.countSession.create({
-    data: {
-      date: toDbDate(input.date),
-      warehouseId: input.warehouseId,
-      type: "daily",
-      status: "completed",
-      completedById: input.userId,
-      completedAt: new Date(),
-    },
-  });
-  await tx.stockCount.create({
-    data: {
-      date: toDbDate(input.date),
-      warehouseId: input.warehouseId,
-      itemId: input.itemId,
-      type: "daily",
-      physicalQuantity: input.physical,
-      createdById: input.userId,
-    },
-  });
-}
-
 async function setup(tx: Tx) {
   const base = await createTestOutlet(tx);
   const { admin, outlet, gula, cup } = base;
-  for (const item of [gula, cup]) {
+  // Gula dibeli 40 hari lalu, cup 200 hari lalu.
+  for (const [item, ago] of [
+    [gula, 40],
+    [cup, 200],
+  ] as const) {
     await addPurchaseMovement(tx, {
       userId: admin.userId,
       itemId: item.id,
       warehouseId: outlet.id,
       quantity: "10",
-      date: daysAgo(40),
+      date: daysAgo(ago),
     });
   }
   const idleRows = async () =>
@@ -72,8 +49,8 @@ describe("barang tidak bergerak", () => {
   it("batas lambat dan mati", () => {
     expect(idleLevel(14)).toBeNull();
     expect(idleLevel(15)).toBe("slow");
-    expect(idleLevel(30)).toBe("slow");
-    expect(idleLevel(31)).toBe("dead");
+    expect(idleLevel(180)).toBe("slow");
+    expect(idleLevel(181)).toBe("dead");
   });
 
   it("dihitung dari pemakaian terakhir; yang belum pernah keluar dari mutasi pertamanya", async () => {
@@ -91,7 +68,7 @@ describe("barang tidak bergerak", () => {
 
       const rows = await idleRows();
       expect(rows.map((row) => [row.name, row.level, row.days, row.lastOut])).toEqual([
-        ["Cup uji", "dead", 40, null],
+        ["Cup uji", "dead", 200, null],
         ["Gula uji", "slow", 20, daysAgo(20)],
       ]);
       expect(rows.find((row) => row.itemId === cup.id)?.quantity).toBe("10");
@@ -121,7 +98,7 @@ describe("barang tidak bergerak", () => {
           { warehouseId: outlet.id, itemId: gula.id },
           { warehouseId: outlet.id, itemId: cup.id },
         ],
-        daysAgo(40),
+        daysAgo(200),
       );
       expect(await idleRows()).toEqual([]);
     });
@@ -139,7 +116,7 @@ describe("barang tidak bergerak", () => {
         note: null,
       });
       const row = (await idleRows()).find((entry) => entry.itemId === cup.id);
-      expect(row).toMatchObject({ level: "dead", days: 40, quantity: "8" });
+      expect(row).toMatchObject({ level: "dead", days: 200, quantity: "8" });
     });
   });
 });

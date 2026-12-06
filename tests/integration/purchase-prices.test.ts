@@ -230,6 +230,7 @@ describe("harga dan tempat beli per baris pembelian", () => {
         items: [
           {
             itemId: uht.id,
+            expiresOn: "2027-01-31",
             warehouseId: tostii.id,
             quantity: "12",
             lineTotal: "204000",

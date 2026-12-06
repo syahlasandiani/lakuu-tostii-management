@@ -195,6 +195,9 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       if (quantity.kind !== "ready" || quantity.value <= 0)
         return `Jumlah di baris ${index + 1} harus lebih dari 0.`;
       if (!row.lineTotal) return `Isi harga barang baris ${index + 1} sesuai nota.`;
+      const picked = itemById.get(row.itemId);
+      if (picked?.requiresExpiry && !row.expiresOn)
+        return `Isi tanggal kedaluwarsa ${picked.name} (baris ${index + 1}).`;
       if (row.expiresOn && row.expiresOn < date)
         return `Tanggal kedaluwarsa baris ${index + 1} tidak boleh sebelum tanggal belanja.`;
     }
@@ -458,17 +461,27 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     className="h-11"
                   />
                 </div>
-                {/* Kedaluwarsa opsional, hanya untuk barang mudah basi (Tahap 2 #10). */}
+                {/* Kedaluwarsa (Tahap 2 #10): wajib untuk barang mudah basi, opsional untuk yang lain. */}
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-2">
                   <Input
                     type="date"
                     aria-label={`Kedaluwarsa baris ${index + 1}`}
                     value={row.expiresOn}
                     min={date}
+                    required={item?.requiresExpiry}
                     onChange={(event) => updateItem(row.key, { expiresOn: event.target.value })}
                     className={cn("h-11", !row.expiresOn && "text-muted-foreground")}
                   />
-                  <p className="text-xs text-muted-foreground">Kedaluwarsa (opsional)</p>
+                  <p
+                    className={cn(
+                      "text-xs",
+                      item?.requiresExpiry && !row.expiresOn
+                        ? "font-medium text-amber-800"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {item?.requiresExpiry ? "Kedaluwarsa (wajib)" : "Kedaluwarsa (opsional)"}
+                  </p>
                 </div>
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-3 md:row-start-2">
                   <MoneyInput
