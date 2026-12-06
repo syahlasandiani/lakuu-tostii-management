@@ -75,12 +75,19 @@ export function AppShell({ role, children }: AppShellProps) {
         </Suspense>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* @container: 100cqw di bawah ini = lebar area di kanan sidebar (ikut berubah saat sidebar
+          dikecilkan). */}
+      <div className="@container flex min-w-0 flex-1 flex-col">
         {/* Lonceng notifikasi dipasang ke baris judul halaman. */}
         <Suspense fallback={null}>
           <Bell role={role} />
         </Suspense>
-        <main className="flex flex-1 flex-col gap-fib-3 px-fib-4 py-fib-4">{children}</main>
+        {/* --gutter: jarak kiri-kanan isi. Minimal 34 px; di monitor lebar membesar supaya isi paling
+            lebar 89rem (1424 px) dan berada di tengah. Bilah simpan (actionBarClass) memakai nilai
+            yang sama sebagai margin negatif, jadi tetap menempel dari tepi ke tepi. */}
+        <main className="flex flex-1 flex-col gap-fib-3 px-(--gutter) py-fib-4 [--gutter:max(var(--spacing-fib-4),calc((100cqw-89rem)/2))]">
+          {children}
+        </main>
       </div>
     </div>
   );
