@@ -5,6 +5,7 @@ import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { allowedCountDates, expectedQuantities } from "@/server/services/counts";
+import { averageDailyUsage } from "@/server/services/usage-stats";
 import { todayKey, toDbDate, type DateKey } from "@/server/time";
 
 // Data halaman Cek Stok untuk admin outlet: daftar kolom tetap, tanpa harga atau nilai.
@@ -19,6 +20,9 @@ export type CountSheetItem = {
   expected: string;
   // Sisa fisik yang sudah dikirim; null bila barang itu tidak diisi.
   physicalQuantity: string | null;
+  // Rata-rata pemakaian harian 7 hari sebelumnya (Tahap 3 #11); null bila datanya belum cukup.
+  // Hanya jumlah barang, tanpa harga, jadi aman untuk admin outlet.
+  typicalUsage: string | null;
 };
 
 export type CountDayStatus = "open" | "completed" | "holiday";
@@ -78,7 +82,7 @@ async function buildCountSheet(
   dates: DateKey[],
   type: "daily" | "stocktake" = "daily",
 ): Promise<CountSheet> {
-  const [registered, expected, counts, sessions] = await Promise.all([
+  const [registered, expected, counts, sessions, typical] = await Promise.all([
     tx.warehouseItem.findMany({
       where: { warehouseId, item: { status: "active" } },
       select: {
@@ -110,6 +114,9 @@ async function buildCountSheet(
         completedBy: { select: { name: true } },
       },
     }),
+    type === "daily"
+      ? averageDailyUsage(tx, warehouseId, date)
+      : Promise.resolve(new Map<number, never>()),
   ]);
 
   const physical = new Map(counts.map((row) => [row.itemId, row.physicalQuantity.toString()]));
@@ -138,6 +145,7 @@ async function buildCountSheet(
       unit: item.unit,
       expected: (expected.get(item.id) ?? 0).toString(),
       physicalQuantity: physical.get(item.id) ?? null,
+      typicalUsage: typical.get(item.id)?.toString() ?? null,
     })),
   };
 }

@@ -28,4 +28,6 @@ export type CountItem = {
   expected: number;
   // Sisa fisik yang sudah dikirim (halaman terkunci); null bila tidak diisi.
   submitted: number | null;
+  // Rata-rata pemakaian harian 7 hari terakhir (hanya Cek Stok harian); null bila belum cukup data.
+  typicalUsage?: number | null;
 };

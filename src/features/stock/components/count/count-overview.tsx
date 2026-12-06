@@ -27,6 +27,7 @@ export async function CountOverview({ date: requested }: { date: string | undefi
     wholeOnly: row.unit === "pcs",
     expected: Number(row.expected),
     submitted: row.physicalQuantity === null ? null : Number(row.physicalQuantity),
+    typicalUsage: row.typicalUsage === null ? null : Number(row.typicalUsage),
   }));
 
   return (

@@ -9,6 +9,8 @@ import { assertSuperAdmin } from "@/server/permissions";
 import { getExpiryAlerts, type ExpiryAlert } from "@/server/services/expiry";
 import { getPurchaseIncreases } from "@/server/services/purchase-queries";
 import { countShoppingItems } from "@/server/services/shopping-list";
+import { averageDailyUsage } from "@/server/services/usage-stats";
+import { isUnusualUsage } from "@/lib/usage-alert";
 import { getStockLevels } from "@/server/services/stock";
 import { clockKey, fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
@@ -51,6 +53,14 @@ export type AttentionItem =
       purchaseId: number;
       date: DateKey;
       items: { name: string; increase: number }[];
+    }
+  // Rekap outlet beberapa hari terakhir dengan pemakaian jauh di atas rata-rata 7 hari (Tahap 3 #11).
+  | {
+      kind: "unusual_usage";
+      outletId: number;
+      outletName: string;
+      date: DateKey;
+      items: { name: string; unit: string; usage: string; average: string }[];
     }
   // Perkiraan sisa pembelian (FIFO) yang kedaluwarsa dalam 7 hari atau sudah lewat (Tahap 2 #10).
   | ({ kind: "expiry" } & ExpiryAlert)
@@ -172,7 +182,62 @@ export async function getAttentionItems(
     ...shipments,
     ...(await centralAttention(tx, today)),
     ...(await priceNews(tx, now)),
+    ...(await usageNews(tx, now)),
   ];
+}
+
+// Kabar pemakaian tidak wajar: rekap harian yang dikirim dalam NEWS_DAYS hari terakhir (menurut
+// waktu kirim) dengan barang yang pemakaiannya melewati ambang. Admin outlet sudah diperingatkan
+// saat mengirim; Super Admin diberi tahu supaya bisa memeriksa atau mengoreksi rekapnya.
+async function usageNews(tx: Tx, now: Date): Promise<AttentionItem[]> {
+  const sessions = await tx.countSession.findMany({
+    where: {
+      type: "daily",
+      status: "completed",
+      completedAt: { gte: new Date(now.getTime() - NEWS_DAYS * DAY_MS) },
+    },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+    take: 30,
+    select: { date: true, warehouseId: true, warehouse: { select: { name: true } } },
+  });
+  const items: AttentionItem[] = [];
+  for (const session of sessions) {
+    const usage = await tx.stockMovement.findMany({
+      where: { warehouseId: session.warehouseId, date: session.date, type: "usage" },
+      select: { itemId: true, quantity: true, item: { select: { name: true, unit: true } } },
+    });
+    if (usage.length === 0) continue;
+    const date = fromDbDate(session.date);
+    const averages = await averageDailyUsage(
+      tx,
+      session.warehouseId,
+      date,
+      usage.map((row) => row.itemId),
+    );
+    const unusual = usage.flatMap((row) => {
+      const used = row.quantity.neg();
+      const average = averages.get(row.itemId);
+      return isUnusualUsage(used.toNumber(), average?.toNumber())
+        ? [
+            {
+              name: row.item.name,
+              unit: row.item.unit,
+              usage: used.toString(),
+              average: average!.toString(),
+            },
+          ]
+        : [];
+    });
+    if (unusual.length === 0) continue;
+    items.push({
+      kind: "unusual_usage",
+      outletId: session.warehouseId,
+      outletName: session.warehouse.name,
+      date,
+      items: unusual,
+    });
+  }
+  return items;
 }
 
 // Kabar kenaikan harga: pembelian yang dicatat dalam NEWS_DAYS hari terakhir (menurut waktu dicatat,

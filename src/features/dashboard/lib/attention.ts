@@ -1,4 +1,5 @@
 import {
+  Activity,
   Ban,
   CalendarClock,
   CalendarX,
@@ -117,6 +118,21 @@ export function toActionItem(item: AttentionItem): ActionItem {
       href: `/super/items/${item.itemId}`,
       actionLabel: "Lihat",
       tone: expiryLevel(item.daysLeft) === "soon" ? undefined : "urgent",
+    };
+  }
+  if (item.kind === "unusual_usage") {
+    const [first] = item.items;
+    const unit = formatUnit(first.unit);
+    return {
+      key: `usage-${item.outletId}-${item.date}`,
+      icon: Activity,
+      title:
+        item.items.length === 1
+          ? `${item.outletName}: pemakaian ${first.name} tidak biasa`
+          : `${item.outletName}: pemakaian ${item.items.length} barang tidak biasa`,
+      detail: `${formatDateKey(item.date)} · ${first.name} dipakai ${formatQuantity(Number(first.usage), unit)}, biasanya ±${formatQuantity(Number(first.average), unit)} per hari`,
+      href: `/super/stock/counts/${item.outletId}?date=${item.date}`,
+      actionLabel: "Periksa",
     };
   }
   if (item.kind === "price_increase") {

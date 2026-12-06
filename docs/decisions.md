@@ -231,6 +231,15 @@ dan hapus butir yang digantikannya.
 
 ## 7. Rekap stok harian dan perhitungan
 
+- **Pemakaian tidak wajar** (Tahap 3 #11, 5 Des 2026; aturan di `src/lib/usage-alert.ts`, rata-rata
+  di `src/server/services/usage-stats.ts`): saat admin outlet mengirim Cek Stok, pemakaian (catatan
+  − sisa fisik) dibandingkan dengan rata-rata pemakaian harian barang itu di outlet itu selama 7
+  hari sebelumnya. Hari yang dihitung = hari dengan rekap terkirim (libur tidak; hari tanpa pemakaian
+  = 0), minimal 3 hari. Lebih dari 2× rata-rata → muncul di jendela konfirmasi bersama "Selisih
+  terdeteksi" (judul "Pemakaian tidak biasa" bila hanya ini), tetap bisa dikirim. Rekap yang tetap
+  dikirim menjadi notifikasi Super Admin selama 3 hari, menuju Koreksi Rekap. Hanya jumlah, tanpa
+  harga. Pemakaian yang lebih sedikit tidak diperingatkan (sudah ditangkap peringatan stok lebih).
+
 - Buku mutasi (`stock_movements`) adalah satu-satunya sumber stok: stok = jumlah semua mutasi
   barang di gudang itu sampai suatu tanggal. Tepat satu kolom asal per mutasi, dan tanda jumlah
   serta kolom asal cocok dengan jenisnya (CHECK).
@@ -365,6 +374,8 @@ dan hapus butir yang digantikannya.
   perlu alasan atau persetujuan.
 - Nilai persediaan (asumsi): stok awal tanpa harga pembelian dinilai dengan harga master; barang
   tanpa harga sama sekali tidak ikut dijumlahkan ("belum berharga").
+- Pemakaian tidak wajar (asumsi): ambang 2× rata-rata harian 7 hari, minimal 3 hari rekap; hanya
+  peringatan, tanpa alasan wajib.
 - Kedaluwarsa (asumsi): peringatan mulai H-7, mendesak H-3, barang lewat diingatkan paling lama 30
   hari; hanya Super Admin; tanggal kedaluwarsa tidak wajib.
 
@@ -372,6 +383,7 @@ dan hapus butir yang digantikannya.
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | Tahap 3 #11: peringatan pemakaian tidak wajar (> 2× rata-rata 7 hari) di konfirmasi Cek Stok dan notifikasi Super Admin. Tanpa migrasi.                                                                                                                                          |
 | 2026-12-05 | Tahap 2 #10: tanggal kedaluwarsa opsional di pembelian, perkiraan sisa FIFO atas stok gabungan, notifikasi H-7/H-3/lewat untuk Super Admin. Migrasi `20261205032517_kedaluwarsa_pembelian`.                                                                                      |
 | 2026-12-05 | Tahap 2 #9: nilai persediaan rata-rata tertimbang bulanan (satu harga semua lokasi) untuk Stok Barang, ringkasan per lokasi, kiriman, waste, Pemakaian, dan Excel. Tanpa migrasi.                                                                                                |
 | 2026-12-05 | Tahap 2 #8: peringatan kenaikan harga (> 20% dari rata-rata tertimbang 90 hari) di form, konfirmasi, rincian pembelian, dan notifikasi Super Admin. Tanpa migrasi.                                                                                                               |

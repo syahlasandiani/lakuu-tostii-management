@@ -33,6 +33,7 @@ import {
 import { CountRow } from "@/features/stock/components/count/count-row";
 import type { CountItem } from "@/features/stock/types";
 import { formatClock, formatDateKey, formatQuantity } from "@/lib/format";
+import { isUnusualUsage } from "@/lib/usage-alert";
 import { roundQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import type { CountDayStatus, CountSheet } from "@/server/dto/counts";
@@ -45,6 +46,8 @@ const dayStatusLabel: Record<CountDayStatus, string> = {
 };
 
 type Surplus = { name: string; unit: string; expected: number; physical: number };
+// Pemakaian hari ini jauh di atas rata-rata 7 hari (Tahap 3 #11).
+type Unusual = { name: string; unit: string; usage: number; typical: number };
 type Flags = {
   confirmNoChange?: boolean;
   confirmSurplus?: boolean;
@@ -53,7 +56,7 @@ type Flags = {
 type Confirm =
   | { kind: "no_change" }
   | { kind: "holiday" }
-  | { kind: "surplus"; rows: Surplus[] }
+  | { kind: "surplus"; rows: Surplus[]; unusual: Unusual[] }
   // Tanggal ini ditandai libur; mengirim laporan membatalkan libur (spesifikasi 3.8).
   | { kind: "cancel_holiday"; flags: Flags };
 
@@ -218,7 +221,7 @@ function CountFormBody({
           expected: Number(row.expected),
           physical: Number(row.physicalQuantity),
         }));
-        setConfirm({ kind: "surplus", rows });
+        setConfirm({ kind: "surplus", rows, unusual: [] });
         return;
       }
       if (result.code === "CONFIRM_NO_CHANGE") {
@@ -252,8 +255,16 @@ function CountFormBody({
         expected: item.expected,
         physical,
       }));
-    if (surplus.length > 0) setConfirm({ kind: "surplus", rows: surplus });
-    else send({});
+    // Pemakaian = catatan sistem − sisa fisik; dibandingkan dengan rata-rata 7 hari outlet ini.
+    const unusual = ready.flatMap(({ item, physical }) => {
+      const usage = roundQuantity(item.expected - physical);
+      return isUnusualUsage(usage, item.typicalUsage)
+        ? [{ name: item.name, unit: item.baseUnit, usage, typical: item.typicalUsage! }]
+        : [];
+    });
+    if (surplus.length > 0 || unusual.length > 0) {
+      setConfirm({ kind: "surplus", rows: surplus, unusual });
+    } else send({});
   }
 
   function handleHoliday() {
@@ -438,24 +449,49 @@ function CountFormBody({
               <AlertDialogHeader>
                 <AlertDialogTitle className="flex items-center gap-fib-1">
                   <TriangleAlert className="size-5 text-amber-600" aria-hidden />
-                  Selisih terdeteksi
+                  {confirm.rows.length > 0 ? "Selisih terdeteksi" : "Pemakaian tidak biasa"}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Sisa lebih banyak dari catatan. Periksa lagi hitungannya.
+                  {confirm.rows.length > 0
+                    ? "Sisa lebih banyak dari catatan. Periksa lagi hitungannya."
+                    : "Pemakaian hari ini jauh lebih banyak dari biasanya. Periksa lagi hitungannya."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              <ul className="flex flex-col text-sm">
-                {confirm.rows.map((row) => (
-                  <li key={row.name} className="flex justify-between gap-fib-2 border-b py-fib-1">
-                    <span className="font-medium">{row.name}</span>
-                    <span className="text-right text-muted-foreground">
-                      catatan {formatQuantity(row.expected, row.unit)}, sisa{" "}
-                      {formatQuantity(row.physical, row.unit)} (lebih{" "}
-                      {formatQuantity(roundQuantity(row.physical - row.expected), row.unit)})
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              {confirm.rows.length > 0 ? (
+                <ul className="flex flex-col text-sm">
+                  {confirm.rows.map((row) => (
+                    <li key={row.name} className="flex justify-between gap-fib-2 border-b py-fib-1">
+                      <span className="font-medium">{row.name}</span>
+                      <span className="text-right text-muted-foreground">
+                        catatan {formatQuantity(row.expected, row.unit)}, sisa{" "}
+                        {formatQuantity(row.physical, row.unit)} (lebih{" "}
+                        {formatQuantity(roundQuantity(row.physical - row.expected), row.unit)})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {confirm.unusual.length > 0 ? (
+                <div className="flex flex-col gap-1 text-sm">
+                  {confirm.rows.length > 0 ? (
+                    <p className="font-medium">Pemakaian jauh lebih banyak dari biasanya</p>
+                  ) : null}
+                  <ul className="flex flex-col">
+                    {confirm.unusual.map((row) => (
+                      <li
+                        key={row.name}
+                        className="flex justify-between gap-fib-2 border-b py-fib-1"
+                      >
+                        <span className="font-medium">{row.name}</span>
+                        <span className="text-right text-muted-foreground">
+                          dipakai {formatQuantity(row.usage, row.unit)}, biasanya ±
+                          {formatQuantity(row.typical, row.unit)} per hari
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <AlertDialogFooter>
                 <AlertDialogCancel>Batal</AlertDialogCancel>
                 <Button onClick={() => send({ confirmSurplus: true })}>Ya, sudah benar</Button>
