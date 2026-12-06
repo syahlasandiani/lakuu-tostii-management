@@ -105,3 +105,15 @@ test("halaman stok dan stok awal Super Admin tidak bisa digeser ke samping", asy
   await expect(page.getByRole("heading", { name: "Stok", exact: true })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
+
+// Tahap 3 #13: tampilan barang tidak bergerak di halaman Stok.
+test("Super Admin melihat barang tidak bergerak per lokasi", async ({ page }) => {
+  await signIn(page, SUPER);
+  await page.goto("/super/stock");
+  await page.getByRole("link", { name: "Tidak bergerak" }).click();
+  await expect(page).toHaveURL(/view=idle/);
+  await expect(page.getByRole("heading", { name: "Tidak bergerak" })).toBeVisible();
+  const summary = page.getByRole("region", { name: /Barang tidak bergerak di/ });
+  await expect(summary.getByText(/^Mati: lebih dari 30 hari/)).toBeVisible();
+  await expectNoHorizontalScroll(page);
+});

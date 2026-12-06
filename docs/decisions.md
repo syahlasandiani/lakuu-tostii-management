@@ -327,6 +327,14 @@ dan hapus butir yang digantikannya.
   saat barang dipilih; tombol "Isi sesuai target" menambahkan semua barang di bawah target. Form
   kiriman Super Admin menampilkan stok dan target outlet tujuan di samping stok Pusat.
 
+- **Barang tidak bergerak** (Tahap 3 #13, 6 Des 2026; aturan di `src/lib/idle-stock.ts`, data di
+  `src/server/services/idle-stock.ts`): tampilan ketiga di halaman Stok ("Tidak bergerak"), per
+  lokasi. Barang dengan stok > 0 yang tidak keluar lebih dari 14 hari = **Lambat**, lebih dari 30
+  hari = **Mati**. "Keluar" = pemakaian (rekap harian) dan kiriman keluar; waste dan penyesuaian
+  opname tidak dihitung. Belum pernah keluar → dihitung dari mutasi pertama di lokasi itu.
+  Ditampilkan tanggal terakhir keluar, lama diam, dan nilai menurut harga rata-rata (Tahap 2 #9);
+  ringkasan jumlah barang dan nilai per golongan. Tanpa migrasi.
+
 ## 9. Angka dan format
 
 - Kolom jumlah membaca titik dan koma sebagai desimal (satu pemisah, maks. 3 desimal, maks. 11
@@ -387,6 +395,8 @@ dan hapus butir yang digantikannya.
   peringatan, tanpa alasan wajib.
 - Waktu pengiriman (asumsi): jam diterima = saat admin outlet menekan Diterima (bukan saat barang
   tiba bila admin terlambat menekan); kiriman dari pembelian langsung ke outlet tidak dihitung.
+- Barang tidak bergerak (asumsi): lambat > 14 hari, mati > 30 hari tanpa pemakaian atau kiriman
+  keluar; waste tidak dihitung sebagai keluar.
 - Kedaluwarsa (asumsi): peringatan mulai H-7, mendesak H-3, barang lewat diingatkan paling lama 30
   hari; hanya Super Admin; tanggal kedaluwarsa tidak wajib.
 
@@ -394,6 +404,7 @@ dan hapus butir yang digantikannya.
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-06 | Tahap 3 #13: tampilan Tidak bergerak di halaman Stok (lambat > 14 hari, mati > 30 hari tanpa barang keluar) dengan nilai rata-rata. Tanpa migrasi.                                                                                                                               |
 | 2026-12-05 | Tahap 3 #12: rata-rata waktu pengiriman per outlet per bulan (dikirim → diterima, diminta → diterima) di halaman Pengiriman. Tanpa migrasi.                                                                                                                                      |
 | 2026-12-05 | Tahap 3 #11: peringatan pemakaian tidak wajar (> 2× rata-rata 7 hari) di konfirmasi Cek Stok dan notifikasi Super Admin. Tanpa migrasi.                                                                                                                                          |
 | 2026-12-05 | Tahap 2 #10: tanggal kedaluwarsa opsional di pembelian, perkiraan sisa FIFO atas stok gabungan, notifikasi H-7/H-3/lewat untuk Super Admin. Migrasi `20261205032517_kedaluwarsa_pembelian`.                                                                                      |
