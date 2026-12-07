@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { CalendarOff, CircleCheck, Clock, Lock, PackageSearch, TriangleAlert } from "lucide-react";
 
@@ -31,8 +32,15 @@ import {
   groupCountItems,
 } from "@/features/stock/components/count/count-list";
 import { CountRow } from "@/features/stock/components/count/count-row";
+import { countInputId } from "@/features/stock/components/count/count-fields";
 import type { CountItem } from "@/features/stock/types";
-import { formatClock, formatDateKey, formatQuantity } from "@/lib/format";
+import {
+  formatClock,
+  formatDateKey,
+  formatDayMonthKey,
+  formatQuantity,
+  weekdayOfKey,
+} from "@/lib/format";
 import { isUnusualUsage } from "@/lib/usage-alert";
 import { roundQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
@@ -56,7 +64,8 @@ type Flags = {
 type Confirm =
   | { kind: "no_change" }
   | { kind: "holiday" }
-  | { kind: "surplus"; rows: Surplus[]; unusual: Unusual[] }
+  // Selalu muncul sebelum mengirim: ringkasan isian, ditambah selisih atau pemakaian tidak biasa bila ada.
+  | { kind: "review"; rows: Surplus[]; unusual: Unusual[] }
   // Tanggal ini ditandai libur; mengirim laporan membatalkan libur (spesifikasi 3.8).
   | { kind: "cancel_holiday"; flags: Flags };
 
@@ -144,9 +153,8 @@ function CountFormBody({
   });
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
-  // Kode barang yang disembunyikan oleh "Sembunyikan yang sudah diisi". Dicatat saat sakelar dinyalakan,
-  // supaya baris yang sedang diketik tidak hilang di tengah pengisian.
-  const [hiddenCodes, setHiddenCodes] = useState<Set<string> | null>(null);
+  const [onlyFilled, setOnlyFilled] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -177,11 +185,12 @@ function CountFormBody({
 
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
 
-  const groups = useMemo(
-    () =>
-      groupCountItems(items, { query, category, hide: (item) => !!hiddenCodes?.has(item.code) }),
-    [items, category, hiddenCodes, query],
-  );
+  const isFilled = (item: CountItem) => (entries[item.code]?.text ?? "").trim() !== "";
+  const groups = groupCountItems(items, {
+    query,
+    category,
+    hide: (item) => onlyFilled && !isFilled(item),
+  });
 
   const getEntry = (code: string) => entries[code] ?? emptyEntry;
   const setEntry = (code: string, entry: CountEntry) =>
@@ -221,7 +230,7 @@ function CountFormBody({
           expected: Number(row.expected),
           physical: Number(row.physicalQuantity),
         }));
-        setConfirm({ kind: "surplus", rows, unusual: [] });
+        setConfirm({ kind: "review", rows, unusual: [] });
         return;
       }
       if (result.code === "CONFIRM_NO_CHANGE") {
@@ -237,9 +246,30 @@ function CountFormBody({
     });
   }
 
+  // Menampilkan isian salah pertama (urutan tampilan): saringan dilepas, kelompoknya dibuka, lalu difokus.
+  function jumpToInvalid() {
+    const target = groupCountItems(items, { query: "", category: "all", hide: () => false })
+      .flatMap((group) => group.items)
+      .find((item) => results.get(item.code)?.kind === "invalid");
+    if (!target) return;
+    flushSync(() => {
+      setQuery("");
+      setCategory("all");
+      setOnlyFilled(false);
+      setCollapsed((current) => {
+        const next = new Set(current);
+        next.delete(target.category);
+        return next;
+      });
+    });
+    const input = document.getElementById(countInputId(target));
+    input?.scrollIntoView({ block: "center" });
+    input?.focus({ preventScroll: true });
+  }
+
   function handleSubmit() {
     if (blockedCount > 0) {
-      toast.error("Masih ada isian yang perlu diperbaiki.");
+      jumpToInvalid();
       return;
     }
     const ready = readyEntries();
@@ -262,9 +292,7 @@ function CountFormBody({
         ? [{ name: item.name, unit: item.baseUnit, usage, typical: item.typicalUsage! }]
         : [];
     });
-    if (surplus.length > 0 || unusual.length > 0) {
-      setConfirm({ kind: "surplus", rows: surplus, unusual });
-    } else send({});
+    setConfirm({ kind: "review", rows: surplus, unusual });
   }
 
   function handleHoliday() {
@@ -344,30 +372,14 @@ function CountFormBody({
         </p>
       ) : null}
 
-      <SectionCard
-        title="Sisa di gudang per barang"
-        action={
-          <p className="text-sm text-muted-foreground">
-            {readyCount} dari {items.length} barang diisi
-          </p>
-        }
-      >
+      <SectionCard title="Sisa di gudang per barang">
         <CountToolbar
           query={query}
           onQueryChange={setQuery}
           categories={categories}
           category={category}
           onCategoryChange={setCategory}
-          toggle={{
-            label: "Sembunyikan yang sudah diisi",
-            checked: hiddenCodes !== null,
-            onChange: (checked) =>
-              setHiddenCodes(
-                checked
-                  ? new Set(items.filter((item) => isReady(item.code)).map((item) => item.code))
-                  : null,
-              ),
-          }}
+          toggle={{ label: "Hanya yang diubah", checked: onlyFilled, onChange: setOnlyFilled }}
         />
 
         {groups.length === 0 ? (
@@ -382,6 +394,9 @@ function CountFormBody({
           <CountGroups
             groups={groups}
             isFilled={(item) => isReady(item.code)}
+            filledLabel={(filled) => (filled > 0 ? `${filled} diubah` : null)}
+            collapsed={collapsed}
+            onCollapsedChange={setCollapsed}
             renderRow={(item) => (
               <CountRow
                 key={item.code}
@@ -397,38 +412,44 @@ function CountFormBody({
 
       <FormError message={error} />
 
-      {/* Tombol aksi selalu terlihat: di atas navigasi bawah pada HP. */}
+      {/* Bilah bawah: "libur" di kiri, jauh dari tombol kirim; jumlah barang diubah atau isian salah
+          di samping tombol kirim. */}
       {locked ? null : (
-        <div
-          className={cn(
-            actionBarClass,
-            "flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between",
-          )}
-        >
-          <p className="px-fib-1 text-sm text-destructive empty:hidden">
-            {blockedCount > 0 ? `${blockedCount} isian perlu diperbaiki` : null}
-          </p>
-          <div
-            className={cn(
-              "gap-fib-1 sm:ml-auto sm:flex",
-              holiday ? "flex" : "grid grid-cols-[38.2fr_61.8fr]",
-            )}
-          >
-            {holiday ? null : (
-              <Button
-                variant="outline"
-                className="h-11 px-fib-2"
-                disabled={pending}
-                onClick={() => setConfirm({ kind: "holiday" })}
-              >
-                {date === today ? "Hari ini libur" : "Kemarin libur"}
-              </Button>
-            )}
+        <div className={cn(actionBarClass, "flex items-center justify-between gap-fib-3")}>
+          {holiday ? (
+            <span />
+          ) : (
             <Button
-              className="h-11 px-fib-3"
-              disabled={blockedCount > 0 || pending}
-              onClick={handleSubmit}
+              variant="outline"
+              className="h-11 px-fib-2"
+              disabled={pending}
+              onClick={() => setConfirm({ kind: "holiday" })}
             >
+              {date === today ? "Hari ini libur" : "Kemarin libur"}
+            </Button>
+          )}
+          <div className="flex items-center gap-fib-3">
+            {blockedCount > 0 ? (
+              <button
+                type="button"
+                onClick={jumpToInvalid}
+                className="text-sm font-medium text-destructive underline underline-offset-4 hover:text-foreground"
+              >
+                {blockedCount} isian perlu diperbaiki
+              </button>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {readyCount === 0 ? (
+                  "Belum ada yang diubah"
+                ) : (
+                  <>
+                    <span className="font-semibold text-foreground">{readyCount} barang</span>{" "}
+                    diubah
+                  </>
+                )}
+              </p>
+            )}
+            <Button className="h-11 px-fib-3" disabled={pending} onClick={handleSubmit}>
               <ButtonStatus pending={pending} pendingLabel="Mengirim...">
                 Kirim laporan
               </ButtonStatus>
@@ -444,38 +465,46 @@ function CountFormBody({
         }}
       >
         <AlertDialogContent>
-          {confirm?.kind === "surplus" ? (
+          {confirm?.kind === "review" ? (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle className="flex items-center gap-fib-1">
-                  <TriangleAlert className="size-5 text-warning-strong" aria-hidden />
-                  {confirm.rows.length > 0 ? "Selisih terdeteksi" : "Pemakaian tidak biasa"}
+                <AlertDialogTitle>
+                  Kirim rekap {weekdayOfKey(date)}, {formatDayMonthKey(date)}?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {confirm.rows.length > 0
-                    ? "Sisa lebih banyak dari catatan. Periksa lagi hitungannya."
-                    : "Pemakaian hari ini jauh lebih banyak dari biasanya. Periksa lagi hitungannya."}
+                  {readyCount} barang diubah, {items.length - readyCount} sama dengan catatan.
+                  Setelah dikirim, rekap terkunci.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               {confirm.rows.length > 0 ? (
-                <ul className="flex flex-col text-sm">
-                  {confirm.rows.map((row) => (
-                    <li key={row.name} className="flex justify-between gap-fib-2 border-b py-fib-1">
-                      <span className="font-medium">{row.name}</span>
-                      <span className="text-right text-muted-foreground">
-                        catatan {formatQuantity(row.expected, row.unit)}, sisa{" "}
-                        {formatQuantity(row.physical, row.unit)} (lebih{" "}
-                        {formatQuantity(roundQuantity(row.physical - row.expected), row.unit)})
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex flex-col gap-1 text-sm">
+                  <p className="flex items-center gap-fib-1 font-medium">
+                    <TriangleAlert className="size-4 shrink-0 text-warning-strong" aria-hidden />
+                    Selisih terdeteksi
+                  </p>
+                  <ul className="flex flex-col">
+                    {confirm.rows.map((row) => (
+                      <li
+                        key={row.name}
+                        className="flex justify-between gap-fib-2 border-b py-fib-1"
+                      >
+                        <span className="font-medium">{row.name}</span>
+                        <span className="text-right text-muted-foreground">
+                          catatan {formatQuantity(row.expected, row.unit)}, sisa{" "}
+                          {formatQuantity(row.physical, row.unit)} (lebih{" "}
+                          {formatQuantity(roundQuantity(row.physical - row.expected), row.unit)})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ) : null}
               {confirm.unusual.length > 0 ? (
                 <div className="flex flex-col gap-1 text-sm">
-                  {confirm.rows.length > 0 ? (
-                    <p className="font-medium">Pemakaian jauh lebih banyak dari biasanya</p>
-                  ) : null}
+                  <p className="flex items-center gap-fib-1 font-medium">
+                    <TriangleAlert className="size-4 shrink-0 text-warning-strong" aria-hidden />
+                    Pemakaian tidak biasa
+                  </p>
                   <ul className="flex flex-col">
                     {confirm.unusual.map((row) => (
                       <li
@@ -493,8 +522,17 @@ function CountFormBody({
                 </div>
               ) : null}
               <AlertDialogFooter>
-                <AlertDialogCancel>Batal</AlertDialogCancel>
-                <Button onClick={() => send({ confirmSurplus: true })}>Ya, sudah benar</Button>
+                {confirm.rows.length > 0 || confirm.unusual.length > 0 ? (
+                  <>
+                    <AlertDialogCancel>Periksa lagi</AlertDialogCancel>
+                    <Button onClick={() => send({ confirmSurplus: true })}>Ya, sudah benar</Button>
+                  </>
+                ) : (
+                  <>
+                    <AlertDialogCancel>Batal</AlertDialogCancel>
+                    <Button onClick={() => send({})}>Ya, kirim</Button>
+                  </>
+                )}
               </AlertDialogFooter>
             </>
           ) : confirm?.kind === "cancel_holiday" ? (
@@ -523,7 +561,7 @@ function CountFormBody({
                 <AlertDialogDescription>
                   {confirm?.kind === "holiday"
                     ? "Isian yang sudah diketik tidak disimpan."
-                    : "Semua stok dianggap sama dengan catatan."}
+                    : "Semua stok dianggap sama dengan catatan. Setelah dikirim, rekap terkunci."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

@@ -64,9 +64,15 @@ export function CountRow(props: CountRowProps) {
           <p className="text-xs text-muted-foreground">{item.code}</p>
         </div>
       </div>
-      <p className="hidden text-sm md:block">{expected}</p>
+      <p id={`${countInputId(item)}-expected`} className="hidden text-sm md:block">
+        <span className="sr-only">Tercatat </span>
+        {expected}
+      </p>
       <CountInput {...props} onChange={onChange} />
-      <div className="col-span-2 min-w-0 empty:hidden md:col-span-1 md:empty:block">
+      <div
+        id={`${countInputId(item)}-feedback`}
+        className="col-span-2 min-w-0 empty:hidden md:col-span-1 md:empty:block"
+      >
         <CountFeedback {...props} />
       </div>
     </li>

@@ -96,22 +96,30 @@ export function CountGroups({
   isFilled,
   renderRow,
   lastColumn = "Terpakai",
+  filledLabel = (filled, total) => `${filled} dari ${total} diisi`,
+  collapsed: controlledCollapsed,
+  onCollapsedChange,
 }: {
   groups: CountGroup[];
   isFilled: (item: CountItem) => boolean;
   renderRow: (item: CountItem) => React.ReactNode;
   // Judul kolom terakhir: "Terpakai" untuk outlet, "Selisih" untuk opname Pusat.
   lastColumn?: string;
+  // Keterangan di samping nama kategori; null bila tidak perlu ditampilkan.
+  filledLabel?: (filled: number, total: number) => string | null;
+  // Kelompok yang ditutup, bila form perlu membukanya sendiri (misalnya untuk melompat ke isian salah).
+  collapsed?: Set<string>;
+  onCollapsedChange?: (collapsed: Set<string>) => void;
 }) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [ownCollapsed, setOwnCollapsed] = useState<Set<string>>(new Set());
+  const collapsed = controlledCollapsed ?? ownCollapsed;
 
   function toggleGroup(name: string) {
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
+    const next = new Set(collapsed);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    if (onCollapsedChange) onCollapsedChange(next);
+    else setOwnCollapsed(next);
   }
 
   return (
@@ -132,7 +140,7 @@ export function CountGroups({
 
       {groups.map((group) => {
         const open = !collapsed.has(group.name);
-        const filled = group.items.filter(isFilled).length;
+        const label = filledLabel(group.items.filter(isFilled).length, group.items.length);
         return (
           <section key={group.name} aria-label={group.name}>
             <button
@@ -149,9 +157,7 @@ export function CountGroups({
                 aria-hidden
               />
               <span className="font-semibold">{group.name}</span>
-              <span className="text-xs text-muted-foreground">
-                {filled} dari {group.items.length} diisi
-              </span>
+              {label ? <span className="text-xs text-muted-foreground">{label}</span> : null}
             </button>
             {open ? <ul className="flex flex-col">{group.items.map(renderRow)}</ul> : null}
           </section>

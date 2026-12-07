@@ -58,7 +58,7 @@ export function CountInput({
         value={entry.text}
         disabled={disabled}
         aria-invalid={invalid}
-        aria-describedby={`${countInputId(item)}-unit`}
+        aria-describedby={`${countInputId(item)}-unit ${countInputId(item)}-expected ${countInputId(item)}-feedback`}
         onChange={(event) => onChange({ text: event.target.value })}
         onBlur={() => onChange({ text: rewriteQuantity(entry.text) })}
         className="h-11 pr-16 text-right"
@@ -73,8 +73,8 @@ export function CountInput({
   );
 }
 
-// Kolom Terpakai: tercatat dikurangi sisa yang diisi.
-// Sisa lebih banyak dari catatan ditandai kuning; angka salah tampil sebagai pesan galat.
+// Kolom Terpakai: tercatat dikurangi sisa yang diisi. Kolom kosong berarti sama dengan catatan, jadi
+// terpakai 0 tampil samar. Sisa lebih banyak dari catatan ditandai kuning; angka salah tampil sebagai galat.
 export function CountFeedback({
   item,
   entry,
@@ -86,7 +86,14 @@ export function CountFeedback({
     return <p className="text-xs text-destructive">{result.message}</p>;
   }
 
-  if (result.kind !== "ready") return null;
+  if (result.kind === "empty") {
+    return difference ? null : (
+      <p className="text-sm text-muted-foreground">
+        <span className="sr-only">Terpakai </span>
+        <span>0 {item.baseUnit}</span>
+      </p>
+    );
+  }
 
   const usage = roundQuantity(item.expected - result.physical);
   if (difference) {
@@ -108,12 +115,9 @@ export function CountFeedback({
     );
   }
   return (
-    <p className="text-sm">
-      {usage === 0 ? (
-        <span className="text-muted-foreground">0 {item.baseUnit}</span>
-      ) : (
-        formatQuantity(usage, item.baseUnit)
-      )}
+    <p className={cn("text-sm", usage === 0 && "text-muted-foreground")}>
+      <span className="sr-only">Terpakai </span>
+      <span>{usage === 0 ? `0 ${item.baseUnit}` : formatQuantity(usage, item.baseUnit)}</span>
     </p>
   );
 }
