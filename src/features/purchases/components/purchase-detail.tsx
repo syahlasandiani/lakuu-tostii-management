@@ -60,7 +60,7 @@ export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; just
             value: formatRupiah(Number(purchase.totalLines)),
             note:
               purchase.unpricedCount > 0
-                ? `${purchase.unpricedCount} barang belum berharga`
+                ? `${purchase.unpricedCount} barang belum punya harga`
                 : undefined,
           },
           {

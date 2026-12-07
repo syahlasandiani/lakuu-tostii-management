@@ -71,7 +71,7 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
       <SectionCard title="Harga pembelian">
         {priceHistory.length === 0 ? (
           <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
-            Belum ada pembelian berharga.
+            Belum ada pembelian dengan harga.
           </p>
         ) : (
           <ul className="flex flex-col">

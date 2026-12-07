@@ -2,9 +2,9 @@ import {
   Box,
   CupSoda,
   Egg,
-  Flame,
   Milk,
   Package,
+  Paperclip,
   Soup,
   SprayCan,
   Wheat,
@@ -20,7 +20,7 @@ const categoryIcon: Record<string, LucideIcon> = {
   "Bahan Minuman": CupSoda,
   Kemasan: Package,
   "Barang Habis Pakai": SprayCan,
-  Perlengkapan: Flame,
+  Perlengkapan: Paperclip,
 };
 
 // Kotak ikon di depan nama barang, mengikuti kategorinya.

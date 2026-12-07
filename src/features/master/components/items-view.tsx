@@ -147,7 +147,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[35, 11, 8, 17, 19, 10].map((width, index) => (
+                {[34, 17, 7, 15, 17, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -197,7 +197,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
                         </div>
                       </div>
                     </td>
-                    <td className={bodyCell}>{item.category}</td>
+                    <td className={cn(bodyCell, "whitespace-nowrap")}>{item.category}</td>
                     <td className={bodyCell}>{formatUnit(item.unit)}</td>
                     <td className={bodyCell}>
                       <p>{priceLabel(item)}</p>

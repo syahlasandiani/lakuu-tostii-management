@@ -264,7 +264,7 @@ export function RequestForm({
       <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>
         <FormError message={error} />
         <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
-          <p className="px-fib-1 text-sm text-muted-foreground">{filled} barang diminta</p>
+          <p className="text-sm text-muted-foreground">{filled} barang diminta</p>
           <Button
             className="h-11 px-fib-3"
             disabled={pending}

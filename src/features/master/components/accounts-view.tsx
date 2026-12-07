@@ -187,7 +187,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[25, 15, 26, 14, 20].map((width, index) => (
+                {[24, 12, 26, 17, 21].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>

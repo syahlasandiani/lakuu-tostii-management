@@ -7,6 +7,7 @@ import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { ItemIcon } from "@/components/shared/item-icon";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { MonthForm } from "@/components/shared/month-form";
+import { PagedTable } from "@/components/shared/paged-table";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Select } from "@/components/shared/select";
@@ -207,7 +208,7 @@ function UsageValueStrip({
         {
           label: "Nilai stok akhir",
           value: formatRupiah(sum((row) => row.closingValue)),
-          note: unpriced.length > 0 ? `${unpriced.length} barang belum berharga` : undefined,
+          note: unpriced.length > 0 ? `${unpriced.length} barang belum punya harga` : undefined,
         },
       ]}
     />
@@ -226,87 +227,86 @@ function StockCardSummary({
   return (
     <SectionCard>
       {filter}
-      <div>
-        <table className="w-full table-fixed border-collapse">
-          <colgroup>
-            {[29, 12, 12, 12, 12, 14, 9].map((width, index) => (
-              <col key={index} style={{ width: `${width}%` }} />
-            ))}
-          </colgroup>
-          <thead>
-            <tr className={headRow}>
-              <th scope="col" className={headCell}>
-                Barang
-              </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Stok awal
-              </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Masuk
-              </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Keluar
-              </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Stok akhir
-              </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Nilai pemakaian
-              </th>
-              <th scope="col" className={headCell}>
-                <span className="sr-only">Rincian</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr
-                key={row.itemId}
-                className="relative border-b transition-colors hover:bg-surface/60"
-              >
-                <th scope="row" className={cn(bodyCell, "text-left font-normal")}>
-                  <span className="flex items-center gap-fib-2">
-                    <ItemIcon category={row.category} />
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{row.name}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {row.code} · {row.category}
-                      </span>
-                    </span>
-                  </span>
+      <PagedTable
+        className="w-full table-fixed border-collapse"
+        noun="barang"
+        head={
+          <>
+            <colgroup>
+              {[29, 12, 12, 12, 12, 14, 9].map((width, index) => (
+                <col key={index} style={{ width: `${width}%` }} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr className={headRow}>
+                <th scope="col" className={headCell}>
+                  Barang
                 </th>
-                <td className={cn(bodyCell, numberCell, "text-muted-foreground")}>
-                  {qty(row.opening, row.unit)}
-                </td>
-                <td className={cn(bodyCell, numberCell)}>{qtyOrDash(row.in, row.unit)}</td>
-                <td className={cn(bodyCell, numberCell)}>{qtyOrDash(row.out, row.unit)}</td>
-                <td className={cn(bodyCell, numberCell, "font-medium")}>
-                  {qty(row.closing, row.unit)}
-                </td>
-                <td className={cn(bodyCell, numberCell)}>
-                  {rupiahOrDash(row.usageValue)}
-                  {Number(row.usage) !== 0 ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {qty(row.usage, row.unit)} dipakai
-                    </span>
-                  ) : null}
-                </td>
-                <td className={cn(bodyCell, "text-right")}>
-                  {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
-                  <Link
-                    href={itemHref(row.itemId)}
-                    aria-label={`Rincian pemakaian ${row.name}`}
-                    className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
-                  >
-                    Rincian
-                    <ChevronRight className="size-4" aria-hidden />
-                  </Link>
-                </td>
+                <th scope="col" className={cn(headCell, numberCell)}>
+                  Stok awal
+                </th>
+                <th scope="col" className={cn(headCell, numberCell)}>
+                  Masuk
+                </th>
+                <th scope="col" className={cn(headCell, numberCell)}>
+                  Keluar
+                </th>
+                <th scope="col" className={cn(headCell, numberCell)}>
+                  Stok akhir
+                </th>
+                <th scope="col" className={cn(headCell, numberCell)}>
+                  Nilai pemakaian
+                </th>
+                <th scope="col" className={headCell}>
+                  <span className="sr-only">Rincian</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+          </>
+        }
+        rows={rows.map((row) => (
+          <tr key={row.itemId} className="relative border-b transition-colors hover:bg-surface/60">
+            <th scope="row" className={cn(bodyCell, "text-left font-normal")}>
+              <span className="flex items-center gap-fib-2">
+                <ItemIcon category={row.category} />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{row.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {row.code} · {row.category}
+                  </span>
+                </span>
+              </span>
+            </th>
+            <td className={cn(bodyCell, numberCell, "text-muted-foreground")}>
+              {qty(row.opening, row.unit)}
+            </td>
+            <td className={cn(bodyCell, numberCell)}>{qtyOrDash(row.in, row.unit)}</td>
+            <td className={cn(bodyCell, numberCell)}>{qtyOrDash(row.out, row.unit)}</td>
+            <td className={cn(bodyCell, numberCell, "font-medium")}>
+              {qty(row.closing, row.unit)}
+            </td>
+            <td className={cn(bodyCell, numberCell)}>
+              {rupiahOrDash(row.usageValue)}
+              {Number(row.usage) !== 0 ? (
+                <span className="block text-xs text-muted-foreground">
+                  {qty(row.usage, row.unit)} dipakai
+                </span>
+              ) : null}
+            </td>
+            <td className={cn(bodyCell, "text-right")}>
+              {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
+              <Link
+                href={itemHref(row.itemId)}
+                aria-label={`Rincian pemakaian ${row.name}`}
+                className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
+              >
+                Rincian
+                <ChevronRight className="size-4" aria-hidden />
+              </Link>
+            </td>
+          </tr>
+        ))}
+      />
     </SectionCard>
   );
 }

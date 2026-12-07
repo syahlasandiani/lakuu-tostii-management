@@ -45,19 +45,24 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
     };
   };
 
-  // Barang di bawah stok minimum per gudang (stok minimum 0 tidak dihitung).
+  // Barang stok rendah atau habis per gudang, aturannya sama dengan status di halaman Stok: habis
+  // bila sisa 0, rendah bila di bawah stok minimum. Gudang yang belum punya stok awal belum dihitung.
   const lowStock = [];
   for (const warehouse of warehouses) {
-    const [registered, levels] = [
+    const [registered, levels, opened] = [
       await tx.warehouseItem.findMany({
-        where: { warehouseId: warehouse.id, item: { status: "active" }, minStock: { gt: 0 } },
+        where: { warehouseId: warehouse.id, item: { status: "active" } },
         select: { itemId: true, minStock: true },
       }),
       await getStockLevels(tx, warehouse.id, today),
+      await tx.stockMovement.count({ where: { warehouseId: warehouse.id }, take: 1 }),
     ];
-    const count = registered.filter((row) =>
-      new Prisma.Decimal(levels.get(row.itemId) ?? 0).lessThan(row.minStock),
-    ).length;
+    const count = opened
+      ? registered.filter((row) => {
+          const level = new Prisma.Decimal(levels.get(row.itemId) ?? 0);
+          return level.lessThanOrEqualTo(0) || level.lessThan(row.minStock);
+        }).length
+      : 0;
     lowStock.push({
       warehouseId: warehouse.id,
       name: warehouse.name,

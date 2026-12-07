@@ -15,8 +15,9 @@ export function DashboardHeader({
 }) {
   return (
     <div className="flex flex-col gap-fib-2">
-      <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="text-2xl">{title}</h1>
+      {/* Judul seukuran judul halaman lain (PageHeader), supaya tidak melompat saat pindah menu. */}
+      <div className="flex flex-row items-center justify-between gap-fib-2">
+        <h1 className="text-xl">{title}</h1>
         <div className="flex flex-wrap items-center gap-fib-1">
           {children}
           <HeaderSlot />
