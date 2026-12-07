@@ -15,13 +15,24 @@ type QuantityFieldProps = {
   unit: string;
   label: string;
   disabled?: boolean;
+  // Galat dari form (misalnya jumlah masih kosong); galat cara baca angka tetap didahulukan.
+  error?: string | null;
 };
 
 // Kolom jumlah dengan satuan di dalamnya (spesifikasi 5.5). Pesan galat persis aturan 3.2; saat
 // ditinggalkan, isinya ditulis ulang sesuai hasil bacaan ("0.5" menjadi "0,5").
-export function QuantityField({ id, entry, onChange, unit, label, disabled }: QuantityFieldProps) {
+export function QuantityField({
+  id,
+  entry,
+  onChange,
+  unit,
+  label,
+  disabled,
+  error,
+}: QuantityFieldProps) {
   const result = resolveQuantityEntry(entry, { wholeOnly: unit === "pcs" });
   const unitLabel = formatUnit(unit);
+  const message = result.kind === "invalid" ? result.message : (error ?? null);
 
   return (
     <div className="flex flex-col gap-1">
@@ -34,7 +45,8 @@ export function QuantityField({ id, entry, onChange, unit, label, disabled }: Qu
           placeholder="0"
           value={entry.text}
           disabled={disabled}
-          aria-invalid={result.kind === "invalid"}
+          aria-invalid={message !== null}
+          aria-describedby={message !== null ? `${id}-error` : undefined}
           onChange={(event) => onChange({ text: event.target.value })}
           onBlur={() => onChange(rewriteQuantityEntry(entry))}
           className="h-11 pr-16 text-right"
@@ -43,8 +55,10 @@ export function QuantityField({ id, entry, onChange, unit, label, disabled }: Qu
           {unitLabel}
         </span>
       </div>
-      {result.kind === "invalid" ? (
-        <p className="text-xs text-destructive">{result.message}</p>
+      {message !== null ? (
+        <p id={`${id}-error`} className="text-xs text-destructive">
+          {message}
+        </p>
       ) : null}
     </div>
   );

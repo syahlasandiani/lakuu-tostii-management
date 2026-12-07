@@ -21,6 +21,10 @@ type ItemComboboxProps = {
   placeholder: string;
   "aria-label": string;
   disabled?: boolean;
+  id?: string;
+  // Galat dari form: kolom diberi bingkai merah dan dikaitkan ke pesannya.
+  invalid?: boolean;
+  "aria-describedby"?: string;
 };
 
 // Pemilih barang yang bisa dicari dengan mengetik (nama atau kode), pengganti daftar pilihan
@@ -31,7 +35,10 @@ export function ItemCombobox({
   options,
   placeholder,
   disabled,
+  id,
+  invalid,
   "aria-label": ariaLabel,
+  "aria-describedby": describedBy,
 }: ItemComboboxProps) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -80,12 +87,15 @@ export function ItemCombobox({
         />
         <input
           ref={inputRef}
+          id={id}
           type="text"
           role="combobox"
           aria-label={ariaLabel}
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           autoComplete="off"
           disabled={disabled}
           placeholder={selected ? selected.label : placeholder}
@@ -108,7 +118,7 @@ export function ItemCombobox({
           }}
           onKeyDown={onKeyDown}
           className={cn(
-            "h-11 w-full truncate rounded-lg border border-input bg-card pr-10 pl-10 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+            "h-11 w-full truncate rounded-lg border border-input bg-card pr-10 pl-10 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
             selected && !open && "placeholder:text-foreground",
           )}
         />
@@ -121,6 +131,9 @@ export function ItemCombobox({
         <ul
           id={listId}
           role="listbox"
+          // Daftar yang bisa digulir ikut kebagian Tab di Chrome, lalu hilang saat ditutup dan
+          // fokus jatuh ke <body>. Tab dari kolom ini harus langsung ke isian berikutnya.
+          tabIndex={-1}
           className="absolute z-40 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg"
         >
           {filtered.length === 0 ? (

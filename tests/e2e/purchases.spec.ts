@@ -34,7 +34,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   // Tempat beli teks bebas: nama toko baru diterima tanpa daftar pemasok.
   await page.getByLabel("Tempat beli baris 1").fill("Toko Sembako Baru");
   await page.getByLabel("Harga total baris 1").fill("1046000");
-  await expect(page.getByText("Harga total · Rp20.920 / kg")).toBeVisible();
+  await expect(page.getByText("Rp20.920 / kg", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Tambah barang" }).click();
   // Baris baru menyalin tempat beli baris sebelumnya.
   await expect(page.getByLabel("Tempat beli baris 2")).toHaveValue("Toko Sembako Baru");
@@ -129,10 +129,13 @@ test("pembelian tanpa harga barang tidak bisa disimpan", async ({ page }) => {
   await chooseItem(page, "Barang baris 1", "Telur");
   await chooseOption(page.getByLabel("Gudang tujuan baris 1"), "Pusat");
   await page.getByLabel("Jumlah baris 1").fill("30");
+  await page.getByLabel("Kedaluwarsa baris 1").fill("2099-12-31");
   await page.getByRole("button", { name: "Simpan pembelian" }).click();
-  await expect(
-    page.getByRole("main").getByText("Isi harga barang baris 1 sesuai nota."),
-  ).toBeVisible();
+  // Galat tampil di bawah kolomnya, kolom ditandai, dan fokus pindah ke sana.
+  await expect(page.getByRole("main").getByText("Isi harga total sesuai nota.")).toBeVisible();
+  const price = page.getByLabel("Harga total baris 1");
+  await expect(price).toHaveAttribute("aria-invalid", "true");
+  await expect(price).toBeFocused();
   await expect(page.getByRole("alertdialog")).toBeHidden();
 });
 

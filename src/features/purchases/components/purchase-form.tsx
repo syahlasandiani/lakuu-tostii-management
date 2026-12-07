@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { Camera, FileText, Plus, Trash2, TrendingUp, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { actionBarClass } from "@/components/shared/action-bar";
@@ -57,6 +56,32 @@ type ItemRow = {
   expiresOn: string;
 };
 
+// Satu galat isian: id kolom yang salah (untuk ditandai dan difokus) dan pesannya.
+type Problem = { id: string; message: string };
+
+// Id kolom per baris, dipakai untuk label, penanda galat, dan lompatan fokus.
+const fieldId = {
+  receiptAmount: (key: string) => `receipt-amount-${key}`,
+  item: (key: string) => `item-${key}`,
+  warehouse: (key: string) => `warehouse-${key}`,
+  quantity: (key: string) => `quantity-${key}`,
+  store: (key: string) => `store-${key}`,
+  expires: (key: string) => `expires-${key}`,
+  total: (key: string) => `total-${key}`,
+};
+
+// Atribut penanda galat untuk satu kolom.
+const invalidProps = (message: string | undefined, id: string) =>
+  message ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
+
+function FieldError({ id, message }: { id: string; message: string | undefined }) {
+  return message ? (
+    <p id={`${id}-error`} className="text-xs text-destructive">
+      {message}
+    </p>
+  ) : null;
+}
+
 type PurchaseFormProps = {
   options: PurchaseFormOptions;
   initial: PurchaseDetail | null;
@@ -69,6 +94,9 @@ let counter = 0;
 const nextKey = () => `row-${++counter}`;
 
 const STORE_OPTIONS_ID = "purchase-store-options";
+
+// Label kecil di baris kedua tiap barang (Tempat beli, Kedaluwarsa, Harga total).
+const rowLabel = "text-xs font-normal text-muted-foreground";
 
 // Baris baru menyalin tempat beli baris sebelumnya, karena biasanya beberapa barang dibeli di toko
 // yang sama.
@@ -108,7 +136,8 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       expiresOn: line.expiresOn ?? "",
     })) ?? [{ ...newItemRow(), key: "item-0" }],
   );
-  const [localError, setLocalError] = useState<string | null>(null);
+  // Setelah tombol simpan ditekan sekali, galat ditampilkan dan ikut hilang saat isiannya dibetulkan.
+  const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [compressing, setCompressing] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -183,26 +212,62 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   }
 
   // Pemeriksaan di browser sebelum ringkasan ditampilkan; server tetap memeriksa ulang semuanya.
-  function check(): string | null {
-    if (receipts.length === 0) return "Tambahkan minimal satu foto nota.";
-    if (receipts.some((receipt) => receipt.amount === null)) return "Isi nominal setiap nota.";
-    if (items.length === 0) return "Tambahkan minimal satu barang.";
-    for (const [index, row] of items.entries()) {
-      if (!row.itemId || !row.warehouseId)
-        return `Lengkapi barang dan gudang di baris ${index + 1}.`;
-      const quantity = resolveQuantityEntry(row.quantity);
-      if (quantity.kind === "invalid") return `Baris ${index + 1}: ${quantity.message}`;
-      if (quantity.kind !== "ready" || quantity.value <= 0)
-        return `Jumlah di baris ${index + 1} harus lebih dari 0.`;
-      if (!row.lineTotal) return `Isi harga barang baris ${index + 1} sesuai nota.`;
-      const picked = itemById.get(row.itemId);
-      if (picked?.requiresExpiry && !row.expiresOn)
-        return `Isi tanggal kedaluwarsa ${picked.name} (baris ${index + 1}).`;
-      if (row.expiresOn && row.expiresOn < date)
-        return `Tanggal kedaluwarsa baris ${index + 1} tidak boleh sebelum tanggal belanja.`;
+  // Semua galat dikumpulkan sekaligus, urut sesuai letak kolomnya di halaman.
+  function check(): Problem[] {
+    const problems: Problem[] = [];
+    if (date > today)
+      problems.push({ id: "purchase-date", message: "Tanggal tidak boleh lebih dari hari ini." });
+    if (receipts.length === 0)
+      problems.push({ id: "receipt-files", message: "Tambahkan minimal satu foto nota." });
+    for (const receipt of receipts) {
+      if (receipt.amount === null)
+        problems.push({ id: fieldId.receiptAmount(receipt.key), message: "Isi nominal nota." });
     }
-    if (date > today) return "Tanggal tidak boleh lebih dari hari ini.";
-    return null;
+    for (const row of items) {
+      const picked = itemById.get(row.itemId);
+      if (!picked) {
+        problems.push({ id: fieldId.item(row.key), message: "Pilih barang." });
+        continue;
+      }
+      if (!row.warehouseId)
+        problems.push({ id: fieldId.warehouse(row.key), message: "Pilih gudang tujuan." });
+      const quantity = resolveQuantityEntry(row.quantity);
+      if (quantity.kind === "invalid")
+        problems.push({ id: fieldId.quantity(row.key), message: quantity.message });
+      else if (quantity.kind !== "ready" || quantity.value <= 0)
+        problems.push({ id: fieldId.quantity(row.key), message: "Isi jumlah lebih dari 0." });
+      if (picked.requiresExpiry && !row.expiresOn)
+        problems.push({ id: fieldId.expires(row.key), message: "Isi tanggal kedaluwarsa." });
+      else if (row.expiresOn && row.expiresOn < date)
+        problems.push({
+          id: fieldId.expires(row.key),
+          message: "Tidak boleh sebelum tanggal belanja.",
+        });
+      if (!row.lineTotal)
+        problems.push({ id: fieldId.total(row.key), message: "Isi harga total sesuai nota." });
+    }
+    return problems;
+  }
+
+  const problems = attempted ? check() : [];
+  const errorOf = (id: string) => problems.find((problem) => problem.id === id)?.message;
+
+  // Membawa ke kolom salah pertama. Foto nota memakai kolom file tersembunyi, jadi tombolnya
+  // yang digulir ke tengah layar.
+  function focusProblem(problem: Problem | undefined) {
+    if (!problem) return;
+    const element = document.getElementById(problem.id);
+    const target =
+      problem.id === "receipt-files" ? document.querySelector('label[for="receipt-files"]') : element;
+    target?.scrollIntoView({ block: "center" });
+    element?.focus({ preventScroll: true });
+  }
+
+  function handleSave() {
+    setAttempted(true);
+    const found = check();
+    if (found.length > 0) focusProblem(found[0]);
+    else setConfirming(true);
   }
 
   function submit() {
@@ -264,7 +329,9 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               max={today}
               onChange={(event) => setDate(event.target.value)}
               className="h-11"
+              {...invalidProps(errorOf("purchase-date"), "purchase-date")}
             />
+            <FieldError id="purchase-date" message={errorOf("purchase-date")} />
           </Field>
           <Field label="Catatan" htmlFor="purchase-note">
             <Input
@@ -312,13 +379,22 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 </span>
                 <div className="col-span-2 sm:col-span-1 sm:col-start-3">
                   <MoneyInput
+                    id={fieldId.receiptAmount(receipt.key)}
                     aria-label={`Nominal nota ${index + 1}`}
+                    {...invalidProps(
+                      errorOf(fieldId.receiptAmount(receipt.key)),
+                      fieldId.receiptAmount(receipt.key),
+                    )}
                     value={receipt.amount}
                     onChange={(amount) =>
                       setReceipts((current) =>
                         current.map((row) => (row.key === receipt.key ? { ...row, amount } : row)),
                       )
                     }
+                  />
+                  <FieldError
+                    id={fieldId.receiptAmount(receipt.key)}
+                    message={errorOf(fieldId.receiptAmount(receipt.key))}
                   />
                 </div>
                 <Button
@@ -339,23 +415,28 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
         ) : (
           <p className="text-sm text-muted-foreground">Belum ada nota. Minimal satu foto nota.</p>
         )}
-        <div>
+        <div className="flex flex-col gap-1">
           <input
             ref={fileInput}
             id="receipt-files"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             multiple
-            className="sr-only"
+            className="peer sr-only"
             onChange={(event) => addFiles(event.target.files)}
+            {...invalidProps(errorOf("receipt-files"), "receipt-files")}
           />
           <Label
             htmlFor="receipt-files"
-            className="inline-flex h-11 cursor-pointer items-center gap-fib-1 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
+            className={cn(
+              "inline-flex h-11 w-fit cursor-pointer items-center gap-fib-1 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 hover:bg-surface",
+              errorOf("receipt-files") && "border-destructive",
+            )}
           >
             <Camera className="size-4" aria-hidden />
             {compressing ? "Menyiapkan foto..." : "Tambah foto nota"}
           </Label>
+          <FieldError id="receipt-files" message={errorOf("receipt-files")} />
         </div>
       </SectionCard>
 
@@ -372,6 +453,14 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
         <ul className="flex flex-col gap-fib-2">
           {items.map((row, index) => {
             const item = itemById.get(row.itemId);
+            const ids = {
+              item: fieldId.item(row.key),
+              warehouse: fieldId.warehouse(row.key),
+              quantity: fieldId.quantity(row.key),
+              store: fieldId.store(row.key),
+              expires: fieldId.expires(row.key),
+              total: fieldId.total(row.key),
+            };
             const quantity = resolveQuantityEntry(row.quantity);
             const unitLabel = formatUnit(item?.unit ?? "");
             const unitPrice =
@@ -383,11 +472,14 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
             return (
               <li
                 key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 border-b pb-fib-2 last:border-0 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_14rem_auto] md:gap-x-fib-2"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-fib-1 gap-y-fib-2 border-b pb-fib-3 last:border-0 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_14rem_auto] md:gap-x-fib-2"
               >
-                <div className="md:col-start-1 md:row-start-1">
+                <div className="flex flex-col gap-1 md:col-start-1 md:row-start-1">
                   <ItemCombobox
+                    id={ids.item}
                     aria-label={`Barang baris ${index + 1}`}
+                    invalid={Boolean(errorOf(ids.item))}
+                    aria-describedby={errorOf(ids.item) ? `${ids.item}-error` : undefined}
                     value={row.itemId}
                     placeholder="Cari nama atau kode barang"
                     options={itemOptions}
@@ -403,6 +495,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                       });
                     }}
                   />
+                  <FieldError id={ids.item} message={errorOf(ids.item)} />
                 </div>
                 <Button
                   type="button"
@@ -417,9 +510,11 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 >
                   <Trash2 aria-hidden />
                 </Button>
-                <div className="col-span-2 md:col-span-1 md:col-start-2 md:row-start-1">
+                <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-1">
                   <Select
+                    id={ids.warehouse}
                     aria-label={`Gudang tujuan baris ${index + 1}`}
+                    {...invalidProps(errorOf(ids.warehouse), ids.warehouse)}
                     value={row.warehouseId}
                     disabled={!item}
                     onChange={(event) => updateItem(row.key, { warehouseId: event.target.value })}
@@ -435,65 +530,72 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                         </option>
                       ))}
                   </Select>
+                  <FieldError id={ids.warehouse} message={errorOf(ids.warehouse)} />
                 </div>
                 <div className="col-span-2 md:col-span-1 md:col-start-3 md:row-start-1">
                   <QuantityField
-                    id={`quantity-${row.key}`}
+                    id={ids.quantity}
                     label={`Jumlah baris ${index + 1}`}
                     entry={row.quantity}
                     unit={item?.unit ?? ""}
                     disabled={!item}
+                    error={errorOf(ids.quantity)}
                     onChange={(quantity) => updateItem(row.key, { quantity })}
                   />
                 </div>
                 {/* Tempat beli: teks bebas karena pemasok tidak tetap. Nama yang pernah dipakai
                     muncul sebagai saran, tetapi nama baru tetap boleh diketik. */}
-                <div className="col-span-2 md:col-span-1 md:col-start-1 md:row-start-2">
+                <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-1 md:row-start-2">
+                  <Label htmlFor={ids.store} className={rowLabel}>
+                    Tempat beli
+                  </Label>
                   <Input
+                    id={ids.store}
                     aria-label={`Tempat beli baris ${index + 1}`}
                     list={STORE_OPTIONS_ID}
                     value={row.store}
                     maxLength={80}
                     autoComplete="off"
-                    placeholder="Tempat beli, misalnya Eceran"
                     onChange={(event) => updateItem(row.key, { store: event.target.value })}
                     className="h-11"
                   />
                 </div>
                 {/* Kedaluwarsa (Tahap 2 #10): wajib untuk barang mudah basi, opsional untuk yang lain. */}
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-2">
+                  <Label htmlFor={ids.expires} className={rowLabel}>
+                    {item?.requiresExpiry ? "Kedaluwarsa (wajib)" : "Kedaluwarsa (opsional)"}
+                  </Label>
                   <Input
+                    id={ids.expires}
                     type="date"
                     aria-label={`Kedaluwarsa baris ${index + 1}`}
+                    {...invalidProps(errorOf(ids.expires), ids.expires)}
                     value={row.expiresOn}
                     min={date}
                     required={item?.requiresExpiry}
                     onChange={(event) => updateItem(row.key, { expiresOn: event.target.value })}
                     className={cn("h-11", !row.expiresOn && "text-muted-foreground")}
                   />
-                  <p
-                    className={cn(
-                      "text-xs",
-                      item?.requiresExpiry && !row.expiresOn
-                        ? "font-medium text-warning"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {item?.requiresExpiry ? "Kedaluwarsa (wajib)" : "Kedaluwarsa (opsional)"}
-                  </p>
+                  <FieldError id={ids.expires} message={errorOf(ids.expires)} />
                 </div>
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-3 md:row-start-2">
+                  <Label htmlFor={ids.total} className={rowLabel}>
+                    Harga total
+                  </Label>
                   <MoneyInput
+                    id={ids.total}
                     aria-label={`Harga total baris ${index + 1}`}
+                    {...invalidProps(errorOf(ids.total), ids.total)}
                     value={row.lineTotal}
                     disabled={!item}
                     onChange={(lineTotal) => updateItem(row.key, { lineTotal })}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {unitPrice !== null
-                      ? `Harga total · ${formatPrice(Math.round(unitPrice * 100) / 100)} / ${unitLabel}`
-                      : "Harga total sesuai nota"}
-                  </p>
+                  <FieldError id={ids.total} message={errorOf(ids.total)} />
+                  {unitPrice !== null ? (
+                    <p className="text-xs text-muted-foreground">
+                      {formatPrice(Math.round(unitPrice * 100) / 100)} / {unitLabel}
+                    </p>
+                  ) : null}
                   {increase !== null ? (
                     <p className="flex items-start gap-1 text-xs font-medium text-warning">
                       <TrendingUp className="mt-px size-3.5 shrink-0" aria-hidden />
@@ -531,9 +633,9 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       </SectionCard>
 
       <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>
-        <FormError message={localError ?? (state && !state.ok ? state.message : null)} />
-        <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
-          <div className="px-fib-1 text-sm">
+        <FormError message={state && !state.ok ? state.message : null} />
+        <div className="flex items-center justify-between gap-fib-3">
+          <div className="text-sm">
             <p>
               Total nota <span className="font-semibold">{formatRupiah(totalAmount)}</span>
             </p>
@@ -541,23 +643,22 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               Jumlah harga barang {formatRupiah(linesTotal)}
             </p>
           </div>
-          <Button
-            className="h-11 px-fib-3"
-            disabled={pending || compressing}
-            onClick={() => {
-              const problem = check();
-              setLocalError(problem);
-              if (problem) {
-                toast.error(problem);
-              } else {
-                setConfirming(true);
-              }
-            }}
-          >
+          <div className="flex items-center gap-fib-3">
+            {problems.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => focusProblem(problems[0])}
+                className="text-sm font-medium text-destructive underline underline-offset-4 hover:text-foreground"
+              >
+                {problems.length} isian perlu diperbaiki
+              </button>
+            ) : null}
+            <Button className="h-11 px-fib-3" disabled={pending || compressing} onClick={handleSave}>
             <ButtonStatus pending={pending}>
-              {initial ? "Simpan perubahan" : "Simpan pembelian"}
-            </ButtonStatus>
-          </Button>
+                {initial ? "Simpan perubahan" : "Simpan pembelian"}
+              </ButtonStatus>
+            </Button>
+          </div>
         </div>
       </div>
 

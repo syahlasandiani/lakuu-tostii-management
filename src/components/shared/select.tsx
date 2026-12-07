@@ -16,6 +16,8 @@ type SelectProps = {
   disabled?: boolean;
   required?: boolean;
   "aria-label"?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
   className?: string;
   // Kelas untuk pembungkus, misalnya lebar.
   wrapperClassName?: string;
@@ -71,6 +73,8 @@ export function Select({
   disabled,
   required,
   "aria-label": ariaLabel,
+  "aria-invalid": invalid,
+  "aria-describedby": describedBy,
   className,
   wrapperClassName,
   children,
@@ -104,8 +108,10 @@ export function Select({
         <SelectPrimitive.Trigger
           id={id}
           aria-label={ariaLabel}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           className={cn(
-            "flex h-11 w-full items-center justify-between gap-fib-1 rounded-lg border border-input bg-card px-fib-2 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-ring",
+            "flex h-11 w-full items-center justify-between gap-fib-1 rounded-lg border border-input bg-card px-fib-2 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[state=open]:border-ring",
             className,
           )}
         >

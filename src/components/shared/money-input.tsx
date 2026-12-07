@@ -11,6 +11,8 @@ type MoneyInputProps = {
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
   // Bila diisi, nilai ikut terkirim bersama form (angka tanpa titik).
   name?: string;
 };
