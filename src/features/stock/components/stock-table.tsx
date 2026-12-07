@@ -12,7 +12,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Input } from "@/components/ui/input";
 import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
-import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
+import { StockStatusBadge, stockStatusColor } from "@/features/stock/components/stock-status-badge";
 import { stockStatusLabel } from "@/features/stock/lib/stock-status";
 import type { StockRow, StockStatus } from "@/features/stock/types";
 import { formatQuantity, formatRupiah } from "@/lib/format";
@@ -29,7 +29,13 @@ const statusFilters: { value: StatusFilter; label: string }[] = [
   { value: "out_of_stock", label: stockStatusLabel.out_of_stock },
 ];
 
+// Urutan bawaan: yang habis lalu stok rendah di atas, supaya tidak tenggelam di halaman berikutnya.
+const statusRank: Record<StockStatus, number> = { out_of_stock: 0, low_stock: 1, in_stock: 2 };
+const legendOrder: StockStatus[] = ["in_stock", "low_stock", "out_of_stock"];
+
 type StockTableProps = {
+  // Judul kartu, misalnya "Barang di Pusat".
+  title: string;
   rows: StockRow[];
   initialQuery?: string;
   initialStatus?: StatusFilter;
@@ -42,6 +48,7 @@ type StockTableProps = {
 };
 
 export function StockTable({
+  title,
   rows,
   initialQuery = "",
   initialStatus = "all",
@@ -65,7 +72,7 @@ export function StockTable({
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    return rows.filter(
+    const matches = rows.filter(
       (row) =>
         (status === "all" ||
           row.status === status ||
@@ -75,7 +82,37 @@ export function StockTable({
           row.name.toLowerCase().includes(keyword) ||
           row.code.toLowerCase().includes(keyword)),
     );
-  }, [rows, query, status, category]);
+    return opened
+      ? matches.toSorted((a, b) => statusRank[a.status] - statusRank[b.status])
+      : matches;
+  }, [rows, query, status, category, opened]);
+
+  const unpriced = rows.filter((row) => row.value === null).length;
+  // Jumlah barang per status di kepala kartu, pengganti kartu ringkasan terpisah.
+  const legend = (
+    <ul className="flex flex-wrap items-center gap-x-fib-3 gap-y-fib-1 text-sm">
+      <li className="text-muted-foreground">
+        <span className="font-medium text-foreground">{rows.length}</span> barang
+      </li>
+      {opened
+        ? legendOrder.map((key) => (
+            <li key={key} className="flex items-center gap-1.5">
+              <span
+                className={cn("size-2 shrink-0 rounded-full", stockStatusColor[key].dot)}
+                aria-hidden
+              />
+              <span className="text-muted-foreground">{stockStatusLabel[key]}</span>
+              <span className="font-medium">
+                {rows.filter((row) => row.status === key).length}
+              </span>
+            </li>
+          ))
+        : null}
+      {showValue && unpriced > 0 ? (
+        <li className="text-muted-foreground">{unpriced} belum ada harga</li>
+      ) : null}
+    </ul>
+  );
 
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
@@ -83,7 +120,7 @@ export function StockTable({
     `/super/stock/usage?${new URLSearchParams({ warehouse: String(warehouseId), item: String(itemId) })}`;
 
   return (
-    <SectionCard>
+    <SectionCard title={title} action={legend}>
       <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center">
         {opened ? (
           <>

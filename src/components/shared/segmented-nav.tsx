@@ -12,6 +12,10 @@ export type SegmentItem = {
   // Angka kecil di samping label, misalnya jumlah barang stok rendah.
   badge?: number;
   badgeLabel?: string;
+  // "danger" bila angkanya memuat sesuatu yang habis; bawaannya kuning.
+  badgeTone?: "warning" | "danger";
+  // Angka pendamping label, misalnya nilai stok lokasi itu.
+  note?: string;
 };
 
 // Pilihan segmen (spesifikasi 5.5) bergaya segmented control iOS: wadah abu, pilihan aktif berupa
@@ -57,11 +61,16 @@ export function SegmentedNav({
           >
             {item.icon ? <item.icon className="size-4 shrink-0" aria-hidden /> : null}
             {item.label}
+            {item.note ? (
+              <span className="text-xs font-normal text-muted-foreground">{item.note}</span>
+            ) : null}
             {item.badge ? (
               <span
                 className={cn(
                   "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs",
-                  "bg-warning-strong/20 text-warning",
+                  item.badgeTone === "danger"
+                    ? "bg-destructive-soft text-destructive"
+                    : "bg-warning-strong/20 text-warning",
                 )}
                 aria-label={item.badgeLabel}
               >
