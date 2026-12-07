@@ -133,7 +133,8 @@ export function CountGroups({
         aria-hidden
       >
         <span>Barang</span>
-        <span>Tercatat</span>
+        {/* Angka tercatat rata kanan, supaya dekat dengan kolom isian di sebelahnya. */}
+        <span className="text-right">Tercatat</span>
         <span>Sisa di gudang</span>
         <span>{lastColumn}</span>
       </div>

@@ -64,7 +64,7 @@ export function CountRow(props: CountRowProps) {
           <p className="text-xs text-muted-foreground">{item.code}</p>
         </div>
       </div>
-      <p id={`${countInputId(item)}-expected`} className="hidden text-sm md:block">
+      <p id={`${countInputId(item)}-expected`} className="hidden text-right text-sm md:block">
         <span className="sr-only">Tercatat </span>
         {expected}
       </p>

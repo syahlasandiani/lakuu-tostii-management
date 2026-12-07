@@ -433,7 +433,7 @@ function CountFormBody({
               <button
                 type="button"
                 onClick={jumpToInvalid}
-                className="text-sm font-medium text-destructive underline underline-offset-4 hover:text-foreground"
+                className="rounded-sm text-sm font-medium text-destructive underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {blockedCount} isian perlu diperbaiki
               </button>

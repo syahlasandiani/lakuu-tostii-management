@@ -648,7 +648,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               <button
                 type="button"
                 onClick={() => focusProblem(problems[0])}
-                className="text-sm font-medium text-destructive underline underline-offset-4 hover:text-foreground"
+                className="rounded-sm text-sm font-medium text-destructive underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {problems.length} isian perlu diperbaiki
               </button>
