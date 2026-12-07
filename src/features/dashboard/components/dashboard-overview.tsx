@@ -28,9 +28,6 @@ export async function DashboardOverview() {
   const pastDeadline = clockKey(now) >= DAILY_DEADLINE;
   const { label: monthLabel } = monthFromParam(today.slice(0, 7));
   const data = await getDashboard(db, user, today);
-  const lowTotal = data.lowStock.reduce((sum, row) => sum + row.count, 0);
-  const lowFirst = data.lowStock.find((row) => row.count > 0);
-  const lowLocations = data.lowStock.filter((row) => row.count > 0).length;
   // Angka bulan berjalan dihitung sampai hari ini, jadi periodenya ditulis lengkap: "1–21 November 2026".
   const dayOfMonth = Number(today.slice(8, 10));
   const period = dayOfMonth === 1 ? `1 ${monthLabel}` : `1–${dayOfMonth} ${monthLabel}`;
@@ -53,18 +50,12 @@ export async function DashboardOverview() {
         <TodayPill date={now} />
       </DashboardHeader>
 
-      {/* Empat angka ringkas sebaris: yang perlu perhatian dulu, lalu angka bulan berjalan. */}
+      {/* Tiga angka ringkas sebaris: yang perlu tindakan dulu (berlatar kuning bila ada), lalu angka
+          bulan berjalan. Stok rendah tidak diulang di sini; rinciannya di kartu Stok Rendah per Lokasi. */}
       <section
         aria-label={`Ringkasan ${period}`}
-        className="grid grid-cols-2 gap-fib-2 sm:gap-fib-3 lg:grid-cols-4"
+        className="grid grid-cols-3 gap-fib-3"
       >
-        <StatTile
-          label="Stok rendah atau habis"
-          value={`${lowTotal} barang`}
-          note={lowTotal > 0 ? `Di ${lowLocations} dari ${data.lowStock.length} lokasi` : undefined}
-          tone={lowTotal > 0 ? "warning" : undefined}
-          href={`/super/stock?status=restock${lowFirst ? `&warehouse=${lowFirst.warehouseId}` : ""}`}
-        />
         <StatTile
           label="Kiriman belum diterima"
           value={`${data.inTransit} kiriman`}
@@ -126,17 +117,23 @@ export async function DashboardOverview() {
                       );
                       return (
                         <td key={outlet.id} className={bodyCell}>
-                          {/* relative: teks khusus pembaca layar tetap di dalam tabel yang bisa
-                            digeser, tidak melebarkan halaman. */}
-                          <Link
-                            href={`/super/stock/counts/${outlet.id}?date=${date}`}
-                            className="relative inline-flex rounded-full transition-opacity hover:opacity-80"
-                          >
+                          {/* Hanya rekap terkirim (bisa dikoreksi) dan libur (bisa dibatalkan) yang
+                            membuka halaman koreksi; rekap yang belum dikirim tidak punya langkah
+                            lanjutan bagi Super Admin. relative: teks khusus pembaca layar tetap di
+                            dalam tabel yang bisa digeser, tidak melebarkan halaman. */}
+                          {day.count === "open" ? (
                             <StatusBadge {...status} />
-                            <span className="sr-only">
-                              , rekap stok {outlet.name} {formatDateKey(date)}
-                            </span>
-                          </Link>
+                          ) : (
+                            <Link
+                              href={`/super/stock/counts/${outlet.id}?date=${date}`}
+                              className="relative inline-flex rounded-full transition-opacity hover:opacity-80"
+                            >
+                              <StatusBadge {...status} />
+                              <span className="sr-only">
+                                , rekap stok {outlet.name} {formatDateKey(date)}
+                              </span>
+                            </Link>
+                          )}
                         </td>
                       );
                     })}
@@ -175,7 +172,7 @@ export async function DashboardOverview() {
                     </span>
                     <StatusBadge
                       tone={row.count > 0 ? "late" : "done"}
-                      label={row.count > 0 ? `${row.count} barang di bawah minimum` : "Aman"}
+                      label={row.count > 0 ? `${row.count} barang rendah atau habis` : "Aman"}
                     />
                   </Link>
                 </li>
