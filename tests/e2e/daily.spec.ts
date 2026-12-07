@@ -17,7 +17,7 @@ test("Super Admin melihat status rekap dan mengoreksi rekap stok", async ({ page
     .getByRole("link", { name: new RegExp(`rekap stok ${outlet.name} \\d`) })
     .filter({ visible: true })
     .first();
-  await expect(todayCell).toContainText(/Selesai|Tanpa perubahan/);
+  await expect(todayCell).toContainText(/Terkirim/);
 
   // Koreksi rekap stok dibuka dari tabel Dashboard.
   await todayCell.click();

@@ -7,11 +7,12 @@ import { TodayPill } from "@/components/shared/today-pill";
 import { Button } from "@/components/ui/button";
 import { HolidayButton } from "@/features/daily/components/holiday-button";
 import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
+import { countStatus, DAILY_DEADLINE } from "@/lib/count-status";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { listIncomingShipments } from "@/server/services/shipment-queries";
-import { previousDateKey, todayKey, toDbDate } from "@/server/time";
+import { clockKey, previousDateKey, todayKey, toDbDate } from "@/server/time";
 
 type Task = {
   title: string;
@@ -123,11 +124,12 @@ export async function OutletDashboard() {
       href: "/outlet/counts",
       action: "Isi",
       finished: holiday || Boolean(session),
-      status: holiday
-        ? { tone: "holiday", label: "Libur" }
-        : session
-          ? { tone: "done", label: "Terkirim" }
-          : { tone: "pending", label: "Belum dikirim" },
+      // Rinciannya (tanpa perubahan atau jumlah barang) ada di deskripsi kartu.
+      status: countStatus(
+        { date: today, status: session?.status ?? "open" },
+        today,
+        clockKey(new Date()) >= DAILY_DEADLINE,
+      ),
       description: holiday
         ? "Libur"
         : session

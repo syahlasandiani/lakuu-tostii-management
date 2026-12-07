@@ -3,12 +3,15 @@ import { Truck } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
+import { TodayPill } from "@/components/shared/today-pill";
 import { CountForm } from "@/features/stock/components/count/count-form";
-import { formatDateKey, formatUnit, weekdayOfKey } from "@/lib/format";
+import { DAILY_DEADLINE } from "@/lib/count-status";
+import { formatUnit } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCountSheet } from "@/server/dto/counts";
 import { allowedCountDates, pendingShipmentsUntil } from "@/server/services/counts";
+import { clockKey } from "@/server/time";
 
 // Rekap stok harian untuk gudang outlet milik admin yang login: hari ini, atau kemarin bila belum dikirim.
 export async function CountOverview({ date: requested }: { date: string | undefined }) {
@@ -33,11 +36,11 @@ export async function CountOverview({ date: requested }: { date: string | undefi
 
   return (
     <>
-      {/* Judul sama dengan nama menu; tanggal di bawahnya, supaya judul tidak patah dua baris di HP. */}
-      <PageHeader
-        title="Rekap Stok"
-        description={`${weekdayOfKey(date)}, ${formatDateKey(date)}`}
-      />
+      {/* Judul sama dengan nama menu; tanggal rekap di kanan seperti di Dashboard, supaya judul dan
+          tab sejajar dengan halaman lain. */}
+      <PageHeader title="Rekap Stok">
+        <TodayPill date={new Date(`${date}T12:00:00+07:00`)} />
+      </PageHeader>
       <SectionTabs section="outletRecap" />
       {pendingShipments > 0 && !sheet.session ? (
         <div
@@ -58,6 +61,7 @@ export async function CountOverview({ date: requested }: { date: string | undefi
         date={date}
         today={today}
         late={sheet.late}
+        pastDeadline={clockKey(new Date()) >= DAILY_DEADLINE}
         session={sheet.session}
         days={sheet.days}
         items={items}

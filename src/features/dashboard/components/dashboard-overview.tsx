@@ -8,28 +8,13 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { StatTile } from "@/components/shared/stat-tile";
 import { TodayPill } from "@/components/shared/today-pill";
 import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
+import { countStatus, DAILY_DEADLINE } from "@/lib/count-status";
 import { formatDateKey, formatDayMonthKey, formatRupiah, weekdayOfKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { getDashboard, type DayReport } from "@/server/services/dashboard-queries";
+import { getDashboard } from "@/server/services/dashboard-queries";
 import { clockKey, monthFromParam, todayKey } from "@/server/time";
-
-// Jam batas harian (spesifikasi 3.1): lewat pukul 23.00 rekap stok yang belum dikirim ditandai
-// "Belum selesai". Isian tidak dikunci karena jam.
-const DAILY_DEADLINE = "23:00";
-
-// Status rekap stok per tanggal (spesifikasi 3.8, tabel status laporan stok).
-function countTone(day: DayReport & { date: string }, today: string, pastDeadline: boolean) {
-  if (day.count === "holiday") return { tone: "holiday" as const, label: "Libur" };
-  if (day.count === "completed") {
-    return { tone: "done" as const, label: day.noChange ? "Tanpa perubahan" : "Selesai" };
-  }
-  const late = day.date < today || pastDeadline;
-  return late
-    ? { tone: "late" as const, label: "Belum selesai" }
-    : { tone: "idle" as const, label: "Belum diisi" };
-}
 
 // Dashboard Super Admin (spesifikasi 5.3): judul beserta kemajuan rekap stok hari ini, empat angka
 // ringkas, rekap stok 7 hari per outlet, dan stok rendah per lokasi. Hal yang perlu ditindaklanjuti
@@ -133,8 +118,12 @@ export async function DashboardOverview() {
                       </span>
                     </th>
                     {data.outlets.map((outlet) => {
-                      const day = { ...outlet.days[index], date };
-                      const status = countTone(day, today, pastDeadline && date === today);
+                      const day = outlet.days[index];
+                      const status = countStatus(
+                        { date, status: day.count, noChange: day.noChange },
+                        today,
+                        pastDeadline,
+                      );
                       return (
                         <td key={outlet.id} className={bodyCell}>
                           {/* relative: teks khusus pembaca layar tetap di dalam tabel yang bisa

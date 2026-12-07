@@ -44,14 +44,9 @@ import {
 import { isUnusualUsage } from "@/lib/usage-alert";
 import { roundQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
-import type { CountDayStatus, CountSheet } from "@/server/dto/counts";
+import type { CountSheet } from "@/server/dto/counts";
+import { countStatus } from "@/lib/count-status";
 import { ButtonStatus } from "@/components/shared/button-status";
-
-const dayStatusLabel: Record<CountDayStatus, string> = {
-  open: "Belum dikirim",
-  completed: "Terkirim",
-  holiday: "Libur",
-};
 
 type Surplus = { name: string; unit: string; expected: number; physical: number };
 // Pemakaian hari ini jauh di atas rata-rata 7 hari (Tahap 3 #11).
@@ -73,6 +68,7 @@ type CountFormProps = {
   date: string;
   today: string;
   late: boolean;
+  pastDeadline: boolean;
   session: CountSheet["session"];
   days: CountSheet["days"];
   items: CountItem[];
@@ -129,6 +125,7 @@ function CountFormBody({
   date,
   today,
   late,
+  pastDeadline,
   session,
   days,
   items,
@@ -308,7 +305,10 @@ function CountFormBody({
   return (
     <>
       <DayTabs
-        days={days.map((day) => ({ date: day.date, status: dayStatusLabel[day.status] }))}
+        days={days.map((day) => ({
+          date: day.date,
+          status: countStatus(day, today, pastDeadline).label,
+        }))}
         active={date}
         today={today}
         basePath="/outlet/counts"

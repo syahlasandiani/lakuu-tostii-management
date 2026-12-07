@@ -11,11 +11,12 @@ import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { CancelHolidayButton } from "@/features/daily/components/cancel-holiday-button";
 import { CountCorrection } from "@/features/daily/components/count-correction";
+import { countStatus, DAILY_DEADLINE } from "@/lib/count-status";
 import { formatClock, formatDateKey, formatUnit } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCorrectionCountSheet } from "@/server/dto/counts";
-import { isValidDateKey, todayKey, type DateKey } from "@/server/time";
+import { clockKey, isValidDateKey, todayKey, type DateKey } from "@/server/time";
 
 // Koreksi rekap stok satu outlet pada satu tanggal oleh Super Admin (spesifikasi 3.8 dan 5.3).
 // Super Admin tidak mengisi rekap: hanya laporan yang sudah dikirim yang bisa dikoreksi, dan libur
@@ -45,14 +46,15 @@ export async function CorrectionOverview({
   const holiday = session?.status === "holiday";
 
   // Status laporan karyawan: satu pil di kepala daftar, bukan kartu sendiri.
-  const status = holiday
-    ? { tone: "holiday" as const, label: "Libur" }
-    : session
-      ? {
-          tone: "done" as const,
-          label: `${session.noChange ? "Terkirim, tanpa perubahan" : "Terkirim"} · ${formatClock(new Date(session.completedAt))}`,
-        }
-      : { tone: "pending" as const, label: "Belum dikirim" };
+  const named = countStatus(
+    { date, status: session?.status ?? "open", noChange: session?.noChange },
+    today,
+    clockKey(new Date()) >= DAILY_DEADLINE,
+  );
+  const status =
+    session && !holiday
+      ? { ...named, label: `${named.label} · ${formatClock(new Date(session.completedAt))}` }
+      : named;
   const statusBar = (
     <div className="flex flex-wrap items-center gap-fib-1">
       <StatusBadge {...status} />
