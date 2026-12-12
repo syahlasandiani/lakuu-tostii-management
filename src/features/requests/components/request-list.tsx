@@ -9,7 +9,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
 import { RequestStatusBadge } from "@/features/requests/components/request-status";
-import { formatDateKey, formatDateTime, toDateKey } from "@/lib/format";
+import { formatDateKey, toDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { StockRequestRow } from "@/server/services/stock-request-queries";
 
@@ -18,41 +18,83 @@ function itemsLabel(row: StockRequestRow) {
   return more > 0 ? `${row.itemSummary} +${more} lainnya` : row.itemSummary;
 }
 
-// Satu baris per permintaan: barang yang diminta, nomor, siapa dan kapan, lalu statusnya.
-function RequestRows({
+// Tabel permintaan, sama bentuknya untuk admin outlet dan Super Admin (dan tab Kiriman). Status
+// permintaan yang menunggu menyebut lama menunggu; yang disetujui mengikuti status kirimannya.
+function RequestTable({
   rows,
   href,
-  showStatus,
+  showOutlet,
 }: {
   rows: StockRequestRow[];
   href: (id: number) => string;
-  showStatus: boolean;
+  showOutlet: boolean;
 }) {
+  const widths = showOutlet ? [18, 26, 12, 14, 18, 12] : [18, 34, 16, 20, 12];
   return (
-    <ul className="flex flex-col">
-      {rows.map((row) => (
-        <li key={row.id} className="border-b last:border-0">
-          <Link
-            href={href(row.id)}
-            className="flex items-center justify-between gap-fib-2 py-fib-2"
-          >
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="truncate font-medium">{itemsLabel(row)}</span>
-              <span className="text-xs text-muted-foreground">
-                {row.number} · diminta {row.requestedBy}, {formatDateTime(row.createdAt)}
-                {row.decidedBy && row.decidedAt
-                  ? ` · diputuskan ${row.decidedBy}, ${formatDateTime(row.decidedAt)}`
-                  : ""}
-              </span>
-              {showStatus ? (
-                <RequestStatusBadge status={row.status} shipmentStatus={row.shipmentStatus} />
-              ) : null}
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <table className="w-full table-fixed border-collapse">
+      <colgroup>
+        {widths.map((width, index) => (
+          <col key={index} style={{ width: `${width}%` }} />
+        ))}
+      </colgroup>
+      <thead>
+        <tr className={headRow}>
+          <th scope="col" className={headCell}>
+            Tanggal diminta
+          </th>
+          <th scope="col" className={headCell}>
+            Barang
+          </th>
+          {showOutlet ? (
+            <th scope="col" className={headCell}>
+              Outlet
+            </th>
+          ) : null}
+          <th scope="col" className={headCell}>
+            Diminta oleh
+          </th>
+          <th scope="col" className={headCell}>
+            Status
+          </th>
+          <th scope="col" className={headCell}>
+            <span className="sr-only">Rincian</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.id} className="relative border-b transition-colors hover:bg-surface/60">
+            <td className={cn(bodyCell, "whitespace-nowrap")}>
+              <p>{formatDateKey(toDateKey(row.createdAt))}</p>
+              <p className="text-xs text-muted-foreground">{row.number}</p>
+            </td>
+            <td className={cn(bodyCell, "truncate")} title={itemsLabel(row)}>
+              {itemsLabel(row)}
+            </td>
+            {showOutlet ? <td className={bodyCell}>{row.outlet}</td> : null}
+            <td className={bodyCell}>{row.requestedBy}</td>
+            <td className={bodyCell}>
+              <RequestStatusBadge
+                status={row.status}
+                shipmentStatus={row.shipmentStatus}
+                since={row.status === "pending" ? row.createdAt : undefined}
+              />
+            </td>
+            <td className={cn(bodyCell, "text-right")}>
+              {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
+              <Link
+                href={href(row.id)}
+                aria-label={`Rincian permintaan ${row.number} dari ${row.outlet}`}
+                className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
+              >
+                Rincian
+                <ChevronRight className="size-4" aria-hidden />
+              </Link>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -82,12 +124,12 @@ export function OutletRequestList({ rows }: { rows: StockRequestRow[] }) {
         </SectionCard>
       ) : (
         <SectionCard title={`Menunggu keputusan (${waiting.length})`}>
-          <RequestRows rows={waiting} href={href} showStatus={false} />
+          <RequestTable rows={waiting} href={href} showOutlet={false} />
         </SectionCard>
       )}
       {done.length > 0 ? (
         <SectionCard title="Riwayat (30 hari terakhir)">
-          <RequestRows rows={done} href={href} showStatus />
+          <RequestTable rows={done} href={href} showOutlet={false} />
         </SectionCard>
       ) : null}
     </>
@@ -100,8 +142,8 @@ type SuperRequestListProps = {
   outlet: string;
 };
 
-// Super Admin: permintaan yang menunggu keputusan, terlama di atas supaya tidak terlewat. Bentuknya
-// tabel yang sama dengan tab Kiriman; status menyebut lama menunggu. Permintaan yang sudah diputuskan tidak didaftar di sini: yang disetujui menjadi kiriman (menu
+// Super Admin: permintaan yang menunggu keputusan, terlama di atas supaya tidak terlewat.
+// Permintaan yang sudah diputuskan tidak didaftar di sini: yang disetujui menjadi kiriman (menu
 // Pengiriman, dengan tautan ke permintaannya), yang ditolak atau dibatalkan tercatat di Riwayat
 // Aktivitas.
 export function SuperRequestList({ pending, outlets, outlet }: SuperRequestListProps) {
@@ -130,67 +172,7 @@ export function SuperRequestList({ pending, outlets, outlet }: SuperRequestListP
         <EmptyState icon={PackagePlus} title="Tidak ada permintaan yang menunggu" />
       ) : (
         <SectionCard title={`Menunggu keputusan (${pending.length})`}>
-          <table className="w-full table-fixed border-collapse">
-            <colgroup>
-              {[18, 26, 12, 14, 18, 12].map((width, index) => (
-                <col key={index} style={{ width: `${width}%` }} />
-              ))}
-            </colgroup>
-            <thead>
-              <tr className={headRow}>
-                <th scope="col" className={headCell}>
-                  Tanggal diminta
-                </th>
-                <th scope="col" className={headCell}>
-                  Barang
-                </th>
-                <th scope="col" className={headCell}>
-                  Outlet
-                </th>
-                <th scope="col" className={headCell}>
-                  Diminta oleh
-                </th>
-                <th scope="col" className={headCell}>
-                  Status
-                </th>
-                <th scope="col" className={headCell}>
-                  <span className="sr-only">Rincian</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pending.map((row) => (
-                <tr
-                  key={row.id}
-                  className="relative border-b transition-colors hover:bg-surface/60"
-                >
-                  <td className={cn(bodyCell, "whitespace-nowrap")}>
-                    <p>{formatDateKey(toDateKey(row.createdAt))}</p>
-                    <p className="text-xs text-muted-foreground">{row.number}</p>
-                  </td>
-                  <td className={cn(bodyCell, "truncate")} title={itemsLabel(row)}>
-                    {itemsLabel(row)}
-                  </td>
-                  <td className={bodyCell}>{row.outlet}</td>
-                  <td className={bodyCell}>{row.requestedBy}</td>
-                  <td className={bodyCell}>
-                    <RequestStatusBadge status={row.status} since={row.createdAt} />
-                  </td>
-                  <td className={cn(bodyCell, "text-right")}>
-                    {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
-                    <Link
-                      href={`/super/stock/requests/${row.id}`}
-                      aria-label={`Rincian permintaan ${row.number} dari ${row.outlet}`}
-                      className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
-                    >
-                      Rincian
-                      <ChevronRight className="size-4" aria-hidden />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <RequestTable rows={pending} href={(id) => `/super/stock/requests/${id}`} showOutlet />
         </SectionCard>
       )}
     </>

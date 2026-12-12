@@ -22,6 +22,12 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await expect(lakuu.getByText("Permintaan terkirim ke Super Admin.")).toBeVisible();
   await expect(lakuu.locator("h1").getByText("Diminta", { exact: true })).toBeVisible();
   const requestId = new URL(lakuu.url()).pathname.split("/").pop();
+  // Daftar outlet berbentuk tabel yang sama dengan Super Admin.
+  await lakuu.goto("/outlet/requests");
+  await expect(lakuu.getByRole("columnheader", { name: "Diminta oleh" }).first()).toBeVisible();
+  await expect(
+    lakuu.getByRole("link", { name: /^Rincian permintaan PS-.* dari Lakuu$/ }).first(),
+  ).toBeVisible();
 
   await signIn(page, SUPER);
   // Daftar permintaan Super Admin berbentuk tabel seperti tab Kiriman.
@@ -52,7 +58,7 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await expect(page.getByRole("link", { name: /^Permintaan PS-/ })).toBeVisible();
 
   // Outlet melihat permintaannya disetujui, dan aktivitasnya tercatat di riwayat outlet.
-  await lakuu.reload();
+  await lakuu.goto(`/outlet/requests/${requestId}`);
   // Setelah disetujui, status permintaan mengikuti kirimannya: baru disiapkan, belum hijau.
   await expect(lakuu.locator("h1").getByText("Disiapkan", { exact: true })).toBeVisible();
   // Kartu kiriman hanya menyebut nomornya; kata "Dikirim" baru muncul setelah barang berangkat.
