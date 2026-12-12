@@ -95,6 +95,14 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
         </SectionCard>
       ) : null}
 
+      {request.cancelled ? (
+        <SectionCard>
+          <p className="text-sm">
+            Dibatalkan {request.cancelled.by ?? ""}, {formatDateTime(request.cancelled.at)}.
+          </p>
+        </SectionCard>
+      ) : null}
+
       {approved && request.shipment && shipmentHref ? (
         <SectionCard>
           <Link href={shipmentHref} className="flex items-center justify-between gap-fib-2">

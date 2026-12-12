@@ -109,6 +109,8 @@ export type StockRequestDetail = {
   decidedBy: string | null;
   decidedAt: Date | null;
   decisionNote: string | null;
+  // Siapa dan kapan permintaan dibatalkan (dari Riwayat Aktivitas); null bila tidak dibatalkan.
+  cancelled: { by: string | null; at: Date } | null;
   // Kiriman yang dibuat dari permintaan ini (bila disetujui).
   shipment: { id: number; number: string; status: ShipmentDisplayStatus } | null;
   items: {
@@ -155,10 +157,26 @@ async function loadDetail(tx: Tx, where: Prisma.StockRequestWhereInput) {
   });
 }
 
-function toDetail(
+// Pembatalan tidak menyimpan pelakunya di tabel permintaan (kolom "diputuskan" khusus Super Admin),
+// jadi nama dan waktunya dibaca dari catatan Riwayat Aktivitas saat permintaan dibatalkan.
+async function findCancellation(tx: Tx, requestId: number) {
+  const log = await tx.auditLog.findFirst({
+    where: {
+      tableName: "stock_requests",
+      recordId: String(requestId),
+      newValues: { path: ["status"], equals: "cancelled" },
+    },
+    orderBy: { changedAt: "desc" },
+    select: { changedAt: true, changedBy: { select: { name: true } } },
+  });
+  return log ? { by: log.changedBy?.name ?? null, at: log.changedAt } : null;
+}
+
+async function toDetail(
+  tx: Tx,
   request: NonNullable<Awaited<ReturnType<typeof loadDetail>>>,
   stock: ((itemId: number) => string) | null,
-): StockRequestDetail {
+): Promise<StockRequestDetail> {
   const sent = new Map(
     request.shipment?.items.map((line) => [line.itemId, line.quantity.toString()]) ?? [],
   );
@@ -174,6 +192,7 @@ function toDetail(
     decidedBy: request.decidedBy?.name ?? null,
     decidedAt: request.decidedAt,
     decisionNote: request.decisionNote,
+    cancelled: request.status === "cancelled" ? await findCancellation(tx, request.id) : null,
     shipment: request.shipment
       ? {
           id: request.shipment.id,
@@ -212,7 +231,11 @@ export async function getStockRequestDetail(
   assertSuperAdmin(user);
   const request = await loadDetail(tx, { id: requestId });
   if (!request) return null;
-  return toDetail(request, request.status === "pending" ? await centralAvailable(tx, today) : null);
+  return toDetail(
+    tx,
+    request,
+    request.status === "pending" ? await centralAvailable(tx, today) : null,
+  );
 }
 
 // Admin outlet hanya boleh membuka permintaan outletnya sendiri; yang lain dianggap tidak ada.
@@ -230,7 +253,7 @@ export async function getOutletRequest(
     const levels = await getStockLevels(tx, warehouseId, today);
     stock = (itemId) => levels.get(itemId) ?? "0";
   }
-  return toDetail(request, stock);
+  return toDetail(tx, request, stock);
 }
 
 // Isi awal form kiriman saat Super Admin memproses permintaan: outlet tujuan, catatan, dan barang

@@ -122,3 +122,20 @@ test("form permintaan menandai kolom yang salah dan tidak menawarkan barang dua 
   await second.fill("Gula pasir");
   await expect(page.getByRole("option", { name: /^Gula pasir/ })).toHaveCount(0);
 });
+
+// Permintaan yang dibatalkan menyebut siapa yang membatalkan dan kapan (dari Riwayat Aktivitas).
+test("permintaan yang dibatalkan menyebut siapa yang membatalkan", async ({ page }) => {
+  await signIn(page, LAKUU);
+  await page.goto("/outlet/requests/new");
+  await page.waitForLoadState("networkidle");
+  await chooseItem(page, "Barang baris 1", "Gula pasir");
+  await page.getByLabel("Jumlah baris 1").fill("1");
+  await page.getByRole("button", { name: "Kirim permintaan" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
+  await expect(page.locator("h1").getByText("Diminta", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Batalkan permintaan" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, batalkan" }).click();
+  await expect(page.locator("h1").getByText("Dibatalkan", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Dibatalkan Admin Lakuu, /)).toBeVisible();
+});
