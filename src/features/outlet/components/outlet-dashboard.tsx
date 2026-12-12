@@ -18,7 +18,8 @@ import { clockKey, todayKey, toDbDate } from "@/server/time";
 type Task = {
   title: string;
   icon: LucideIcon;
-  description: string;
+  // Hanya bila menambah fakta di luar label status (jumlah, tanggal, atau yang harus didahulukan).
+  description?: string;
   status: { tone: StatusTone; label: string };
   finished: boolean;
   href: string;
@@ -42,7 +43,9 @@ function TaskCard({ task }: { task: Task }) {
       </div>
       <div className="flex flex-col gap-0.5">
         <h2 className="text-lg font-semibold">{task.title}</h2>
-        <p className="text-sm text-muted-foreground">{task.description}</p>
+        {task.description ? (
+          <p className="text-sm text-muted-foreground">{task.description}</p>
+        ) : null}
       </div>
       <Button
         asChild
@@ -106,21 +109,21 @@ export async function OutletDashboard() {
         action: "Isi",
         finished: holiday || Boolean(session),
         blocked: !session && blockedUntil(today),
-        // Rinciannya (tanpa perubahan atau jumlah barang) ada di deskripsi kartu.
+        // Label menyebut statusnya; deskripsi hanya menambah rincian (jumlah barang diubah atau
+        // kiriman yang harus diterima dulu), tidak mengulang label.
         status: countStatus(
           { date: today, status: session?.status ?? "open" },
           today,
           clockKey(new Date()) >= DAILY_DEADLINE,
         ),
-        description: holiday
-          ? "Libur"
-          : session
+        description:
+          session && !holiday
             ? session.noChange
-              ? "Terkirim, tanpa perubahan"
-              : `Terkirim, ${filledItems} barang diubah`
-            : blockedUntil(today)
+              ? "Tanpa perubahan"
+              : `${filledItems} barang diubah`
+            : !session && blockedUntil(today)
               ? "Terima kiriman dulu"
-              : "Belum dikirim",
+              : undefined,
       };
 
   // Kiriman diterima dulu, karena rekap stok ditolak selama masih ada kiriman yang belum diterima.
@@ -132,11 +135,12 @@ export async function OutletDashboard() {
       href: waiting === 1 ? `/outlet/shipments/${waitingRows[0].id}` : "/outlet/shipments",
       action: "Periksa",
       finished: waiting === 0,
+      // Tidak ada kiriman bukan tugas yang selesai: abu, bukan hijau.
       status:
         waiting > 0
           ? { tone: "pending", label: "Menunggu diterima" }
-          : { tone: "done", label: "Selesai" },
-      description: waiting > 0 ? `${waiting} kiriman menunggu diperiksa` : "Tidak ada kiriman",
+          : { tone: "idle", label: "Tidak ada kiriman" },
+      description: waiting > 0 ? `${waiting} kiriman menunggu diperiksa` : undefined,
     },
     recap,
   ];
