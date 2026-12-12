@@ -135,7 +135,7 @@ export async function OutletDashboard() {
         : session
           ? session.noChange
             ? "Terkirim, tanpa perubahan"
-            : `Terkirim, ${filledItems} barang`
+            : `Terkirim, ${filledItems} barang diubah`
           : waiting > 0
             ? "Terima kiriman dulu"
             : "Belum dikirim",

@@ -402,7 +402,8 @@ function CountFormBody({
                 key={item.code}
                 item={item}
                 entry={getEntry(item.code)}
-                disabled={locked || pending}
+                disabled={pending}
+                readOnly={locked}
                 onChange={(entry) => setEntry(item.code, entry)}
               />
             )}

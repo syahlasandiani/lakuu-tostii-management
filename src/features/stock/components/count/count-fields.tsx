@@ -32,6 +32,8 @@ export type CountRowProps = {
   item: CountItem;
   entry: CountEntry;
   disabled: boolean;
+  // Rekap yang sudah terkirim: angka tetap terbaca penuh seperti teks, bukan kolom mati yang pudar.
+  readOnly?: boolean;
   onChange: (entry: CountEntry) => void;
   // Opname Pusat: kolom terakhir berisi selisih (kurang, lebih, atau sesuai), bukan barang terpakai.
   difference?: boolean;
@@ -44,6 +46,7 @@ export function CountInput({
   item,
   entry,
   disabled,
+  readOnly = false,
   onChange,
   className,
 }: CountRowProps & { className?: string }) {
@@ -57,11 +60,16 @@ export function CountInput({
         autoComplete="off"
         value={entry.text}
         disabled={disabled}
+        readOnly={readOnly}
+        // Terkunci dan kosong berarti sama dengan catatan: angka tercatat tampil samar.
+        placeholder={readOnly ? String(item.expected).replace(".", ",") : undefined}
         aria-invalid={invalid}
         aria-describedby={`${countInputId(item)}-unit ${countInputId(item)}-expected ${countInputId(item)}-feedback`}
         onChange={(event) => onChange({ text: event.target.value })}
-        onBlur={() => onChange({ text: rewriteQuantity(entry.text) })}
-        className="h-11 pr-16 text-right"
+        onBlur={() => {
+          if (!readOnly) onChange({ text: rewriteQuantity(entry.text) });
+        }}
+        className="h-11 pr-16 text-right read-only:border-transparent read-only:bg-transparent"
       />
       <span
         id={`${countInputId(item)}-unit`}
@@ -79,7 +87,7 @@ export function CountFeedback({
   item,
   entry,
   difference = false,
-}: Omit<CountRowProps, "disabled" | "onChange">) {
+}: Omit<CountRowProps, "disabled" | "readOnly" | "onChange">) {
   const result = resolveEntry(item, entry);
 
   if (result.kind === "invalid") {

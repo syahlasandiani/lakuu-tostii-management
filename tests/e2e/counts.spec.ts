@@ -66,7 +66,8 @@ test("admin outlet mengirim rekap stok: terpakai, selisih, lalu terkunci", async
   await surplus.getByRole("button", { name: "Ya, sudah benar" }).click();
 
   await expect(page.getByText(/Rekap stok .* terkirim\./)).toBeVisible();
-  await expect(page.getByLabel("Gula pasir")).toBeDisabled();
+  // Terkunci: angka tetap terbaca penuh, tetapi tidak bisa diubah.
+  await expect(page.getByLabel("Gula pasir")).not.toBeEditable();
   await expect(page.getByRole("button", { name: "Kirim laporan" })).toHaveCount(0);
 
   // Tetap terkunci setelah dimuat ulang.
