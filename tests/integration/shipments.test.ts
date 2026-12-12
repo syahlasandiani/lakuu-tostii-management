@@ -133,6 +133,43 @@ describe("pengiriman Pusat ke outlet", () => {
     expect(await db.shipmentItem.count({ where: { itemId } })).toBe(0);
   });
 
+  it("menyebut semua barang yang stok Pusat-nya kurang dalam satu pesan", async () => {
+    await inRollback(async (tx) => {
+      const { user, pusat, tostii, lakuu, gula } = await setup(tx);
+      const kopi = await tx.item.create({
+        data: { code: "UJI-KOPI", name: "Kopi uji", categoryId: gula.categoryId, unit: "kg" },
+      });
+      await tx.warehouseItem.createMany({
+        data: [pusat, tostii, lakuu].map((warehouse) => ({
+          itemId: kopi.id,
+          warehouseId: warehouse.id,
+        })),
+      });
+      await addPurchaseMovement(tx, {
+        userId: user.userId,
+        itemId: gula.id,
+        warehouseId: pusat.id,
+        quantity: "5",
+        date: "2026-10-10",
+      });
+      await expect(
+        createShipment(tx, user, {
+          date: "2026-10-12",
+          toWarehouseId: tostii.id,
+          note: null,
+          items: [
+            { itemId: gula.id, quantity: "8" },
+            { itemId: kopi.id, quantity: "1" },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        code: "CENTRAL_STOCK_SHORT",
+        message:
+          "Stok Pusat tidak cukup untuk Gula uji (tersedia 5 kg) dan Kopi uji (tersedia 0 kg).",
+      });
+    });
+  });
+
   it("menolak kiriman bertanggal mundur yang membuat stok Pusat minus sesudahnya", async () => {
     await inRollback(async (tx) => {
       const { user, pusat, tostii, lakuu, gula } = await setup(tx);

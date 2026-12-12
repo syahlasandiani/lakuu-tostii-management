@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState, startTransition } from "react";
-import { ArrowRight, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRight, Plus, Trash2 } from "lucide-react";
 
 import { formatPersonName } from "@/lib/person-name";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,8 @@ import type { ShipmentDetail, ShipmentFormOptions } from "@/server/services/ship
 import type { RequestForShipment } from "@/server/services/stock-request-queries";
 import { ButtonStatus } from "@/components/shared/button-status";
 
-type Problem = { id: string; message: string };
+// live: galat yang tampil sejak diketik (jumlah melebihi stok Pusat), tidak menunggu tombol ditekan.
+type Problem = { id: string; message: string; live?: boolean };
 
 // Id kolom per baris, dipakai untuk penanda galat dan lompatan fokus.
 const fieldId = {
@@ -46,8 +47,8 @@ type ShipmentFormProps = {
   options: ShipmentFormOptions;
   initial: ShipmentDetail | null;
   today: string;
-  // Kiriman baru untuk memenuhi permintaan outlet: outlet tujuan terkunci, barang dan jumlah terisi
-  // dari permintaan (boleh dikurangi atau dibuang).
+  // Kiriman baru untuk memenuhi permintaan outlet: outlet tujuan terkunci, barang terisi dari
+  // permintaan dan jumlahnya sebanyak yang bisa dikirim Pusat (boleh dikurangi; 0 = tidak dikirim).
   request?: RequestForShipment | null;
 };
 
@@ -57,6 +58,12 @@ let counter = 0;
 const nextKey = () => `row-${++counter}`;
 const newRow = (): ItemRow => ({ key: nextKey(), itemId: "", quantity: emptyQuantityEntry });
 
+// Jumlah awal untuk barang permintaan: yang diminta, atau sisa stok Pusat bila lebih sedikit.
+function startingQuantity(requested: string, centralStock: string | undefined) {
+  const available = Math.max(Number(centralStock ?? 0), 0);
+  return Number(requested) <= available ? requested : String(available);
+}
+
 export function ShipmentForm({ options, initial, today, request = null }: ShipmentFormProps) {
   const [date, setDate] = useState(initial?.date ?? today);
   const [toWarehouseId, setToWarehouseId] = useState(
@@ -64,13 +71,23 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
   );
   const [note, setNote] = useState(initial?.note ?? "");
   const [carrierName, setCarrierName] = useState(initial?.carrierName ?? "");
-  const [items, setItems] = useState<ItemRow[]>(
-    (initial ?? request)?.items.map((line, index) => ({
-      key: `item-${index}`,
-      itemId: String(line.itemId),
-      quantity: { text: line.quantity.replace(".", ",") },
-    })) ?? [{ ...newRow(), key: "item-0" }],
-  );
+  const [items, setItems] = useState<ItemRow[]>(() => {
+    const lines = initial?.items ?? request?.items;
+    if (!lines) return [{ ...newRow(), key: "item-0" }];
+    return lines.map((line, index) => {
+      const text = initial
+        ? line.quantity
+        : startingQuantity(
+            line.quantity,
+            options.items.find((item) => item.id === line.itemId)?.centralStock,
+          );
+      return {
+        key: `item-${index}`,
+        itemId: String(line.itemId),
+        quantity: { text: text.replace(".", ",") },
+      };
+    });
+  });
   // Sesudah tombol ditekan sekali, galat tampil di kolomnya dan hilang begitu kolomnya diperbaiki.
   const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -95,6 +112,19 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
     () => new Map(request?.items.map((line) => [String(line.itemId), Number(line.quantity)]) ?? []),
     [request],
   );
+
+  // Stok Pusat yang bisa dikirim untuk satu barang.
+  function availableOf(itemId: string) {
+    const item = itemById.get(itemId);
+    return item ? Number(item.centralStock) + (previousQuantity.get(itemId) ?? 0) : null;
+  }
+
+  // Barang dari permintaan boleh diisi 0: barang itu tidak dikirim dan tidak ikut disimpan.
+  function isSkipped(row: ItemRow) {
+    if (initial || !request || !requested.has(row.itemId)) return false;
+    const quantity = resolveQuantityEntry(row.quantity);
+    return quantity.kind === "ready" && quantity.value === 0;
+  }
 
   function updateRow(key: string, patch: Partial<ItemRow>) {
     setItems((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -122,15 +152,35 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
         });
       used.add(row.itemId);
       const quantity = resolveQuantityEntry(row.quantity);
+      const available = availableOf(row.itemId);
       if (quantity.kind === "invalid")
         problems.push({ id: fieldId.quantity(row.key), message: quantity.message });
+      else if (isSkipped(row)) continue;
       else if (quantity.kind !== "ready" || quantity.value <= 0)
-        problems.push({ id: fieldId.quantity(row.key), message: "Isi jumlah lebih dari 0." });
+        problems.push({
+          id: fieldId.quantity(row.key),
+          message:
+            request && requested.has(row.itemId)
+              ? "Isi jumlah kirim, atau 0 bila tidak dikirim."
+              : "Isi jumlah lebih dari 0.",
+        });
+      else if (available !== null && quantity.value > available)
+        problems.push({
+          id: fieldId.quantity(row.key),
+          message: "Melebihi stok Pusat.",
+          live: true,
+        });
     }
+    // Semua barang permintaan diisi 0: tidak ada yang dikirim.
+    if (items.length > 0 && items.every(isSkipped))
+      problems.push({
+        id: fieldId.quantity(items[0].key),
+        message: "Kirim paling sedikit satu barang, atau tolak permintaannya.",
+      });
     return problems;
   }
 
-  const problems = attempted ? check() : [];
+  const problems = attempted ? check() : check().filter((problem) => problem.live);
   const errorOf = (id: string) => problems.find((problem) => problem.id === id)?.message;
 
   // Membawa ke kolom salah pertama.
@@ -156,7 +206,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
     form.set("toWarehouseId", toWarehouseId);
     form.set("note", note);
     form.set("carrierName", carrierName);
-    for (const row of items) {
+    for (const row of items.filter((row) => !isSkipped(row))) {
       const quantity = resolveQuantityEntry(row.quantity);
       form.append("itemId", row.itemId);
       form.append("quantity", quantity.kind === "ready" ? quantity.text : "");
@@ -255,12 +305,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
         <ul className="flex flex-col gap-fib-1">
           {items.map((row, index) => {
             const item = itemById.get(row.itemId);
-            const available = item
-              ? Number(item.centralStock) + (previousQuantity.get(row.itemId) ?? 0)
-              : null;
-            const quantity = resolveQuantityEntry(row.quantity);
-            const over =
-              available !== null && quantity.kind === "ready" && quantity.value > available;
+            const available = availableOf(row.itemId);
             return (
               <li
                 key={row.key}
@@ -338,11 +383,8 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                     disabled={!item}
                     onChange={(entry) => updateRow(row.key, { quantity: entry })}
                   />
-                  {over ? (
-                    <p className="flex items-center gap-1 text-xs text-warning">
-                      <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-                      Melebihi stok Pusat yang tersedia
-                    </p>
+                  {isSkipped(row) && !errorOf(fieldId.quantity(row.key)) ? (
+                    <p className="text-xs text-muted-foreground">Tidak dikirim</p>
                   ) : null}
                 </div>
               </li>
@@ -368,7 +410,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             Pusat <ArrowRight className="size-4 text-muted-foreground" aria-hidden />{" "}
             {destination?.name ?? <span className="text-muted-foreground">Pilih outlet</span>}
             <span className="text-muted-foreground">
-              · {items.filter((row) => row.itemId).length} barang
+              · {items.filter((row) => row.itemId && !isSkipped(row)).length} barang
             </span>
           </p>
           <div className="flex items-center gap-fib-3">
@@ -403,19 +445,30 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             Pengantar <span className="font-medium">{formatPersonName(carrierName)}</span>
           </p>
           <ul className="list-disc pl-fib-3 text-sm">
-            {items.map((row) => {
-              const item = itemById.get(row.itemId);
-              const quantity = resolveQuantityEntry(row.quantity);
-              return (
-                <li key={row.key}>
-                  {item?.name}{" "}
-                  {quantity.kind === "ready"
-                    ? formatQuantity(quantity.value, formatUnit(item?.unit ?? ""))
-                    : ""}
-                </li>
-              );
-            })}
+            {items
+              .filter((row) => !isSkipped(row))
+              .map((row) => {
+                const item = itemById.get(row.itemId);
+                const quantity = resolveQuantityEntry(row.quantity);
+                return (
+                  <li key={row.key}>
+                    {item?.name}{" "}
+                    {quantity.kind === "ready"
+                      ? formatQuantity(quantity.value, formatUnit(item?.unit ?? ""))
+                      : ""}
+                  </li>
+                );
+              })}
           </ul>
+          {items.some(isSkipped) ? (
+            <p className="text-sm text-muted-foreground">
+              Tidak dikirim:{" "}
+              {items
+                .filter(isSkipped)
+                .map((row) => itemById.get(row.itemId)?.name)
+                .join(", ")}
+            </p>
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button onClick={submit}>Ya, siapkan</Button>

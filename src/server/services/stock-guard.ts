@@ -70,7 +70,8 @@ export async function lowestBalanceFrom(
 
 // Pemeriksaan stok Pusat (spesifikasi 3.7, A5): dijalankan setelah mutasi ditulis di dalam
 // transaksi. Bila saldo akhir hari Pusat minus pada tanggal mana pun sejak `fromDate`, seluruh
-// transaksi dibatalkan. Pesan menyebut barang pertama; rinciannya memuat semua barang yang kurang.
+// transaksi dibatalkan. Pesan menyebut semua barang yang kurang beserta stok yang tersedia, supaya
+// semuanya bisa diperbaiki sekaligus.
 // `requested`: jumlah yang diminta per barang dalam dokumen ini, supaya "tersedia" bisa dihitung.
 export async function assertCentralNotNegative(
   tx: Tx,
@@ -93,13 +94,22 @@ export async function assertCentralNotNegative(
     ).toString();
     short.push({ itemId, name: item.name, unit: item.unit, available });
   }
-  if (short.length > 0) {
+  if (short.length === 1) {
     const [first] = short;
     throw new BusinessError(
       "CENTRAL_STOCK_SHORT",
       `Stok Pusat tidak cukup untuk ${first.name}. Tersedia ${formatQuantity(Number(first.available), first.unit)}.`,
       { short },
     );
+  }
+  if (short.length > 1) {
+    const names = short.map(
+      (line) => `${line.name} (tersedia ${formatQuantity(Number(line.available), line.unit)})`,
+    );
+    const listed = `${names.slice(0, -1).join(", ")}${names.length > 2 ? "," : ""} dan ${names.at(-1)}`;
+    throw new BusinessError("CENTRAL_STOCK_SHORT", `Stok Pusat tidak cukup untuk ${listed}.`, {
+      short,
+    });
   }
 }
 

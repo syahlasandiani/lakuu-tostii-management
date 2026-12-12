@@ -57,12 +57,21 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
   await expect(page.getByRole("link", { name: "Ubah" })).toHaveCount(0);
 });
 
-test("pengiriman melebihi stok Pusat ditolak dengan pesan yang jelas", async ({ page }) => {
+test("jumlah melebihi stok Pusat ditandai di kolomnya dan tidak bisa disiapkan", async ({
+  page,
+}) => {
   await signIn(page, SUPER);
-  await fillShipment(page, "Tostii", "999999");
-  await expect(
-    page.locator("main").getByText(/Stok Pusat tidak cukup untuk Gula pasir\. Tersedia/),
-  ).toBeVisible();
+  await page.goto("/super/stock/shipments/new");
+  await page.waitForLoadState("networkidle");
+  await chooseOption(page.getByLabel("Outlet tujuan"), "Tostii");
+  await page.getByLabel("Pengantar").fill("Fasya");
+  await chooseItem(page, "Barang baris 1", "Gula pasir");
+  await page.getByLabel("Jumlah baris 1").fill("999999");
+  // Galat muncul begitu diketik, tidak menunggu tombol ditekan.
+  await expect(page.getByText("Melebihi stok Pusat.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Jumlah baris 1")).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Siapkan kiriman" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/super\/stock\/shipments\/new$/);
 });
 
