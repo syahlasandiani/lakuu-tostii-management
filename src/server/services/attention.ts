@@ -294,8 +294,9 @@ async function centralAttention(tx: Tx, today: DateKey): Promise<AttentionItem[]
   return items;
 }
 
-// Lonceng admin outlet: hal di outletnya sendiri yang perlu ditindaklanjuti, sama dengan kartu tugas
-// di Dashboard outlet: kiriman yang belum diterima dan rekap stok kemarin yang belum dikirim.
+// Lonceng admin outlet: hal di outletnya sendiri yang perlu ditindaklanjuti (kiriman yang belum
+// diterima dan rekap stok kemarin yang belum dikirim, sama dengan kartu tugas di Dashboard outlet),
+// ditambah pengingat dan kabar dari outletExtras. Kabar dipisahkan di lonceng (toBellItems).
 export async function getOutletAttentionItems(
   tx: Tx,
   user: UserContext,

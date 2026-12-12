@@ -218,3 +218,37 @@ export function toActionItem(item: AttentionItem): ActionItem {
     actionLabel: "Putuskan",
   };
 }
+
+// Kabar untuk admin outlet (permintaan ditolak, kiriman dibatalkan): tidak menuntut tindakan, jadi
+// tidak ikut angka lonceng dan tampil terpisah di bawahnya.
+const NEWS_KINDS: AttentionItem["kind"][] = ["request_rejected", "shipment_cancelled"];
+
+// Isi lonceng: hal yang perlu ditindaklanjuti (dihitung di angka lonceng) dan kabar. Kabar sejenis
+// yang lebih dari satu digabung jadi satu baris menuju daftarnya, supaya lonceng tidak memanjang.
+export function toBellItems(items: AttentionItem[]): { actions: ActionItem[]; news: ActionItem[] } {
+  const actions = items.filter((item) => !NEWS_KINDS.includes(item.kind)).map(toActionItem);
+  const rejected = items.filter((item) => item.kind === "request_rejected");
+  const cancelled = items.filter((item) => item.kind === "shipment_cancelled");
+  const news: ActionItem[] = [];
+  if (rejected.length === 1) news.push(toActionItem(rejected[0]));
+  if (rejected.length > 1) {
+    news.push({
+      key: "rejected-all",
+      icon: Ban,
+      title: `${rejected.length} permintaan ditolak`,
+      href: "/outlet/requests",
+      actionLabel: "Lihat",
+    });
+  }
+  if (cancelled.length === 1) news.push(toActionItem(cancelled[0]));
+  if (cancelled.length > 1) {
+    news.push({
+      key: "cancelled-all",
+      icon: Ban,
+      title: `${cancelled.length} kiriman dibatalkan`,
+      href: "/outlet/shipments",
+      actionLabel: "Lihat",
+    });
+  }
+  return { actions, news };
+}

@@ -13,13 +13,44 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { toActionItem } from "@/features/dashboard/lib/attention";
+import { toBellItems, type ActionItem } from "@/features/dashboard/lib/attention";
 import { cn } from "@/lib/utils";
 import type { AttentionItem } from "@/server/services/attention";
 
-// Lonceng di bilah atas: hal yang perlu ditindaklanjuti, sama dengan daftar di Dashboard.
+// Satu baris lonceng: ikon bulat, judul, dan rincian kecil, menuju halaman urusannya. Kabar memakai
+// ikon abu karena tidak menuntut tindakan.
+function BellRow({ item, news }: { item: ActionItem; news?: boolean }) {
+  return (
+    <DropdownMenuItem asChild className="items-start gap-fib-2 px-fib-2 py-fib-1">
+      <Link href={item.href}>
+        <span
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-full",
+            news
+              ? "bg-surface text-muted-foreground"
+              : item.tone === "urgent"
+                ? "bg-destructive/10 text-destructive"
+                : "bg-warning-strong/20 text-warning",
+          )}
+          aria-hidden
+        >
+          <item.icon className="size-4" />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-sm font-medium whitespace-normal">{item.title}</span>
+          {item.detail ? (
+            <span className="text-xs text-muted-foreground">{item.detail}</span>
+          ) : null}
+        </span>
+      </Link>
+    </DropdownMenuItem>
+  );
+}
+
+// Lonceng di bilah atas: hal yang perlu ditindaklanjuti (angka di lonceng hanya menghitung ini),
+// lalu kabar terbaru di bawahnya.
 export function NotificationBell({ items }: { items: AttentionItem[] }) {
-  const actions = items.map(toActionItem);
+  const { actions, news } = toBellItems(items);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -54,34 +85,19 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
             Semua rekap, kiriman, dan permintaan sudah beres.
           </p>
         ) : (
-          actions.map((item) => (
-            <DropdownMenuItem
-              key={item.key}
-              asChild
-              className="items-start gap-fib-2 px-fib-2 py-fib-1"
-            >
-              <Link href={item.href}>
-                <span
-                  className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-full",
-                    item.tone === "urgent"
-                      ? "bg-destructive/10 text-destructive"
-                      : "bg-warning-strong/20 text-warning",
-                  )}
-                  aria-hidden
-                >
-                  <item.icon className="size-4" />
-                </span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-sm font-medium whitespace-normal">{item.title}</span>
-                  {item.detail ? (
-                    <span className="text-xs text-muted-foreground">{item.detail}</span>
-                  ) : null}
-                </span>
-              </Link>
-            </DropdownMenuItem>
-          ))
+          actions.map((item) => <BellRow key={item.key} item={item} />)
         )}
+        {news.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="px-fib-2 py-fib-1 text-sm font-semibold text-foreground">
+              Kabar terbaru
+            </DropdownMenuLabel>
+            {news.map((item) => (
+              <BellRow key={item.key} item={item} news />
+            ))}
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
