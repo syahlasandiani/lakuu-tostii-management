@@ -1,4 +1,8 @@
+import { Lock } from "lucide-react";
+
 import { PageHeader } from "@/components/layout/page-header";
+import { EmptyState } from "@/components/shared/empty-state";
+import { SectionCard } from "@/components/shared/section-card";
 import { SectionTabs } from "@/components/shared/section-tabs";
 import { WasteForm } from "@/features/waste/components/waste-form";
 import { WasteList } from "@/features/waste/components/waste-list";
@@ -46,10 +50,15 @@ export async function OutletWaste() {
       {dates.length > 0 ? (
         <WasteForm locations={locations} dates={dates} today={today} initialStock={initialStock} />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Rekap stok hari ini dan kemarin sudah dikirim, jadi barang terbuang tidak bisa dicatat
-          dari outlet. Hubungi Super Admin bila ada yang terlewat.
-        </p>
+        // Kedua tanggal terkunci: kartu yang sama dengan form, berisi keadaan terkunci yang ringkas.
+        <SectionCard title="Catat barang terbuang">
+          <EmptyState
+            plain
+            icon={Lock}
+            title="Rekap stok hari ini dan kemarin sudah dikirim"
+            description="Hubungi Super Admin bila ada yang terlewat."
+          />
+        </SectionCard>
       )}
       <WasteList
         title="Barang terbuang 14 hari terakhir"

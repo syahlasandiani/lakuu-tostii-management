@@ -15,7 +15,7 @@ const wasteSchema = z.object({
   warehouseId: z.number().int().positive("Pilih lokasi."),
   itemId: z.number().int().positive("Pilih barang."),
   quantity: z.string().regex(/^\d+(\.\d{1,3})?$/, "Jumlah belum benar."),
-  reason: z.enum(WASTE_REASONS as [string, ...string[]], { message: "Pilih kategori waste." }),
+  reason: z.enum(WASTE_REASONS as [string, ...string[]], { message: "Pilih kategori." }),
   note: z.string().max(200, "Catatan terlalu panjang.").nullable(),
 });
 

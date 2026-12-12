@@ -65,7 +65,6 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
               id={fieldId}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Salah pilih barang"
               className="h-11"
               {...invalidProps(reasonError, fieldId)}
             />

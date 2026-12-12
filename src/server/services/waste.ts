@@ -53,7 +53,7 @@ async function assertOutletDayOpen(tx: Tx, warehouseId: number, date: DateKey) {
   if (!allowedCountDates().includes(date)) {
     throw new BusinessError(
       "COUNT_DATE_NOT_ALLOWED",
-      "Waste hanya bisa dicatat untuk hari ini atau kemarin. Hubungi Super Admin untuk tanggal lain.",
+      "Barang terbuang hanya bisa dicatat untuk hari ini atau kemarin. Hubungi Super Admin untuk tanggal lain.",
     );
   }
   const sent = await tx.countSession.findUnique({
@@ -73,7 +73,7 @@ function assertAccess(user: UserContext, warehouseId: number) {
 export async function recordWaste(tx: Tx, user: UserContext, input: WasteInput) {
   assertAccess(user, input.warehouseId);
   if (!WASTE_REASONS.includes(input.reason)) {
-    throw new BusinessError("INVALID_INPUT", "Pilih kategori waste.");
+    throw new BusinessError("INVALID_INPUT", "Pilih kategori.");
   }
   const pair = { warehouseId: input.warehouseId, itemId: input.itemId };
   await lockPairs(tx, [dayLock(input.warehouseId), pair]);
@@ -106,7 +106,7 @@ export async function recordWaste(tx: Tx, user: UserContext, input: WasteInput) 
   if (available.lessThan(input.quantity)) {
     throw new BusinessError(
       "WASTE_EXCEEDS_STOCK",
-      `Stok ${item.name} di ${warehouse.name} tercatat ${formatQuantity(Number(available), item.unit)}, jadi waste tidak bisa lebih dari itu.`,
+      `Stok ${item.name} di ${warehouse.name} tercatat ${formatQuantity(Number(available), item.unit)}. Jumlah barang terbuang tidak bisa lebih dari itu.`,
     );
   }
 
