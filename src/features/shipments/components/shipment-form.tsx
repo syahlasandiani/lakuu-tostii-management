@@ -167,12 +167,6 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
 
   return (
     <>
-      {request ? (
-        <p className="text-sm text-muted-foreground">
-          Untuk permintaan {request.number} dari {request.outlet}
-          {request.note ? ` · catatan: ${request.note}` : ""}
-        </p>
-      ) : null}
       <SectionCard title="Tujuan">
         <div className="grid grid-cols-4 gap-fib-2">
           <Field label="Tanggal kirim" htmlFor="shipment-date">
@@ -240,6 +234,12 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             />
           </Field>
         </div>
+        {request ? (
+          <p className="text-sm text-muted-foreground">
+            Permintaan {request.number} dari {request.outlet}
+            {request.note ? ` · catatan: ${request.note}` : ""}
+          </p>
+        ) : null}
       </SectionCard>
 
       <SectionCard title="Barang dari Pusat">

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Ban } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
+import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import {
   AlertDialog,
@@ -25,6 +26,10 @@ export function CancelShipmentButton({ shipmentId }: { shipmentId: number }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Alasan kosong ditandai di kolomnya; galat lain dari server tampil di bawah.
+  const [attempted, setAttempted] = useState(false);
+  const reasonError =
+    attempted && reason.trim().length < 3 ? "Tulis alasan pembatalan." : undefined;
   const [pending, startTransition] = useTransition();
 
   return (
@@ -41,10 +46,19 @@ export function CancelShipmentButton({ shipmentId }: { shipmentId: number }) {
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setError(null);
+          if (!next) {
+            setError(null);
+            setAttempted(false);
+          }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onOpenAutoFocus={(event) => {
+            // Kolom alasan wajib diisi, jadi kursor langsung di sana (bukan di tombol Batal).
+            event.preventDefault();
+            document.getElementById("cancel-reason")?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Batalkan pengiriman ini?</AlertDialogTitle>
           </AlertDialogHeader>
@@ -54,7 +68,9 @@ export function CancelShipmentButton({ shipmentId }: { shipmentId: number }) {
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               className="h-11"
+              {...invalidProps(reasonError, "cancel-reason")}
             />
+            <FieldError id="cancel-reason" message={reasonError} />
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
@@ -62,15 +78,20 @@ export function CancelShipmentButton({ shipmentId }: { shipmentId: number }) {
             <Button
               variant="destructive"
               disabled={pending}
-              onClick={() =>
+              onClick={() => {
+                setAttempted(true);
+                if (reason.trim().length < 3) {
+                  document.getElementById("cancel-reason")?.focus();
+                  return;
+                }
                 startTransition(async () => {
                   const result = await cancelShipmentAction(shipmentId, reason);
                   if (result.ok) {
                     toast.success("Pengiriman dibatalkan.");
                     setOpen(false);
                   } else setError(result.message);
-                })
-              }
+                });
+              }}
             >
               <ButtonStatus pending={pending} pendingLabel="Membatalkan...">
                 Batalkan pengiriman

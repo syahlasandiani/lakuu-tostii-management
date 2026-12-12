@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { ButtonStatus } from "@/components/shared/button-status";
 import { Field } from "@/components/shared/field";
+import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import {
   AlertDialog,
@@ -24,6 +25,9 @@ export function RejectRequestButton({ requestId, outlet }: { requestId: number; 
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Alasan kosong ditandai di kolomnya; galat lain dari server tampil di bawah.
+  const [attempted, setAttempted] = useState(false);
+  const reasonError = attempted && reason.trim().length < 3 ? "Tulis alasan penolakan." : undefined;
   const [pending, startTransition] = useTransition();
 
   return (
@@ -40,10 +44,19 @@ export function RejectRequestButton({ requestId, outlet }: { requestId: number; 
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setError(null);
+          if (!next) {
+            setError(null);
+            setAttempted(false);
+          }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onOpenAutoFocus={(event) => {
+            // Kolom alasan wajib diisi, jadi kursor langsung di sana (bukan di tombol Batal).
+            event.preventDefault();
+            document.getElementById("reject-reason")?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Tolak permintaan {outlet}?</AlertDialogTitle>
           </AlertDialogHeader>
@@ -54,7 +67,9 @@ export function RejectRequestButton({ requestId, outlet }: { requestId: number; 
               onChange={(event) => setReason(event.target.value)}
               maxLength={300}
               className="h-11"
+              {...invalidProps(reasonError, "reject-reason")}
             />
+            <FieldError id="reject-reason" message={reasonError} />
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
@@ -62,15 +77,20 @@ export function RejectRequestButton({ requestId, outlet }: { requestId: number; 
             <Button
               variant="destructive"
               disabled={pending}
-              onClick={() =>
+              onClick={() => {
+                setAttempted(true);
+                if (reason.trim().length < 3) {
+                  document.getElementById("reject-reason")?.focus();
+                  return;
+                }
                 startTransition(async () => {
                   const result = await rejectStockRequestAction(requestId, reason);
                   if (result.ok) {
                     toast.success("Permintaan ditolak.");
                     setOpen(false);
                   } else setError(result.message);
-                })
-              }
+                });
+              }}
             >
               <ButtonStatus pending={pending} pendingLabel="Menolak...">
                 Tolak permintaan

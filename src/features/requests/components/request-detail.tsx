@@ -58,7 +58,10 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
         description={[
           request.number,
           `diminta ${request.requestedBy}, ${formatDateTime(request.createdAt)}`,
-        ].join(" · ")}
+          request.note ? `catatan: ${request.note}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       >
         {waiting && isSuper ? (
           <>
@@ -74,13 +77,6 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
         ) : null}
         {waiting && !isSuper ? <CancelRequestButton requestId={request.id} /> : null}
       </PageHeader>
-
-      {request.note ? (
-        <p className="text-sm">
-          <span className="text-muted-foreground">Catatan: </span>
-          {request.note}
-        </p>
-      ) : null}
 
       {request.status === "rejected" ? (
         <SectionCard>

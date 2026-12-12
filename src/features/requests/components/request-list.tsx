@@ -73,8 +73,13 @@ export function OutletRequestList({ rows }: { rows: StockRequestRow[] }) {
         </Link>
       </PageHeader>
       <SectionTabs section="outletShipping" />
-      {waiting.length === 0 ? (
+      {waiting.length === 0 && done.length === 0 ? (
         <EmptyState icon={PackagePlus} title="Tidak ada permintaan yang menunggu" />
+      ) : waiting.length === 0 ? (
+        // Riwayat ada: cukup satu baris, supaya riwayat tidak terdorong ke bawah.
+        <SectionCard title="Menunggu keputusan (0)">
+          <p className="text-sm text-muted-foreground">Tidak ada permintaan yang menunggu.</p>
+        </SectionCard>
       ) : (
         <SectionCard title={`Menunggu keputusan (${waiting.length})`}>
           <RequestRows rows={waiting} href={href} showStatus={false} />

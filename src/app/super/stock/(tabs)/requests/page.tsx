@@ -7,7 +7,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { listPendingRequests } from "@/server/services/stock-request-queries";
 
-export const metadata: Metadata = { title: "Permintaan Outlet" };
+export const metadata: Metadata = { title: "Permintaan" };
 
 async function Requests({
   searchParams,

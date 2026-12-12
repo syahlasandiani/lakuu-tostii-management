@@ -8,7 +8,7 @@ import { db } from "@/server/db";
 import { listOutletRequests } from "@/server/services/stock-request-queries";
 import { todayKey } from "@/server/time";
 
-export const metadata: Metadata = { title: "Permintaan Stok" };
+export const metadata: Metadata = { title: "Permintaan" };
 
 async function Requests() {
   const user = await requirePageUser("outlet_admin");

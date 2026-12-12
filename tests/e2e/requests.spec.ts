@@ -31,7 +31,14 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
     page.getByRole("link", { name: /^Rincian permintaan PS-.* dari Lakuu$/ }).last(),
   ).toBeVisible();
   await page.goto(`/super/stock/requests/${requestId}`);
-  await expect(page.getByText("Catatan: Uji permintaan")).toBeVisible();
+  await expect(page.getByText(/catatan: Uji permintaan/)).toBeVisible();
+  // Dialog Tolak: kursor langsung di kolom alasan; alasan kosong ditandai di kolomnya.
+  await page.getByRole("button", { name: "Tolak" }).click();
+  await expect(page.getByLabel("Alasan penolakan")).toBeFocused();
+  await page.getByRole("button", { name: "Tolak permintaan" }).click();
+  await expect(page.getByText("Tulis alasan penolakan.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Alasan penolakan")).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Batal" }).click();
   await page.getByRole("link", { name: "Setujui dan siapkan" }).click();
   await expect(page.getByLabel("Outlet tujuan")).toBeDisabled();
   await expect(page.getByLabel("Jumlah baris 1")).toHaveValue("1");
