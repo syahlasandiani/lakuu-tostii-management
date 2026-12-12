@@ -40,7 +40,7 @@ const cardSkeleton = <span className="h-14 rounded-lg bg-sidebar-foreground/10" 
 
 // Kerangka semua halaman setelah login: latar abu muda dengan kartu putih di atasnya, sidebar marun
 // di kiri yang bisa dikecilkan sampai hanya ikon. Sistem dipakai dari laptop (keputusan user
-// 6 Desember 2026), jadi tidak ada tampilan khusus HP.
+// 6 Desember 2026).
 export function AppShell({ role, children }: AppShellProps) {
   const isSuper = role === "super_admin";
   return (

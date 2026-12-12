@@ -63,10 +63,10 @@ function AccountStatus({ account }: { account: OutletAccount }) {
   return <StatusBadge tone="done" label="Aktif" />;
 }
 
-// Tombol tindakan satu akun: di tabel laptop hanya ikon (nama lengkap di aria-label dan keterangan
-// saat disorot), di HP beserta teksnya. Akun nonaktif hanya bisa diaktifkan lagi lewat reset kata
+// Tombol tindakan satu akun: hanya ikon (nama lengkap di aria-label dan keterangan
+// saat disorot). Akun nonaktif hanya bisa diaktifkan lagi lewat reset kata
 // sandi.
-const actionButton = "h-11 px-fib-2 lg:w-11 lg:px-0";
+const actionButton = "h-11 w-11 px-0";
 
 function AccountActions({
   account,
@@ -79,8 +79,7 @@ function AccountActions({
 }) {
   const resetLabel = account.active ? "Reset sandi" : "Aktifkan";
   return (
-    // HP: kisi dua kolom berlebar sama, supaya tombol tidak tersisa satu di baris kedua.
-    <div className={cn("grid grid-cols-2 gap-fib-1 lg:flex lg:flex-nowrap", className)}>
+    <div className={cn("flex flex-nowrap gap-fib-1", className)}>
       <Button
         variant="outline"
         className={actionButton}
@@ -89,7 +88,7 @@ function AccountActions({
         onClick={() => onOpen({ kind: "edit", account })}
       >
         <Pencil aria-hidden />
-        <span className="lg:sr-only">Ubah</span>
+        <span className="sr-only">Ubah</span>
       </Button>
       <Button
         variant="outline"
@@ -99,7 +98,7 @@ function AccountActions({
         onClick={() => onOpen({ kind: "reset", account })}
       >
         <KeyRound aria-hidden />
-        <span className="lg:sr-only">{resetLabel}</span>
+        <span className="sr-only">{resetLabel}</span>
       </Button>
       {account.active ? (
         <Button
@@ -110,7 +109,7 @@ function AccountActions({
           onClick={() => onOpen({ kind: "deactivate", account })}
         >
           <UserX aria-hidden />
-          <span className="lg:sr-only">Nonaktifkan</span>
+          <span className="sr-only">Nonaktifkan</span>
         </Button>
       ) : null}
       <Button
@@ -121,7 +120,7 @@ function AccountActions({
         onClick={() => onOpen({ kind: "delete", account })}
       >
         <Trash2 aria-hidden />
-        <span className="lg:sr-only">Hapus</span>
+        <span className="sr-only">Hapus</span>
       </Button>
     </div>
   );

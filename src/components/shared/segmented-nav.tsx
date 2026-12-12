@@ -21,8 +21,8 @@ export type SegmentItem = {
 // Pilihan segmen (spesifikasi 5.5) bergaya segmented control iOS: wadah abu, pilihan aktif berupa
 // keping putih yang sedikit terangkat (satu-satunya bayangan di sini, karena kepingnya memang
 // "duduk" di atas wadah). Keping bergeser saat pilihan berganti (SlidingSegments).
-// Berupa tautan, jadi pilihan tersimpan di alamat halaman. Di HP memenuhi lebar layar dalam satu
-// baris (digeser bila tidak muat), pilihan dibagi rata; mulai tablet turun baris bila banyak.
+// Berupa tautan, jadi pilihan tersimpan di alamat halaman.
+// Turun baris bila pilihannya banyak.
 export function SegmentedNav({
   label,
   items,
@@ -39,7 +39,7 @@ export function SegmentedNav({
       label={label}
       active={active}
       className={cn(
-        "flex w-full gap-0.5 overflow-x-auto rounded-[0.625rem] bg-black/[0.06] p-0.5 sm:inline-flex sm:w-auto sm:flex-wrap",
+        "inline-flex flex-wrap gap-0.5 rounded-[0.625rem] bg-black/[0.06] p-0.5",
         className,
       )}
     >
@@ -52,7 +52,7 @@ export function SegmentedNav({
             data-key={item.key}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "relative inline-flex h-10 flex-1 items-center justify-center gap-fib-1 rounded-lg px-fib-2 text-sm whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:flex-none",
+              "relative inline-flex h-10 items-center justify-center gap-fib-1 rounded-lg px-fib-2 text-sm whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
               // Latar keping sendiri hanya sampai keping yang bergeser terpasang.
               current
                 ? "bg-card font-semibold text-foreground shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)] group-data-[indicator=on]/seg:bg-transparent group-data-[indicator=on]/seg:shadow-none"

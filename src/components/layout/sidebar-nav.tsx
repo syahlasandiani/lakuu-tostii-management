@@ -41,12 +41,9 @@ export function SidebarNav({ area }: { area: "super" | "outlet" }) {
 export function SidebarNavList({
   area,
   pathname,
-  onNavigate,
 }: {
   area: "super" | "outlet";
   pathname: string | null;
-  // Dipanggil saat menu dipilih (misalnya untuk menutup laci menu di HP).
-  onNavigate?: () => void;
 }) {
   const groups = area === "super" ? superNav : outletNav;
   // Nama menu muncul sebagai keterangan saat ikon disorot di sidebar yang dikecilkan.
@@ -56,7 +53,6 @@ export function SidebarNavList({
   const path = pending && pending.from === pathname ? pending.href : pathname;
   const go = (href: string) => {
     setPending({ href, from: pathname });
-    onNavigate?.();
   };
   const nav = useRef<HTMLElement>(null);
   const highlight = useRef<HTMLSpanElement>(null);

@@ -2,7 +2,7 @@
 
 import { Toaster as Sonner } from "sonner";
 
-// Notifikasi singkat setelah menyimpan, sama di semua halaman. Di HP muncul di atas navigasi bawah.
+// Notifikasi singkat setelah menyimpan, sama di semua halaman.
 export function Toaster() {
   return (
     <Sonner

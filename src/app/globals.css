@@ -3,8 +3,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
-/* Sidebar laptop yang dikecilkan (hanya ikon). Berlaku untuk sidebar itu sendiri dan isinya, tidak
-   untuk laci menu di HP yang memakai daftar menu yang sama. */
+/* Sidebar yang dikecilkan (hanya ikon). Berlaku untuk sidebar itu sendiri dan isinya. */
 @custom-variant collapsed (&:where([data-sidebar="collapsed"] [data-sidebar-panel], [data-sidebar="collapsed"] [data-sidebar-panel] *));
 
 /* Kurva gerak sebagai token tema: ease-out (dipakai semua transisi UI) dan ease-drawer (laci). */
@@ -36,8 +35,7 @@
   --color-cream-deep: var(--cream-deep);
 
   /* Tangga ukuran huruf berbasis golden ratio (langkah = akar 1,618): 13, 16, 20, 26, 33, 42 px. */
-  /* Ukuran terkecil tidak turun di bawah 12 px saat skala HP diterapkan. */
-  --text-xs: max(0.8125rem, 12px);
+  --text-xs: 0.8125rem;
   --text-xs--line-height: 1.385;
   --text-sm: 1rem;
   --text-sm--line-height: 1.618;
@@ -143,7 +141,7 @@
   --chart-4: #eda100;
   --chart-5: #e87ba4;
   --radius: 0.5rem;
-  /* Sidebar laptop dan laci menu HP: latar marun, teks putih, menu aktif putih bertulisan marun. */
+  /* Sidebar: latar marun, teks putih, menu aktif putih bertulisan marun. */
   --sidebar: #5d010c;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #ffffff;
@@ -178,13 +176,6 @@
   }
   html {
     @apply font-sans;
-    -webkit-tap-highlight-color: transparent;
-    -webkit-text-size-adjust: 100%;
-  }
-  button,
-  a,
-  [role="button"] {
-    touch-action: manipulation;
   }
   h1,
   h2,
@@ -233,21 +224,6 @@ code,
 kbd,
 samp {
   font-family: var(--font-inter), sans-serif;
-}
-
-/* HP: seluruh tampilan diperkecil ke 87,5% (dasar 14 px, bukan 16 px). Karena ukuran huruf dan
-   jarak memakai satuan rem, semuanya mengecil bersama dan perbandingan golden ratio tetap. */
-@media (max-width: 639.98px) {
-  html {
-    font-size: 87.5%;
-  }
-
-  /* Kolom isian tetap 16 px: di bawah itu Safari di iPhone otomatis memperbesar layar saat diketuk. */
-  input,
-  select,
-  textarea {
-    font-size: 16px;
-  }
 }
 
 /* ───────── Gerak ─────────

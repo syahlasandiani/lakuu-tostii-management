@@ -19,8 +19,7 @@ import { cn } from "@/lib/utils";
 export const countGrid =
   "md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_13rem_minmax(0,1.5fr)] md:items-center md:gap-fib-3 md:px-fib-2";
 
-// Satu barang. Laptop: satu baris tabel empat kolom. HP: nama di kiri dan kolom isian di kanan dalam
-// satu baris; Terpakai atau pesan galat muncul di bawahnya setelah diisi. Barang yang sudah terisi diberi
+// Satu barang. Satu baris tabel empat kolom. Barang yang sudah terisi diberi
 // latar krem dan tanda centang di ikonnya; centang memantul hanya bila baru saja diketik (bukan
 // isian yang dipulihkan saat halaman dibuka).
 export function CountRow(props: CountRowProps) {
@@ -57,7 +56,6 @@ export function CountRow(props: CountRowProps) {
           ) : null}
         </span>
         <div className="flex min-w-0 flex-col leading-tight">
-          {/* HP: nama panjang turun baris (kolom sempit); laptop: dipotong satu baris. */}
           <label htmlFor={countInputId(item)} className="font-medium break-words md:truncate">
             {item.name}
           </label>

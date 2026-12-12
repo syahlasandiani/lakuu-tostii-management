@@ -52,10 +52,7 @@ export async function DashboardOverview() {
 
       {/* Tiga angka ringkas sebaris: yang perlu tindakan dulu (berlatar kuning bila ada), lalu angka
           bulan berjalan. Stok rendah tidak diulang di sini; rinciannya di kartu Stok Rendah per Lokasi. */}
-      <section
-        aria-label={`Ringkasan ${period}`}
-        className="grid grid-cols-3 gap-fib-3"
-      >
+      <section aria-label={`Ringkasan ${period}`} className="grid grid-cols-3 gap-fib-3">
         <StatTile
           label="Kiriman belum diterima"
           value={`${data.inTransit} kiriman`}
@@ -97,7 +94,7 @@ export async function DashboardOverview() {
               <tbody>
                 {data.dates.map((date, index) => (
                   <tr key={date} className="border-b last:border-0">
-                    {/* Tanggal dan nama hari bertumpuk seperti di HP; tanpa patah baris, supaya
+                    {/* Tanggal dan nama hari bertumpuk; tanpa patah baris, supaya
                       "27 November" tidak terpotong saat kolom outlet banyak. */}
                     <th
                       scope="row"
