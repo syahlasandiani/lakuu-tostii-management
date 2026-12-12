@@ -92,7 +92,8 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
           <>
             {fromPurchase ? "Pembelian" : "Pusat"}{" "}
             <ArrowRight className="size-5 text-muted-foreground" aria-hidden />{" "}
-            {shipment.destination} <ShipmentStatusBadge status={shipment.status} />
+            {shipment.destination}{" "}
+            <ShipmentStatusBadge status={shipment.status} since={shipment.date} />
           </>
         }
         description={[

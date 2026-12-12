@@ -92,7 +92,8 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
       <PageHeader
         title={
           <>
-            Kiriman {formatDateKey(shipment.date)} <ShipmentStatusBadge status={shipment.status} />
+            Kiriman {formatDateKey(shipment.date)}{" "}
+            <ShipmentStatusBadge status={shipment.status} since={shipment.date} />
           </>
         }
         description={[

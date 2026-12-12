@@ -123,7 +123,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     </td>
                     <td className={bodyCell}>{row.createdBy}</td>
                     <td className={bodyCell}>
-                      <ShipmentStatusBadge status={row.status} />
+                      <ShipmentStatusBadge status={row.status} since={row.date} />
                     </td>
                     <td className={cn(bodyCell, "text-right")}>
                       {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
