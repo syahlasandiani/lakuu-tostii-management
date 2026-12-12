@@ -113,18 +113,18 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
           ...reasonItems,
         ]}
       />
-      <WasteForm
-        locations={formLocations}
-        dates={null}
-        today={today}
-        initialStock={initialStock}
-      />
       <WasteList
         title={`Daftar barang terbuang ${period.label}`}
         rows={rows}
         showLocation={!active}
         showValue
         canCancel={() => true}
+      />
+      <WasteForm
+        locations={formLocations}
+        dates={null}
+        today={today}
+        initialStock={initialStock}
       />
     </>
   );

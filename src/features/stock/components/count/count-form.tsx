@@ -474,7 +474,7 @@ function CountFormBody({
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {readyCount} barang diubah, {items.length - readyCount} sama dengan catatan.
-                  Setelah dikirim, rekap terkunci.
+                  Setelah dikirim, rekap dan barang terbuang tanggal ini terkunci.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               {confirm.rows.length > 0 ? (
@@ -562,7 +562,7 @@ function CountFormBody({
                 <AlertDialogDescription>
                   {confirm?.kind === "holiday"
                     ? "Isian yang sudah diketik tidak disimpan."
-                    : "Semua stok dianggap sama dengan catatan. Setelah dikirim, rekap terkunci."}
+                    : "Semua stok dianggap sama dengan catatan. Setelah dikirim, rekap dan barang terbuang tanggal ini terkunci."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
