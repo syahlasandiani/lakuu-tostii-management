@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { ButtonStatus } from "@/components/shared/button-status";
 import { Field } from "@/components/shared/field";
+import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import {
   AlertDialog,
@@ -24,6 +25,10 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Alasan kosong ditandai di kolomnya; galat lain dari server tampil di bawah.
+  const [attempted, setAttempted] = useState(false);
+  const fieldId = `cancel-waste-${wasteId}`;
+  const reasonError = attempted && reason.trim().length < 3 ? "Tulis alasan pembatalan." : undefined;
   const [pending, startTransition] = useTransition();
 
   return (
@@ -39,37 +44,53 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setError(null);
+          if (!next) {
+            setError(null);
+            setAttempted(false);
+          }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onOpenAutoFocus={(event) => {
+            // Kolom alasan wajib diisi, jadi kursor langsung di sana (bukan di tombol Kembali).
+            event.preventDefault();
+            document.getElementById(fieldId)?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Batalkan catatan {label}?</AlertDialogTitle>
           </AlertDialogHeader>
-          <Field label="Alasan pembatalan" htmlFor={`cancel-waste-${wasteId}`}>
+          <Field label="Alasan pembatalan" htmlFor={fieldId}>
             <Input
-              id={`cancel-waste-${wasteId}`}
+              id={fieldId}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Salah pilih barang"
               className="h-11"
+              {...invalidProps(reasonError, fieldId)}
             />
+            <FieldError id={fieldId} message={reasonError} />
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
             <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button
               variant="destructive"
-              disabled={pending || reason.trim().length < 3}
-              onClick={() =>
+              disabled={pending}
+              onClick={() => {
+                setAttempted(true);
+                if (reason.trim().length < 3) {
+                  document.getElementById(fieldId)?.focus();
+                  return;
+                }
                 startTransition(async () => {
                   const result = await cancelWasteAction(wasteId, reason);
                   if (result.ok) {
                     toast.success("Catatan barang terbuang dibatalkan.");
                     setOpen(false);
                   } else setError(result.message);
-                })
-              }
+                });
+              }}
             >
               <ButtonStatus pending={pending} pendingLabel="Membatalkan...">
                 Batalkan catatan

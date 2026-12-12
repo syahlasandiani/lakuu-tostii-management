@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { ButtonStatus } from "@/components/shared/button-status";
 import { Field } from "@/components/shared/field";
+import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { ItemCombobox } from "@/components/shared/item-combobox";
 import { QuantityField } from "@/components/shared/quantity-field";
@@ -42,6 +43,8 @@ export function WasteForm({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [quantityError, setQuantityError] = useState<string | null>(null);
+  // Setelah tombol ditekan, kolom yang belum benar ditandai dengan pesannya masing-masing.
+  const [attempted, setAttempted] = useState(false);
   const [pending, startTransition] = useTransition();
 
   // Stok per lokasi dan tanggal: batas yang sama dengan pemeriksaan server (stok akhir tanggal itu).
@@ -80,12 +83,29 @@ export function WasteForm({
   const parsed = resolveQuantityEntry(quantity, { wholeOnly: item?.unit === "pcs" });
   const itemStock = item && stock ? Number(stock[item.id] ?? 0) : null;
   const overStock = itemStock !== null && parsed.kind === "ready" && parsed.value > itemStock;
-  const ready =
-    Boolean(item) && parsed.kind === "ready" && parsed.value > 0 && !overStock && reason !== "";
+  const itemError = attempted && !item ? "Pilih barang." : undefined;
+  const quantityMessage = overStock
+    ? "Melebihi stok."
+    : attempted && item && (parsed.kind === "empty" || (parsed.kind === "ready" && parsed.value <= 0))
+      ? "Isi jumlah lebih dari 0."
+      : quantityError;
+  const reasonError = attempted && reason === "" ? "Pilih kategori." : undefined;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!item || parsed.kind !== "ready") return;
+    setAttempted(true);
+    // Kursor pindah ke kolom pertama yang belum benar.
+    const firstInvalid = !item
+      ? "waste-item"
+      : parsed.kind !== "ready" || parsed.value <= 0 || overStock
+        ? "waste-quantity"
+        : reason === ""
+          ? "waste-reason"
+          : null;
+    if (firstInvalid || !item || parsed.kind !== "ready") {
+      if (firstInvalid) document.getElementById(firstInvalid)?.focus();
+      return;
+    }
     setError(null);
     startTransition(async () => {
       const result = await recordWasteAction({
@@ -110,6 +130,7 @@ export function WasteForm({
       toast.success(
         `Barang terbuang ${item.name} ${formatQuantity(parsed.value, formatUnit(item.unit))} tercatat.`,
       );
+      setAttempted(false);
       setItemId("");
       setQuantity(emptyQuantityEntry);
       setNote("");
@@ -171,6 +192,9 @@ export function WasteForm({
           </Field>
           <Field label="Barang" htmlFor="waste-item">
             <ItemCombobox
+              id="waste-item"
+              invalid={Boolean(itemError)}
+              aria-describedby={itemError ? "waste-item-error" : undefined}
               value={itemId}
               onChange={(value) => {
                 setItemId(value);
@@ -181,6 +205,7 @@ export function WasteForm({
               aria-label="Barang"
               disabled={pending}
             />
+            <FieldError id="waste-item" message={itemError} />
           </Field>
           <Field label="Jumlah" htmlFor="waste-quantity">
             <QuantityField
@@ -193,7 +218,7 @@ export function WasteForm({
               }}
               unit={item?.unit ?? "pcs"}
               disabled={pending || !item}
-              error={overStock ? "Melebihi stok." : quantityError}
+              error={quantityMessage}
               hint={
                 item && itemStock !== null
                   ? `Stok ${formatQuantity(itemStock, formatUnit(item.unit))}`
@@ -206,6 +231,7 @@ export function WasteForm({
               id="waste-reason"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
+              {...invalidProps(reasonError, "waste-reason")}
             >
               <option value="">Pilih kategori</option>
               {wasteReasonOptions.map((option) => (
@@ -214,6 +240,7 @@ export function WasteForm({
                 </option>
               ))}
             </Select>
+            <FieldError id="waste-reason" message={reasonError} />
           </Field>
           <Field label="Catatan" htmlFor="waste-note">
             <Input
@@ -227,7 +254,7 @@ export function WasteForm({
         </div>
         <FormError message={error} />
         <div className="flex justify-end">
-          <Button type="submit" className="h-11 px-fib-3" disabled={pending || !ready}>
+          <Button type="submit" className="h-11 px-fib-3" disabled={pending}>
             <ButtonStatus pending={pending}>Catat barang terbuang</ButtonStatus>
           </Button>
         </div>
