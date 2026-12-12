@@ -45,6 +45,13 @@ export function AppShell({ role, children }: AppShellProps) {
   const isSuper = role === "super_admin";
   return (
     <div className="flex min-h-svh bg-canvas">
+      {/* Hanya tampil saat difokus papan ketik: langsung ke isi tanpa melewati menu. */}
+      <a
+        href="#isi"
+        className="sr-only z-50 rounded-lg bg-card text-sm font-medium text-primary ring-3 ring-ring/50 focus:not-sr-only focus:fixed focus:top-fib-1 focus:left-fib-1 focus:px-fib-2 focus:py-fib-1"
+      >
+        Lewati ke isi
+      </a>
       <aside
         id="app-sidebar"
         data-sidebar-panel
@@ -85,7 +92,7 @@ export function AppShell({ role, children }: AppShellProps) {
         {/* --gutter: jarak kiri-kanan isi. Minimal 34 px; di monitor lebar membesar supaya isi paling
             lebar 89rem (1424 px) dan berada di tengah. Bilah simpan (actionBarClass) memakai nilai
             yang sama sebagai margin negatif, jadi tetap menempel dari tepi ke tepi. */}
-        <main className="flex flex-1 flex-col gap-fib-3 px-(--gutter) py-fib-4 [--gutter:max(var(--spacing-fib-4),calc((100cqw-89rem)/2))]">
+        <main id="isi" tabIndex={-1} className="flex flex-1 flex-col gap-fib-3 px-(--gutter) py-fib-4 outline-none [--gutter:max(var(--spacing-fib-4),calc((100cqw-89rem)/2))]">
           {children}
         </main>
       </div>
