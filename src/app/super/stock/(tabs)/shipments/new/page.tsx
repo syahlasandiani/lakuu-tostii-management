@@ -12,7 +12,7 @@ import { getRequestForShipment } from "@/server/services/stock-request-queries";
 import { todayKey } from "@/server/time";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 
-export const metadata: Metadata = { title: "Kirim Barang" };
+export const metadata: Metadata = { title: "Siapkan Kiriman" };
 
 // ?request=ID: kiriman untuk memenuhi permintaan outlet yang masih menunggu.
 async function NewShipment({
@@ -35,7 +35,7 @@ async function NewShipment({
       <BackLink href={request ? `/super/stock/requests/${request.id}` : "/super/stock/shipments"}>
         {request ? "Kembali ke permintaan" : "Semua kiriman"}
       </BackLink>
-      <PageHeader title={request ? "Setujui dan Kirim" : "Kirim Barang"} />
+      <PageHeader title={request ? "Setujui dan Siapkan" : "Siapkan Kiriman"} />
       <ShipmentForm options={options} initial={null} today={today} request={request} />
     </>
   );

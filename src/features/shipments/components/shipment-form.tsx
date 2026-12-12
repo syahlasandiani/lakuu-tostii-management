@@ -260,26 +260,29 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                 key={row.key}
                 className="grid grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] items-start gap-fib-2"
               >
-                <ItemCombobox
-                  id={fieldId.item(row.key)}
-                  invalid={Boolean(errorOf(fieldId.item(row.key)))}
-                  aria-describedby={
-                    errorOf(fieldId.item(row.key)) ? `${fieldId.item(row.key)}-error` : undefined
-                  }
-                  aria-label={`Barang baris ${index + 1}`}
-                  value={row.itemId}
-                  disabled={!toWarehouseId}
-                  placeholder={toWarehouseId ? "Cari nama atau kode barang" : "Pilih outlet dulu"}
-                  options={options.items
-                    .filter((option) => option.warehouseIds.includes(Number(toWarehouseId)))
-                    .map((option) => ({
-                      value: String(option.id),
-                      label: option.name,
-                      hint: `${option.code} · ${formatUnit(option.unit)}`,
-                      keywords: option.code,
-                    }))}
-                  onChange={(itemId) => updateRow(row.key, { itemId })}
-                />
+                <div className="flex flex-col gap-1">
+                  <ItemCombobox
+                    id={fieldId.item(row.key)}
+                    invalid={Boolean(errorOf(fieldId.item(row.key)))}
+                    aria-describedby={
+                      errorOf(fieldId.item(row.key)) ? `${fieldId.item(row.key)}-error` : undefined
+                    }
+                    aria-label={`Barang baris ${index + 1}`}
+                    value={row.itemId}
+                    disabled={!toWarehouseId}
+                    placeholder={toWarehouseId ? "Cari nama atau kode barang" : "Pilih outlet dulu"}
+                    options={options.items
+                      .filter((option) => option.warehouseIds.includes(Number(toWarehouseId)))
+                      .map((option) => ({
+                        value: String(option.id),
+                        label: option.name,
+                        hint: `${option.code} · ${formatUnit(option.unit)}`,
+                        keywords: option.code,
+                      }))}
+                    onChange={(itemId) => updateRow(row.key, { itemId })}
+                  />
+                  <FieldError id={fieldId.item(row.key)} message={errorOf(fieldId.item(row.key))} />
+                </div>
                 <Button
                   type="button"
                   variant="outline"
