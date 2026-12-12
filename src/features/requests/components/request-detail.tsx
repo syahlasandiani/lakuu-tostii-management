@@ -61,6 +61,10 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
           request.number,
           `diminta ${request.requestedBy}, ${formatDateTime(request.createdAt)}`,
           request.note ? `catatan: ${request.note}` : null,
+          // Pembatalan cukup satu keterangan, tidak perlu kartu sendiri.
+          request.cancelled
+            ? `dibatalkan ${request.cancelled.by ?? ""}, ${formatDateTime(request.cancelled.at)}`
+            : null,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -89,14 +93,6 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
           <p className="text-sm">
             <span className="text-muted-foreground">Alasan: </span>
             {request.decisionNote}
-          </p>
-        </SectionCard>
-      ) : null}
-
-      {request.cancelled ? (
-        <SectionCard>
-          <p className="text-sm">
-            Dibatalkan {request.cancelled.by ?? ""}, {formatDateTime(request.cancelled.at)}.
           </p>
         </SectionCard>
       ) : null}

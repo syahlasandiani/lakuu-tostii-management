@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { Plus, Target, Trash2 } from "lucide-react";
 
 import { actionBarClass } from "@/components/shared/action-bar";
 import { ButtonStatus } from "@/components/shared/button-status";
@@ -203,7 +203,7 @@ export function RequestForm({
               className="h-11 px-fib-2"
               onClick={fillFromTargets}
             >
-              <Sparkles aria-hidden />
+              <Target aria-hidden />
               Isi sesuai target ({belowTarget.length})
             </Button>
           ) : null

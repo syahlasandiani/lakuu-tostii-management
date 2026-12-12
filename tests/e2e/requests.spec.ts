@@ -160,5 +160,5 @@ test("permintaan yang dibatalkan menyebut siapa yang membatalkan", async ({ page
   await page.getByRole("button", { name: "Batalkan permintaan" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, batalkan" }).click();
   await expect(page.locator("h1").getByText("Dibatalkan", { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Dibatalkan Admin Lakuu, /)).toBeVisible();
+  await expect(page.getByText(/dibatalkan Admin Lakuu, /)).toBeVisible();
 });
