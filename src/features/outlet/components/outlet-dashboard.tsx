@@ -24,6 +24,9 @@ type Task = {
   href: string;
   // Kata kerja tombol selama tugas belum selesai (misalnya "Periksa" untuk kiriman).
   action: string;
+  // Belum bisa dikerjakan karena menunggu tugas lain: tombolnya bergaris, supaya hanya tugas yang
+  // bisa dikerjakan sekarang yang berwarna maroon.
+  blocked?: boolean;
 };
 
 // Satu kartu tugas: ikon dan status, judul, keterangan singkat, lalu satu tombol di bawah.
@@ -43,7 +46,7 @@ function TaskCard({ task }: { task: Task }) {
       </div>
       <Button
         asChild
-        variant={task.finished ? "outline" : "default"}
+        variant={task.finished || task.blocked ? "outline" : "default"}
         className="mt-auto h-11 w-full"
       >
         <Link
@@ -78,6 +81,9 @@ export async function OutletDashboard() {
   const waitingRows = incoming.filter((row) => row.status === "in_transit");
   const waiting = waitingRows.length;
 
+  // Rekap stok ditolak server selama kiriman bertanggal sampai hari rekap belum diterima.
+  const blockedUntil = (day: string) => waitingRows.some((row) => row.date <= day);
+
   // Rekap kemarin yang belum dikirim didahulukan: kartu Rekap Stok menunjuk kemarin (Lewat batas)
   // sampai terkirim, baru kemudian hari ini.
   const recap: Task = missed
@@ -87,8 +93,11 @@ export async function OutletDashboard() {
         href: `/outlet/counts?date=${missed}`,
         action: "Isi",
         finished: false,
+        blocked: blockedUntil(missed),
         status: countStatus({ date: missed, status: "open" }, today, false),
-        description: `Kemarin, ${formatDateKey(missed)}`,
+        description: blockedUntil(missed)
+          ? `Kemarin, ${formatDateKey(missed)} · Terima kiriman dulu`
+          : `Kemarin, ${formatDateKey(missed)}`,
       }
     : {
         title: "Rekap Stok",
@@ -96,6 +105,7 @@ export async function OutletDashboard() {
         href: "/outlet/counts",
         action: "Isi",
         finished: holiday || Boolean(session),
+        blocked: !session && blockedUntil(today),
         // Rinciannya (tanpa perubahan atau jumlah barang) ada di deskripsi kartu.
         status: countStatus(
           { date: today, status: session?.status ?? "open" },
@@ -108,7 +118,7 @@ export async function OutletDashboard() {
             ? session.noChange
               ? "Terkirim, tanpa perubahan"
               : `Terkirim, ${filledItems} barang diubah`
-            : waiting > 0
+            : blockedUntil(today)
               ? "Terima kiriman dulu"
               : "Belum dikirim",
       };
