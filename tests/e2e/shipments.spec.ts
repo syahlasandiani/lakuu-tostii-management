@@ -39,7 +39,9 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
   await expect(lakuu.getByText("Dikirim 2 kg")).toBeVisible();
   await expect(lakuu.getByLabel("Jumlah Gula pasir yang diterima")).toHaveValue("2");
   await lakuu.getByRole("button", { name: "Diterima" }).click();
-  await expect(lakuu).toHaveURL(/\/outlet\/shipments$/);
+  await lakuu.getByRole("button", { name: "Ya, terima" }).click();
+  // Sesudah diterima, lanjut ke rincian kiriman untuk tanda tangan penerima.
+  await expect(lakuu).toHaveURL(/\/outlet\/shipments\/\d+$/);
 
   // Kiriman yang sudah diterima terkunci: tombol Ubah dan Batalkan hilang.
   await page.reload();

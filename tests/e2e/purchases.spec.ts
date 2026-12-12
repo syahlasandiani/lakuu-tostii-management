@@ -76,7 +76,9 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await tostii.goto(`/outlet/shipments/${href!.split("/").pop()}`);
   await expect(tostii.getByText("Langsung dari belanja", { exact: false })).toBeVisible();
   await tostii.getByRole("button", { name: "Diterima" }).click();
-  await expect(tostii).toHaveURL(/\/outlet\/shipments$/);
+  await tostii.getByRole("button", { name: "Ya, terima" }).click();
+  // Sesudah diterima, lanjut ke rincian kiriman untuk tanda tangan penerima.
+  await expect(tostii).toHaveURL(/\/outlet\/shipments\/\d+$/);
   await page.reload();
   await expect(page.getByRole("link", { name: /Ke Tostii/ })).toContainText("Diterima");
 });

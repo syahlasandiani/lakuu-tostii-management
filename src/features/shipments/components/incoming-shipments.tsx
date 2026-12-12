@@ -162,8 +162,10 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
         <SectionCard>
           <p className="text-sm text-muted-foreground">
             Diterima {shipment.receivedAt ? formatDateTime(shipment.receivedAt) : ""}
-            {shipment.receivedBy ? ` oleh ${shipment.receivedBy}` : ""}.
-            {shipment.receiptNote ? ` Alasan kurang: ${shipment.receiptNote}` : ""}
+            {(shipment.receiver?.name ?? shipment.receivedBy)
+              ? ` oleh ${shipment.receiver?.name ?? shipment.receivedBy}`
+              : ""}
+            .{shipment.receiptNote ? ` Alasan kurang: ${shipment.receiptNote}` : ""}
           </p>
           <ul className="flex flex-col">
             {shipment.items.map((line) => {

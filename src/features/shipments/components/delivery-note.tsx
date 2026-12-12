@@ -20,7 +20,8 @@ const person = (name: string | null) => (name ? formatPersonName(name) : null);
 // Super Admin dan admin outlet.
 export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: string }) {
   const cancelled = note.cancellation;
-  const received = note.status !== "in_transit" && !cancelled;
+  // Baris "Diterima" hanya untuk kiriman yang benar-benar sudah diterima; Disiapkan dan Dikirim belum.
+  const received = ["received", "shortfall_open", "shortfall_done"].includes(note.status);
   // Penerima: nama yang diarsipkan bersama tanda tangan; sebelum itu, akun yang menekan Diterima.
   const receiverName = person(note.receiver?.name ?? note.receivedBy);
   const info: [string, string][] = [
