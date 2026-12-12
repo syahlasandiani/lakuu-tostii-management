@@ -6,7 +6,7 @@ import { formatDateKey } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { allowedCountDates } from "@/server/services/counts";
-import { getWasteFormOptions, listWaste } from "@/server/services/waste-queries";
+import { getWasteFormOptions, getWasteStock, listWaste } from "@/server/services/waste-queries";
 import { fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
 // Tab Barang Terbuang di Rekap Stok admin outlet: catat barang terbuang per kejadian untuk hari ini atau kemarin, selama
@@ -17,7 +17,7 @@ export async function OutletWaste() {
   let from: DateKey = today;
   for (let day = 0; day < 13; day++) from = previousDateKey(from);
   const [locations, rows, sent] = await Promise.all([
-    getWasteFormOptions(db, user, today),
+    getWasteFormOptions(db, user),
     listWaste(db, user, { from, to: today }),
     db.countSession.findMany({
       where: {
@@ -36,13 +36,15 @@ export async function OutletWaste() {
     value: date,
     label: `${date === today ? "Hari ini" : "Kemarin"}, ${formatDateKey(date)}`,
   }));
+  const initialStock =
+    open.length > 0 ? await getWasteStock(db, user, user.warehouseId!, open[0]) : {};
 
   return (
     <>
       <PageHeader title="Rekap Stok" />
       <SectionTabs section="outletRecap" />
       {dates.length > 0 ? (
-        <WasteForm locations={locations} dates={dates} today={today} />
+        <WasteForm locations={locations} dates={dates} today={today} initialStock={initialStock} />
       ) : (
         <p className="text-sm text-muted-foreground">
           Rekap stok hari ini dan kemarin sudah dikirim, jadi barang terbuang tidak bisa dicatat

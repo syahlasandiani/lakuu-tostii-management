@@ -12,7 +12,7 @@ import { formatRupiah } from "@/lib/format";
 import { wasteReasonLabel } from "@/lib/waste";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { getWasteFormOptions, listWaste } from "@/server/services/waste-queries";
+import { getWasteFormOptions, getWasteStock, listWaste } from "@/server/services/waste-queries";
 import { monthFromParam, todayKey, type DateKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -28,8 +28,9 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
   const period = monthFromParam(text("month"));
   const to = (period.to < today ? period.to : today) as DateKey;
 
-  const locations = await getWasteFormOptions(db, user, today);
+  const locations = await getWasteFormOptions(db, user);
   const active = locations.find((entry) => String(entry.id) === text("warehouse")) ?? null;
+  const formLocations = active ? [active, ...locations.filter((entry) => entry !== active)] : locations;
   const rows = await listWaste(db, user, {
     warehouseId: active?.id,
     from: period.from as DateKey,
@@ -45,6 +46,9 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
       return { label, count: matched.length, value };
     })
     .filter((entry) => entry.count > 0);
+  const initialStock = formLocations[0]
+    ? await getWasteStock(db, user, formLocations[0].id, today)
+    : {};
   const total = live.reduce((sum, row) => sum + Number(row.value ?? 0), 0);
   const href = (warehouse: string) =>
     `/super/stock/waste?${new URLSearchParams({ ...(warehouse ? { warehouse } : {}), month: period.month })}`;
@@ -93,9 +97,10 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
         ]}
       />
       <WasteForm
-        locations={active ? [active, ...locations.filter((entry) => entry !== active)] : locations}
+        locations={formLocations}
         dates={null}
         today={today}
+        initialStock={initialStock}
       />
       <WasteList
         title={`Daftar barang terbuang ${period.label}`}

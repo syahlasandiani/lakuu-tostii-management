@@ -6,7 +6,7 @@ import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { isSuperAdmin } from "@/server/permissions";
 import { getAverageCosts } from "@/server/services/valuation";
-import { getStockLevels } from "@/server/services/stock";
+import { expectedQuantities } from "@/server/services/counts";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
 // Data halaman waste. Super Admin melihat semua lokasi beserta nilai rupiah (harga master pada
@@ -22,17 +22,28 @@ export type WasteLocation = {
     name: string;
     unit: string;
     category: string;
-    // Stok tercatat saat ini, sebagai panduan di form.
-    stock: string;
   }[];
 };
 
-// Lokasi dan barang yang boleh dicatat waste-nya oleh pengguna ini.
-export async function getWasteFormOptions(
+// Stok per barang pada akhir tanggal itu, sebelum rekap malamnya: batas yang sama dengan yang
+// diperiksa recordWaste, supaya form bisa menunjukkan dan memeriksa jumlah sebelum dikirim.
+export type WasteStock = Record<string, string>;
+
+export async function getWasteStock(
   tx: Tx,
   user: UserContext,
-  today: DateKey,
-): Promise<WasteLocation[]> {
+  warehouseId: number,
+  date: DateKey,
+): Promise<WasteStock> {
+  if (!isSuperAdmin(user) && !(user.role === "outlet_admin" && user.warehouseId === warehouseId)) {
+    throw new BusinessError("UNAUTHORIZED");
+  }
+  const levels = await expectedQuantities(tx, warehouseId, date);
+  return Object.fromEntries([...levels].map(([itemId, quantity]) => [itemId, quantity.toString()]));
+}
+
+// Lokasi dan barang yang boleh dicatat waste-nya oleh pengguna ini.
+export async function getWasteFormOptions(tx: Tx, user: UserContext): Promise<WasteLocation[]> {
   const where = isSuperAdmin(user)
     ? {}
     : user.role === "outlet_admin" && user.warehouseId
@@ -63,24 +74,18 @@ export async function getWasteFormOptions(
       },
     },
   });
-  const result: WasteLocation[] = [];
-  for (const warehouse of warehouses) {
-    const levels = await getStockLevels(tx, warehouse.id, today);
-    result.push({
-      id: warehouse.id,
-      name: warehouse.name,
-      central: warehouse.type === "central",
-      items: warehouse.warehouseItems.map(({ item }) => ({
-        id: item.id,
-        code: item.code,
-        name: item.name,
-        unit: item.unit,
-        category: item.category.name,
-        stock: levels.get(item.id) ?? "0",
-      })),
-    });
-  }
-  return result;
+  return warehouses.map((warehouse) => ({
+    id: warehouse.id,
+    name: warehouse.name,
+    central: warehouse.type === "central",
+    items: warehouse.warehouseItems.map(({ item }) => ({
+      id: item.id,
+      code: item.code,
+      name: item.name,
+      unit: item.unit,
+      category: item.category.name,
+    })),
+  }));
 }
 
 export type WasteRow = {

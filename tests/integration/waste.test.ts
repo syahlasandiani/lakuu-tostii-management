@@ -4,7 +4,7 @@ import type { Tx } from "@/server/db";
 import { setOpeningStock, submitDailyCount } from "@/server/services/counts";
 import { getStockLevels } from "@/server/services/stock";
 import { cancelWaste, recordWaste } from "@/server/services/waste";
-import { listWaste } from "@/server/services/waste-queries";
+import { getWasteStock, listWaste } from "@/server/services/waste-queries";
 import { previousDateKey, todayKey } from "@/server/time";
 import { contextFor, createTestOutlet, inRollback, TOSTII_ADMIN_EMAIL } from "../support/db";
 
@@ -40,6 +40,47 @@ async function setup(tx: Tx) {
 }
 
 describe("waste", () => {
+  it("stok di form sama dengan batas server, tanpa rekap malam tanggal itu", async () => {
+    await inRollback(async (tx) => {
+      const { admin, boss, outlet, gula } = await setup(tx);
+      await recordWaste(tx, admin, {
+        date: today,
+        warehouseId: outlet.id,
+        itemId: gula.id,
+        quantity: "2",
+        reason: "spilled",
+        note: null,
+      });
+      expect((await getWasteStock(tx, admin, outlet.id, yesterday))[gula.id]).toBe("10");
+      expect((await getWasteStock(tx, admin, outlet.id, today))[gula.id]).toBe("8");
+      await submitDailyCount(tx, admin, {
+        date: today,
+        entries: [{ itemId: gula.id, physicalQuantity: "5" }],
+      });
+      // Rekap malam tanggal itu tidak ikut: batas waste tetap stok sebelum rekap.
+      expect((await getWasteStock(tx, boss, outlet.id, today))[gula.id]).toBe("8");
+      await expect(
+        recordWaste(tx, boss, {
+          date: today,
+          warehouseId: outlet.id,
+          itemId: gula.id,
+          quantity: "8.5",
+          reason: "spilled",
+          note: null,
+        }),
+      ).rejects.toMatchObject({ code: "WASTE_EXCEEDS_STOCK" });
+    });
+  });
+
+  it("outlet tidak bisa membaca stok lokasi lain", async () => {
+    await inRollback(async (tx) => {
+      const { admin, outlet } = await setup(tx);
+      await expect(getWasteStock(tx, admin, outlet.id + 100000, today)).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+    });
+  });
+
   it("waste outlet terpisah dari pemakaian rekap malam", async () => {
     await inRollback(async (tx) => {
       const { admin, outlet, gula, movements } = await setup(tx);

@@ -7,6 +7,7 @@ import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { runAction, type ActionResult } from "@/server/errors";
 import { cancelWaste, recordWaste, WASTE_REASONS } from "@/server/services/waste";
+import { getWasteStock, type WasteStock } from "@/server/services/waste-queries";
 import { isValidDateKey } from "@/server/time";
 
 const wasteSchema = z.object({
@@ -49,6 +50,20 @@ export async function recordWasteAction(input: z.input<typeof wasteSchema>): Pro
   });
   if (result.ok) refresh();
   return result;
+}
+
+// Stok satu lokasi pada tanggal yang dipilih di form, dibaca ulang saat lokasi atau tanggal berganti.
+export async function wasteStockAction(
+  warehouseId: number,
+  date: string,
+): Promise<ActionResult<WasteStock>> {
+  if (!Number.isInteger(warehouseId) || !isValidDateKey(date)) {
+    return { ok: false, code: "INVALID_INPUT", message: "Isian belum benar." };
+  }
+  return runAction(async () => {
+    const user = await requireActionUser();
+    return getWasteStock(db, user, warehouseId, date);
+  });
 }
 
 export async function cancelWasteAction(wasteId: number, reason: string): Promise<ActionResult> {

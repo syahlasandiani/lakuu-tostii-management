@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { ButtonStatus } from "@/components/shared/button-status";
@@ -12,11 +12,11 @@ import { SectionCard } from "@/components/shared/section-card";
 import { Select } from "@/components/shared/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { recordWasteAction } from "@/features/waste/actions";
+import { recordWasteAction, wasteStockAction } from "@/features/waste/actions";
 import { formatQuantity, formatUnit } from "@/lib/format";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import { wasteReasonOptions } from "@/lib/waste";
-import type { WasteLocation } from "@/server/services/waste-queries";
+import type { WasteLocation, WasteStock } from "@/server/services/waste-queries";
 
 // Catat waste satu kejadian: lokasi (hanya Super Admin yang memilih), tanggal, barang, jumlah,
 // kategori, dan catatan. Admin outlet memilih hari ini atau kemarin; Super Admin tanggal mana pun
@@ -25,11 +25,14 @@ export function WasteForm({
   locations,
   dates,
   today,
+  initialStock,
 }: {
   locations: WasteLocation[];
   // Pilihan tanggal untuk admin outlet; null berarti tanggal bebas sampai hari ini (Super Admin).
   dates: { value: string; label: string }[] | null;
   today: string;
+  // Stok lokasi pertama pada tanggal pertama; lokasi atau tanggal lain dibaca saat dipilih.
+  initialStock: WasteStock;
 }) {
   const [warehouseId, setWarehouseId] = useState(String(locations[0]?.id ?? ""));
   const [date, setDate] = useState(dates?.[0]?.value ?? today);
@@ -38,7 +41,27 @@ export function WasteForm({
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [quantityError, setQuantityError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // Stok per lokasi dan tanggal: batas yang sama dengan pemeriksaan server (stok akhir tanggal itu).
+  const stockKey = `${warehouseId}|${date}`;
+  const [stocks, setStocks] = useState<Record<string, WasteStock>>(() => ({
+    [`${String(locations[0]?.id ?? "")}|${dates?.[0]?.value ?? today}`]: initialStock,
+  }));
+  const stock = stocks[stockKey] ?? null;
+
+  function loadStock(key: string) {
+    const [warehouse, day] = key.split("|");
+    return wasteStockAction(Number(warehouse), day).then((result) => {
+      if (result.ok) setStocks((current) => ({ ...current, [key]: result.data }));
+    });
+  }
+
+  useEffect(() => {
+    if (stocks[stockKey] || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    void loadStock(stockKey);
+  }, [stockKey, stocks, date]);
 
   const location = locations.find((entry) => String(entry.id) === warehouseId) ?? locations[0];
   const item = location?.items.find((entry) => String(entry.id) === itemId) ?? null;
@@ -47,13 +70,18 @@ export function WasteForm({
       (location?.items ?? []).map((entry) => ({
         value: String(entry.id),
         label: entry.name,
-        hint: `Stok ${formatQuantity(Number(entry.stock), formatUnit(entry.unit))}`,
+        hint: stock
+          ? `Stok ${formatQuantity(Number(stock[entry.id] ?? 0), formatUnit(entry.unit))}`
+          : undefined,
         keywords: `${entry.code} ${entry.category}`,
       })),
-    [location],
+    [location, stock],
   );
   const parsed = resolveQuantityEntry(quantity, { wholeOnly: item?.unit === "pcs" });
-  const ready = Boolean(item) && parsed.kind === "ready" && parsed.value > 0 && reason !== "";
+  const itemStock = item && stock ? Number(stock[item.id] ?? 0) : null;
+  const overStock = itemStock !== null && parsed.kind === "ready" && parsed.value > itemStock;
+  const ready =
+    Boolean(item) && parsed.kind === "ready" && parsed.value > 0 && !overStock && reason !== "";
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -69,9 +97,16 @@ export function WasteForm({
         note: note.trim() || null,
       });
       if (!result.ok) {
+        if (result.code === "WASTE_EXCEEDS_STOCK") {
+          // Stok berubah sejak dibaca: baca ulang supaya keterangan stok di bawah Jumlah benar.
+          setQuantityError("Melebihi stok.");
+          await loadStock(stockKey);
+          return;
+        }
         setError(result.message);
         return;
       }
+      await loadStock(stockKey);
       toast.success(
         `Barang terbuang ${item.name} ${formatQuantity(parsed.value, formatUnit(item.unit))} tercatat.`,
       );
@@ -93,6 +128,7 @@ export function WasteForm({
                 onChange={(event) => {
                   setWarehouseId(event.target.value);
                   setItemId("");
+                  setQuantityError(null);
                 }}
               >
                 {locations.map((entry) => (
@@ -108,7 +144,10 @@ export function WasteForm({
               <Select
                 id="waste-date"
                 value={date}
-                onChange={(event) => setDate(event.target.value)}
+                onChange={(event) => {
+                  setDate(event.target.value);
+                  setQuantityError(null);
+                }}
               >
                 {dates.map((entry) => (
                   <option key={entry.value} value={entry.value}>
@@ -122,7 +161,10 @@ export function WasteForm({
                 type="date"
                 max={today}
                 value={date}
-                onChange={(event) => setDate(event.target.value)}
+                onChange={(event) => {
+                  setDate(event.target.value);
+                  setQuantityError(null);
+                }}
                 className="h-11"
               />
             )}
@@ -130,7 +172,10 @@ export function WasteForm({
           <Field label="Barang" htmlFor="waste-item">
             <ItemCombobox
               value={itemId}
-              onChange={setItemId}
+              onChange={(value) => {
+                setItemId(value);
+                setQuantityError(null);
+              }}
               options={options}
               placeholder="Cari nama atau kode barang"
               aria-label="Barang"
@@ -142,9 +187,18 @@ export function WasteForm({
               id="waste-quantity"
               label="Jumlah terbuang"
               entry={quantity}
-              onChange={setQuantity}
+              onChange={(entry) => {
+                setQuantity(entry);
+                setQuantityError(null);
+              }}
               unit={item?.unit ?? "pcs"}
               disabled={pending || !item}
+              error={overStock ? "Melebihi stok." : quantityError}
+              hint={
+                item && itemStock !== null
+                  ? `Stok ${formatQuantity(itemStock, formatUnit(item.unit))}`
+                  : null
+              }
             />
           </Field>
           <Field label="Kategori" htmlFor="waste-reason">
