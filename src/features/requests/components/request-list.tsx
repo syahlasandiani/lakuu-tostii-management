@@ -7,8 +7,10 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
+import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
 import { RequestStatusBadge } from "@/features/requests/components/request-status";
-import { formatDateTime } from "@/lib/format";
+import { formatDateKey, formatDateTime, toDateKey } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { StockRequestRow } from "@/server/services/stock-request-queries";
 
 function itemsLabel(row: StockRequestRow) {
@@ -17,16 +19,13 @@ function itemsLabel(row: StockRequestRow) {
 }
 
 // Satu baris per permintaan: barang yang diminta, nomor, siapa dan kapan, lalu statusnya.
-// showOutlet: Super Admin melihat permintaan semua outlet, jadi nama outlet ikut ditulis.
 function RequestRows({
   rows,
   href,
-  showOutlet,
   showStatus,
 }: {
   rows: StockRequestRow[];
   href: (id: number) => string;
-  showOutlet: boolean;
   showStatus: boolean;
 }) {
   return (
@@ -38,10 +37,7 @@ function RequestRows({
             className="flex items-center justify-between gap-fib-2 py-fib-2"
           >
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="truncate font-medium">
-                {showOutlet ? `${row.outlet}: ` : ""}
-                {itemsLabel(row)}
-              </span>
+              <span className="truncate font-medium">{itemsLabel(row)}</span>
               <span className="text-xs text-muted-foreground">
                 {row.number} · diminta {row.requestedBy}, {formatDateTime(row.createdAt)}
                 {row.decidedBy && row.decidedAt
@@ -81,12 +77,12 @@ export function OutletRequestList({ rows }: { rows: StockRequestRow[] }) {
         <EmptyState icon={PackagePlus} title="Tidak ada permintaan yang menunggu" />
       ) : (
         <SectionCard title={`Menunggu keputusan (${waiting.length})`}>
-          <RequestRows rows={waiting} href={href} showOutlet={false} showStatus={false} />
+          <RequestRows rows={waiting} href={href} showStatus={false} />
         </SectionCard>
       )}
       {done.length > 0 ? (
         <SectionCard title="Riwayat (30 hari terakhir)">
-          <RequestRows rows={done} href={href} showOutlet={false} showStatus />
+          <RequestRows rows={done} href={href} showStatus />
         </SectionCard>
       ) : null}
     </>
@@ -99,12 +95,11 @@ type SuperRequestListProps = {
   outlet: string;
 };
 
-// Super Admin: permintaan yang menunggu keputusan, terlama di atas supaya tidak terlewat.
-// Permintaan yang sudah diputuskan tidak didaftar di sini: yang disetujui menjadi kiriman (menu
+// Super Admin: permintaan yang menunggu keputusan, terlama di atas supaya tidak terlewat. Bentuknya
+// tabel yang sama dengan tab Kiriman; status menyebut lama menunggu. Permintaan yang sudah diputuskan tidak didaftar di sini: yang disetujui menjadi kiriman (menu
 // Pengiriman, dengan tautan ke permintaannya), yang ditolak atau dibatalkan tercatat di Riwayat
 // Aktivitas.
 export function SuperRequestList({ pending, outlets, outlet }: SuperRequestListProps) {
-  const href = (id: number) => `/super/stock/requests/${id}`;
   return (
     <>
       <PageHeader title="Pengiriman" />
@@ -130,7 +125,67 @@ export function SuperRequestList({ pending, outlets, outlet }: SuperRequestListP
         <EmptyState icon={PackagePlus} title="Tidak ada permintaan yang menunggu" />
       ) : (
         <SectionCard title={`Menunggu keputusan (${pending.length})`}>
-          <RequestRows rows={pending} href={href} showOutlet showStatus={false} />
+          <table className="w-full table-fixed border-collapse">
+            <colgroup>
+              {[18, 26, 12, 14, 18, 12].map((width, index) => (
+                <col key={index} style={{ width: `${width}%` }} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr className={headRow}>
+                <th scope="col" className={headCell}>
+                  Tanggal diminta
+                </th>
+                <th scope="col" className={headCell}>
+                  Barang
+                </th>
+                <th scope="col" className={headCell}>
+                  Outlet
+                </th>
+                <th scope="col" className={headCell}>
+                  Diminta oleh
+                </th>
+                <th scope="col" className={headCell}>
+                  Status
+                </th>
+                <th scope="col" className={headCell}>
+                  <span className="sr-only">Rincian</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pending.map((row) => (
+                <tr
+                  key={row.id}
+                  className="relative border-b transition-colors hover:bg-surface/60"
+                >
+                  <td className={cn(bodyCell, "whitespace-nowrap")}>
+                    <p>{formatDateKey(toDateKey(row.createdAt))}</p>
+                    <p className="text-xs text-muted-foreground">{row.number}</p>
+                  </td>
+                  <td className={cn(bodyCell, "truncate")} title={itemsLabel(row)}>
+                    {itemsLabel(row)}
+                  </td>
+                  <td className={bodyCell}>{row.outlet}</td>
+                  <td className={bodyCell}>{row.requestedBy}</td>
+                  <td className={bodyCell}>
+                    <RequestStatusBadge status={row.status} since={row.createdAt} />
+                  </td>
+                  <td className={cn(bodyCell, "text-right")}>
+                    {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
+                    <Link
+                      href={`/super/stock/requests/${row.id}`}
+                      aria-label={`Rincian permintaan ${row.number} dari ${row.outlet}`}
+                      className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
+                    >
+                      Rincian
+                      <ChevronRight className="size-4" aria-hidden />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </SectionCard>
       )}
     </>

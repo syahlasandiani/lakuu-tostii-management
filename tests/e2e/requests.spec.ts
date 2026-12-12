@@ -24,6 +24,12 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   const requestId = new URL(lakuu.url()).pathname.split("/").pop();
 
   await signIn(page, SUPER);
+  // Daftar permintaan Super Admin berbentuk tabel seperti tab Kiriman.
+  await page.goto("/super/stock/requests");
+  await expect(page.getByRole("columnheader", { name: "Diminta oleh" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /^Rincian permintaan PS-.* dari Lakuu$/ }).last(),
+  ).toBeVisible();
   await page.goto(`/super/stock/requests/${requestId}`);
   await expect(page.getByText("Catatan: Uji permintaan")).toBeVisible();
   await page.getByRole("link", { name: "Setujui dan siapkan" }).click();
