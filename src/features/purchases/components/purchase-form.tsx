@@ -6,6 +6,7 @@ import { Camera, FileText, Plus, Trash2, TrendingUp, TriangleAlert } from "lucid
 import { cn } from "@/lib/utils";
 import { actionBarClass } from "@/components/shared/action-bar";
 import { Field } from "@/components/shared/field";
+import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { MoneyInput } from "@/components/shared/money-input";
 import { ItemCombobox } from "@/components/shared/item-combobox";
@@ -69,18 +70,6 @@ const fieldId = {
   expires: (key: string) => `expires-${key}`,
   total: (key: string) => `total-${key}`,
 };
-
-// Atribut penanda galat untuk satu kolom.
-const invalidProps = (message: string | undefined, id: string) =>
-  message ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
-
-function FieldError({ id, message }: { id: string; message: string | undefined }) {
-  return message ? (
-    <p id={`${id}-error`} className="text-xs text-destructive">
-      {message}
-    </p>
-  ) : null;
-}
 
 type PurchaseFormProps = {
   options: PurchaseFormOptions;
@@ -258,7 +247,9 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
     if (!problem) return;
     const element = document.getElementById(problem.id);
     const target =
-      problem.id === "receipt-files" ? document.querySelector('label[for="receipt-files"]') : element;
+      problem.id === "receipt-files"
+        ? document.querySelector('label[for="receipt-files"]')
+        : element;
     target?.scrollIntoView({ block: "center" });
     element?.focus({ preventScroll: true });
   }
@@ -653,8 +644,12 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 {problems.length} isian perlu diperbaiki
               </button>
             ) : null}
-            <Button className="h-11 px-fib-3" disabled={pending || compressing} onClick={handleSave}>
-            <ButtonStatus pending={pending}>
+            <Button
+              className="h-11 px-fib-3"
+              disabled={pending || compressing}
+              onClick={handleSave}
+            >
+              <ButtonStatus pending={pending}>
                 {initial ? "Simpan perubahan" : "Simpan pembelian"}
               </ButtonStatus>
             </Button>
