@@ -84,3 +84,35 @@ test("form permintaan berkepala dokumen dan barang terbuang ada di tab Rekap Sto
   await expect(page.getByText("Catat barang terbuang").first()).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
+
+// Critique Permintaan Stok (12 Desember 2026): galat tampil di kolomnya, tanpa notifikasi merah
+// ganda, hilang begitu kolomnya diperbaiki; barang yang sudah dipilih tidak ditawarkan lagi.
+test("form permintaan menandai kolom yang salah dan tidak menawarkan barang dua kali", async ({
+  page,
+}) => {
+  await signIn(page, LAKUU);
+  await page.goto("/outlet/requests/new");
+  await page.waitForLoadState("networkidle");
+
+  await page.getByRole("button", { name: "Kirim permintaan" }).click();
+  const item = page.getByRole("combobox", { name: "Barang baris 1", exact: true });
+  await expect(item).toHaveAttribute("aria-invalid", "true");
+  await expect(item).toBeFocused();
+  await expect(page.getByText("Pilih barang.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1 isian perlu diperbaiki" })).toBeVisible();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+
+  await chooseItem(page, "Barang baris 1", "Gula pasir");
+  await expect(page.getByText("Pilih barang.", { exact: true })).toBeHidden();
+  await page.getByLabel("Jumlah baris 1").fill("0");
+  await expect(page.getByText("Isi jumlah lebih dari 0.", { exact: true })).toBeVisible();
+  await page.getByLabel("Jumlah baris 1").fill("2");
+  await expect(page.getByText("Isi jumlah lebih dari 0.", { exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: /isian perlu diperbaiki/ })).toBeHidden();
+
+  await page.getByRole("button", { name: "Tambah barang" }).click();
+  const second = page.getByRole("combobox", { name: "Barang baris 2", exact: true });
+  await second.click();
+  await second.fill("Gula pasir");
+  await expect(page.getByRole("option", { name: /^Gula pasir/ })).toHaveCount(0);
+});

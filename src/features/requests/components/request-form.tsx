@@ -2,11 +2,11 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 
 import { actionBarClass } from "@/components/shared/action-bar";
 import { ButtonStatus } from "@/components/shared/button-status";
 import { Field } from "@/components/shared/field";
+import { FieldError } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { ItemCombobox } from "@/components/shared/item-combobox";
 import { QuantityField } from "@/components/shared/quantity-field";
@@ -28,6 +28,14 @@ import { cn } from "@/lib/utils";
 import type { RequestFormItem } from "@/server/services/stock-request-queries";
 
 type ItemRow = { key: string; itemId: string; quantity: QuantityEntry };
+
+type Problem = { id: string; message: string };
+
+// Id kolom per baris, dipakai untuk penanda galat dan lompatan fokus.
+const fieldId = {
+  item: (key: string) => `request-item-${key}`,
+  quantity: (key: string) => `request-quantity-${key}`,
+};
 
 // Kunci baris yang ditambahkan setelah halaman tampil; baris pertama memakai kunci tetap supaya
 // hasil render server dan peramban sama.
@@ -56,7 +64,10 @@ export function RequestForm({
 }) {
   const [rows, setRows] = useState<ItemRow[]>([{ ...newRow(), key: "item-0" }]);
   const [note, setNote] = useState("");
+  // Galat dari server (misalnya barang sudah tidak aktif). Galat isian tampil di kolomnya sendiri.
   const [error, setError] = useState<string | null>(null);
+  // Sesudah tombol ditekan sekali, galat tampil di kolomnya dan hilang begitu kolomnya diperbaiki.
+  const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -90,21 +101,48 @@ export function RequestForm({
     });
   }
 
-  function check(): string | null {
+  // Semua galat dikumpulkan sekaligus, urut sesuai letak kolomnya di halaman.
+  function check(): Problem[] {
+    const problems: Problem[] = [];
     const used = new Set<string>();
-    for (const [index, row] of rows.entries()) {
-      if (!row.itemId) return `Pilih barang di baris ${index + 1}.`;
-      if (used.has(row.itemId)) return `Barang di baris ${index + 1} sudah ada di baris lain.`;
+    for (const row of rows) {
+      if (!row.itemId) {
+        problems.push({ id: fieldId.item(row.key), message: "Pilih barang." });
+        continue;
+      }
+      if (used.has(row.itemId))
+        problems.push({
+          id: fieldId.item(row.key),
+          message: "Barang ini sudah ada di baris lain.",
+        });
       used.add(row.itemId);
       const quantity = resolveQuantityEntry(row.quantity, {
         wholeOnly: itemById.get(row.itemId)?.unit === "pcs",
       });
-      if (quantity.kind === "invalid") return `Baris ${index + 1}: ${quantity.message}`;
-      if (quantity.kind !== "ready" || quantity.value <= 0) {
-        return `Jumlah di baris ${index + 1} harus lebih dari 0.`;
-      }
+      if (quantity.kind === "invalid")
+        problems.push({ id: fieldId.quantity(row.key), message: quantity.message });
+      else if (quantity.kind !== "ready" || quantity.value <= 0)
+        problems.push({ id: fieldId.quantity(row.key), message: "Isi jumlah lebih dari 0." });
     }
-    return null;
+    return problems;
+  }
+
+  const problems = attempted ? check() : [];
+  const errorOf = (id: string) => problems.find((problem) => problem.id === id)?.message;
+
+  // Membawa ke kolom salah pertama.
+  function focusProblem(problem: Problem | undefined) {
+    if (!problem) return;
+    const element = document.getElementById(problem.id);
+    element?.scrollIntoView({ block: "center" });
+    element?.focus({ preventScroll: true });
+  }
+
+  function handleSend() {
+    setAttempted(true);
+    const found = check();
+    if (found.length > 0) focusProblem(found[0]);
+    else setConfirming(true);
   }
 
   function submit() {
@@ -121,10 +159,7 @@ export function RequestForm({
         note,
       );
       // Bila berhasil, aksi langsung pindah ke halaman rincian permintaan.
-      if (result && !result.ok) {
-        setError(result.message);
-        toast.error(result.message);
-      }
+      if (result && !result.ok) setError(result.message);
     });
   }
 
@@ -186,32 +221,45 @@ export function RequestForm({
         <ul className="flex flex-col gap-fib-2 md:gap-fib-1">
           {rows.map((row, index) => {
             const item = itemById.get(row.itemId);
+            // Barang yang sudah dipilih di baris lain tidak ditawarkan lagi.
+            const chosenElsewhere = new Set(
+              rows.filter((other) => other.key !== row.key).map((other) => other.itemId),
+            );
+            const itemError = errorOf(fieldId.item(row.key));
             return (
               <li
                 key={row.key}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 md:grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] md:gap-fib-2"
               >
-                <ItemCombobox
-                  aria-label={`Barang baris ${index + 1}`}
-                  value={row.itemId}
-                  placeholder="Cari nama atau kode barang"
-                  options={options.map((option) => ({
-                    value: String(option.id),
-                    label: option.name,
-                    hint: `${option.code} · ${formatUnit(option.unit)}`,
-                    keywords: option.code,
-                  }))}
-                  onChange={(itemId) => {
-                    // Jumlah yang masih kosong diisi saran (target − stok) bila ada.
-                    const suggestion = itemById.get(itemId)?.suggestion;
-                    updateRow(row.key, {
-                      itemId,
-                      ...(row.quantity.text.trim() === "" && suggestion
-                        ? { quantity: { text: toText(suggestion) } }
-                        : {}),
-                    });
-                  }}
-                />
+                <div className="flex flex-col gap-1">
+                  <ItemCombobox
+                    id={fieldId.item(row.key)}
+                    invalid={Boolean(itemError)}
+                    aria-describedby={itemError ? `${fieldId.item(row.key)}-error` : undefined}
+                    aria-label={`Barang baris ${index + 1}`}
+                    value={row.itemId}
+                    placeholder="Cari nama atau kode barang"
+                    options={options
+                      .filter((option) => !chosenElsewhere.has(String(option.id)))
+                      .map((option) => ({
+                        value: String(option.id),
+                        label: option.name,
+                        hint: `${option.code} · ${formatUnit(option.unit)}`,
+                        keywords: option.code,
+                      }))}
+                    onChange={(itemId) => {
+                      // Jumlah yang masih kosong diisi saran (target − stok) bila ada.
+                      const suggestion = itemById.get(itemId)?.suggestion;
+                      updateRow(row.key, {
+                        itemId,
+                        ...(row.quantity.text.trim() === "" && suggestion
+                          ? { quantity: { text: toText(suggestion) } }
+                          : {}),
+                      });
+                    }}
+                  />
+                  <FieldError id={fieldId.item(row.key)} message={itemError} />
+                </div>
                 <Button
                   type="button"
                   variant="outline"
@@ -238,7 +286,8 @@ export function RequestForm({
                 </p>
                 <div className="col-span-2 md:col-span-1">
                   <QuantityField
-                    id={`request-quantity-${row.key}`}
+                    id={fieldId.quantity(row.key)}
+                    error={errorOf(fieldId.quantity(row.key))}
                     label={`Jumlah baris ${index + 1}`}
                     entry={row.quantity}
                     unit={item?.unit ?? ""}
@@ -265,20 +314,22 @@ export function RequestForm({
         <FormError message={error} />
         <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">{filled} barang diminta</p>
-          <Button
-            className="h-11 px-fib-3"
-            disabled={pending}
-            onClick={() => {
-              const problem = check();
-              setError(problem);
-              if (problem) toast.error(problem);
-              else setConfirming(true);
-            }}
-          >
-            <ButtonStatus pending={pending} pendingLabel="Mengirim...">
-              Kirim permintaan
-            </ButtonStatus>
-          </Button>
+          <div className="flex items-center gap-fib-3">
+            {problems.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => focusProblem(problems[0])}
+                className="rounded-sm text-sm font-medium text-destructive underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {problems.length} isian perlu diperbaiki
+              </button>
+            ) : null}
+            <Button className="h-11 px-fib-3" disabled={pending} onClick={handleSend}>
+              <ButtonStatus pending={pending} pendingLabel="Mengirim...">
+                Kirim permintaan
+              </ButtonStatus>
+            </Button>
+          </div>
         </div>
       </div>
 
