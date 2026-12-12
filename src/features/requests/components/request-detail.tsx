@@ -33,7 +33,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
   const approved = request.status === "approved";
   const stockLabel = isSuper ? "Tersedia di Pusat" : "Stok outlet sekarang";
   const showStock = waiting && request.items.some((line) => line.stock !== null);
-  // Stok Pusat kurang dari yang diminta: diberi warna supaya Super Admin tahu jumlahnya perlu
+  // Stok Pusat kurang dari yang diminta: ditulis "kurang" supaya Super Admin tahu jumlahnya perlu
   // dikurangi. Stok outlet tidak diberi tanda (justru wajar bila sedikit).
   const short = (line: StockRequestDetail["items"][number]) =>
     isSuper && line.stock !== null && Number(line.stock) < Number(line.quantity);
@@ -143,6 +143,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
                 {showStock ? (
                   <td className={cn(bodyCell, numberCell, short(line) && "text-warning")}>
                     {line.stock === null ? "–" : qty(line.stock, line.unit)}
+                    {short(line) ? " · kurang" : ""}
                   </td>
                 ) : null}
                 <td className={cn(bodyCell, numberCell)}>{qty(line.quantity, line.unit)}</td>
@@ -160,7 +161,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
   );
 }
 
-// Jumlah dikirim; diberi tanda bila berbeda dari yang diminta.
+// Jumlah dikirim; ditulis "diubah" bila berbeda dari yang diminta (warna saja tidak cukup).
 function ApprovedQuantity({ line }: { line: StockRequestDetail["items"][number] }) {
   if (line.approvedQuantity === null) return null;
   const changed = Number(line.approvedQuantity) !== Number(line.quantity);
@@ -168,6 +169,9 @@ function ApprovedQuantity({ line }: { line: StockRequestDetail["items"][number] 
     return <span className="text-warning">Tidak dikirim</span>;
   }
   return (
-    <span className={cn(changed && "text-warning")}>{qty(line.approvedQuantity, line.unit)}</span>
+    <span className={cn(changed && "text-warning")}>
+      {qty(line.approvedQuantity, line.unit)}
+      {changed ? " · diubah" : ""}
+    </span>
   );
 }

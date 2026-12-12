@@ -42,6 +42,8 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await lakuu.reload();
   await expect(lakuu.locator("h1").getByText("Disetujui", { exact: true })).toBeVisible();
   await expect(lakuu.getByText(/^Dikirim sebagai SJ-/)).toBeVisible();
+  // Jumlah kirim diubah Super Admin (1 kg menjadi 2 kg): ditulis, bukan hanya diberi warna.
+  await expect(lakuu.getByText("2 kg · diubah", { exact: true })).toBeVisible();
   await lakuu.goto("/outlet/audit");
   // Riwayat berbentuk tabel; yang dicek hanya yang terlihat.
   await expect(
