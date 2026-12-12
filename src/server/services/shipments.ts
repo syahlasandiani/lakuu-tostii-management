@@ -354,9 +354,17 @@ export async function receiveShipment(
   tx: Tx,
   user: UserContext,
   shipmentId: number,
-  input: { items: ReceiptLineInput[]; note: string | null },
+  // receiver: nama dan tanda tangan orang yang menerima barang, disimpan bersama penerimaan
+  // (keputusan 12 Des: tanda tangan sebelum stok bertambah). Wajib dari layar (lihat action);
+  // opsional di sini supaya pemanggil lain, misalnya pengujian, tetap sederhana.
+  input: {
+    items: ReceiptLineInput[];
+    note: string | null;
+    receiver?: { name: string; signature: string };
+  },
 ) {
   const warehouseId = assertOutletAdmin(user);
+  const receiver = input.receiver ? checkedReceiver(input.receiver) : null;
   await lockShipment(tx, shipmentId);
   const shipment = await tx.shipment.findUnique({
     where: { id: shipmentId },
@@ -421,6 +429,13 @@ export async function receiveShipment(
       receivedById: user.userId,
       receivedAt: new Date(),
       receiptNote: short ? note : null,
+      ...(receiver
+        ? {
+            receiverName: receiver.name,
+            receiverSignature: receiver.signature,
+            signedAt: new Date(),
+          }
+        : {}),
     },
   });
   // Rekap pada tanggal kirim dan sesudahnya dihitung ulang dengan barang yang baru masuk.
@@ -439,6 +454,7 @@ export async function receiveShipment(
         quantity: line.quantity,
         receivedQuantity: byItem.get(line.itemId),
       })),
+      ...(receiver ? { receiverName: receiver.name } : {}),
     },
     reason: short ? note : "Diterima outlet",
     userId: user.userId,
@@ -562,10 +578,28 @@ function shipped(input: ShipmentInput) {
   return new Map(input.items.map((line) => [line.itemId, line.quantity]));
 }
 
-// Batas gambar tanda tangan (data URL PNG). Coretan tangan di kanvas HP biasanya 5–40 KB.
+// Batas gambar tanda tangan (data URL PNG). Coretan tangan di kanvas biasanya 5–40 KB.
 const SIGNATURE_MAX_LENGTH = 400_000;
 
-// Arsip penerimaan oleh admin outlet setelah kiriman diterima: nama orang yang menerima barang
+// Nama penerima (2–80 huruf) dan gambar tanda tangan PNG yang masuk akal ukurannya.
+function checkedReceiver(input: { name: string; signature: string }) {
+  const name = input.name.trim();
+  if (name.length < 2 || name.length > 80) {
+    throw new BusinessError("INVALID_INPUT", "Isi nama penerima (2–80 huruf).");
+  }
+  if (
+    !input.signature.startsWith("data:image/png;base64,") ||
+    input.signature.length > SIGNATURE_MAX_LENGTH
+  ) {
+    throw new BusinessError(
+      "INVALID_INPUT",
+      "Tanda tangan belum terbaca. Coba tanda tangani lagi.",
+    );
+  }
+  return { name, signature: input.signature };
+}
+
+// Arsip penerimaan oleh admin outlet untuk kiriman lama yang diterima tanpa tanda tangan: nama orang yang menerima barang
 // dan tanda tangannya. Hanya untuk kiriman ke outletnya sendiri, dan hanya sekali (arsip tidak
 // diubah). Gambar tanda tangan tidak ikut dicatat di Riwayat Aktivitas, cukup nama dan waktunya.
 export async function signShipmentReceipt(
@@ -584,23 +618,11 @@ export async function signShipmentReceipt(
   if (shipment.status !== "received") {
     throw new BusinessError("INVALID_INPUT", "Tekan Diterima dulu sebelum mengisi tanda tangan.");
   }
-  const name = input.name.trim();
-  if (name.length < 2 || name.length > 80) {
-    throw new BusinessError("INVALID_INPUT", "Isi nama penerima (2–80 huruf).");
-  }
-  if (
-    !input.signature.startsWith("data:image/png;base64,") ||
-    input.signature.length > SIGNATURE_MAX_LENGTH
-  ) {
-    throw new BusinessError(
-      "INVALID_INPUT",
-      "Tanda tangan belum terbaca. Coba tanda tangani lagi.",
-    );
-  }
+  const { name, signature } = checkedReceiver(input);
   const signedAt = new Date();
   const updated = await tx.shipment.updateMany({
     where: { id: shipmentId, signedAt: null },
-    data: { receiverName: name, receiverSignature: input.signature, signedAt },
+    data: { receiverName: name, receiverSignature: signature, signedAt },
   });
   if (updated.count === 0) {
     throw new BusinessError("INVALID_INPUT", "Tanda tangan penerima sudah tersimpan sebelumnya.");

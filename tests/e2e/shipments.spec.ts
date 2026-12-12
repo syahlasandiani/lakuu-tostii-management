@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { chooseItem, chooseOption, expectNoHorizontalScroll, signIn, SUPER } from "./helpers";
+import {
+  chooseItem,
+  chooseOption,
+  expectNoHorizontalScroll,
+  signIn,
+  signReceipt,
+  SUPER,
+} from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -38,10 +45,11 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
   await lakuu.goto(`/outlet/shipments/${shipmentId}`);
   await expect(lakuu.getByText("Dikirim 2 kg")).toBeVisible();
   await expect(lakuu.getByLabel("Jumlah Gula pasir yang diterima")).toHaveValue("2");
+  await signReceipt(lakuu);
   await lakuu.getByRole("button", { name: "Diterima" }).click();
   await lakuu.getByRole("button", { name: "Ya, terima" }).click();
-  // Sesudah diterima, lanjut ke rincian kiriman untuk tanda tangan penerima.
-  await expect(lakuu).toHaveURL(/\/outlet\/shipments\/\d+$/);
+  // Tetap di rincian kiriman; nama dan tanda tangan langsung tersimpan sebagai arsip.
+  await expect(lakuu.getByRole("img", { name: "Tanda tangan Budi" })).toBeVisible();
 
   // Kiriman yang sudah diterima terkunci: tombol Ubah dan Batalkan hilang.
   await page.reload();

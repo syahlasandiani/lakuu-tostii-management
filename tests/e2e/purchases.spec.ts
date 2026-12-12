@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 import {
+  signReceipt,
   chooseItem,
   chooseOption,
   expectNoHorizontalScroll,
@@ -75,10 +76,11 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await signIn(tostii, { email: "admin.tostii@example.com", password: "password123" });
   await tostii.goto(`/outlet/shipments/${href!.split("/").pop()}`);
   await expect(tostii.getByText("Dari pembelian", { exact: false })).toBeVisible();
+  await signReceipt(tostii);
   await tostii.getByRole("button", { name: "Diterima" }).click();
   await tostii.getByRole("button", { name: "Ya, terima" }).click();
-  // Sesudah diterima, lanjut ke rincian kiriman untuk tanda tangan penerima.
-  await expect(tostii).toHaveURL(/\/outlet\/shipments\/\d+$/);
+  // Penerimaan selesai: arsip tanda tangan tampil di rincian kiriman yang sama.
+  await expect(tostii.getByRole("img", { name: "Tanda tangan Budi" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("link", { name: /Ke Tostii/ })).toContainText("Diterima");
 });

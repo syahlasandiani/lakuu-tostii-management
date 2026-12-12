@@ -50,3 +50,15 @@ export async function chooseOption(select: Locator, label: string) {
   await select.click();
   await select.page().getByRole("option", { name: label, exact: true }).click();
 }
+
+// Mengisi nama penerima dan menggambar satu coretan di kotak tanda tangan (form terima kiriman).
+export async function signReceipt(page: Page, name = "Budi") {
+  await page.getByLabel("Nama penerima").fill(name);
+  const pad = page.getByLabel("Kotak tanda tangan penerima");
+  const box = (await pad.boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 90, { steps: 8 });
+  await page.mouse.move(box.x + 200, box.y + 50, { steps: 8 });
+  await page.mouse.up();
+}

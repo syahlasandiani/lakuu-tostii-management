@@ -15,7 +15,7 @@ import { signShipmentReceiptAction } from "@/features/shipments/actions";
 import { formatDateTime } from "@/lib/format";
 
 // Kotak tanda tangan: digambar dengan tetikus atau layar sentuh. Coretan disimpan sebagai PNG.
-function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
+export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [empty, setEmpty] = useState(true);
@@ -138,8 +138,8 @@ export function ReceiverArchiveCard({
   );
 }
 
-// Diisi admin outlet setelah menekan Diterima: nama orang yang menerima barang dan tanda tangannya.
-// Tersimpan sebagai arsip, tampil di rincian kiriman dan di kotak Penerima pada surat jalan.
+// Untuk kiriman lama yang diterima sebelum tanda tangan menjadi bagian dari Diterima: nama orang
+// yang menerima barang dan tanda tangannya. Kiriman baru menyimpannya langsung saat Diterima.
 export function ReceiptSignatureForm({ shipmentId }: { shipmentId: number }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -162,7 +162,7 @@ export function ReceiptSignatureForm({ shipmentId }: { shipmentId: number }) {
 
   return (
     <SectionCard title="Tanda tangan penerima">
-      <Field label="Nama penerima" htmlFor="receiver-name">
+      <Field label="Nama penerima" htmlFor="receiver-name" className="max-w-sm">
         <Input
           id="receiver-name"
           value={name}

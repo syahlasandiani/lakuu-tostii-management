@@ -13,6 +13,7 @@ import {
 } from "@/features/shipments/components/receipt-signature";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey, formatDateTime, formatQuantity, formatUnit } from "@/lib/format";
+import { formatPersonName } from "@/lib/person-name";
 import { cn } from "@/lib/utils";
 import type {
   IncomingShipmentDetail,
@@ -100,7 +101,7 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
           shipment.number,
           shipment.purchaseId ? "Dari pembelian" : "Dari Gudang Pusat",
           shipment.request ? `untuk permintaan ${shipment.request.number}` : null,
-          shipment.carrierName ? `pengantar ${shipment.carrierName}` : null,
+          shipment.carrierName ? `pengantar ${formatPersonName(shipment.carrierName)}` : null,
           `dicatat ${shipment.createdBy}`,
           shipment.note,
         ]

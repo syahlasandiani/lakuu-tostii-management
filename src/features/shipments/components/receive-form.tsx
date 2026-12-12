@@ -8,7 +8,7 @@ import { PackageCheck } from "lucide-react";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { QuantityField } from "@/components/shared/quantity-field";
-import { cardClass } from "@/components/shared/section-card";
+import { cardClass, SectionCard } from "@/components/shared/section-card";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -21,6 +21,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { receiveShipmentAction } from "@/features/shipments/actions";
+import { SignaturePad } from "@/features/shipments/components/receipt-signature";
+import { formatPersonName } from "@/lib/person-name";
 import { formatQuantity, formatUnit } from "@/lib/format";
 import { resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import { cn } from "@/lib/utils";
@@ -29,7 +31,8 @@ import { ButtonStatus } from "@/components/shared/button-status";
 type Line = { itemId: number; code: string; name: string; unit: string; quantity: string };
 
 // Admin outlet mencocokkan barang yang diantar dengan daftar kiriman. Jumlah diterima sudah terisi
-// sama dengan yang dikirim; cukup ubah barang yang kurang lalu tulis alasannya.
+// sama dengan yang dikirim; cukup ubah barang yang kurang lalu tulis alasannya. Orang yang menerima
+// barang menulis nama dan tanda tangan sebelum Diterima, supaya stok tidak bertambah tanpa arsip.
 export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: Line[] }) {
   const router = useRouter();
   const [entries, setEntries] = useState<Record<number, QuantityEntry>>(() =>
@@ -38,9 +41,11 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
     ),
   );
   const [note, setNote] = useState("");
+  const [receiverName, setReceiverName] = useState("");
+  const [signature, setSignature] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  // Berhasil dan sedang pindah ke daftar kiriman: tombol menampilkan centang.
+  // Berhasil dan halaman sedang dimuat ulang: tombol menampilkan centang.
   const [done, setDone] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -69,6 +74,15 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
       setError("Ada barang yang diterima kurang. Tulis alasannya.");
       return;
     }
+    if (receiverName.trim().length < 2) {
+      setError("Isi nama penerima.");
+      document.getElementById("receiver-name")?.focus();
+      return;
+    }
+    if (!signature) {
+      setError("Tanda tangani dulu di kotak yang tersedia.");
+      return;
+    }
     setConfirming(true);
   }
 
@@ -81,12 +95,13 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
           receivedQuantity: row.result.kind === "ready" ? row.result.text : "",
         })),
         shortRows.length > 0 ? note : "",
+        { name: receiverName, signature: signature ?? "" },
       );
       if (result.ok) {
         setDone(true);
-        toast.success("Kiriman diterima. Lanjutkan dengan tanda tangan penerima.");
-        // Ke rincian kiriman, tempat nama dan tanda tangan penerima diisi.
-        router.push(`/outlet/shipments/${shipmentId}`);
+        toast.success("Kiriman diterima.");
+        // Halaman yang sama menampilkan hasil penerimaan dan arsip tanda tangannya.
+        router.refresh();
       } else {
         setConfirming(false);
         setError(result.message);
@@ -150,6 +165,20 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
         </Field>
       ) : null}
 
+      <SectionCard title="Penerima">
+        <Field label="Nama penerima" htmlFor="receiver-name" className="max-w-sm">
+          <Input
+            id="receiver-name"
+            value={receiverName}
+            onChange={(event) => setReceiverName(event.target.value)}
+            autoComplete="off"
+            maxLength={80}
+            className="h-11"
+          />
+        </Field>
+        <SignaturePad onChange={setSignature} />
+      </SectionCard>
+
       <FormError message={error} />
       <AlertDialog open={confirming} onOpenChange={(next) => !pending && setConfirming(next)}>
         <AlertDialogContent>
@@ -162,6 +191,9 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
               Stok outlet bertambah dan tidak bisa dibatalkan.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <p className="text-sm">
+            Diterima oleh <span className="font-medium">{formatPersonName(receiverName)}</span>
+          </p>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>Periksa lagi</AlertDialogCancel>
             <Button disabled={pending} onClick={send}>

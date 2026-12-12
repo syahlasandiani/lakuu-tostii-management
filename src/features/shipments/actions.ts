@@ -122,12 +122,18 @@ export async function dispatchShipmentAction(
   return result;
 }
 
-// Admin outlet menekan Diterima. Jumlah diterima per barang dikirim sebagai teks desimal baku.
+// Admin outlet menekan Diterima. Jumlah diterima per barang dikirim sebagai teks desimal baku,
+// bersama nama dan tanda tangan penerima (wajib, disimpan dalam transaksi yang sama).
 export async function receiveShipmentAction(
   shipmentId: number,
   items: { itemId: number; receivedQuantity: string }[],
   note: string,
+  receiver: { name: string; signature: string },
 ): Promise<ActionResult> {
+  // Ditulis seragam (huruf kapital di awal kata), sama dengan nama di surat jalan.
+  const receiverName = formatPersonName(receiver.name);
+  if (receiverName.length < 2) return fail("Isi nama penerima.");
+  if (!receiver.signature) return fail("Tanda tangani dulu di kotak yang tersedia.");
   for (const [index, line] of items.entries()) {
     const quantity = parseQuantity(line.receivedQuantity);
     if (quantity.kind === "empty") return fail(`Isi jumlah diterima di baris ${index + 1}.`);
@@ -143,12 +149,16 @@ export async function receiveShipmentAction(
             receivedQuantity: (parseQuantity(line.receivedQuantity) as { text: string }).text,
           })),
           note: note.trim() || null,
+          receiver: { name: receiverName, signature: receiver.signature },
         }),
       { timeout: 20_000 },
     );
     return undefined;
   });
-  if (result.ok) revalidatePath("/outlet", "layout");
+  if (result.ok) {
+    revalidatePath("/outlet", "layout");
+    revalidatePath(`/super/stock/shipments/${shipmentId}`);
+  }
   return result;
 }
 

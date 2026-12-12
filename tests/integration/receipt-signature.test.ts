@@ -41,6 +41,42 @@ async function setup(tx: Tx) {
 }
 
 describe("tanda tangan penerima (arsip penerimaan)", () => {
+  it("tersimpan langsung saat Diterima, dan tidak bisa ditandatangani ulang", async () => {
+    await inRollback(async (tx) => {
+      const { admin, gula, shipment } = await setup(tx);
+      await receiveSent(tx, admin, shipment.id, {
+        items: [{ itemId: gula.id, receivedQuantity: "5" }],
+        note: null,
+        receiver: { name: "Budi", signature: SIGNATURE },
+      });
+      const saved = await tx.shipment.findUniqueOrThrow({ where: { id: shipment.id } });
+      expect(saved).toMatchObject({
+        status: "received",
+        receiverName: "Budi",
+        receiverSignature: SIGNATURE,
+      });
+      expect(saved.signedAt).not.toBeNull();
+      await expect(
+        signShipmentReceipt(tx, admin, shipment.id, { name: "Ani", signature: SIGNATURE }),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    });
+  });
+
+  it("tanda tangan yang tidak terbaca menggagalkan penerimaan, stok tidak bertambah", async () => {
+    await inRollback(async (tx) => {
+      const { admin, gula, shipment } = await setup(tx);
+      await expect(
+        receiveSent(tx, admin, shipment.id, {
+          items: [{ itemId: gula.id, receivedQuantity: "5" }],
+          note: null,
+          receiver: { name: "Budi", signature: "bukan-gambar" },
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      const saved = await tx.shipment.findUniqueOrThrow({ where: { id: shipment.id } });
+      expect(saved.status).toBe("in_transit");
+    });
+  });
+
   it("hanya setelah diterima, hanya sekali, dan hanya oleh outlet tujuan", async () => {
     await inRollback(async (tx) => {
       const { admin, boss, gula, shipment } = await setup(tx);

@@ -5,6 +5,7 @@ import { FlashToast } from "@/components/shared/flash-toast";
 import { ArrowRight, PackagePlus, FileText, Lock, Pencil, ShoppingCart } from "lucide-react";
 
 import { SectionCard } from "@/components/shared/section-card";
+import { formatPersonName } from "@/lib/person-name";
 import { cn } from "@/lib/utils";
 import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { CancelShipmentButton } from "@/features/shipments/components/cancel-shipment-button";
@@ -89,7 +90,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
         description={[
           shipment.number,
           `Tanggal kirim ${formatDateKey(shipment.date)}`,
-          shipment.carrierName ? `pengantar ${shipment.carrierName}` : null,
+          shipment.carrierName ? `pengantar ${formatPersonName(shipment.carrierName)}` : null,
           `dicatat ${shipment.createdBy}`,
           shipment.note,
         ]
