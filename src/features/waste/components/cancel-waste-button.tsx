@@ -35,7 +35,7 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
     <>
       <Button
         variant="outline"
-        className="h-9 px-fib-2 text-destructive"
+        className="h-11 px-fib-2 text-destructive"
         onClick={() => setOpen(true)}
       >
         Batalkan

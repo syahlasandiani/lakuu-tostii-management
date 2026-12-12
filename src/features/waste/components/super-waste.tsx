@@ -45,7 +45,28 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
       const value = matched.reduce((sum, row) => sum + Number(row.value ?? 0), 0);
       return { label, count: matched.length, value };
     })
-    .filter((entry) => entry.count > 0);
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.value - a.value);
+  // Kartu ringkasan muat empat kotak: total, lalu tiga kategori. Bila lebih, dua kategori terbesar
+  // tampil sendiri dan sisanya digabung, supaya tidak ada kategori yang hilang dari ringkasan.
+  const shown = byReason.length <= 3 ? byReason : byReason.slice(0, 2);
+  const rest = byReason.slice(shown.length);
+  const reasonItems = [
+    ...shown.map((entry) => ({
+      label: entry.label,
+      value: formatRupiah(entry.value),
+      note: `${entry.count} kejadian`,
+    })),
+    ...(rest.length > 0
+      ? [
+          {
+            label: "Kategori lain",
+            value: formatRupiah(rest.reduce((sum, entry) => sum + entry.value, 0)),
+            note: `${rest.map((entry) => entry.label).join(", ")} · ${rest.reduce((sum, entry) => sum + entry.count, 0)} kejadian`,
+          },
+        ]
+      : []),
+  ];
   const initialStock = formLocations[0]
     ? await getWasteStock(db, user, formLocations[0].id, today)
     : {};
@@ -89,11 +110,7 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
             value: formatRupiah(total),
             note: `${live.length} kejadian`,
           },
-          ...byReason.slice(0, 3).map((entry) => ({
-            label: entry.label,
-            value: formatRupiah(entry.value),
-            note: `${entry.count} kejadian`,
-          })),
+          ...reasonItems,
         ]}
       />
       <WasteForm
@@ -106,6 +123,7 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
         title={`Daftar barang terbuang ${period.label}`}
         rows={rows}
         showLocation={!active}
+        showValue
         canCancel={() => true}
       />
     </>
