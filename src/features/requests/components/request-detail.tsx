@@ -25,7 +25,8 @@ type RequestDetailProps = {
 
 // Rincian satu permintaan stok. Super Admin melihat stok Pusat yang tersedia dan tombol Proses atau
 // Tolak; admin outlet melihat stok outletnya sendiri dan tombol Batalkan. Setelah disetujui, kolom
-// "Dikirim" menunjukkan jumlah yang benar-benar dikirim (bisa beda dari yang diminta).
+// "Disetujui" menunjukkan jumlah yang masuk kiriman (bisa beda dari yang diminta). Kartu kiriman
+// hanya menyebut nomornya: statusnya (Disiapkan, Dikirim, Diterima) sudah tampil di judul.
 export function RequestDetail({ request, area, justSaved = false }: RequestDetailProps) {
   const isSuper = area === "super";
   const waiting = request.status === "pending";
@@ -103,7 +104,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
         <SectionCard>
           <Link href={shipmentHref} className="flex items-center justify-between gap-fib-2">
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="font-medium">Dikirim sebagai {request.shipment.number}</span>
+              <span className="font-medium">Kiriman {request.shipment.number}</span>
               <span className="text-sm text-muted-foreground">
                 Disetujui {request.decidedBy ?? ""}
                 {request.decidedAt ? `, ${formatDateTime(request.decidedAt)}` : ""}
@@ -131,7 +132,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
               </th>
               {approved ? (
                 <th scope="col" className={cn(headCell, numberCell)}>
-                  Dikirim
+                  Disetujui
                 </th>
               ) : null}
             </tr>
@@ -164,12 +165,12 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
   );
 }
 
-// Jumlah dikirim; ditulis "diubah" bila berbeda dari yang diminta (warna saja tidak cukup).
+// Jumlah yang disetujui; ditulis "diubah" bila berbeda dari yang diminta (warna saja tidak cukup).
 function ApprovedQuantity({ line }: { line: StockRequestDetail["items"][number] }) {
   if (line.approvedQuantity === null) return null;
   const changed = Number(line.approvedQuantity) !== Number(line.quantity);
   if (Number(line.approvedQuantity) === 0) {
-    return <span className="text-warning">Tidak dikirim</span>;
+    return <span className="text-warning">Tidak disetujui</span>;
   }
   return (
     <span className={cn(changed && "text-warning")}>

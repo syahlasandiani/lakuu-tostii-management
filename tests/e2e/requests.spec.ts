@@ -55,7 +55,9 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await lakuu.reload();
   // Setelah disetujui, status permintaan mengikuti kirimannya: baru disiapkan, belum hijau.
   await expect(lakuu.locator("h1").getByText("Disiapkan", { exact: true })).toBeVisible();
-  await expect(lakuu.getByText(/^Dikirim sebagai SJ-/)).toBeVisible();
+  // Kartu kiriman hanya menyebut nomornya; kata "Dikirim" baru muncul setelah barang berangkat.
+  await expect(lakuu.getByText(/^Kiriman SJ-/)).toBeVisible();
+  await expect(lakuu.getByRole("columnheader", { name: "Disetujui" })).toBeVisible();
   // Jumlah kirim diubah Super Admin (1 kg menjadi 2 kg): ditulis, bukan hanya diberi warna.
   await expect(lakuu.getByText("2 kg · diubah", { exact: true })).toBeVisible();
   await lakuu.goto("/outlet/audit");

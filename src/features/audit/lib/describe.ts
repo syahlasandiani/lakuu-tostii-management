@@ -328,7 +328,7 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
               label: itemName(entry.item_id),
               value:
                 sent === 0
-                  ? `Tidak dikirim (diminta ${amount(entry.item_id, entry.quantity)})`
+                  ? `Tidak disetujui (diminta ${amount(entry.item_id, entry.quantity)})`
                   : sent === asked
                     ? amount(entry.item_id, entry.approved_quantity)
                     : `${amount(entry.item_id, entry.approved_quantity)} dari ${amount(entry.item_id, entry.quantity)}`,

@@ -157,7 +157,7 @@ describe("describeAudit", () => {
     expect(approved.title).toBe("Menyetujui permintaan stok Tostii");
     expect(approved.details).toEqual([
       { label: "Gula pasir", value: "6 kg dari 10 kg" },
-      { label: "Cup 12", value: "Tidak dikirim (diminta 50 pcs)" },
+      { label: "Cup 12", value: "Tidak disetujui (diminta 50 pcs)" },
     ]);
   });
 
