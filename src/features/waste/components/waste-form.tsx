@@ -216,7 +216,7 @@ export function WasteForm({
                 setQuantity(entry);
                 setQuantityError(null);
               }}
-              unit={item?.unit ?? "pcs"}
+              unit={item?.unit ?? ""}
               disabled={pending || !item}
               error={quantityMessage}
               hint={

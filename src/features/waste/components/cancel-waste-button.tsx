@@ -52,7 +52,7 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
       >
         <AlertDialogContent
           onOpenAutoFocus={(event) => {
-            // Kolom alasan wajib diisi, jadi kursor langsung di sana (bukan di tombol Kembali).
+            // Kolom alasan wajib diisi, jadi kursor langsung di sana (bukan di tombol Batal).
             event.preventDefault();
             document.getElementById(fieldId)?.focus();
           }}
@@ -72,7 +72,7 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Kembali</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={pending}
