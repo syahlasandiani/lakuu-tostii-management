@@ -11,6 +11,7 @@ import { getPurchaseIncreases } from "@/server/services/purchase-queries";
 import { countCentralLowStock } from "@/server/services/central-low-stock";
 import { averageDailyUsage } from "@/server/services/usage-stats";
 import { isUnusualUsage } from "@/lib/usage-alert";
+import { missedYesterdayReport } from "@/server/services/counts";
 import { getStockLevels } from "@/server/services/stock";
 import { clockKey, fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
@@ -303,23 +304,17 @@ export async function getOutletAttentionItems(
 ): Promise<AttentionItem[]> {
   if (user.role !== "outlet_admin" || !user.warehouseId) throw new BusinessError("UNAUTHORIZED");
   const warehouseId = user.warehouseId;
-  const yesterday = previousDateKey(today);
-  const [shipments, yesterdaySession] = await Promise.all([
+  const [shipments, missed] = await Promise.all([
     tx.shipment.findMany({
       where: { toWarehouseId: warehouseId, status: "in_transit" },
       orderBy: [{ date: "asc" }, { id: "asc" }],
       take: 20,
       select: { id: true, date: true, createdAt: true },
     }),
-    tx.countSession.findUnique({
-      where: {
-        date_warehouseId_type: { date: toDbDate(yesterday), warehouseId, type: "daily" },
-      },
-      select: { id: true },
-    }),
+    missedYesterdayReport(tx, warehouseId, today),
   ]);
   return [
-    ...(yesterdaySession ? [] : [{ kind: "own_late_report" as const, date: yesterday }]),
+    ...(missed ? [{ kind: "own_late_report" as const, date: missed }] : []),
     ...shipments.map((row): AttentionItem => ({
       kind: "incoming_shipment",
       shipmentId: row.id,

@@ -20,6 +20,28 @@ import { previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time
 export type CountEntryInput = { itemId: number; physicalQuantity: string };
 
 // Admin outlet boleh mengirim untuk hari ini atau kemarin (isian kemarin dicatat terlambat).
+// Rekap stok kemarin yang belum dikirim (bukan libur), untuk Dashboard dan lonceng outlet. Hari
+// sebelum stok awal outlet tercatat tidak dihitung: rekapnya memang tidak bisa dikirim, misalnya
+// pada hari pertama sistem dipakai.
+export async function missedYesterdayReport(
+  tx: Tx,
+  warehouseId: number,
+  today: DateKey,
+): Promise<DateKey | null> {
+  const yesterday = previousDateKey(today);
+  const [session, opening] = await Promise.all([
+    tx.countSession.findUnique({
+      where: { date_warehouseId_type: { date: toDbDate(yesterday), warehouseId, type: "daily" } },
+      select: { id: true },
+    }),
+    tx.countSession.findFirst({
+      where: { warehouseId, type: "opening", date: { lte: toDbDate(yesterday) } },
+      select: { id: true },
+    }),
+  ]);
+  return !session && opening ? yesterday : null;
+}
+
 export function allowedCountDates(today: DateKey = todayKey()) {
   return [today, previousDateKey(today)];
 }

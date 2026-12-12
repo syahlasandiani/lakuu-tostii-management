@@ -4,6 +4,7 @@ import type { Tx } from "@/server/db";
 import { getAttentionItems, getOutletAttentionItems } from "@/server/services/attention";
 import { listAuditLogs } from "@/server/services/audit-queries";
 import { cancelShipment, createShipment, dispatchShipment } from "@/server/services/shipments";
+import { setOpeningStock } from "@/server/services/counts";
 import { getStockLevels } from "@/server/services/stock";
 import {
   getOutletRequest,
@@ -272,9 +273,39 @@ describe("Riwayat Aktivitas admin outlet", () => {
 });
 
 describe("lonceng notifikasi admin outlet", () => {
+  it("hari pertama dipakai (stok awal hari ini): rekap kemarin tidak dianggap terlambat", async () => {
+    await inRollback(async (tx) => {
+      const { boss, admin, outlet, gula, cup } = await setup(tx);
+      const kinds = async () =>
+        (await getOutletAttentionItems(tx, admin, today, zonedDateTime(today, "12:00"))).map(
+          (item) => item.kind,
+        );
+      // Belum ada stok awal sama sekali: outlet belum mulai.
+      expect(await kinds()).not.toContain("own_late_report");
+      await setOpeningStock(tx, boss, {
+        warehouseId: outlet.id,
+        date: today,
+        entries: [
+          { itemId: gula.id, physicalQuantity: "1" },
+          { itemId: cup.id, physicalQuantity: "1" },
+        ],
+      });
+      expect(await kinds()).not.toContain("own_late_report");
+    });
+  });
+
   it("berisi kiriman ke outletnya yang belum diterima dan rekap kemarin yang belum dikirim", async () => {
     await inRollback(async (tx) => {
-      const { boss, admin, outlet, gula } = await setup(tx);
+      const { boss, admin, outlet, gula, cup } = await setup(tx);
+      // Stok awal sebelum kemarin: rekap kemarin memang wajib dikirim.
+      await setOpeningStock(tx, boss, {
+        warehouseId: outlet.id,
+        date: previousDateKey(yesterday),
+        entries: [
+          { itemId: gula.id, physicalQuantity: "1" },
+          { itemId: cup.id, physicalQuantity: "1" },
+        ],
+      });
       const shipment = await createShipment(tx, boss, {
         date: today,
         toWarehouseId: outlet.id,

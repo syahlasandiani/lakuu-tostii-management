@@ -79,8 +79,13 @@ test("admin outlet mengirim rekap stok: terpakai, selisih, lalu terkunci", async
 test("admin outlet menandai kemarin libur", async ({ page }) => {
   const outlet = freshOutlet();
   await signIn(page, outlet.account);
-  await page.goto("/outlet/dashboard");
-  await page.getByText("kemarin belum dikirim").getByRole("link", { name: "Rekap Stok" }).click();
+  // Stok awal outlet uji tercatat hari ini, jadi kemarin tidak muncul di Dashboard sebagai
+  // terlambat; tab Kemarin di Rekap Stok tetap bisa dipakai untuk menandai libur.
+  await page.goto("/outlet/counts");
+  await page
+    .getByRole("navigation", { name: "Tanggal rekap stok" })
+    .getByRole("link", { name: /^Kemarin/ })
+    .click();
   await expect(page.getByText("Rekap kemarin, dicatat terlambat.")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Kemarin libur" }).click();
