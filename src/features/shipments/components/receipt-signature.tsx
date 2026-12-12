@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { signShipmentReceiptAction } from "@/features/shipments/actions";
 import { formatDateTime } from "@/lib/format";
 
-// Kotak tanda tangan: digambar dengan jari (HP) atau tetikus. Coretan disimpan sebagai PNG.
+// Kotak tanda tangan: digambar dengan tetikus atau layar sentuh. Coretan disimpan sebagai PNG.
 function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -177,7 +177,7 @@ export function ReceiptSignatureForm({ shipmentId }: { shipmentId: number }) {
         Setelah disimpan, nama dan tanda tangan menjadi arsip dan tidak bisa diubah.
       </p>
       <FormError message={error} />
-      <Button className="h-12 text-base sm:self-end sm:px-fib-4" disabled={pending} onClick={save}>
+      <Button className="h-12 self-end px-fib-4 text-base" disabled={pending} onClick={save}>
         <ButtonStatus pending={pending}>Simpan tanda tangan</ButtonStatus>
       </Button>
     </SectionCard>

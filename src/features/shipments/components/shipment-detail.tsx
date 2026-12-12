@@ -28,27 +28,15 @@ type Line = Detail["items"][number];
 const qty = (value: string, unit: string) => formatQuantity(Number(value), formatUnit(unit));
 
 // Kolom "Diterima": jumlah dari outlet, selisihnya, dan keputusan Super Admin atas selisih itu.
-// Di HP tidak ada kepala kolom, jadi jumlahnya diberi label "Diterima".
-function ReceivedCell({
-  line,
-  waiting,
-  labelled = false,
-}: {
-  line: Line;
-  waiting: boolean;
-  labelled?: boolean;
-}) {
+function ReceivedCell({ line, waiting }: { line: Line; waiting: boolean }) {
   if (line.receivedQuantity === null) {
     return (
       <span className="text-muted-foreground">{waiting ? "Belum diterima" : "Dibatalkan"}</span>
     );
   }
   return (
-    <div className={cn("flex flex-col gap-fib-1", !labelled && "items-end")}>
-      <span>
-        {labelled ? <span className="text-muted-foreground">Diterima </span> : null}
-        {qty(line.receivedQuantity, line.unit)}
-      </span>
+    <div className={"flex flex-col items-end gap-fib-1"}>
+      <span>{qty(line.receivedQuantity, line.unit)}</span>
       {line.shortfall ? (
         <>
           <span className="text-sm font-medium text-warning">
@@ -80,6 +68,8 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
   const inTransit = shipment.status === "in_transit";
   // Belum diterima dan belum dibatalkan: masih disiapkan atau sedang dikirim.
   const waiting = prepared || inTransit;
+  // Baris tanpa harga tidak masuk nilai dikirim; jumlahnya disebut supaya total tidak menyesatkan.
+  const unpriced = shipment.items.filter((line) => line.value === null).length;
   const cancellation = shipment.cancellation;
   const fromPurchase = shipment.purchaseId !== null;
   return (
@@ -187,7 +177,9 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
                       ? formatDateTime(shipment.receivedAt)
                       : formatDateKey(shipment.date),
                     note: [
-                      shipment.receivedBy ? `oleh ${shipment.receivedBy}` : null,
+                      (shipment.receiver?.name ?? shipment.receivedBy)
+                        ? `oleh ${shipment.receiver?.name ?? shipment.receivedBy}`
+                        : null,
                       shipment.receiptNote
                         ? `Alasan kurang dari outlet: ${shipment.receiptNote}`
                         : null,
@@ -196,8 +188,12 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
                       .join(" · "),
                   },
           {
-            label: "Nilai dikirim (harga rata-rata)",
+            label: "Nilai dikirim",
             value: formatRupiah(Number(shipment.totalValue)),
+            note:
+              unpriced > 0
+                ? `${unpriced} barang belum ada harga, tidak dihitung`
+                : "Harga rata-rata",
           },
         ]}
       />

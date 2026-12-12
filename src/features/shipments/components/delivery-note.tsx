@@ -1,6 +1,4 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-
+import { BackLink } from "@/components/shared/back-link";
 import { LogoMark } from "@/components/layout/logo-mark";
 import { PrintButton } from "@/features/shipments/components/print-button";
 import { formatDateKey, formatDateTime, formatQuantity, formatUnit } from "@/lib/format";
@@ -64,17 +62,11 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
   return (
     <div className="flex min-h-svh flex-col items-center gap-fib-3 bg-canvas px-fib-2 py-fib-4 print:block print:bg-white print:p-0">
       <div className="flex w-full max-w-[210mm] items-center justify-between gap-fib-2 print:hidden">
-        <Link
-          href={back}
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          Kembali ke kiriman
-        </Link>
+        <BackLink href={back}>Kembali ke kiriman</BackLink>
         <PrintButton />
       </div>
 
-      <article className="w-full max-w-[210mm] rounded-xl border bg-white p-fib-3 text-[13px] leading-snug text-zinc-900 sm:p-[12mm] print:max-w-none print:rounded-none print:border-0 print:p-0">
+      <article className="w-full max-w-[210mm] rounded-xl border bg-white p-fib-3 text-[13px] leading-snug text-zinc-900 p-[12mm] print:max-w-none print:rounded-none print:border-0 print:p-0">
         <header className="flex items-start justify-between gap-6 border-b-2 border-zinc-900 pb-4">
           <div className="flex items-center gap-3">
             <LogoMark className="size-11" />
@@ -104,9 +96,8 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
           ))}
         </dl>
 
-        {/* HP: tabel bisa digeser ke samping; kertas A4 memuat semua kolom. */}
-        <div className="mt-5 overflow-x-auto print:overflow-visible">
-          <table className="w-full min-w-[36rem] border-collapse print:min-w-0">
+        <div className="mt-5">
+          <table className="w-full border-collapse">
             <thead>
               <tr className="bg-zinc-100 text-left">
                 <th scope="col" className={cn(cell, "w-8 text-center")}>
@@ -180,7 +171,7 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
           ))}
         </section>
 
-        <p className="mt-8 text-[11px] text-zinc-500">
+        <p className="mt-8 text-xs text-zinc-500">
           Dicetak dari aplikasi Manajemen Stok Lakuu &amp; Tostii. Nomor surat jalan berlaku untuk
           satu pengiriman.
         </p>

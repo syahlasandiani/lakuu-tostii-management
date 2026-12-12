@@ -102,7 +102,7 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
             key={line.itemId}
             className={cn(
               cardClass,
-              "flex flex-col gap-fib-2 p-fib-2 sm:flex-row sm:items-center sm:justify-between",
+              "flex items-center justify-between gap-fib-2 p-fib-2",
               (over || short > 0) && "ring-warning-strong/50",
             )}
           >
@@ -120,7 +120,7 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
                 <span className="text-sm text-destructive">Melebihi jumlah dikirim</span>
               ) : null}
             </div>
-            <div className="flex flex-col gap-1 sm:w-48">
+            <div className="flex w-48 flex-col gap-1">
               {/* Label terlihat; nama lengkap untuk pembaca layar ada di aria-label kolomnya. */}
               <span className="text-xs text-muted-foreground" aria-hidden>
                 Jumlah diterima
@@ -173,8 +173,7 @@ export function ReceiveForm({ shipmentId, items }: { shipmentId: number; items: 
         </AlertDialogContent>
       </AlertDialog>
       <Button
-        // HP: selebar layar supaya mudah ditekan; laptop: lebar biasa, rata kanan seperti tombol simpan lain.
-        className={cn("h-12 text-base sm:self-end sm:px-fib-4", done && "disabled:opacity-100")}
+        className={cn("h-12 self-end px-fib-4 text-base", done && "disabled:opacity-100")}
         disabled={pending || done}
         onClick={submit}
       >

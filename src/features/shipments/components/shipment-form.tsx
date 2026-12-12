@@ -168,7 +168,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
         </p>
       ) : null}
       <SectionCard title="Tujuan">
-        <div className="grid gap-fib-2 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-4 gap-fib-2">
           <Field label="Tanggal kirim" htmlFor="shipment-date">
             <Input
               id="shipment-date"
@@ -238,7 +238,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
 
       <SectionCard title="Barang dari Pusat">
         <div
-          className="hidden grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] gap-fib-2 text-sm font-medium md:grid"
+          className="grid grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] gap-fib-2 text-sm font-medium"
           aria-hidden
         >
           <span>Barang</span>
@@ -246,7 +246,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
           <span>Jumlah kirim</span>
           <span className="w-11" />
         </div>
-        <ul className="flex flex-col gap-fib-2 md:gap-fib-1">
+        <ul className="flex flex-col gap-fib-1">
           {items.map((row, index) => {
             const item = itemById.get(row.itemId);
             const available = item
@@ -258,7 +258,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             return (
               <li
                 key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-fib-1 md:grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] md:gap-fib-2"
+                className="grid grid-cols-[minmax(0,1.6fr)_10rem_14rem_auto] items-start gap-fib-2"
               >
                 <ItemCombobox
                   id={fieldId.item(row.key)}
@@ -284,7 +284,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                   type="button"
                   variant="outline"
                   size="icon-lg"
-                  className="size-11 md:order-last"
+                  className="size-11 order-last"
                   aria-label={`Hapus barang baris ${index + 1}`}
                   disabled={items.length === 1}
                   onClick={() =>
@@ -293,7 +293,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                 >
                   <Trash2 aria-hidden />
                 </Button>
-                <div className="col-span-2 flex flex-col text-sm text-muted-foreground md:col-span-1 md:min-h-11 md:justify-center md:text-foreground">
+                <div className="flex min-h-11 flex-col justify-center text-sm">
                   <span>
                     {available === null ? "–" : formatQuantity(available, formatUnit(item!.unit))}
                   </span>
@@ -314,7 +314,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                     </span>
                   ) : null}
                 </div>
-                <div className="col-span-2 flex flex-col gap-1 md:col-span-1">
+                <div className="flex flex-col gap-1">
                   <QuantityField
                     id={fieldId.quantity(row.key)}
                     error={errorOf(fieldId.quantity(row.key))}
@@ -349,7 +349,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
 
       <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>
         <FormError message={state && !state.ok ? state.message : null} />
-        <div className="flex flex-col gap-fib-1 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center justify-between gap-fib-1">
           <p className="flex items-center gap-1.5 text-sm">
             Pusat <ArrowRight className="size-4 text-muted-foreground" aria-hidden />{" "}
             {destination?.name ?? <span className="text-muted-foreground">Pilih outlet</span>}

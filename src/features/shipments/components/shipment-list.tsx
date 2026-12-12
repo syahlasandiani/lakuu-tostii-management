@@ -114,7 +114,9 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                       <p>{formatDateKey(row.date)}</p>
                       <p className="text-xs text-muted-foreground">{row.number}</p>
                     </td>
-                    <td className={cn(bodyCell, "truncate")}>{itemsLabel(row)}</td>
+                    <td className={cn(bodyCell, "truncate")} title={itemsLabel(row)}>
+                      {itemsLabel(row)}
+                    </td>
                     <td className={bodyCell}>
                       <p>{row.destination}</p>
                       {row.purchaseId ? (
