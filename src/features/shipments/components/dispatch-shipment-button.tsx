@@ -61,7 +61,6 @@ export function DispatchShipmentButton({
               id="dispatch-carrier"
               value={carrier}
               onChange={(event) => setCarrier(event.target.value)}
-              placeholder="Nama orang yang membawa barang"
               autoComplete="off"
               className="h-11"
             />

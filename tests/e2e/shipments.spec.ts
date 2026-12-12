@@ -8,11 +8,11 @@ async function fillShipment(page: Page, outlet: string, quantity: string) {
   await page.goto("/super/stock/shipments/new");
   await page.waitForLoadState("networkidle");
   await chooseOption(page.getByLabel("Outlet tujuan"), outlet);
-  await page.getByLabel("Dibawa oleh").fill("Fasya");
+  await page.getByLabel("Pengantar").fill("Fasya");
   await chooseItem(page, "Barang baris 1", "Gula pasir");
   await page.getByLabel("Jumlah baris 1").fill(quantity);
-  await page.getByRole("button", { name: "Kirim barang" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
+  await page.getByRole("button", { name: "Siapkan kiriman" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, siapkan" }).click();
 }
 
 test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Diterima", async ({

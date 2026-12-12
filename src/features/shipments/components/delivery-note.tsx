@@ -28,7 +28,7 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
     ["Tanggal kirim", formatDateKey(note.date)],
     ["Dari", note.origin],
     ["Tujuan", note.destination],
-    ["Pengirim", person(note.carrierName) ?? "–"],
+    ["Pengantar", person(note.carrierName) ?? "–"],
     ["Dicatat oleh", person(note.createdBy) ?? "–"],
     ["Waktu dicatat", formatDateTime(note.createdAt)],
     ...(note.shippedAt
@@ -52,7 +52,7 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
   ];
   const signatures: { label: string; name: string | null; image?: string }[] = [
     { label: "Dibuat oleh", name: person(note.createdBy) },
-    { label: "Pengirim", name: person(note.carrierName) },
+    { label: "Pengantar", name: person(note.carrierName) },
     // Kosong sampai barang diterima, supaya ditandatangani orang yang benar-benar menerima.
     {
       label: "Penerima",

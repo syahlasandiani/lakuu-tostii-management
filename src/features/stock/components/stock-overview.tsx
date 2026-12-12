@@ -84,7 +84,7 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
         <Button asChild className="h-11 px-fib-3">
           <Link href="/super/stock/shipments/new">
             <Plus aria-hidden />
-            Kirim barang
+            Siapkan kiriman
           </Link>
         </Button>
       </PageHeader>

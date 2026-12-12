@@ -36,7 +36,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
           className="inline-flex h-11 items-center gap-1.5 self-start rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
         >
           <Plus className="size-4" aria-hidden />
-          Kirim barang
+          Siapkan kiriman
         </Link>
       </PageHeader>
       <SectionTabs section="shipping" />

@@ -17,6 +17,7 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -167,7 +168,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             </Select>
           </Field>
           {/* Tertulis di surat jalan; bila barang yang diterima kurang, jelas siapa yang membawanya. */}
-          <Field label="Dibawa oleh" htmlFor="shipment-carrier">
+          <Field label="Pengantar" htmlFor="shipment-carrier">
             <Input
               id="shipment-carrier"
               value={carrierName}
@@ -318,7 +319,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             }}
           >
             <ButtonStatus pending={pending}>
-              {initial ? "Simpan perubahan" : request ? "Setujui dan kirim" : "Kirim barang"}
+              {initial ? "Simpan perubahan" : request ? "Setujui dan siapkan" : "Siapkan kiriman"}
             </ButtonStatus>
           </Button>
         </div>
@@ -327,10 +328,14 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Kirim ke {destination?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>Siapkan kiriman ke {destination?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Stok Gudang Pusat langsung berkurang. Barang berangkat setelah Anda menekan Kirim di
+              rincian kiriman.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm">
-            Dibawa oleh <span className="font-medium">{formatPersonName(carrierName)}</span>
+            Pengantar <span className="font-medium">{formatPersonName(carrierName)}</span>
           </p>
           <ul className="list-disc pl-fib-3 text-sm">
             {items.map((row) => {
@@ -348,7 +353,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
           </ul>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
-            <Button onClick={submit}>Ya, kirim</Button>
+            <Button onClick={submit}>Ya, siapkan</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

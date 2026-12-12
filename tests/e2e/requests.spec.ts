@@ -26,12 +26,12 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await signIn(page, SUPER);
   await page.goto(`/super/stock/requests/${requestId}`);
   await expect(page.getByText("Catatan: Uji permintaan")).toBeVisible();
-  await page.getByRole("link", { name: "Setujui dan kirim" }).click();
+  await page.getByRole("link", { name: "Setujui dan siapkan" }).click();
   await expect(page.getByLabel("Outlet tujuan")).toBeDisabled();
   await expect(page.getByLabel("Jumlah baris 1")).toHaveValue("1");
-  await page.getByLabel("Dibawa oleh").fill("Fasya");
-  await page.getByRole("button", { name: "Setujui dan kirim" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, kirim" }).click();
+  await page.getByLabel("Pengantar").fill("Fasya");
+  await page.getByRole("button", { name: "Setujui dan siapkan" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, siapkan" }).click();
   await expect(page.getByText("Pengiriman tersimpan.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Permintaan PS-/ })).toBeVisible();
 

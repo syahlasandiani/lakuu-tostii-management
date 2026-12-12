@@ -74,7 +74,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   const tostii = await (await browser.newContext()).newPage();
   await signIn(tostii, { email: "admin.tostii@example.com", password: "password123" });
   await tostii.goto(`/outlet/shipments/${href!.split("/").pop()}`);
-  await expect(tostii.getByText("Langsung dari belanja", { exact: false })).toBeVisible();
+  await expect(tostii.getByText("Dari pembelian", { exact: false })).toBeVisible();
   await tostii.getByRole("button", { name: "Diterima" }).click();
   await tostii.getByRole("button", { name: "Ya, terima" }).click();
   // Sesudah diterima, lanjut ke rincian kiriman untuk tanda tangan penerima.

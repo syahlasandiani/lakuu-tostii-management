@@ -38,7 +38,7 @@ function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
             <span className="flex min-w-0 flex-col gap-1">
               <span className="truncate font-medium">{itemsLabel(row)}</span>
               <span className="text-xs text-muted-foreground">
-                {row.number} · {row.purchaseId ? "Dari belanja · " : ""}
+                {row.number} · {row.purchaseId ? "Dari pembelian · " : ""}
                 {row.status === "prepared"
                   ? `Disiapkan di Gudang Pusat · tanggal kirim ${formatDateKey(row.date)}`
                   : row.status === "cancelled"
@@ -97,9 +97,9 @@ export function IncomingShipmentView({ shipment }: { shipment: IncomingShipmentD
         }
         description={[
           shipment.number,
-          shipment.purchaseId ? "Langsung dari belanja" : "Dari Gudang Pusat",
+          shipment.purchaseId ? "Dari pembelian" : "Dari Gudang Pusat",
           shipment.request ? `untuk permintaan ${shipment.request.number}` : null,
-          shipment.carrierName ? `dibawa ${shipment.carrierName}` : null,
+          shipment.carrierName ? `pengantar ${shipment.carrierName}` : null,
           `dicatat ${shipment.createdBy}`,
           shipment.note,
         ]

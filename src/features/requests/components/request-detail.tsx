@@ -67,7 +67,7 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
               className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
             >
               <Truck className="size-4" aria-hidden />
-              Setujui dan kirim
+              Setujui dan siapkan
             </Link>
             <RejectRequestButton requestId={request.id} outlet={request.outlet} />
           </>

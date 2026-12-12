@@ -84,7 +84,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
   const fromPurchase = shipment.purchaseId !== null;
   return (
     <>
-      <BackLink href="/super/stock/shipments">Semua pengiriman</BackLink>
+      <BackLink href="/super/stock/shipments">Semua kiriman</BackLink>
       {justSaved ? <FlashToast message="Pengiriman tersimpan." /> : null}
 
       <PageHeader
@@ -98,7 +98,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
         description={[
           shipment.number,
           `Tanggal kirim ${formatDateKey(shipment.date)}`,
-          shipment.carrierName ? `dibawa ${shipment.carrierName}` : null,
+          shipment.carrierName ? `pengantar ${shipment.carrierName}` : null,
           `dicatat ${shipment.createdBy}`,
           shipment.note,
         ]
