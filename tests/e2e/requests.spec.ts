@@ -29,6 +29,9 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await page.getByRole("link", { name: "Setujui dan siapkan" }).click();
   await expect(page.getByLabel("Outlet tujuan")).toBeDisabled();
   await expect(page.getByLabel("Jumlah baris 1")).toHaveValue("1");
+  // Jumlah yang diminta outlet tetap terlihat walau jumlah kirim diubah.
+  await page.getByLabel("Jumlah baris 1").fill("2");
+  await expect(page.getByText("Diminta 1 kg", { exact: true })).toBeVisible();
   await page.getByLabel("Pengantar").fill("Fasya");
   await page.getByRole("button", { name: "Setujui dan siapkan" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, siapkan" }).click();

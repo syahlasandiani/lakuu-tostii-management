@@ -90,6 +90,12 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
     [initial],
   );
 
+  // Jumlah yang diminta outlet per barang, tetap terlihat walau jumlah kirim diubah.
+  const requested = useMemo(
+    () => new Map(request?.items.map((line) => [String(line.itemId), Number(line.quantity)]) ?? []),
+    [request],
+  );
+
   function updateRow(key: string, patch: Partial<ItemRow>) {
     setItems((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
@@ -300,6 +306,11 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                   <span>
                     {available === null ? "–" : formatQuantity(available, formatUnit(item!.unit))}
                   </span>
+                  {item && requested.has(row.itemId) ? (
+                    <span className="text-xs text-muted-foreground">
+                      Diminta {formatQuantity(requested.get(row.itemId)!, formatUnit(item.unit))}
+                    </span>
+                  ) : null}
                   {/* Stok dan target outlet tujuan, sebagai panduan jumlah kirim. */}
                   {item && destination && item.outlets[destination.id] ? (
                     <span className="text-xs text-muted-foreground">
