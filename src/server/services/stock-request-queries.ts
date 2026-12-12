@@ -23,6 +23,13 @@ const listInclude = {
   requestedBy: { select: { name: true } },
   decidedBy: { select: { name: true } },
   items: { orderBy: { id: "asc" }, select: { item: { select: { name: true } } } },
+  // Status kiriman dari permintaan yang disetujui, supaya status permintaan mengikuti kirimannya.
+  shipment: {
+    select: {
+      status: true,
+      items: { select: { quantity: true, receivedQuantity: true, shortfallAction: true } },
+    },
+  },
 } satisfies Prisma.StockRequestInclude;
 
 type ListSource = Prisma.StockRequestGetPayload<{ include: typeof listInclude }>;
@@ -38,6 +45,7 @@ export type StockRequestRow = {
   createdAt: Date;
   decidedBy: string | null;
   decidedAt: Date | null;
+  shipmentStatus: ShipmentDisplayStatus | null;
 };
 
 function toRow(request: ListSource): StockRequestRow {
@@ -55,6 +63,7 @@ function toRow(request: ListSource): StockRequestRow {
     createdAt: request.createdAt,
     decidedBy: request.decidedBy?.name ?? null,
     decidedAt: request.decidedAt,
+    shipmentStatus: request.shipment ? displayStatus(request.shipment) : null,
   };
 }
 

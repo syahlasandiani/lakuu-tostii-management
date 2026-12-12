@@ -193,6 +193,9 @@ dan hapus butir yang digantikannya.
 
 ## 6. Pengiriman dan penerimaan
 
+- Tampilan status permintaan (keputusan 12 Des 2026): permintaan yang sudah Disetujui menampilkan
+  status kirimannya (**Disiapkan** abu → **Dikirim** kuning → **Diterima** hijau), supaya hijau
+  baru muncul saat barang sampai di outlet. Status di database tetap `approved`.
 - Kirim Barang adalah halaman sendiri, bukan modal. Satu barang hanya sekali per pengiriman. Kolom
   wajib "Dibawa oleh" (`carrier_name`).
 - Alur status mengikuti riset gudang (keputusan 3 Des 2026): permintaan **Diminta → Disetujui**,

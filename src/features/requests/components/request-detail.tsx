@@ -11,7 +11,6 @@ import {
   RejectRequestButton,
 } from "@/features/requests/components/request-actions";
 import { RequestStatusBadge } from "@/features/requests/components/request-status";
-import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateTime, formatQuantity, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { StockRequestDetail } from "@/server/services/stock-request-queries";
@@ -52,7 +51,8 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
       <PageHeader
         title={
           <>
-            Permintaan {request.outlet} <RequestStatusBadge status={request.status} />
+            Permintaan {request.outlet}{" "}
+            <RequestStatusBadge status={request.status} shipmentStatus={request.shipment?.status} />
           </>
         }
         description={[
@@ -104,7 +104,6 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
                 Disetujui {request.decidedBy ?? ""}
                 {request.decidedAt ? `, ${formatDateTime(request.decidedAt)}` : ""}
               </span>
-              <ShipmentStatusBadge status={request.shipment.status} />
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </Link>

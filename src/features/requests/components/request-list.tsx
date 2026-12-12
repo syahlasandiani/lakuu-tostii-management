@@ -48,7 +48,9 @@ function RequestRows({
                   ? ` · diputuskan ${row.decidedBy}, ${formatDateTime(row.decidedAt)}`
                   : ""}
               </span>
-              {showStatus ? <RequestStatusBadge status={row.status} /> : null}
+              {showStatus ? (
+                <RequestStatusBadge status={row.status} shipmentStatus={row.shipmentStatus} />
+              ) : null}
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </Link>
@@ -83,7 +85,7 @@ export function OutletRequestList({ rows }: { rows: StockRequestRow[] }) {
         </SectionCard>
       )}
       {done.length > 0 ? (
-        <SectionCard title="Sudah diputuskan (30 hari terakhir)">
+        <SectionCard title="Riwayat (30 hari terakhir)">
           <RequestRows rows={done} href={href} showOutlet={false} showStatus />
         </SectionCard>
       ) : null}

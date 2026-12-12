@@ -19,7 +19,8 @@ pengujian: **Sesuai** atau **Tidak sesuai** (dengan catatan).
 
 Singkatan: **SA** = Super Admin, **AO** = admin outlet, **H** = hari ini, **H-1** = kemarin.
 Alur status kiriman: **Disiapkan → Dikirim → Diterima** (atau **Dibatalkan**). Alur status
-permintaan: **Diminta → Disetujui / Ditolak / Dibatalkan**.
+permintaan: **Diminta → Disetujui / Ditolak / Dibatalkan**; permintaan yang Disetujui tampil dengan
+status kirimannya (Disiapkan, Dikirim, Diterima).
 
 ---
 
@@ -207,7 +208,7 @@ permintaan: **Diminta → Disetujui / Ditolak / Dibatalkan**.
 | PMT-06 | Barang dobel                               | B1 di dua baris                                                                         | Pesan "Barang di baris 2 sudah ada di baris lain."                                                                                                                         |       |
 | PMT-07 | Admin outlet membatalkan permintaan        | Batalkan permintaan yang masih Diminta                                                  | Status Dibatalkan                                                                                                                                                          |       |
 | PMT-08 | Batalkan permintaan yang sudah diputuskan  | Batalkan permintaan yang sudah Disetujui (dari tab lain yang belum dimuat ulang)        | Pesan "Permintaan ini sudah diputuskan atau dibatalkan. Muat ulang halaman…"                                                                                               |       |
-| PMT-09 | Setujui dan kirim                          | SA › Pengiriman › Permintaan › Setujui dan kirim; kurangi B1 menjadi `250`, isi pembawa | Form kiriman terisi dari permintaan, outlet tujuan terkunci; kiriman Disiapkan terbentuk dan permintaan Disetujui                                                          |       |
+| PMT-09 | Setujui dan kirim                          | SA › Pengiriman › Permintaan › Setujui dan kirim; kurangi B1 menjadi `250`, isi pembawa | Form kiriman terisi dari permintaan, outlet tujuan terkunci; kiriman Disiapkan terbentuk; permintaan Disetujui tampil "Disiapkan"                                          |       |
 | PMT-10 | Setujui melebihi stok Pusat                | Setujui dengan jumlah di atas stok Pusat                                                | Kiriman ditolak (stok Pusat tidak cukup); permintaan tetap Diminta                                                                                                         |       |
 | PMT-11 | Tolak permintaan                           | Tolak dengan alasan `stok Pusat habis`                                                  | Status Ditolak; alasan tampil di layar AO-T; lonceng AO-T "Permintaan PS-… ditolak"                                                                                        |       |
 | PMT-12 | Tolak tanpa alasan                         | Alasan kosong atau 2 huruf                                                              | Pesan "Tulis alasan penolakan."                                                                                                                                            |       |

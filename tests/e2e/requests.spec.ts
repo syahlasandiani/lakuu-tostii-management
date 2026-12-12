@@ -40,7 +40,8 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
 
   // Outlet melihat permintaannya disetujui, dan aktivitasnya tercatat di riwayat outlet.
   await lakuu.reload();
-  await expect(lakuu.locator("h1").getByText("Disetujui", { exact: true })).toBeVisible();
+  // Setelah disetujui, status permintaan mengikuti kirimannya: baru disiapkan, belum hijau.
+  await expect(lakuu.locator("h1").getByText("Disiapkan", { exact: true })).toBeVisible();
   await expect(lakuu.getByText(/^Dikirim sebagai SJ-/)).toBeVisible();
   // Jumlah kirim diubah Super Admin (1 kg menjadi 2 kg): ditulis, bukan hanya diberi warna.
   await expect(lakuu.getByText("2 kg · diubah", { exact: true })).toBeVisible();
