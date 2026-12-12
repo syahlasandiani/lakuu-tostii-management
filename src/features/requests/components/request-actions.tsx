@@ -132,7 +132,7 @@ export function CancelRequestButton({ requestId }: { requestId: number }) {
           </AlertDialogHeader>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Tidak</AlertDialogCancel>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={pending}

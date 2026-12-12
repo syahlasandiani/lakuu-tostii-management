@@ -17,7 +17,13 @@ async function Detail({ params, searchParams }: PageProps<"/super/stock/shipment
     ? await getShipmentDetail(db, user, Number(id))
     : null;
   if (!shipment) notFound();
-  return <ShipmentDetail shipment={shipment} justSaved={query.saved === "1"} />;
+  const flash =
+    query.saved === "approved"
+      ? "Permintaan disetujui, kiriman disiapkan."
+      : query.saved === "1"
+        ? "Pengiriman tersimpan."
+        : null;
+  return <ShipmentDetail shipment={shipment} flash={flash} />;
 }
 
 export default function ShipmentDetailPage(props: PageProps<"/super/stock/shipments/[id]">) {

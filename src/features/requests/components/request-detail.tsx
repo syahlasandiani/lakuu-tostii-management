@@ -46,7 +46,8 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
   return (
     <>
       <BackLink href={isSuper ? "/super/stock/requests" : "/outlet/requests"}>
-        Semua permintaan
+        {/* Daftar Super Admin hanya memuat yang menunggu; daftar outlet memuat riwayatnya juga. */}
+        {isSuper ? "Permintaan menunggu" : "Semua permintaan"}
       </BackLink>
       {justSaved ? <FlashToast message="Permintaan terkirim ke Super Admin." /> : null}
       <PageHeader

@@ -54,7 +54,7 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await page.getByLabel("Pengantar").fill("Fasya");
   await page.getByRole("button", { name: "Setujui dan siapkan" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, siapkan" }).click();
-  await expect(page.getByText("Pengiriman tersimpan.")).toBeVisible();
+  await expect(page.getByText("Permintaan disetujui, kiriman disiapkan.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Permintaan PS-/ })).toBeVisible();
 
   // Outlet melihat permintaannya disetujui, dan aktivitasnya tercatat di riwayat outlet.

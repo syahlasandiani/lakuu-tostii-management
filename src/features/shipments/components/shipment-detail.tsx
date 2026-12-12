@@ -64,7 +64,7 @@ function ReceivedCell({ line, waiting }: { line: Line; waiting: boolean }) {
   );
 }
 
-export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; justSaved: boolean }) {
+export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: string | null }) {
   const prepared = shipment.status === "prepared";
   const inTransit = shipment.status === "in_transit";
   // Belum diterima dan belum dibatalkan: masih disiapkan atau sedang dikirim.
@@ -76,7 +76,7 @@ export function ShipmentDetail({ shipment, justSaved }: { shipment: Detail; just
   return (
     <>
       <BackLink href="/super/stock/shipments">Semua kiriman</BackLink>
-      {justSaved ? <FlashToast message="Pengiriman tersimpan." /> : null}
+      {flash ? <FlashToast message={flash} /> : null}
 
       <PageHeader
         title={

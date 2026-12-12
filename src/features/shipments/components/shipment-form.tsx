@@ -452,7 +452,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                 const quantity = resolveQuantityEntry(row.quantity);
                 return (
                   <li key={row.key}>
-                    {item?.name}{" "}
+                    {item?.name} ·{" "}
                     {quantity.kind === "ready"
                       ? formatQuantity(quantity.value, formatUnit(item?.unit ?? ""))
                       : ""}

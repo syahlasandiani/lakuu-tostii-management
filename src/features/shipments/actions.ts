@@ -75,7 +75,8 @@ export async function saveShipmentAction(
         { timeout: 20_000 },
       );
       revalidatePath("/", "layout");
-      destination = `/super/stock/shipments/${shipment.id}?saved=1`;
+      // Kiriman dari permintaan sekaligus menyetujui permintaannya; notifikasinya menyebut keduanya.
+      destination = `/super/stock/shipments/${shipment.id}?saved=${requestId ? "approved" : "1"}`;
     }
   } catch (error) {
     if (error instanceof BusinessError)
