@@ -28,7 +28,9 @@ type ItemComboboxProps = {
 };
 
 // Pemilih barang yang bisa dicari dengan mengetik (nama atau kode), pengganti daftar pilihan
-// panjang. Bisa dipakai dengan papan ketik: panah atas/bawah, Enter, dan Esc.
+// panjang. Bisa dipakai dengan papan ketik: panah atas/bawah, Enter, dan Esc. Daftar terbuka saat
+// kolom diklik, diketik, atau ditekan panah bawah; tidak saat fokus dipindah form ke kolom yang
+// salah, supaya pesan galat di bawahnya tidak tertutup.
 export function ItemCombobox({
   value,
   onChange,
@@ -100,10 +102,8 @@ export function ItemCombobox({
           disabled={disabled}
           placeholder={selected ? selected.label : placeholder}
           value={open ? query : (selected?.label ?? "")}
-          onFocus={() => {
-            setOpen(true);
-            setHighlight(0);
-          }}
+          onFocus={() => setHighlight(0)}
+          onClick={() => setOpen(true)}
           onBlur={() => {
             // Memberi waktu klik pada pilihan sebelum daftar ditutup.
             setTimeout(() => {

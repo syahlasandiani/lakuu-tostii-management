@@ -121,6 +121,8 @@ test("form permintaan menandai kolom yang salah dan tidak menawarkan barang dua 
   await expect(item).toBeFocused();
   await expect(page.getByText("Pilih barang.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "1 isian perlu diperbaiki" })).toBeVisible();
+  // Daftar pilihan tidak terbuka sendiri, jadi pesan galat di bawah kolom tidak tertutup.
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 
   await chooseItem(page, "Barang baris 1", "Gula pasir");
