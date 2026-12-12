@@ -60,7 +60,7 @@ function TaskCard({ task }: { task: Task }) {
   );
 }
 
-// Dashboard karyawan (spesifikasi 5.4): dua kartu tugas, Penerimaan Barang lalu Rekap Stok. Tanda
+// Dashboard karyawan (spesifikasi 5.4): dua kartu tugas, Kiriman Masuk lalu Rekap Stok. Tanda
 // libur ada di form Rekap Stok, tidak di sini (keputusan 13 Desember 2026).
 export async function OutletDashboard() {
   const user = await requirePageUser("outlet_admin");
@@ -126,7 +126,7 @@ export async function OutletDashboard() {
   // Kiriman diterima dulu, karena rekap stok ditolak selama masih ada kiriman yang belum diterima.
   const tasks: Task[] = [
     {
-      title: "Penerimaan Barang",
+      title: "Kiriman Masuk",
       icon: Truck,
       // Satu kiriman menunggu: langsung buka kiriman itu. Lebih dari satu: buka daftarnya.
       href: waiting === 1 ? `/outlet/shipments/${waitingRows[0].id}` : "/outlet/shipments",

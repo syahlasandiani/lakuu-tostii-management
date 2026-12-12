@@ -39,8 +39,8 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
 
   const lakuu = await (await browser.newContext()).newPage();
   await signIn(lakuu, { email: "admin.lakuu@example.com", password: "password123" });
-  // Kartu Penerimaan Barang di dashboard outlet menunggu diperiksa.
-  await expect(lakuu.getByRole("link", { name: "Periksa Penerimaan Barang" })).toBeVisible();
+  // Kartu Kiriman Masuk di dashboard outlet menunggu diperiksa.
+  await expect(lakuu.getByRole("link", { name: "Periksa Kiriman Masuk" })).toBeVisible();
   await expect(lakuu.getByText(/\d+ kiriman menunggu/)).toBeVisible();
   await lakuu.goto(`/outlet/shipments/${shipmentId}`);
   await expect(lakuu.getByText("Dikirim 2 kg")).toBeVisible();
