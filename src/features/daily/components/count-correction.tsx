@@ -95,6 +95,7 @@ export function CountCorrection({
       }),
     [items, entries],
   );
+  const changedCodes = new Set(changes.map(({ item }) => item.code));
   // Isian yang ditolak aturan baca; bisa tersembunyi di kelompok tertutup atau oleh saringan.
   const invalid = items.filter(
     (item) => resolveEntry(item, entries[item.code] ?? emptyEntry).kind === "invalid",
@@ -187,7 +188,9 @@ export function CountCorrection({
         ) : (
           <CountGroups
             groups={groups}
-            isFilled={isFilled}
+            // Kepala kelompok menghitung barang yang dikoreksi, bukan yang diisi karyawan.
+            isFilled={(item) => changedCodes.has(item.code)}
+            filledLabel={(changed) => (changed > 0 ? `${changed} diubah` : null)}
             collapsed={collapsed}
             onCollapsedChange={setCollapsed}
             lastColumn={central ? "Selisih" : "Terpakai"}

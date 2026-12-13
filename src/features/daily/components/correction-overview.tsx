@@ -56,9 +56,12 @@ export async function CorrectionOverview({
     today,
     clockKey(new Date()) >= DAILY_DEADLINE,
   );
+  // Jam kirim; tanggalnya ikut ditulis bila laporan dikirim di hari lain (misalnya pagi berikutnya).
+  const sentAt = (at: Date) =>
+    toDateKey(at) === date ? formatClock(at) : `${formatDateKey(toDateKey(at))} ${formatClock(at)}`;
   const status =
     session && !holiday
-      ? { ...named, label: `${named.label} · ${formatClock(new Date(session.completedAt))}` }
+      ? { ...named, label: `${named.label} · ${sentAt(new Date(session.completedAt))}` }
       : named;
   const statusBar = (
     <div className="flex flex-wrap items-center gap-fib-1">
