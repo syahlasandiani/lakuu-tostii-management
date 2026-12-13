@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LinkPagination } from "@/components/shared/pagination";
+import { DEFAULT_PAGE_SIZE, parsePageSize } from "@/components/shared/page-size";
 import { Field } from "@/components/shared/field";
 import { Select } from "@/components/shared/select";
 import { cardClass } from "@/components/shared/section-card";
@@ -31,7 +32,7 @@ import { nameInitials } from "@/lib/person-name";
 import type { AuditAction } from "@/generated/prisma/enums";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
-import { AUDIT_PAGE_SIZE, listAuditLogs } from "@/server/services/audit-queries";
+import { listAuditLogs } from "@/server/services/audit-queries";
 import { isValidDateKey } from "@/server/time";
 
 const tableLabel: Record<string, string> = {
@@ -95,6 +96,7 @@ export async function AuditOverview({
     from: isValidDateKey(text("from")) ? text("from") : undefined,
     to: isValidDateKey(text("to")) ? text("to") : undefined,
     page: Number(text("page")) || 1,
+    pageSize: parsePageSize(text("size")),
   };
   const [data, items, warehouses, categories] = await Promise.all([
     listAuditLogs(db, user, filter),
@@ -108,14 +110,16 @@ export async function AuditOverview({
     categories: new Map(categories.map((item) => [item.id, item.name])),
     users: new Map(data.users.map((person) => [person.id, person.name])),
   };
-  const pageLink = (page: number) => {
+  // Alamat halaman lain dengan saringan yang sama. Jumlah baris bawaan dan halaman 1 tidak ditulis.
+  const link = (page: number, size: number) => {
     const query = new URLSearchParams(
       Object.entries({
         ...Object.fromEntries(Object.keys(params).map((key) => [key, text(key)])),
-        page: String(page),
+        page: page > 1 ? String(page) : "",
+        size: size !== DEFAULT_PAGE_SIZE ? String(size) : "",
       }).filter(([, value]) => value !== ""),
     );
-    return `${basePath}?${query}`;
+    return query.size > 0 ? `${basePath}?${query}` : basePath;
   };
 
   const anyFilter = Boolean(
@@ -132,6 +136,10 @@ export async function AuditOverview({
           action={basePath}
           className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1.25fr_1fr_1fr] lg:items-end"
         >
+          {/* Jumlah baris per halaman ikut terbawa saat saringan berubah. */}
+          {filter.pageSize !== DEFAULT_PAGE_SIZE ? (
+            <input type="hidden" name="size" value={filter.pageSize} />
+          ) : null}
           <Field label="Jenis data" htmlFor="audit-table" className="col-span-2 sm:col-span-1">
             <Select id="audit-table" name="table" defaultValue={filter.table ?? ""}>
               <option value="">Semua data</option>
@@ -249,18 +257,17 @@ export async function AuditOverview({
                 })}
               </tbody>
             </table>
+            <LinkPagination
+              page={data.page}
+              pageSize={data.pageSize}
+              total={data.total}
+              href={(page) => link(page, data.pageSize)}
+              pageSizeHref={(size) => link(1, size)}
+              noun="aktivitas"
+            />
           </>
         )}
       </section>
-      {data.pages > 1 ? (
-        <LinkPagination
-          page={data.page}
-          pageSize={AUDIT_PAGE_SIZE}
-          total={data.total}
-          href={pageLink}
-          noun="aktivitas"
-        />
-      ) : null}
     </>
   );
 }

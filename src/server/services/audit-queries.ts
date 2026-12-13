@@ -1,4 +1,5 @@
 import "server-only";
+import { DEFAULT_PAGE_SIZE } from "@/components/shared/page-size";
 
 import type { AuditAction } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
@@ -8,8 +9,6 @@ import { BusinessError } from "@/server/errors";
 import { isSuperAdmin } from "@/server/permissions";
 import { nextDateKey, zonedDateTime, type DateKey } from "@/server/time";
 
-export const AUDIT_PAGE_SIZE = 50;
-
 export type AuditFilter = {
   table?: string;
   action?: AuditAction;
@@ -17,6 +16,8 @@ export type AuditFilter = {
   from?: DateKey;
   to?: DateKey;
   page?: number;
+  // Jumlah baris per halaman (10, 25, atau 50); bawaan 25.
+  pageSize?: number;
 };
 
 // Jenis data yang tampil di Riwayat Aktivitas admin outlet: semuanya tanpa harga atau nilai rupiah
@@ -37,7 +38,6 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
   const scope = isSuperAdmin(user)
     ? {}
     : { warehouseId: user.warehouseId!, tableName: { in: OUTLET_AUDIT_TABLES } };
-  const page = Math.max(1, filter.page ?? 1);
   // Log rutin (ganti kata sandi sendiri) tidak ditampilkan; isinya hanya bisa dikenali di aplikasi.
   const accountUpdates = await tx.auditLog.findMany({
     where: { tableName: "users", action: "update" },
@@ -70,11 +70,15 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
       : {}),
   };
   const total = await tx.auditLog.count({ where });
+  const pageSize = filter.pageSize ?? DEFAULT_PAGE_SIZE;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  // Nomor halaman di luar jangkauan (alamat lama atau diketik) jatuh ke halaman terakhir.
+  const page = Math.min(pages, Math.max(1, filter.page ?? 1));
   const rows = await tx.auditLog.findMany({
     where,
     orderBy: { id: "desc" },
-    skip: (page - 1) * AUDIT_PAGE_SIZE,
-    take: AUDIT_PAGE_SIZE,
+    skip: (page - 1) * pageSize,
+    take: pageSize,
     include: {
       changedBy: { select: { name: true, role: true, warehouse: { select: { name: true } } } },
     },
@@ -93,7 +97,8 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
   });
   return {
     page,
-    pages: Math.max(1, Math.ceil(total / AUDIT_PAGE_SIZE)),
+    pages,
+    pageSize,
     total,
     tables: tables.map((row) => row.tableName),
     users,

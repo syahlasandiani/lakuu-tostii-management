@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
+import { PageSizeLinkSelect } from "@/components/shared/page-size-link-select";
+import { PAGE_SIZE_OPTIONS } from "@/components/shared/page-size";
 import { Select } from "@/components/shared/select";
 import { cn } from "@/lib/utils";
 
@@ -14,8 +16,6 @@ type PaginationProps = {
   // Nama satuan baris, misalnya "barang".
   noun?: string;
 };
-
-export const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
 const buttonClass =
   "inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border bg-card px-fib-1 text-sm font-medium transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-40";
@@ -131,18 +131,21 @@ export function Pagination({
 }
 
 // Sama dengan Pagination, tetapi tiap tombol adalah tautan (untuk halaman server yang menyimpan nomor
-// halaman di alamat, misalnya Riwayat Aktivitas). Tanpa pilihan jumlah baris per halaman.
+// halaman di alamat, misalnya Riwayat Aktivitas). pageSizeHref: alamat untuk tiap pilihan jumlah
+// baris per halaman; tanpa ini pilihan tidak ditampilkan.
 export function LinkPagination({
   page,
   pageSize,
   total,
   href,
+  pageSizeHref,
   noun = "baris",
 }: {
   page: number;
   pageSize: number;
   total: number;
   href: (page: number) => string;
+  pageSizeHref?: (pageSize: number) => string;
   noun?: string;
 }) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -207,6 +210,14 @@ export function LinkPagination({
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         </nav>
+      ) : (
+        <div className="hidden 2xl:block" />
+      )}
+      {pageSizeHref ? (
+        <PageSizeLinkSelect
+          value={pageSize}
+          hrefs={Object.fromEntries(PAGE_SIZE_OPTIONS.map((size) => [size, pageSizeHref(size)]))}
+        />
       ) : null}
     </div>
   );
