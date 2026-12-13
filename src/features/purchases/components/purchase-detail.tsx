@@ -23,9 +23,7 @@ function PriceIncreaseNote({ line }: { line: Detail["items"][number] }) {
         <TrendingUp className="size-3.5 shrink-0" aria-hidden />
         Naik {formatIncrease(line.increase)}
       </span>
-      <span className="block whitespace-nowrap">
-        rata-rata {formatRupiah(Math.round(Number(line.averagePrice)))}
-      </span>
+      <span className="block">rata-rata {formatRupiah(Math.round(Number(line.averagePrice)))}</span>
     </span>
   );
 }
@@ -66,6 +64,8 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
           {
             label: "Selisih nota dan barang",
             value: `${difference > 0 ? "+" : ""}${formatRupiah(difference)}`,
+            // Selisih baru perlu diperiksa bila tidak nol (ongkos, potongan, atau salah ketik).
+            tone: difference === 0 ? "muted" : "warning",
           },
         ]}
       />
@@ -130,7 +130,7 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
       <SectionCard title="Barang">
         <table className="w-full table-fixed border-collapse">
           <colgroup>
-            {[26, 15, 13, 18, 14, 14].map((width, index) => (
+            {[27, 14, 11, 20, 13, 15].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -162,6 +162,11 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
                 <td className={bodyCell}>
                   <p className="font-medium">{line.name}</p>
                   <p className="text-xs text-muted-foreground">{line.code}</p>
+                  {line.expiresOn ? (
+                    <p className="text-xs text-muted-foreground">
+                      Kedaluwarsa {formatDateKey(line.expiresOn)}
+                    </p>
+                  ) : null}
                 </td>
                 <td className={bodyCell}>{line.warehouse}</td>
                 <td className={cn(bodyCell, numberCell)}>
@@ -169,19 +174,16 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
                 </td>
                 <td className={bodyCell}>
                   <span className="block truncate">{line.store ?? "–"}</span>
-                  {line.expiresOn ? (
-                    <span className="block text-xs text-muted-foreground">
-                      Kedaluwarsa {formatDateKey(line.expiresOn)}
-                    </span>
-                  ) : null}
                 </td>
                 <td className={cn(bodyCell, numberCell)}>
                   {line.lineTotal ? formatRupiah(Number(line.lineTotal)) : "–"}
                 </td>
                 <td className={cn(bodyCell, numberCell)}>
-                  {line.unitPrice
-                    ? `${formatPrice(Number(line.unitPrice))} / ${formatUnit(line.unit)}`
-                    : "–"}
+                  <span className="whitespace-nowrap">
+                    {line.unitPrice
+                      ? `${formatPrice(Number(line.unitPrice))} / ${formatUnit(line.unit)}`
+                      : "–"}
+                  </span>
                   <PriceIncreaseNote line={line} />
                 </td>
               </tr>

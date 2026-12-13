@@ -5,8 +5,9 @@ export type SummaryItem = {
   label: string;
   value: string;
   note?: string;
-  // "warning": angka yang perlu perhatian; "danger": angka negatif.
-  tone?: "warning" | "danger";
+  // "warning": angka yang perlu perhatian; "danger": angka negatif; "muted": angka yang tidak perlu
+  // diperhatikan (misalnya selisih nol).
+  tone?: "warning" | "danger" | "muted";
 };
 
 // Ringkasan angka dalam satu kartu bersekat (bukan kartu terpisah per angka), supaya bentuknya sama
@@ -31,6 +32,7 @@ export function SummaryStrip({ label, items }: { label: string; items: SummaryIt
               "text-xl font-semibold",
               item.tone === "warning" && "text-warning",
               item.tone === "danger" && "text-destructive",
+              item.tone === "muted" && "text-muted-foreground",
             )}
           >
             {item.value}
