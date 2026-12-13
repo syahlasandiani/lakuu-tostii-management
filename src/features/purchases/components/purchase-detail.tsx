@@ -30,13 +30,13 @@ function PriceIncreaseNote({ line }: { line: Detail["items"][number] }) {
   );
 }
 
-export function PurchaseDetail({ purchase, justSaved }: { purchase: Detail; justSaved: boolean }) {
+export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: string | null }) {
   const difference = Number(purchase.totalAmount) - Number(purchase.totalLines);
 
   return (
     <>
       <BackLink href="/super/stock/purchases">Semua pembelian</BackLink>
-      {justSaved ? <FlashToast message="Pembelian tersimpan." /> : null}
+      {flash ? <FlashToast message={flash} /> : null}
 
       <PageHeader
         title={`Pembelian ${formatDateKey(purchase.date)}`}

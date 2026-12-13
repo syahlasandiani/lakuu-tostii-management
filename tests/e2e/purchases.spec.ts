@@ -83,6 +83,26 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(tostii.getByRole("img", { name: "Tanda tangan Budi" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("link", { name: /Ke Tostii/ })).toContainText("Diterima");
+
+  // Ubah pembelian: barang ke Tostii sudah diterima, jadi barang dan jumlahnya terkunci; harganya
+  // tetap boleh dibetulkan.
+  await page.getByRole("link", { name: "Ubah pembelian" }).click();
+  await expect(page.getByLabel("Jumlah baris 2")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Hapus barang baris 2" })).toBeDisabled();
+  await expect(page.getByLabel("Harga total baris 2")).toBeEnabled();
+  await page.getByLabel("Catatan").fill("Nota dibetulkan");
+  // Isian yang belum disimpan tidak hilang tanpa peringatan.
+  await page.getByRole("link", { name: "Rincian pembelian" }).click();
+  const leave = page.getByRole("alertdialog");
+  await expect(leave).toContainText("Perubahan pembelian belum disimpan");
+  await leave.getByRole("button", { name: "Batal" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await page.getByRole("button", { name: "Simpan perubahan" }).click();
+  const confirmEdit = page.getByRole("alertdialog");
+  await expect(confirmEdit).toContainText("Sudah diterima Tostii");
+  await confirmEdit.getByRole("button", { name: "Ya, simpan" }).click();
+  await expect(page.getByText("Perubahan tersimpan.")).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Nota dibetulkan");
 });
 
 // Tahap 2 #8: berjalan sesudah tes di atas, jadi Gula pasir sudah punya pembelian sebagai pembanding.

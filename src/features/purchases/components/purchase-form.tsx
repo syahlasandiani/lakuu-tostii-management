@@ -8,6 +8,7 @@ import { actionBarClass } from "@/components/shared/action-bar";
 import { Field } from "@/components/shared/field";
 import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
+import { LeaveGuard } from "@/components/shared/leave-guard";
 import { MoneyInput } from "@/components/shared/money-input";
 import { ItemCombobox } from "@/components/shared/item-combobox";
 import { Select } from "@/components/shared/select";
@@ -137,6 +138,25 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       received: receivedWarehouses.has(String(line.warehouseId)),
     })) ?? [{ ...newItemRow(), key: "item-0" }],
   );
+  // Isian dibandingkan dengan keadaan saat halaman dibuka: bila berbeda, meninggalkan halaman
+  // meminta konfirmasi supaya isian tidak hilang tanpa sengaja.
+  const snapshot = JSON.stringify({
+    date,
+    note,
+    receipts: receipts.map((receipt) =>
+      receipt.kind === "existing" ? [receipt.id, receipt.amount] : [receipt.key, receipt.amount],
+    ),
+    items: items.map((row) => [
+      row.itemId,
+      row.warehouseId,
+      row.quantity.text,
+      row.lineTotal,
+      row.store,
+      row.expiresOn,
+    ]),
+  });
+  const [initialSnapshot] = useState(snapshot);
+  const dirty = snapshot !== initialSnapshot;
   // Setelah tombol simpan ditekan sekali, galat ditampilkan dan ikut hilang saat isiannya dibetulkan.
   const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -675,6 +695,11 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
           </div>
         </div>
       </div>
+
+      <LeaveGuard
+        when={dirty && !pending}
+        title={initial ? "Perubahan pembelian belum disimpan" : "Pembelian belum disimpan"}
+      />
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>

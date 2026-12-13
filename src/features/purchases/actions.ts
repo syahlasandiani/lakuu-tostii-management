@@ -116,7 +116,7 @@ export async function savePurchaseAction(
       await db.$transaction((tx) => updatePurchase(tx, user, purchaseId.data, input), {
         timeout: 20_000,
       });
-      destination = `/super/stock/purchases/${purchaseId.data}`;
+      destination = `/super/stock/purchases/${purchaseId.data}?saved=updated`;
     } else {
       const purchase = await db.$transaction((tx) => createPurchase(tx, user, input), {
         timeout: 20_000,

@@ -17,7 +17,13 @@ async function Detail({ params, searchParams }: PageProps<"/super/stock/purchase
     ? await getPurchaseDetail(db, user, Number(id))
     : null;
   if (!purchase) notFound();
-  return <PurchaseDetail purchase={purchase} justSaved={query.saved === "1"} />;
+  const flash =
+    query.saved === "updated"
+      ? "Perubahan tersimpan."
+      : query.saved === "1"
+        ? "Pembelian tersimpan."
+        : null;
+  return <PurchaseDetail purchase={purchase} flash={flash} />;
 }
 
 export default function PurchaseDetailPage(props: PageProps<"/super/stock/purchases/[id]">) {
