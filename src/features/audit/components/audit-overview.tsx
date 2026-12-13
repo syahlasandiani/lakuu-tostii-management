@@ -41,7 +41,7 @@ import { listAuditLogs } from "@/server/services/audit-queries";
 import { isValidDateKey } from "@/server/time";
 
 const tableLabel: Record<string, string> = {
-  count_sessions: "Rekap Stok",
+  count_sessions: "Rekap stok",
   stock_counts: "Koreksi rekap stok",
   stock_movements: "Mutasi stok",
   items: "Barang",

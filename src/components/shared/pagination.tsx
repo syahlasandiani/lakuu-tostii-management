@@ -17,6 +17,9 @@ type PaginationProps = {
   noun?: string;
 };
 
+// Angka ringkasan memakai titik ribuan ("1.234"), sama dengan angka lain di aplikasi.
+const count = (value: number) => value.toLocaleString("id-ID");
+
 const buttonClass =
   "inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border bg-card px-fib-1 text-sm font-medium transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-40";
 
@@ -54,8 +57,8 @@ export function Pagination({
           halaman, atau filter berubah, karena isi tabel berganti tanpa pindah halaman. */}
       <p role="status" className="text-sm font-medium whitespace-nowrap">
         {pageCount === 1
-          ? `${total} ${noun}`
-          : `Menampilkan ${first}–${last} dari ${total} ${noun}`}
+          ? `${count(total)} ${noun}`
+          : `Menampilkan ${count(first)}–${count(last)} dari ${count(total)} ${noun}`}
       </p>
       {pageCount > 1 ? (
         <nav
@@ -159,8 +162,8 @@ export function LinkPagination({
           halaman, atau filter berubah, karena isi tabel berganti tanpa pindah halaman. */}
       <p role="status" className="text-sm font-medium whitespace-nowrap">
         {pageCount === 1
-          ? `${total} ${noun}`
-          : `Menampilkan ${first}–${last} dari ${total} ${noun}`}
+          ? `${count(total)} ${noun}`
+          : `Menampilkan ${count(first)}–${count(last)} dari ${count(total)} ${noun}`}
       </p>
       {pageCount > 1 ? (
         <nav
