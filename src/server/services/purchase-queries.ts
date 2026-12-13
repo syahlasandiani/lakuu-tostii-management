@@ -65,6 +65,27 @@ export async function listPurchases(
   }));
 }
 
+// Outlet yang barangnya sudah masuk stok: kiriman dari pembelian ini sudah diterima, atau pembelian
+// lama (sebelum ada konfirmasi penerimaan) yang langsung menambah stok outlet tanpa kiriman.
+// Barang ke outlet seperti ini tidak boleh berubah lagi lewat ubah pembelian.
+export async function receivedOutlets(tx: Tx, purchaseId: number) {
+  const lines = await tx.purchaseItem.findMany({
+    where: { purchaseId, warehouse: { type: "outlet" } },
+    select: {
+      warehouseId: true,
+      warehouse: { select: { name: true } },
+      shipmentItem: { select: { shipment: { select: { status: true } } } },
+    },
+  });
+  const locked = new Map<number, string>();
+  for (const line of lines) {
+    if (!line.shipmentItem || line.shipmentItem.shipment.status === "received") {
+      locked.set(line.warehouseId, line.warehouse.name);
+    }
+  }
+  return locked;
+}
+
 export type PurchaseDetail = {
   id: number;
   date: DateKey;
@@ -90,6 +111,8 @@ export type PurchaseDetail = {
   }[];
   // Kiriman ke outlet yang dibuat dari pembelian ini, beserta statusnya.
   shipments: { id: number; destination: string; status: ShipmentDisplayStatus }[];
+  // Outlet yang barangnya sudah diterima: di form ubah, barang dan jumlahnya terkunci.
+  receivedWarehouseIds: number[];
   totalAmount: string;
   // Jumlah harga semua baris yang berharga, dan banyaknya baris tanpa harga (pembelian lama).
   totalLines: string;
@@ -152,6 +175,8 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
     };
   });
 
+  const received = await receivedOutlets(tx, purchase.id);
+
   const detail: PurchaseDetail = {
     id: purchase.id,
     date,
@@ -169,6 +194,7 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
       destination: shipment.toWarehouse.name,
       status: displayStatus(shipment),
     })),
+    receivedWarehouseIds: [...received.keys()],
     totalAmount: purchase.receipts
       .reduce((sum, receipt) => sum.add(receipt.amount), new Prisma.Decimal(0))
       .toFixed(0),

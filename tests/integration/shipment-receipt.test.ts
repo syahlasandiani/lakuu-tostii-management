@@ -10,6 +10,7 @@ import {
   updateShipment,
 } from "@/server/services/shipments";
 import { submitDailyCount } from "@/server/services/counts";
+import { getPurchaseDetail } from "@/server/services/purchase-queries";
 import { createPurchase, updatePurchase } from "@/server/services/purchases";
 import { getStockLevels } from "@/server/services/stock";
 import { fromDbDate, nextDateKey, previousDateKey, todayKey } from "@/server/time";
@@ -416,6 +417,9 @@ describe("pembelian langsung ke outlet", () => {
         ],
         note: null,
       });
+      // Form ubah memakai daftar ini untuk mengunci barang ke outlet yang sudah menerima.
+      const detail = await getPurchaseDetail(tx, boss, purchase.id);
+      expect(detail?.receivedWarehouseIds).toEqual([outlet.id]);
       const receipts = (
         await tx.purchaseReceipt.findMany({ where: { purchaseId: purchase.id } })
       ).map((r) => ({ ...r, amount: "160000" }));

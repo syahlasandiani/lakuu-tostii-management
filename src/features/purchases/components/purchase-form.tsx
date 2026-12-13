@@ -33,6 +33,7 @@ import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/
 import type { ActionResult } from "@/server/errors";
 import type { PurchaseDetail, PurchaseFormOptions } from "@/server/services/purchase-queries";
 import { ButtonStatus } from "@/components/shared/button-status";
+import { StatusBadge } from "@/components/shared/status-badge";
 
 type ReceiptRow =
   | {
@@ -55,6 +56,9 @@ type ItemRow = {
   store: string;
   // Tanggal kedaluwarsa opsional ("YYYY-MM-DD" atau kosong), untuk barang mudah basi.
   expiresOn: string;
+  // Barang ke outlet yang sudah menerimanya: barang, gudang, dan jumlah tidak bisa diubah lagi
+  // (aturan yang sama diperiksa server); harga, tempat beli, dan kedaluwarsa tetap boleh.
+  received: boolean;
 };
 
 // Satu galat isian: id kolom yang salah (untuk ditandai dan difokus) dan pesannya.
@@ -98,10 +102,17 @@ function newItemRow(store = ""): ItemRow {
     lineTotal: null,
     store,
     expiresOn: "",
+    received: false,
   };
 }
 
 export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
+  // Outlet yang sudah menerima barang pembelian ini. Baris baru tidak boleh menuju outlet ini,
+  // karena barang ke outlet tersebut tidak bisa ditambah lagi.
+  const receivedWarehouses = useMemo(
+    () => new Set((initial?.receivedWarehouseIds ?? []).map(String)),
+    [initial],
+  );
   const [date, setDate] = useState(initial?.date ?? today);
   const [note, setNote] = useState(initial?.note ?? "");
   const [receipts, setReceipts] = useState<ReceiptRow[]>(
@@ -123,6 +134,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       lineTotal: line.lineTotal === null ? null : Number(line.lineTotal),
       store: line.store ?? "",
       expiresOn: line.expiresOn ?? "",
+      received: receivedWarehouses.has(String(line.warehouseId)),
     })) ?? [{ ...newItemRow(), key: "item-0" }],
   );
   // Setelah tombol simpan ditekan sekali, galat ditampilkan dan ikut hilang saat isiannya dibetulkan.
@@ -291,6 +303,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   // Ringkasan per gudang untuk jendela konfirmasi.
   const perWarehouse = [...new Set(items.map((row) => row.warehouseId).filter(Boolean))].map(
     (warehouseId) => ({
+      id: warehouseId,
       name: warehouseName.get(warehouseId) ?? "",
       lines: items
         .filter((row) => row.warehouseId === warehouseId)
@@ -472,6 +485,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     invalid={Boolean(errorOf(ids.item))}
                     aria-describedby={errorOf(ids.item) ? `${ids.item}-error` : undefined}
                     value={row.itemId}
+                    disabled={row.received}
                     placeholder="Cari nama atau kode barang"
                     options={itemOptions}
                     onChange={(itemId) => {
@@ -487,6 +501,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     }}
                   />
                   <FieldError id={ids.item} message={errorOf(ids.item)} />
+                  {row.received ? <StatusBadge tone="done" label="Diterima" /> : null}
                 </div>
                 <Button
                   type="button"
@@ -494,7 +509,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                   size="icon-lg"
                   className="size-11 md:col-start-4 md:row-start-1"
                   aria-label={`Hapus barang baris ${index + 1}`}
-                  disabled={items.length === 1}
+                  disabled={items.length === 1 || row.received}
                   onClick={() =>
                     setItems((current) => current.filter((other) => other.key !== row.key))
                   }
@@ -507,14 +522,18 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     aria-label={`Gudang tujuan baris ${index + 1}`}
                     {...invalidProps(errorOf(ids.warehouse), ids.warehouse)}
                     value={row.warehouseId}
-                    disabled={!item}
+                    disabled={!item || row.received}
                     onChange={(event) => updateItem(row.key, { warehouseId: event.target.value })}
                   >
                     <option value="" disabled>
                       Pilih gudang
                     </option>
                     {options.warehouses
-                      .filter((warehouse) => item?.warehouseIds.includes(warehouse.id))
+                      .filter(
+                        (warehouse) =>
+                          item?.warehouseIds.includes(warehouse.id) &&
+                          (row.received || !receivedWarehouses.has(String(warehouse.id))),
+                      )
                       .map((warehouse) => (
                         <option key={warehouse.id} value={warehouse.id}>
                           {warehouse.name}
@@ -529,7 +548,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     label={`Jumlah baris ${index + 1}`}
                     entry={row.quantity}
                     unit={item?.unit ?? ""}
-                    disabled={!item}
+                    disabled={!item || row.received}
                     error={errorOf(ids.quantity)}
                     onChange={(quantity) => updateItem(row.key, { quantity })}
                   />
@@ -667,8 +686,12 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-fib-2 text-sm text-foreground">
               {perWarehouse.map((group) => (
-                <div key={group.name}>
-                  <p className="font-medium">Masuk ke {group.name}</p>
+                <div key={group.id}>
+                  <p className="font-medium">
+                    {receivedWarehouses.has(group.id)
+                      ? `Sudah diterima ${group.name}`
+                      : `Masuk ke ${group.name}`}
+                  </p>
                   <ul className="list-disc pl-fib-3 text-muted-foreground">
                     {group.lines.map((line, index) => (
                       <li key={index}>{line}</li>

@@ -7,6 +7,7 @@ import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { isMonthClosed } from "@/server/services/periods";
+import { receivedOutlets } from "@/server/services/purchase-queries";
 import { assertQuantity } from "@/server/services/quantity-rules";
 import { recalculateFrom, type StockPair } from "@/server/services/recalc";
 import { markCancelled } from "@/server/services/shipments";
@@ -244,27 +245,6 @@ async function createItemsWithMovements(
       },
     });
   }
-}
-
-// Outlet yang barangnya sudah masuk stok: kiriman dari pembelian ini sudah diterima, atau pembelian
-// lama (sebelum ada konfirmasi penerimaan) yang langsung menambah stok outlet tanpa kiriman.
-// Barang ke outlet seperti ini tidak boleh berubah lagi lewat ubah pembelian.
-async function receivedOutlets(tx: Tx, purchaseId: number) {
-  const lines = await tx.purchaseItem.findMany({
-    where: { purchaseId, warehouse: { type: "outlet" } },
-    select: {
-      warehouseId: true,
-      warehouse: { select: { name: true } },
-      shipmentItem: { select: { shipment: { select: { status: true } } } },
-    },
-  });
-  const locked = new Map<number, string>();
-  for (const line of lines) {
-    if (!line.shipmentItem || line.shipmentItem.shipment.status === "received") {
-      locked.set(line.warehouseId, line.warehouse.name);
-    }
-  }
-  return locked;
 }
 
 function sameLines(
