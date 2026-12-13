@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import type { CountItem } from "@/features/stock/types";
 import { formatQuantity } from "@/lib/format";
 import { parseQuantity, rewriteQuantity, roundQuantity } from "@/lib/quantity";
+import { isUnusualUsage } from "@/lib/usage-alert";
 import { cn } from "@/lib/utils";
 
 // Isian form cek stok: kolom sisa fisik, cara membacanya, dan umpan baliknya.
@@ -37,6 +38,9 @@ export type CountRowProps = {
   onChange: (entry: CountEntry) => void;
   // Opname Pusat: kolom terakhir berisi selisih (kurang, lebih, atau sesuai), bukan barang terpakai.
   difference?: boolean;
+  // Koreksi Super Admin: pemakaian tidak biasa (aturan lonceng) ditandai di kolom Terpakai, supaya
+  // "Periksa" dari lonceng langsung terlihat barangnya.
+  usageHint?: boolean;
 };
 
 export const countInputId = (item: CountItem) => `count-${item.code}`;
@@ -87,6 +91,7 @@ export function CountFeedback({
   item,
   entry,
   difference = false,
+  usageHint = false,
 }: Omit<CountRowProps, "disabled" | "readOnly" | "onChange">) {
   const result = resolveEntry(item, entry);
 
@@ -119,6 +124,18 @@ export function CountFeedback({
       <p className="flex items-center gap-1.5 text-sm text-warning">
         <TriangleAlert className="size-4 shrink-0" aria-hidden />
         Lebih {formatQuantity(-usage, item.baseUnit)} dari catatan
+      </p>
+    );
+  }
+  if (usageHint && isUnusualUsage(usage, item.typicalUsage)) {
+    return (
+      <p className="flex items-start gap-1.5 text-sm text-warning">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>
+          <span className="sr-only">Terpakai </span>
+          {formatQuantity(usage, item.baseUnit)} · biasanya ±
+          {formatQuantity(item.typicalUsage!, item.baseUnit)} per hari
+        </span>
       </p>
     );
   }

@@ -195,6 +195,7 @@ export function CountCorrection({
               <CountRow
                 key={item.code}
                 difference={central}
+                usageHint={!central}
                 item={item}
                 entry={entries[item.code] ?? emptyEntry}
                 disabled={pending}
@@ -293,7 +294,6 @@ export function CountCorrection({
                 id="correct-count-reason"
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
-                placeholder="Salah hitung gula"
                 autoComplete="off"
                 autoFocus
                 className="h-11"

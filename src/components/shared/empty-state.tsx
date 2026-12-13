@@ -9,9 +9,11 @@ type EmptyStateProps = {
   description?: string;
   // Tanpa bentuk kartu, untuk dipakai di dalam kartu lain.
   plain?: boolean;
+  // Tindakan atau keterangan di bawah teks, misalnya tombol.
+  children?: React.ReactNode;
 };
 
-export function EmptyState({ icon: Icon, title, description, plain }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, description, plain, children }: EmptyStateProps) {
   return (
     <div
       className={cn(
@@ -28,6 +30,7 @@ export function EmptyState({ icon: Icon, title, description, plain }: EmptyState
           <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
+      {children}
     </div>
   );
 }

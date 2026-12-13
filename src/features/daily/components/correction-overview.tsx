@@ -12,7 +12,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { CancelHolidayButton } from "@/features/daily/components/cancel-holiday-button";
 import { CountCorrection } from "@/features/daily/components/count-correction";
 import { correctionText, countStatus, DAILY_DEADLINE } from "@/lib/count-status";
-import { formatClock, formatDateKey, formatMonth, formatUnit } from "@/lib/format";
+import { formatClock, formatDateKey, formatMonth, formatUnit, toDateKey } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCorrectionCountSheet } from "@/server/dto/counts";
@@ -21,7 +21,7 @@ import { clockKey, isValidDateKey, todayKey, type DateKey } from "@/server/time"
 
 // Koreksi rekap stok satu outlet pada satu tanggal oleh Super Admin (spesifikasi 3.8 dan 5.3).
 // Super Admin tidak mengisi rekap: hanya laporan yang sudah dikirim yang bisa dikoreksi, dan libur
-// yang salah bisa dibatalkan. Tanpa koreksi, laporan dianggap benar. Menu Stok › Koreksi Rekap;
+// yang salah bisa dibatalkan. Tanpa koreksi, laporan dianggap benar. Menu Rekap Stok › Rekap Outlet;
 // juga dibuka dari Dashboard dan lonceng.
 export async function CorrectionOverview({
   params,
@@ -98,26 +98,22 @@ export async function CorrectionOverview({
         </SectionCard>
       ) : holiday ? (
         <SectionCard title="Laporan rekap stok" action={statusBar}>
-          <div className="flex flex-col items-center justify-center gap-fib-2 py-fib-6 text-center">
-            <div className="rounded-full bg-surface p-fib-3 text-muted-foreground">
-              <CalendarOff className="size-8" />
-            </div>
-            <h3 className="text-base font-semibold">Outlet ditandai libur</h3>
-            <p className="max-w-md text-sm text-muted-foreground">
-              {formatDateKey(date)}, oleh {session.completedBy}
-              {session.completedAt ? ` pukul ${formatClock(new Date(session.completedAt))}` : ""}.
-            </p>
+          {/* Nama penanda libur sudah ada di kepala kartu; di sini cukup kapan ditandai. */}
+          <EmptyState
+            plain
+            icon={CalendarOff}
+            title="Outlet ditandai libur"
+            description={`Ditandai ${formatDateKey(toDateKey(new Date(session.completedAt)))} pukul ${formatClock(new Date(session.completedAt))}.`}
+          >
             {closedMonth ? (
               <p className="flex items-center gap-fib-1 text-sm text-muted-foreground">
                 <Lock className="size-4 shrink-0" aria-hidden />
                 {closedMonth} sudah diakhiri, data stoknya terkunci.
               </p>
             ) : (
-              <div className="mt-fib-2">
-                <CancelHolidayButton warehouseId={outlet.id} outletName={outlet.name} date={date} />
-              </div>
+              <CancelHolidayButton warehouseId={outlet.id} outletName={outlet.name} date={date} />
             )}
-          </div>
+          </EmptyState>
         </SectionCard>
       ) : (
         <CountCorrection
@@ -144,6 +140,7 @@ export async function CorrectionOverview({
             wholeOnly: row.unit === "pcs",
             expected: Number(row.expected),
             submitted: row.physicalQuantity === null ? null : Number(row.physicalQuantity),
+            typicalUsage: row.typicalUsage === null ? null : Number(row.typicalUsage),
           }))}
         />
       )}
