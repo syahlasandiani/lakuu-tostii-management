@@ -127,8 +127,12 @@ export function CountCorrection({
     });
   }
 
+  // Barang tanpa isian dihitung sama dengan catatan sistem (kolom Tercatat), bukan nol; ditulis
+  // begitu supaya "kosong" tidak terbaca sebagai stok habis.
   const quantity = (item: CountItem, value: number | string | null) =>
-    value === null ? "Kosong" : formatQuantity(Number(value), item.baseUnit);
+    value === null
+      ? `Ikut catatan (${formatQuantity(item.expected, item.baseUnit)})`
+      : formatQuantity(Number(value), item.baseUnit);
 
   return (
     <>
