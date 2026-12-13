@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { PackageSearch } from "lucide-react";
 
@@ -9,6 +10,7 @@ import { actionBarClass } from "@/components/shared/action-bar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
+import { LeaveGuard } from "@/components/shared/leave-guard";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { formatQuantity } from "@/lib/format";
 import { correctCountAction } from "@/features/stock/actions";
 import {
+  countInputId,
   emptyEntry,
   resolveEntry,
   type CountEntry,
@@ -69,6 +72,7 @@ export function CountCorrection({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [onlyFilled, setOnlyFilled] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,10 +91,10 @@ export function CountCorrection({
       }),
     [items, entries],
   );
-  const blocked = items.some((item) => {
-    const kind = resolveEntry(item, entries[item.code] ?? emptyEntry).kind;
-    return kind === "invalid";
-  });
+  // Isian yang ditolak aturan baca; bisa tersembunyi di kelompok tertutup atau oleh saringan.
+  const invalid = items.filter(
+    (item) => resolveEntry(item, entries[item.code] ?? emptyEntry).kind === "invalid",
+  );
   // Pencarian dan saringan hanya untuk tampilan; isian barang yang tersembunyi tetap ikut disimpan.
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
   const isFilled = (item: CountItem) => (entries[item.code]?.text ?? "").trim() !== "";
@@ -99,6 +103,28 @@ export function CountCorrection({
     category,
     hide: (item) => onlyFilled && !isFilled(item),
   });
+
+  // Sama dengan Rekap Stok outlet: saringan dilepas, kelompoknya dibuka, lalu isian salah pertama
+  // (urutan tampilan) difokus.
+  function jumpToInvalid() {
+    const target = groupCountItems(items, { query: "", category: "all", hide: () => false })
+      .flatMap((group) => group.items)
+      .find((item) => invalid.includes(item));
+    if (!target) return;
+    flushSync(() => {
+      setQuery("");
+      setCategory("all");
+      setOnlyFilled(false);
+      setCollapsed((current) => {
+        const next = new Set(current);
+        next.delete(target.category);
+        return next;
+      });
+    });
+    const input = document.getElementById(countInputId(target));
+    input?.scrollIntoView({ block: "center" });
+    input?.focus({ preventScroll: true });
+  }
 
   function save() {
     setError(null);
@@ -152,6 +178,8 @@ export function CountCorrection({
           <CountGroups
             groups={groups}
             isFilled={isFilled}
+            collapsed={collapsed}
+            onCollapsedChange={setCollapsed}
             lastColumn={central ? "Selisih" : "Terpakai"}
             renderRow={(item) => (
               <CountRow
@@ -169,19 +197,35 @@ export function CountCorrection({
 
       {/* Bilah bawah: jumlah perubahan dan satu tombol, sama dengan form panjang lainnya. */}
       <div className={cn(actionBarClass, "flex items-center justify-between gap-fib-2")}>
-        <p className="text-sm text-muted-foreground">
-          {changes.length === 0 ? (
-            "Belum ada perubahan"
-          ) : (
-            <>
-              <span className="font-semibold text-foreground">{changes.length} barang</span> diubah
-            </>
-          )}
-        </p>
+        {invalid.length > 0 ? (
+          <button
+            type="button"
+            onClick={jumpToInvalid}
+            className="rounded-sm text-sm font-medium text-destructive underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {invalid.length} isian perlu diperbaiki
+          </button>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {changes.length === 0 ? (
+              "Belum ada perubahan"
+            ) : (
+              <>
+                <span className="font-semibold text-foreground">{changes.length} barang</span>{" "}
+                diubah
+              </>
+            )}
+          </p>
+        )}
+        {/* Isian salah tidak mematikan tombol: mengekliknya membawa ke isian itu. */}
         <Button
           className="h-11 px-fib-3"
-          disabled={pending || blocked || changes.length === 0}
+          disabled={pending || (changes.length === 0 && invalid.length === 0)}
           onClick={() => {
+            if (invalid.length > 0) {
+              jumpToInvalid();
+              return;
+            }
             setError(null);
             setReviewing(true);
           }}
@@ -189,6 +233,12 @@ export function CountCorrection({
           Tinjau koreksi
         </Button>
       </div>
+
+      {/* Pindah outlet, tanggal, atau menu membuang koreksi yang belum disimpan. */}
+      <LeaveGuard
+        when={(changes.length > 0 || invalid.length > 0) && !pending}
+        title="Koreksi belum disimpan"
+      />
 
       <Dialog open={reviewing} onOpenChange={(open) => !pending && setReviewing(open)}>
         <DialogContent>
