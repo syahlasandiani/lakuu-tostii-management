@@ -69,7 +69,7 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[16, 28, 18, 14, 14, 10].map((width, index) => (
+                {[19, 29, 15, 13, 14, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
