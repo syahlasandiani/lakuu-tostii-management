@@ -153,6 +153,15 @@ describe("riwayat perubahan", () => {
         entries: [{ itemId: gula.id, physicalQuantity: "4" }],
         reason: "Salah hitung",
       });
+      // Saringan Pengguna hanya memuat orang yang pernah tercatat di riwayat.
+      const idle = await tx.user.create({
+        data: {
+          name: "Akun tanpa aktivitas",
+          email: `idle-${Date.now()}@example.com`,
+          passwordHash: "x",
+          role: "super_admin",
+        },
+      });
       const page = await listAuditLogs(tx, boss, { table: "stock_counts", action: "update" });
       expect(page.rows[0]).toMatchObject({
         tableName: "stock_counts",
@@ -161,6 +170,8 @@ describe("riwayat perubahan", () => {
         changedBy: "Fasya",
       });
       expect(page.tables).toContain("stock_counts");
+      expect(page.users.map((person) => person.id)).toContain(boss.userId);
+      expect(page.users.map((person) => person.id)).not.toContain(idle.id);
     });
   });
 });

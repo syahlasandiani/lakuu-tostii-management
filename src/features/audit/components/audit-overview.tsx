@@ -103,17 +103,23 @@ export async function AuditOverview({
     page: Number(text("page")) || 1,
     pageSize: parsePageSize(text("size")),
   };
-  const [data, items, warehouses, categories] = await Promise.all([
+  // Rentang terbalik (alamat lama atau diketik) ditukar, supaya hasilnya tidak kosong diam-diam.
+  if (filter.from && filter.to && filter.from > filter.to) {
+    [filter.from, filter.to] = [filter.to, filter.from];
+  }
+  const [data, items, warehouses, categories, people] = await Promise.all([
     listAuditLogs(db, user, filter),
     db.item.findMany({ select: { id: true, name: true, unit: true } }),
     db.warehouse.findMany({ select: { id: true, name: true } }),
     db.category.findMany({ select: { id: true, name: true } }),
+    // Nama akun untuk kalimat log akun, termasuk akun yang belum pernah beraktivitas.
+    db.user.findMany({ select: { id: true, name: true } }),
   ]);
   const lookups: AuditLookups = {
     items: new Map(items.map((item) => [item.id, { name: item.name, unit: item.unit }])),
     warehouses: new Map(warehouses.map((item) => [item.id, item.name])),
     categories: new Map(categories.map((item) => [item.id, item.name])),
-    users: new Map(data.users.map((person) => [person.id, person.name])),
+    users: new Map(people.map((person) => [person.id, person.name])),
   };
   // Alamat halaman lain dengan saringan yang sama. Jumlah baris bawaan dan halaman 1 tidak ditulis.
   const link = (page: number, size: number) => {
@@ -151,11 +157,13 @@ export async function AuditOverview({
           <Field label="Jenis data" htmlFor="audit-table" className="col-span-2 sm:col-span-1">
             <Select id="audit-table" name="table" defaultValue={filter.table ?? ""}>
               <option value="">Semua data</option>
-              {data.tables.map((table) => (
-                <option key={table} value={table}>
-                  {tableLabel[table] ?? table}
-                </option>
-              ))}
+              {[...data.tables]
+                .sort((a, b) => (tableLabel[a] ?? a).localeCompare(tableLabel[b] ?? b, "id"))
+                .map((table) => (
+                  <option key={table} value={table}>
+                    {tableLabel[table] ?? table}
+                  </option>
+                ))}
             </Select>
           </Field>
           <Field label="Aksi" htmlFor="audit-action">
@@ -184,11 +192,20 @@ export async function AuditOverview({
               type="date"
               name="from"
               defaultValue={filter.from}
+              max={filter.to}
               className="h-11"
             />
           </Field>
           <Field label="Sampai tanggal" htmlFor="audit-to">
-            <Input id="audit-to" type="date" name="to" defaultValue={filter.to} className="h-11" />
+            {/* Kalender tidak menawarkan tanggal sebelum "Dari tanggal". */}
+            <Input
+              id="audit-to"
+              type="date"
+              name="to"
+              defaultValue={filter.to}
+              min={filter.from}
+              className="h-11"
+            />
           </Field>
         </AutoSubmitForm>
 
@@ -327,7 +344,7 @@ function Description({
       {reason ? <p className="text-xs text-muted-foreground">Alasan: {reason}</p> : null}
       {details.length > 0 ? (
         <details className="group">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-0.5 text-xs font-medium text-primary outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
+          <summary className="-mx-1 inline-flex cursor-pointer list-none items-center gap-0.5 rounded-sm px-1 text-xs font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
             Rincian
             <ChevronDown
               className="size-3.5 transition-transform duration-200 ease-out group-open:rotate-180"

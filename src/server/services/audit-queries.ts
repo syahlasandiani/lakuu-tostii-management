@@ -89,9 +89,10 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
     select: { tableName: true },
     orderBy: { tableName: "asc" },
   });
-  // Admin outlet hanya bisa menyaring orang yang pernah tercatat di riwayat outletnya.
+  // Saringan Pengguna hanya memuat orang yang pernah tercatat di riwayat (untuk admin outlet: di
+  // riwayat outletnya), supaya pilihan yang hasilnya pasti kosong tidak ikut.
   const users = await tx.user.findMany({
-    where: isSuperAdmin(user) ? {} : { auditLogs: { some: scope } },
+    where: { auditLogs: { some: scope } },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
