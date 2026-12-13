@@ -22,7 +22,6 @@ import { LinkPagination } from "@/components/shared/pagination";
 import { Field } from "@/components/shared/field";
 import { Select } from "@/components/shared/select";
 import { cardClass } from "@/components/shared/section-card";
-import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -131,7 +130,7 @@ export async function AuditOverview({
         {/* Saringan di satu baris; pilihan pertama setiap daftar sudah menjelaskan dirinya. */}
         <AutoSubmitForm
           action={basePath}
-          className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-5 lg:items-end"
+          className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1.25fr_1fr_1fr] lg:items-end"
         >
           <Field label="Jenis data" htmlFor="audit-table" className="col-span-2 sm:col-span-1">
             <Select id="audit-table" name="table" defaultValue={filter.table ?? ""}>
@@ -196,12 +195,15 @@ export async function AuditOverview({
           <EmptyState plain icon={History} title="Tidak ada aktivitas" />
         ) : (
           <>
-            {/* Laptop: tabel lima kolom. */}
+            {/* Empat kolom: tiga kolom sempit selebar isinya, sisanya untuk keterangan. Aksi tidak
+                punya kolom sendiri karena kalimat keterangan sudah diawali kata kerjanya. */}
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[16, 19, 17, 9, 39].map((width, index) => (
-                  <col key={index} style={{ width: `${width}%` }} />
-                ))}
+                {/* Waktu muat "30 September 2026"; Jenis data muat "Koreksi rekap stok". */}
+                <col className="w-[11rem]" />
+                <col className="w-[11rem]" />
+                <col className="w-[12rem]" />
+                <col />
               </colgroup>
               <thead>
                 <tr className={headRow}>
@@ -213,9 +215,6 @@ export async function AuditOverview({
                   </th>
                   <th scope="col" className={headCell}>
                     Jenis data
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Aksi
                   </th>
                   <th scope="col" className={headCell}>
                     Keterangan
@@ -236,12 +235,6 @@ export async function AuditOverview({
                       </td>
                       <td className={cn(bodyCell, "py-fib-2")}>
                         <TableBadge table={row.tableName} />
-                      </td>
-                      <td className={cn(bodyCell, "py-fib-2")}>
-                        <StatusBadge
-                          tone={actionTone[row.action]}
-                          label={actionLabel[row.action]}
-                        />
                       </td>
                       <td className={cn(bodyCell, "py-fib-2")}>
                         <Description
@@ -271,13 +264,6 @@ export async function AuditOverview({
     </>
   );
 }
-
-// Warna aksi: tambah hijau, ubah kuning, hapus merah.
-const actionTone: Record<AuditAction, StatusTone> = {
-  create: "done",
-  update: "pending",
-  delete: "late",
-};
 
 // Pengguna: inisial dalam lingkaran, nama, dan perannya.
 function Person({ name, role }: { name: string; role: string }) {
@@ -339,7 +325,9 @@ function Description({
                 key={`${detail.label}-${index}`}
                 className="flex items-baseline justify-between gap-fib-2 py-fib-1"
               >
-                <dt className="min-w-0 truncate text-muted-foreground">{detail.label}</dt>
+                <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+                  {detail.label}
+                </dt>
                 <dd className="shrink-0 text-right font-medium">{detail.value}</dd>
               </div>
             ))}

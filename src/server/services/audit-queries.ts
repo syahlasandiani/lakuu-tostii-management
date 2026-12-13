@@ -108,12 +108,12 @@ export async function listAuditLogs(tx: Tx, user: UserContext, filter: AuditFilt
       changedById: row.changedById,
       warehouseId: row.warehouseId,
       changedBy: row.changedBy?.name ?? "Sistem",
-      // Peran di bawah nama pengguna: "Super Admin", "Admin outlet · Tostii", atau "Otomatis".
+      // Peran di bawah nama pengguna: "Super Admin", nama outletnya ("Tostii"), atau "Otomatis".
       changedByRole: !row.changedBy
         ? "Otomatis"
         : row.changedBy.role === "super_admin"
           ? "Super Admin"
-          : `Admin outlet · ${row.changedBy.warehouse?.name ?? "-"}`,
+          : (row.changedBy.warehouse?.name ?? "Admin outlet"),
       changedAt: row.changedAt.toISOString(),
     })),
   };
