@@ -28,6 +28,9 @@ export type AuditRowInput = {
   newValues: unknown;
   // Outlet yang bersangkutan (lihat server/audit.ts); dipakai untuk permintaan stok.
   warehouseId?: number | null;
+  // Tanggal log dicatat (YYYY-MM-DD). Tanggal yang sama tidak ditulis lagi di kalimat, karena
+  // sudah ada di kolom Waktu.
+  logDate?: string;
 };
 
 export type AuditDetail = { label: string; value: string };
@@ -49,6 +52,19 @@ const asList = (value: unknown): Values[] => (Array.isArray(value) ? value.map(a
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const num = (value: unknown) => (value === null || value === undefined ? NaN : Number(value));
 
+// Alasan yang diisi sistem, bukan diketik orang, dan hanya mengulang kalimat keterangan. Tetap
+// tersimpan di log, hanya tidak ditampilkan.
+const AUTOMATIC_REASONS = new Set([
+  "Diterima outlet",
+  "Akhiri bulan",
+  "Tanda tangan penerima disimpan",
+  "Status libur dibatalkan oleh Super Admin",
+]);
+
+export function shownReason(reason: string | null): string | null {
+  return reason && !AUTOMATIC_REASONS.has(reason) ? reason : null;
+}
+
 export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditDescription {
   const oldValues = asValues(row.oldValues);
   const newValues = asValues(row.newValues);
@@ -64,7 +80,7 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
   };
   const date = (value: unknown) => (text(value) ? formatDateKey(text(value)) : "");
   const withDate = (sentence: string, value: unknown) =>
-    date(value) ? `${sentence}, ${date(value)}` : sentence;
+    date(value) && text(value) !== row.logDate ? `${sentence}, ${date(value)}` : sentence;
 
   const result = (title: string, details: AuditDetail[] = []): AuditDescription => ({
     title,
@@ -278,6 +294,13 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
                 : amount(entry.item_id, entry.received_quantity),
             };
           }),
+        );
+      }
+      if ("receiverName" in newValues) {
+        const receiver = text(newValues.receiverName);
+        return result(
+          "Menyimpan tanda tangan penerima",
+          receiver ? [{ label: "Penerima", value: receiver }] : [],
         );
       }
       if ("shortfall_action" in newValues) {

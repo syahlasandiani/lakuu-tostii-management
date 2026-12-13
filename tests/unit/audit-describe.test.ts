@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { describeAudit, isRoutineAudit, type AuditLookups } from "@/features/audit/lib/describe";
+import {
+  describeAudit,
+  isRoutineAudit,
+  shownReason,
+  type AuditLookups,
+} from "@/features/audit/lib/describe";
 
 const lookups: AuditLookups = {
   items: new Map([
@@ -204,5 +209,48 @@ describe("isRoutineAudit", () => {
     };
     expect(isRoutineAudit({ ...base, recordId: "5", changedById: 5 })).toBe(true);
     expect(isRoutineAudit({ ...base, recordId: "5", changedById: 1 })).toBe(false);
+  });
+});
+
+describe("Riwayat Aktivitas tanpa pengulangan", () => {
+  const count = {
+    tableName: "count_sessions",
+    recordId: "9",
+    action: "create" as const,
+    oldValues: null,
+    newValues: { date: "2026-11-20", warehouse_id: 2, no_change: true },
+  };
+
+  it("tidak menulis tanggal lagi bila sama dengan tanggal log", () => {
+    expect(describeAudit({ ...count, logDate: "2026-11-20" }, lookups).title).toBe(
+      "Mengirim rekap stok Tostii tanpa perubahan",
+    );
+    // Rekap kemarin yang dikirim hari ini tetap menyebut tanggalnya.
+    expect(describeAudit({ ...count, logDate: "2026-11-21" }, lookups).title).toBe(
+      "Mengirim rekap stok Tostii, 20 November 2026 tanpa perubahan",
+    );
+  });
+
+  it("menyebut penyimpanan tanda tangan penerima", () => {
+    const text = describeAudit(
+      {
+        tableName: "shipments",
+        recordId: "4",
+        action: "update",
+        oldValues: null,
+        newValues: { receiverName: "Rina", signedAt: "2026-12-01T10:00:00.000Z" },
+      },
+      lookups,
+    );
+    expect(text.title).toBe("Menyimpan tanda tangan penerima");
+    expect(text.details).toEqual([{ label: "Penerima", value: "Rina" }]);
+  });
+
+  it("menyembunyikan alasan yang diisi sistem", () => {
+    expect(shownReason("Diterima outlet")).toBeNull();
+    expect(shownReason("Akhiri bulan")).toBeNull();
+    expect(shownReason(null)).toBeNull();
+    expect(shownReason("Isian terlambat (H-1)")).toBe("Isian terlambat (H-1)");
+    expect(shownReason("Kiriman dibatalkan: ban bocor")).toBe("Kiriman dibatalkan: ban bocor");
   });
 });

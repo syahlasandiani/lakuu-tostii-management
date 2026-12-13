@@ -26,7 +26,12 @@ import { cardClass } from "@/components/shared/section-card";
 import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { describeAudit, type AuditDetail, type AuditLookups } from "@/features/audit/lib/describe";
+import {
+  describeAudit,
+  shownReason,
+  type AuditDetail,
+  type AuditLookups,
+} from "@/features/audit/lib/describe";
 import { formatClock, formatDateKey, toDateKey } from "@/lib/format";
 import { nameInitials } from "@/lib/person-name";
 import type { AuditAction } from "@/generated/prisma/enums";
@@ -125,7 +130,10 @@ export async function AuditOverview({
   const anyFilter = Boolean(
     filter.table || filter.action || filter.userId || filter.from || filter.to,
   );
-  const described = data.rows.map((row) => ({ row, ...describeAudit(row, lookups) }));
+  const described = data.rows.map((row) => ({
+    row,
+    ...describeAudit({ ...row, logDate: toDateKey(new Date(row.changedAt)) }, lookups),
+  }));
 
   return (
     <>
@@ -247,7 +255,7 @@ export async function AuditOverview({
                       <td className={cn(bodyCell, "py-fib-2")}>
                         <Description
                           title={title}
-                          reason={row.reason}
+                          reason={shownReason(row.reason)}
                           details={details}
                           more={more}
                         />
