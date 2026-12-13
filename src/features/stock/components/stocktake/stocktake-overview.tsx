@@ -11,10 +11,11 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { CountCorrection } from "@/features/daily/components/count-correction";
 import { StocktakeForm } from "@/features/stock/components/stocktake/stocktake-form";
 import type { CountItem } from "@/features/stock/types";
-import { formatClock, formatDateKey, formatUnit } from "@/lib/format";
+import { formatClock, formatDateKey, formatMonth, formatUnit } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getStocktakeSheet } from "@/server/dto/counts";
+import { isMonthClosed } from "@/server/services/periods";
 import { listStocktakes } from "@/server/services/stocktakes";
 import { fromDbDate, isValidDateKey, todayKey, type DateKey } from "@/server/time";
 
@@ -35,13 +36,14 @@ export async function StocktakeOverview({
       : today
   ) as DateKey;
 
-  const [sheet, history, opening] = await Promise.all([
+  const [sheet, history, opening, closed] = await Promise.all([
     getStocktakeSheet(db, user, date),
     listStocktakes(db, user),
     db.countSession.findFirst({
       where: { type: "opening", warehouse: { type: "central" } },
       select: { date: true },
     }),
+    isMonthClosed(db, date),
   ]);
   const items: CountItem[] = sheet.items.map((row) => ({
     itemId: row.itemId,
@@ -74,6 +76,7 @@ export async function StocktakeOverview({
           <CountCorrection
             key={date}
             central
+            closedMonth={closed ? formatMonth(date.slice(0, 7)) : null}
             warehouseId={sheet.warehouseId}
             date={date}
             title={title}

@@ -3,7 +3,7 @@ export const errorMessages = {
   UNAUTHORIZED: "Anda tidak punya akses untuk tindakan ini.",
   ACCOUNT_INACTIVE: "Akun ini tidak aktif.",
   INVALID_CREDENTIALS: "Email atau kata sandi salah.",
-  MONTH_CLOSED: "Bulan ini sudah ditutup. Hubungi Super Admin untuk mengubah data.",
+  MONTH_CLOSED: "Bulan ini sudah diakhiri, data stoknya terkunci dan tidak bisa diubah.",
   PRICE_MONTH_CLOSED: "Tanggal berlaku harga tidak boleh di bulan yang sudah ditutup.",
   PRICE_DATE_TAKEN: "Sudah ada harga yang berlaku mulai tanggal itu. Pilih tanggal lain.",
   FUTURE_DATE: "Tanggal tidak boleh lebih dari hari ini.",

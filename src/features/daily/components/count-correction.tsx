@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { PackageSearch } from "lucide-react";
+import { Lock, PackageSearch } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { actionBarClass } from "@/components/shared/action-bar";
@@ -54,11 +54,15 @@ export function CountCorrection({
   notice,
   items,
   central = false,
+  closedMonth = null,
 }: {
   warehouseId: number;
   date: string;
   // Gudang Pusat: yang dikoreksi adalah opname, dan kolom terakhir berisi selisih.
   central?: boolean;
+  // Nama bulan yang sudah diakhiri ("Desember 2026"): angka hanya dibaca, tanpa bilah koreksi,
+  // supaya penolakan server tidak baru ketahuan setelah semua isian diketik.
+  closedMonth?: string | null;
   // Kepala daftar: outlet dan tanggal, dengan status laporan di kanan.
   title: string;
   headerAction: React.ReactNode;
@@ -164,6 +168,12 @@ export function CountCorrection({
     <>
       <SectionCard title={title} action={headerAction}>
         {notice}
+        {closedMonth ? (
+          <p className="-mt-fib-1 flex items-start gap-fib-1 text-sm text-muted-foreground">
+            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {closedMonth} sudah diakhiri, data stoknya terkunci.
+          </p>
+        ) : null}
         <CountToolbar
           query={query}
           onQueryChange={setQuery}
@@ -188,6 +198,7 @@ export function CountCorrection({
                 item={item}
                 entry={entries[item.code] ?? emptyEntry}
                 disabled={pending}
+                readOnly={closedMonth !== null}
                 onChange={(entry) => setEntries((current) => ({ ...current, [item.code]: entry }))}
               />
             )}
@@ -195,50 +206,54 @@ export function CountCorrection({
         )}
       </SectionCard>
 
-      {/* Bilah bawah: jumlah perubahan dan satu tombol, sama dengan form panjang lainnya. */}
-      <div className={cn(actionBarClass, "flex items-center justify-between gap-fib-2")}>
-        {invalid.length > 0 ? (
-          <button
-            type="button"
-            onClick={jumpToInvalid}
-            className="rounded-sm text-sm font-medium text-destructive underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {invalid.length} isian perlu diperbaiki
-          </button>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {changes.length === 0 ? (
-              "Belum ada perubahan"
+      {closedMonth ? null : (
+        <>
+          {/* Bilah bawah: jumlah perubahan dan satu tombol, sama dengan form panjang lainnya. */}
+          <div className={cn(actionBarClass, "flex items-center justify-between gap-fib-2")}>
+            {invalid.length > 0 ? (
+              <button
+                type="button"
+                onClick={jumpToInvalid}
+                className="rounded-sm text-sm font-medium text-destructive underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {invalid.length} isian perlu diperbaiki
+              </button>
             ) : (
-              <>
-                <span className="font-semibold text-foreground">{changes.length} barang</span>{" "}
-                diubah
-              </>
+              <p className="text-sm text-muted-foreground">
+                {changes.length === 0 ? (
+                  "Belum ada perubahan"
+                ) : (
+                  <>
+                    <span className="font-semibold text-foreground">{changes.length} barang</span>{" "}
+                    diubah
+                  </>
+                )}
+              </p>
             )}
-          </p>
-        )}
-        {/* Isian salah tidak mematikan tombol: mengekliknya membawa ke isian itu. */}
-        <Button
-          className="h-11 px-fib-3"
-          disabled={pending || (changes.length === 0 && invalid.length === 0)}
-          onClick={() => {
-            if (invalid.length > 0) {
-              jumpToInvalid();
-              return;
-            }
-            setError(null);
-            setReviewing(true);
-          }}
-        >
-          Tinjau koreksi
-        </Button>
-      </div>
+            {/* Isian salah tidak mematikan tombol: mengekliknya membawa ke isian itu. */}
+            <Button
+              className="h-11 px-fib-3"
+              disabled={pending || (changes.length === 0 && invalid.length === 0)}
+              onClick={() => {
+                if (invalid.length > 0) {
+                  jumpToInvalid();
+                  return;
+                }
+                setError(null);
+                setReviewing(true);
+              }}
+            >
+              Tinjau koreksi
+            </Button>
+          </div>
 
-      {/* Pindah outlet, tanggal, atau menu membuang koreksi yang belum disimpan. */}
-      <LeaveGuard
-        when={(changes.length > 0 || invalid.length > 0) && !pending}
-        title="Koreksi belum disimpan"
-      />
+          {/* Pindah outlet, tanggal, atau menu membuang koreksi yang belum disimpan. */}
+          <LeaveGuard
+            when={(changes.length > 0 || invalid.length > 0) && !pending}
+            title="Koreksi belum disimpan"
+          />
+        </>
+      )}
 
       <Dialog open={reviewing} onOpenChange={(open) => !pending && setReviewing(open)}>
         <DialogContent>

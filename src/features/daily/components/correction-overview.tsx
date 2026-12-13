@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { CalendarOff, ClipboardList, PencilLine, Store } from "lucide-react";
+import { CalendarOff, ClipboardList, Lock, PencilLine, Store } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
@@ -12,10 +12,11 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { CancelHolidayButton } from "@/features/daily/components/cancel-holiday-button";
 import { CountCorrection } from "@/features/daily/components/count-correction";
 import { correctionText, countStatus, DAILY_DEADLINE } from "@/lib/count-status";
-import { formatClock, formatDateKey, formatUnit } from "@/lib/format";
+import { formatClock, formatDateKey, formatMonth, formatUnit } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCorrectionCountSheet } from "@/server/dto/counts";
+import { isMonthClosed } from "@/server/services/periods";
 import { clockKey, isValidDateKey, todayKey, type DateKey } from "@/server/time";
 
 // Koreksi rekap stok satu outlet pada satu tanggal oleh Super Admin (spesifikasi 3.8 dan 5.3).
@@ -41,7 +42,11 @@ export async function CorrectionOverview({
   });
   const outlet = outlets.find((item) => String(item.id) === warehouseId);
   if (!outlet) notFound();
-  const sheet = await getCorrectionCountSheet(db, user, outlet.id, date);
+  const [sheet, closed] = await Promise.all([
+    getCorrectionCountSheet(db, user, outlet.id, date),
+    isMonthClosed(db, date),
+  ]);
+  const closedMonth = closed ? formatMonth(date.slice(0, 7)) : null;
   const session = sheet.session;
   const holiday = session?.status === "holiday";
 
@@ -102,9 +107,16 @@ export async function CorrectionOverview({
               {formatDateKey(date)}, oleh {session.completedBy}
               {session.completedAt ? ` pukul ${formatClock(new Date(session.completedAt))}` : ""}.
             </p>
-            <div className="mt-fib-2">
-              <CancelHolidayButton warehouseId={outlet.id} outletName={outlet.name} date={date} />
-            </div>
+            {closedMonth ? (
+              <p className="flex items-center gap-fib-1 text-sm text-muted-foreground">
+                <Lock className="size-4 shrink-0" aria-hidden />
+                {closedMonth} sudah diakhiri, data stoknya terkunci.
+              </p>
+            ) : (
+              <div className="mt-fib-2">
+                <CancelHolidayButton warehouseId={outlet.id} outletName={outlet.name} date={date} />
+              </div>
+            )}
           </div>
         </SectionCard>
       ) : (
@@ -114,6 +126,7 @@ export async function CorrectionOverview({
           date={date}
           title="Laporan rekap stok"
           headerAction={statusBar}
+          closedMonth={closedMonth}
           notice={
             session.correction ? (
               <p className="-mt-fib-1 flex items-start gap-fib-1 text-sm text-muted-foreground">
