@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Download, Plus, ReceiptText, ChevronRight } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { PagedTable } from "@/components/shared/paged-table";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SectionCard } from "@/components/shared/section-card";
 import { SummaryStrip } from "@/components/shared/summary-strip";
@@ -66,74 +67,74 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
         {rows.length === 0 ? (
           <EmptyState plain icon={ReceiptText} title={`Belum ada pembelian ${monthLabel}`} />
         ) : (
-          <>
-            <table className="w-full table-fixed border-collapse">
-              <colgroup>
-                {[19, 29, 15, 13, 14, 10].map((width, index) => (
-                  <col key={index} style={{ width: `${width}%` }} />
-                ))}
-              </colgroup>
-              <thead>
-                <tr className={headRow}>
-                  <th scope="col" className={headCell}>
-                    Tanggal
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Barang
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Gudang tujuan
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Dicatat oleh
-                  </th>
-                  <th scope="col" className={cn(headCell, numberCell)}>
-                    Total nota
-                  </th>
-                  <th scope="col" className={headCell}>
-                    <span className="sr-only">Rincian</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="relative border-b transition-colors hover:bg-surface/60"
-                  >
-                    <td className={cn(bodyCell, "whitespace-nowrap")}>{formatDateKey(row.date)}</td>
-                    <td className={bodyCell}>
-                      <p className="truncate">{itemsLabel(row)}</p>
-                      {row.stores.length > 0 ? (
-                        <p className="truncate text-xs text-muted-foreground">
-                          {row.stores.join(", ")}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className={cn(bodyCell, "truncate")}>{row.warehouses.join(", ")}</td>
-                    <td className={cn(bodyCell, "truncate")}>{row.createdBy}</td>
-                    <td className={cn(bodyCell, numberCell)}>
-                      {formatRupiah(Number(row.totalAmount))}
-                      <span className="block text-xs text-muted-foreground">
-                        {row.receiptCount} nota
-                      </span>
-                    </td>
-                    <td className={cn(bodyCell, "text-right")}>
-                      {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
-                      <Link
-                        href={`/super/stock/purchases/${row.id}`}
-                        aria-label={`Rincian pembelian ${formatDateKey(row.date)}`}
-                        className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
-                      >
-                        Rincian
-                        <ChevronRight className="size-4" aria-hidden />
-                      </Link>
-                    </td>
+          <PagedTable
+            className="w-full table-fixed border-collapse"
+            noun="pembelian"
+            head={
+              <>
+                <colgroup>
+                  {[19, 29, 15, 13, 14, 10].map((width, index) => (
+                    <col key={index} style={{ width: `${width}%` }} />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr className={headRow}>
+                    <th scope="col" className={headCell}>
+                      Tanggal
+                    </th>
+                    <th scope="col" className={headCell}>
+                      Barang
+                    </th>
+                    <th scope="col" className={headCell}>
+                      Gudang tujuan
+                    </th>
+                    <th scope="col" className={headCell}>
+                      Dicatat oleh
+                    </th>
+                    <th scope="col" className={cn(headCell, numberCell)}>
+                      Total nota
+                    </th>
+                    <th scope="col" className={headCell}>
+                      <span className="sr-only">Rincian</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
+                </thead>
+              </>
+            }
+            rows={rows.map((row) => (
+              <tr key={row.id} className="relative border-b transition-colors hover:bg-surface/60">
+                <td className={cn(bodyCell, "whitespace-nowrap")}>{formatDateKey(row.date)}</td>
+                <td className={bodyCell}>
+                  <p className="truncate">{itemsLabel(row)}</p>
+                  {row.stores.length > 0 ? (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {row.stores.join(", ")}
+                    </p>
+                  ) : null}
+                </td>
+                <td className={cn(bodyCell, "truncate")}>{row.warehouses.join(", ")}</td>
+                <td className={cn(bodyCell, "truncate")}>{row.createdBy}</td>
+                <td className={cn(bodyCell, numberCell)}>
+                  {formatRupiah(Number(row.totalAmount))}
+                  <span className="block text-xs text-muted-foreground">
+                    {row.receiptCount} nota
+                  </span>
+                </td>
+                <td className={cn(bodyCell, "text-right")}>
+                  {/* Seluruh baris bisa diklik lewat tautan yang membentang. Labelnya memuat barang
+                      dan total, karena satu tanggal bisa berisi beberapa pembelian. */}
+                  <Link
+                    href={`/super/stock/purchases/${row.id}`}
+                    aria-label={`Rincian pembelian ${formatDateKey(row.date)}, ${itemsLabel(row)}, ${formatRupiah(Number(row.totalAmount))}`}
+                    className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
+                  >
+                    Rincian
+                    <ChevronRight className="size-4" aria-hidden />
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          />
         )}
       </SectionCard>
     </>

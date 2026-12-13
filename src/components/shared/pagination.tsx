@@ -35,6 +35,7 @@ function pageNumbers(page: number, pageCount: number): (number | "gap")[] {
 }
 
 // Kaki tabel: ringkasan baris di kiri, nomor halaman di tengah, jumlah baris per halaman di kanan.
+// Di bawah 1536 px nomor halaman tidak muat di antara keduanya, jadi pindah ke baris sendiri.
 export function Pagination({
   page,
   pageSize,
@@ -48,7 +49,7 @@ export function Pagination({
   const last = Math.min(page * pageSize, total);
 
   return (
-    <div className="grid items-center gap-fib-2 lg:grid-cols-[1fr_auto_1fr]">
+    <div className="grid grid-cols-[1fr_auto] items-center gap-fib-2 2xl:grid-cols-[1fr_auto_1fr]">
       {/* role="status": pembaca layar mengumumkan ringkasan ini saat halaman, jumlah baris per
           halaman, atau filter berubah, karena isi tabel berganti tanpa pindah halaman. */}
       <p role="status" className="text-sm font-medium whitespace-nowrap">
@@ -57,7 +58,10 @@ export function Pagination({
           : `Menampilkan ${first}–${last} dari ${total} ${noun}`}
       </p>
       {pageCount > 1 ? (
-        <nav aria-label="Halaman" className="flex flex-wrap items-center justify-center gap-fib-1">
+        <nav
+          aria-label="Halaman"
+          className="col-span-2 row-start-2 flex flex-wrap items-center justify-center gap-fib-1 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1"
+        >
           <button
             type="button"
             className={cn(buttonClass, "px-fib-2")}
@@ -103,10 +107,10 @@ export function Pagination({
           </button>
         </nav>
       ) : (
-        <div className="hidden lg:block" />
+        <div className="hidden 2xl:block" />
       )}
       {onPageSizeChange ? (
-        <label className="flex items-center gap-fib-1 text-sm text-muted-foreground lg:justify-self-end">
+        <label className="col-start-2 row-start-1 flex items-center gap-fib-1 justify-self-end text-sm text-muted-foreground 2xl:col-start-3">
           <span className="whitespace-nowrap">Baris per halaman</span>
           <Select
             value={pageSize}
@@ -147,7 +151,7 @@ export function LinkPagination({
   const disabled = "pointer-events-none opacity-40";
 
   return (
-    <div className="grid items-center gap-fib-2 lg:grid-cols-[1fr_auto_1fr]">
+    <div className="grid grid-cols-[1fr_auto] items-center gap-fib-2 2xl:grid-cols-[1fr_auto_1fr]">
       {/* role="status": pembaca layar mengumumkan ringkasan ini saat halaman, jumlah baris per
           halaman, atau filter berubah, karena isi tabel berganti tanpa pindah halaman. */}
       <p role="status" className="text-sm font-medium whitespace-nowrap">
@@ -156,7 +160,10 @@ export function LinkPagination({
           : `Menampilkan ${first}–${last} dari ${total} ${noun}`}
       </p>
       {pageCount > 1 ? (
-        <nav aria-label="Halaman" className="flex flex-wrap items-center justify-center gap-fib-1">
+        <nav
+          aria-label="Halaman"
+          className="col-span-2 row-start-2 flex flex-wrap items-center justify-center gap-fib-1 2xl:col-span-1 2xl:col-start-2 2xl:row-start-1"
+        >
           <Link
             href={href(page - 1)}
             aria-disabled={page <= 1 || undefined}
