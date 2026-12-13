@@ -9,6 +9,7 @@ import {
   submitDailyCount,
   warehousesWithoutHistory,
 } from "@/server/services/counts";
+import { getCorrectionCountSheet, getCountSheet } from "@/server/dto/counts";
 import { recalculateFrom } from "@/server/services/recalc";
 import { cancelShipment, createShipment, dispatchShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
@@ -410,6 +411,41 @@ describe("stok awal go-live", () => {
         { type: "opening_stock", quantity: "3" },
         { type: "usage", quantity: "-2" },
       ]);
+    });
+  });
+
+  it("koreksi Super Admin meninggalkan jejak di laporan, untuk Super Admin dan outlet", async () => {
+    await inRollback(async (tx) => {
+      const { admin, boss, outlet, gula } = await setup(tx);
+      await addPurchaseMovement(tx, {
+        userId: admin.userId,
+        itemId: gula.id,
+        warehouseId: outlet.id,
+        quantity: "12",
+        date: yesterday,
+      });
+      await submitDailyCount(tx, admin, {
+        date: today,
+        entries: [{ itemId: gula.id, physicalQuantity: "5" }],
+      });
+      expect((await getCountSheet(tx, admin, today)).session?.correction).toBeNull();
+
+      for (const [quantity, reason] of [
+        ["4", "Salah hitung"],
+        ["3", "Salah satuan"],
+      ]) {
+        await correctDailyCount(tx, boss, {
+          warehouseId: outlet.id,
+          date: today,
+          entries: [{ itemId: gula.id, physicalQuantity: quantity }],
+          reason,
+        });
+      }
+      const trace = { by: "Fasya", reason: "Salah satuan", times: 2 };
+      expect((await getCountSheet(tx, admin, today)).session?.correction).toMatchObject(trace);
+      expect(
+        (await getCorrectionCountSheet(tx, boss, outlet.id, today)).session?.correction,
+      ).toMatchObject(trace);
     });
   });
 });

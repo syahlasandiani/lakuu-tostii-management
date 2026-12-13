@@ -3,7 +3,15 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { CalendarOff, CircleCheck, Clock, Lock, PackageSearch, TriangleAlert } from "lucide-react";
+import {
+  CalendarOff,
+  CircleCheck,
+  Clock,
+  Lock,
+  PackageSearch,
+  PencilLine,
+  TriangleAlert,
+} from "lucide-react";
 
 import { actionBarClass } from "@/components/shared/action-bar";
 import { DayTabs } from "@/components/shared/day-tabs";
@@ -45,7 +53,7 @@ import { isUnusualUsage } from "@/lib/usage-alert";
 import { roundQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
 import type { CountSheet } from "@/server/dto/counts";
-import { countStatus } from "@/lib/count-status";
+import { correctionText, countStatus } from "@/lib/count-status";
 import { ButtonStatus } from "@/components/shared/button-status";
 
 type Surplus = { name: string; unit: string; expected: number; physical: number };
@@ -363,6 +371,13 @@ function CountFormBody({
                 Oleh {session.completedBy}, pukul {formatClock(new Date(session.completedAt))}.
               </p>
             )}
+            {/* Angka yang diganti Super Admin diberi jejak, supaya tidak tampak berubah sendiri. */}
+            {session.correction ? (
+              <p className="flex items-center gap-1 text-xs opacity-80">
+                <PencilLine className="size-3.5 shrink-0" aria-hidden />
+                {correctionText(session.correction, date)}
+              </p>
+            ) : null}
           </div>
         </div>
       ) : late ? (

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { CalendarOff, ClipboardList, Store } from "lucide-react";
+import { CalendarOff, ClipboardList, PencilLine, Store } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
@@ -11,7 +11,7 @@ import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { CancelHolidayButton } from "@/features/daily/components/cancel-holiday-button";
 import { CountCorrection } from "@/features/daily/components/count-correction";
-import { countStatus, DAILY_DEADLINE } from "@/lib/count-status";
+import { correctionText, countStatus, DAILY_DEADLINE } from "@/lib/count-status";
 import { formatClock, formatDateKey, formatUnit } from "@/lib/format";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -114,6 +114,14 @@ export async function CorrectionOverview({
           date={date}
           title="Laporan rekap stok"
           headerAction={statusBar}
+          notice={
+            session.correction ? (
+              <p className="-mt-fib-1 flex items-start gap-fib-1 text-sm text-muted-foreground">
+                <PencilLine className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {correctionText(session.correction, date)}
+              </p>
+            ) : null
+          }
           items={sheet.items.map((row) => ({
             itemId: row.itemId,
             code: row.code,

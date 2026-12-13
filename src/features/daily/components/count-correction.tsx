@@ -48,6 +48,7 @@ export function CountCorrection({
   date,
   title,
   headerAction,
+  notice,
   items,
   central = false,
 }: {
@@ -58,6 +59,8 @@ export function CountCorrection({
   // Kepala daftar: outlet dan tanggal, dengan status laporan di kanan.
   title: string;
   headerAction: React.ReactNode;
+  // Satu baris di atas daftar, misalnya jejak koreksi sebelumnya.
+  notice?: React.ReactNode;
   items: CountItem[];
 }) {
   const [entries, setEntries] = useState<Record<string, CountEntry>>(() =>
@@ -130,6 +133,7 @@ export function CountCorrection({
   return (
     <>
       <SectionCard title={title} action={headerAction}>
+        {notice}
         <CountToolbar
           query={query}
           onQueryChange={setQuery}

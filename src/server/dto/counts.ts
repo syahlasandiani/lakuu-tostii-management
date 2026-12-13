@@ -25,6 +25,14 @@ export type CountSheetItem = {
   typicalUsage: string | null;
 };
 
+export type CountCorrectionTrace = {
+  by: string;
+  at: string;
+  reason: string | null;
+  // Berapa kali laporan ini dikoreksi; yang ditampilkan hanya yang terakhir.
+  times: number;
+};
+
 export type CountDayStatus = "open" | "completed" | "holiday";
 
 export type CountSheet = {
@@ -37,6 +45,8 @@ export type CountSheet = {
     completedBy: string;
     // Catatan opname Pusat; null untuk rekap harian.
     note: string | null;
+    // Koreksi Super Admin terakhir atas laporan ini (dari Riwayat Aktivitas); null bila belum pernah.
+    correction: CountCorrectionTrace | null;
   } | null;
   days: { date: DateKey; status: CountDayStatus }[];
   items: CountSheetItem[];
@@ -123,6 +133,8 @@ async function buildCountSheet(
   const sessionOf = (key: DateKey) =>
     sessions.find((session) => session.date.getTime() === toDbDate(key).getTime()) ?? null;
   const current = sessionOf(date);
+  const correction =
+    current?.status === "completed" ? await latestCorrection(tx, warehouseId, date) : null;
 
   return {
     date,
@@ -134,6 +146,7 @@ async function buildCountSheet(
           completedAt: current.completedAt.toISOString(),
           completedBy: current.completedBy.name,
           note: current.note,
+          correction,
         }
       : null,
     days: dates.map((key) => ({ date: key, status: sessionOf(key)?.status ?? "open" })),
@@ -147,5 +160,30 @@ async function buildCountSheet(
       physicalQuantity: physical.get(item.id) ?? null,
       typicalUsage: typical.get(item.id)?.toString() ?? null,
     })),
+  };
+}
+
+// Jejak koreksi pada laporan itu sendiri, supaya angka yang diganti Super Admin tidak tampak berubah
+// tanpa sebab. Log koreksi (stock_counts) memakai recordId "gudang:tanggal" (lihat correctDailyCount).
+async function latestCorrection(
+  tx: Tx,
+  warehouseId: number,
+  date: DateKey,
+): Promise<CountCorrectionTrace | null> {
+  const where = { tableName: "stock_counts", recordId: `${warehouseId}:${date}` };
+  const [latest, times] = await Promise.all([
+    tx.auditLog.findFirst({
+      where,
+      orderBy: { id: "desc" },
+      select: { changedAt: true, reason: true, changedBy: { select: { name: true } } },
+    }),
+    tx.auditLog.count({ where }),
+  ]);
+  if (!latest) return null;
+  return {
+    by: latest.changedBy?.name ?? "Sistem",
+    at: latest.changedAt.toISOString(),
+    reason: latest.reason,
+    times,
   };
 }
