@@ -21,6 +21,21 @@ const lookups: AuditLookups = {
 };
 
 describe("describeAudit", () => {
+  it("menyebut nomor surat jalan pada log menerima kiriman", () => {
+    const row = {
+      tableName: "shipments",
+      recordId: "2763",
+      action: "update" as const,
+      oldValues: { status: "in_transit" },
+      newValues: { status: "received", stock_date: "2026-12-13", items: [] },
+    };
+    const withNumber = { ...lookups, shipments: new Map([["2763", "SJ-2612-2763"]]) };
+    expect(describeAudit(row, withNumber).title).toBe(
+      "Menerima kiriman SJ-2612-2763, 13 Desember 2026",
+    );
+    expect(describeAudit(row, lookups).title).toBe("Menerima kiriman, 13 Desember 2026");
+  });
+
   it("menulis rekap stok sebagai kalimat dengan nama barang", () => {
     const text = describeAudit(
       {

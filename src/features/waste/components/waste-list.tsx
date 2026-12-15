@@ -32,13 +32,13 @@ export function WasteList({
   canCancel: (row: WasteRow) => boolean;
 }) {
   const columns: Column[] = [
-    { key: "date", label: showLocation ? "Tanggal, lokasi" : "Tanggal", width: 18 },
+    { key: "date", label: showLocation ? "Tanggal, lokasi" : "Tanggal", width: 17 },
     { key: "item", label: "Barang", width: 17 },
     { key: "quantity", label: "Jumlah", width: 10, number: true },
     { key: "reason", label: "Kategori", width: 16 },
-    { key: "by", label: "Dicatat oleh", width: 13 },
+    { key: "by", label: "Dicatat oleh", width: 16 },
     { key: "value", label: "Nilai", width: 11, number: true },
-    { key: "action", label: "Tindakan", width: 15, hidden: true },
+    { key: "action", label: "Tindakan", width: 14, hidden: true },
   ].filter((column) => column.key !== "value" || showValue);
   // Lebar kolom yang tidak dipakai dibagi ke kolom Barang.
   const spare = 100 - columns.reduce((sum, column) => sum + column.width, 0);

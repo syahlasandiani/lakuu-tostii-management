@@ -18,6 +18,8 @@ export type AuditLookups = {
   warehouses: Map<number, string>;
   categories: Map<number, string>;
   users: Map<number, string>;
+  // Nomor surat jalan menurut id kiriman; bisa kosong (mis. di tes).
+  shipments?: Map<string, string>;
 };
 
 export type AuditRowInput = {
@@ -284,7 +286,10 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
       }
       if (newValues.status === "received") {
         return result(
-          withDate("Menerima kiriman", newValues.stock_date),
+          withDate(
+            `Menerima kiriman${lookups.shipments?.get(row.recordId) ? ` ${lookups.shipments.get(row.recordId)}` : ""}`,
+            newValues.stock_date,
+          ),
           asList(newValues.items).map((entry) => {
             const short = num(entry.received_quantity) < num(entry.quantity);
             return {

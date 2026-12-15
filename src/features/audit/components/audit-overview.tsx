@@ -34,6 +34,7 @@ import {
 } from "@/features/audit/lib/describe";
 import { formatClock, formatDateKey, toDateKey } from "@/lib/format";
 import { nameInitials } from "@/lib/person-name";
+import { shipmentNumber } from "@/lib/shipment-number";
 import type { AuditAction } from "@/generated/prisma/enums";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -115,7 +116,22 @@ export async function AuditOverview({
     // Nama akun untuk kalimat log akun, termasuk akun yang belum pernah beraktivitas.
     db.user.findMany({ select: { id: true, name: true } }),
   ]);
+  // Nomor surat jalan kiriman yang muncul di halaman ini, supaya "Menerima kiriman" menyebut yang mana.
+  const shipmentIds = data.rows
+    .filter((row) => row.tableName === "shipments")
+    .map((row) => Number(row.recordId))
+    .filter((id) => Number.isInteger(id));
+  const shipments =
+    shipmentIds.length > 0
+      ? await db.shipment.findMany({
+          where: { id: { in: shipmentIds } },
+          select: { id: true, createdAt: true },
+        })
+      : [];
   const lookups: AuditLookups = {
+    shipments: new Map(
+      shipments.map((item) => [String(item.id), shipmentNumber(item.id, item.createdAt)]),
+    ),
     items: new Map(items.map((item) => [item.id, { name: item.name, unit: item.unit }])),
     warehouses: new Map(warehouses.map((item) => [item.id, item.name])),
     categories: new Map(categories.map((item) => [item.id, item.name])),
