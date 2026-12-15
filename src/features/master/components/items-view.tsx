@@ -57,9 +57,18 @@ function priceLabel(item: MasterItem) {
 
 // Daftar barang (spesifikasi 5.3). Setiap baris membuka rincian barang, tempat mengubah data,
 // harga, gudang, dan menghapus barang.
+// Gudang tempat barang terdaftar: "Semua gudang" bila di semuanya, selain itu nama-namanya
+// (paling banyak tiga, sisanya dihitung), supaya baris tidak memanjang saat gudang bertambah.
+function registeredLabel(registered: string[], total: number) {
+  if (registered.length === total) return "Semua gudang";
+  if (registered.length <= 3) return registered.join(", ");
+  return `${registered.slice(0, 2).join(", ")} dan ${registered.length - 2} gudang lainnya`;
+}
+
 export function ItemsView({
   items,
   categories,
+  warehouses,
   initialQuery = "",
   initialCategory = "all",
   initialStatus = "active",
@@ -169,7 +178,7 @@ export function ItemsView({
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[34, 17, 7, 15, 17, 10].map((width, index) => (
+                {[28, 18, 8, 19, 17, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -218,7 +227,7 @@ export function ItemsView({
                         </div>
                       </div>
                     </td>
-                    <td className={cn(bodyCell, "whitespace-nowrap")}>{item.category}</td>
+                    <td className={bodyCell}>{item.category}</td>
                     <td className={bodyCell}>{formatUnit(item.unit)}</td>
                     <td className={bodyCell}>
                       <p>{priceLabel(item)}</p>
@@ -233,7 +242,10 @@ export function ItemsView({
                       {item.warehouses.length === 0 ? (
                         <span className="text-warning">Belum terdaftar</span>
                       ) : (
-                        item.warehouses.map((entry) => entry.name).join(", ")
+                        registeredLabel(
+                          item.warehouses.map((entry) => entry.name),
+                          warehouses.length,
+                        )
                       )}
                     </td>
                     <td className={cn(bodyCell, "text-right")}>
