@@ -215,13 +215,22 @@ export async function getPurchaseFormOptions(
 ) {
   assertSuperAdmin(user);
   const [items, warehouses, lastPrices, stores, averages] = await Promise.all([
+    // Barang nonaktif ikut dimuat hanya bila sudah tercatat di pembelian yang sedang diubah.
     tx.item.findMany({
-      where: { status: "active" },
+      where: editingPurchaseId
+        ? {
+            OR: [
+              { status: "active" },
+              { purchaseItems: { some: { purchaseId: editingPurchaseId } } },
+            ],
+          }
+        : { status: "active" },
       orderBy: { name: "asc" },
       select: {
         id: true,
         code: true,
         name: true,
+        status: true,
         unit: true,
         requiresExpiry: true,
         warehouseItems: { select: { warehouseId: true } },
@@ -248,6 +257,7 @@ export async function getPurchaseFormOptions(
         code: item.code,
         name: item.name,
         unit: item.unit,
+        active: item.status === "active",
         // Barang mudah basi: tanggal kedaluwarsa wajib diisi.
         requiresExpiry: item.requiresExpiry,
         warehouseIds: item.warehouseItems.map((entry) => entry.warehouseId),

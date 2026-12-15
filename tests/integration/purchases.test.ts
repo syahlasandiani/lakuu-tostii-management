@@ -231,6 +231,68 @@ describe("pembelian", () => {
     });
   });
 
+  // Barang yang dinonaktifkan setelah dibeli (misalnya matcha yang digabung) tidak boleh membuat
+  // pembeliannya terkunci: nota dan harganya tetap bisa dibetulkan, tetapi barang nonaktif tidak bisa
+  // ditambahkan sebagai baris baru.
+  it("barang yang sudah nonaktif di pembelian lama tetap bisa disimpan saat diubah, tetapi tidak sebagai baris baru", async () => {
+    await inRollback(async (tx) => {
+      const user = await contextFor(tx, SUPER_EMAIL);
+      const { gula, pusat, tostii } = await ids(tx);
+      const gulaLine = {
+        itemId: gula.id,
+        warehouseId: pusat.id,
+        quantity: "50",
+        lineTotal: "5000",
+        store: null,
+      };
+      const purchase = await createPurchase(tx, user, {
+        date: "2026-10-10",
+        note: null,
+        receipts: [receipt("5000")],
+        items: [gulaLine],
+      });
+      const [kept] = await tx.purchaseReceipt.findMany({ where: { purchaseId: purchase.id } });
+      await tx.item.update({ where: { id: gula.id }, data: { status: "inactive" } });
+
+      await updatePurchase(tx, user, purchase.id, {
+        date: "2026-10-10",
+        note: "Nominal nota dibetulkan",
+        receipts: [{ ...receipt("5200"), id: kept.id }],
+        items: [{ ...gulaLine, lineTotal: "5200" }],
+      });
+      expect((await tx.purchase.findUniqueOrThrow({ where: { id: purchase.id } })).note).toBe(
+        "Nominal nota dibetulkan",
+      );
+
+      // Barang nonaktif ke gudang lain adalah baris baru, jadi tetap ditolak.
+      await tx.warehouseItem.upsert({
+        where: { itemId_warehouseId: { itemId: gula.id, warehouseId: tostii.id } },
+        update: {},
+        create: { itemId: gula.id, warehouseId: tostii.id, minStock: 0 },
+      });
+      await expect(
+        updatePurchase(tx, user, purchase.id, {
+          date: "2026-10-10",
+          note: null,
+          receipts: [{ ...receipt("5200"), id: kept.id }],
+          items: [
+            { ...gulaLine, lineTotal: "5200" },
+            { ...gulaLine, warehouseId: tostii.id, quantity: "5", lineTotal: "500" },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: "ITEM_INACTIVE" });
+      // Pembelian baru juga tidak boleh memakai barang nonaktif.
+      await expect(
+        createPurchase(tx, user, {
+          date: "2026-10-10",
+          note: null,
+          receipts: [receipt("5000")],
+          items: [gulaLine],
+        }),
+      ).rejects.toMatchObject({ code: "ITEM_INACTIVE" });
+    });
+  });
+
   // Surat jalan tidak pernah dihapus (keputusan 3 Desember 2026): mengubah pembelian memakai ulang
   // kiriman yang masih diantar, dan outlet yang dihapus dari pembelian kirimannya dibatalkan.
   it("mengubah pembelian tidak menghapus surat jalan kirimannya", async () => {

@@ -92,6 +92,18 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
     throw new BusinessError("INVALID_INPUT", "Catatan maksimal 500 karakter.");
   }
 
+  // Saat mengubah pembelian, barang yang sudah tercatat di gudang yang sama tetap boleh disimpan
+  // walaupun barangnya sudah dinonaktifkan, supaya nota atau harganya masih bisa dibetulkan.
+  const existing = new Set(
+    purchaseId
+      ? (
+          await tx.purchaseItem.findMany({
+            where: { purchaseId },
+            select: { itemId: true, warehouseId: true },
+          })
+        ).map((line) => `${line.itemId}:${line.warehouseId}`)
+      : [],
+  );
   const seen = new Set<string>();
   for (const [index, line] of input.items.entries()) {
     if (!/^\d{1,16}$/.test(line.lineTotal) || /^0+$/.test(line.lineTotal)) {
@@ -137,7 +149,10 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
         `${item?.name ?? "Barang"} belum terdaftar di ${warehouse?.name ?? "gudang itu"}. Daftarkan dulu di rincian barang (menu Barang).`,
       );
     }
-    if (registration.item.status !== "active") {
+    if (
+      registration.item.status !== "active" &&
+      !existing.has(`${line.itemId}:${line.warehouseId}`)
+    ) {
       throw new BusinessError("ITEM_INACTIVE", `${registration.item.name} sudah tidak aktif.`);
     }
     // Barang mudah basi wajib bertanggal kedaluwarsa (keputusan 6 Desember 2026).

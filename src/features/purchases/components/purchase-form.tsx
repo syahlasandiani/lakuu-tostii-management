@@ -175,15 +175,22 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
     () => new Map(options.items.map((item) => [String(item.id), item])),
     [options.items],
   );
-  const itemOptions = useMemo(
+  // Barang nonaktif hanya muncul di baris yang sudah memakainya (pembelian lama yang diubah); baris
+  // lain hanya bisa memilih barang aktif.
+  const allItemOptions = useMemo(
     () =>
       options.items.map((item) => ({
         value: String(item.id),
         label: item.name,
-        hint: `${item.code} · ${formatUnit(item.unit)}`,
+        hint: `${item.code} · ${formatUnit(item.unit)}${item.active ? "" : " · nonaktif"}`,
         keywords: item.code,
+        active: item.active,
       })),
     [options.items],
+  );
+  const activeItemOptions = useMemo(
+    () => allItemOptions.filter((option) => option.active),
+    [allItemOptions],
   );
   const warehouseName = useMemo(
     () => new Map(options.warehouses.map((warehouse) => [String(warehouse.id), warehouse.name])),
@@ -507,7 +514,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     value={row.itemId}
                     disabled={row.received}
                     placeholder="Cari nama atau kode barang"
-                    options={itemOptions}
+                    options={item?.active === false ? allItemOptions : activeItemOptions}
                     onChange={(itemId) => {
                       const nextItem = itemById.get(itemId);
                       // Gudang tujuan disetel ulang bila barang baru tidak terdaftar di gudang yang dipilih.

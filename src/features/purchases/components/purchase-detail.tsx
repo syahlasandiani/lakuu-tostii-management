@@ -93,7 +93,7 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
 
       <SectionCard title="Nota">
         <ul className="grid gap-fib-2 sm:grid-cols-2 xl:grid-cols-3">
-          {purchase.receipts.map((receipt) => (
+          {purchase.receipts.map((receipt, index) => (
             <li key={receipt.id}>
               <a
                 href={`/api/receipts/${receipt.id}`}
@@ -108,7 +108,7 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
                     // eslint-disable-next-line @next/next/no-img-element -- dialirkan lewat server khusus Super Admin
                     <img
                       src={`/api/receipts/${receipt.id}`}
-                      alt={`Nota ${receipt.fileName}`}
+                      alt={`Nota ${index + 1}, ${formatRupiah(Number(receipt.amount))}`}
                       className="size-full object-cover"
                     />
                   )}
