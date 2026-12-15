@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, ClipboardCheck, Warehouse } from "lucide-react";
+import { ChevronRight, Warehouse } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { Button } from "@/components/ui/button";
 import { CountCorrection } from "@/features/daily/components/count-correction";
 import { StocktakeForm } from "@/features/stock/components/stocktake/stocktake-form";
 import type { CountItem } from "@/features/stock/types";
@@ -15,6 +16,7 @@ import { formatClock, formatDateKey, formatMonth, formatUnit } from "@/lib/forma
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getStocktakeSheet } from "@/server/dto/counts";
+import { warehousesWithoutHistory } from "@/server/services/counts";
 import { isMonthClosed } from "@/server/services/periods";
 import { listStocktakes } from "@/server/services/stocktakes";
 import { fromDbDate, isValidDateKey, todayKey, type DateKey } from "@/server/time";
@@ -36,7 +38,7 @@ export async function StocktakeOverview({
       : today
   ) as DateKey;
 
-  const [sheet, history, opening, closed] = await Promise.all([
+  const [sheet, history, opening, closed, emptyWarehouses] = await Promise.all([
     getStocktakeSheet(db, user, date),
     listStocktakes(db, user),
     db.countSession.findFirst({
@@ -44,6 +46,7 @@ export async function StocktakeOverview({
       select: { date: true },
     }),
     isMonthClosed(db, date),
+    warehousesWithoutHistory(db),
   ]);
   const items: CountItem[] = sheet.items.map((row) => ({
     itemId: row.itemId,
@@ -66,7 +69,16 @@ export async function StocktakeOverview({
 
       {!opening || fromDbDate(opening.date) > date ? (
         <SectionCard title={title}>
-          <EmptyState plain icon={Warehouse} title="Stok awal Pusat belum tercatat" />
+          <EmptyState plain icon={Warehouse} title="Stok awal Pusat belum tercatat">
+            {/* Halaman Stok awal hanya memuat gudang tanpa riwayat stok. */}
+            {emptyWarehouses.some((warehouse) => warehouse.id === sheet.warehouseId) ? (
+              <Button asChild variant="outline" className="h-11 px-fib-3">
+                <Link href={`/super/stock/opening?warehouse=${sheet.warehouseId}`}>
+                  Atur stok awal Pusat
+                </Link>
+              </Button>
+            ) : null}
+          </EmptyState>
         </SectionCard>
       ) : session ? (
         <>
@@ -96,10 +108,8 @@ export async function StocktakeOverview({
         <StocktakeForm key={date} date={date} title={title} items={items} />
       )}
 
-      <SectionCard title="Riwayat opname">
-        {history.length === 0 ? (
-          <EmptyState plain icon={ClipboardCheck} title="Belum pernah opname" />
-        ) : (
+      {history.length > 0 ? (
+        <SectionCard title="Riwayat opname">
           <ul className="flex flex-col">
             {history.map((row) => (
               <li key={row.id} className="border-b last:border-0">
@@ -123,8 +133,8 @@ export async function StocktakeOverview({
               </li>
             ))}
           </ul>
-        )}
-      </SectionCard>
+        </SectionCard>
+      ) : null}
     </>
   );
 }
