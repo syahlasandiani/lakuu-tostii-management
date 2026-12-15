@@ -25,8 +25,9 @@ function itemsLabel(row: IncomingShipmentRow) {
   return more > 0 ? `${row.itemSummary} +${more} lainnya` : row.itemSummary;
 }
 
-// Status tidak ditulis per baris kecuali disiapkan atau dibatalkan: judul kelompoknya ("Belum diterima" atau
-// "Riwayat") sudah menyatakannya. Kiriman yang sudah diterima cukup menampilkan kapan dan oleh siapa.
+// Status tidak ditulis per baris kecuali dibatalkan: judul kelompoknya ("Belum diterima", "Disiapkan di
+// Gudang Pusat", atau "Riwayat") sudah menyatakannya. Kiriman yang sudah diterima cukup menampilkan
+// kapan dan oleh siapa.
 function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
   return (
     <ul className="flex flex-col">
@@ -41,7 +42,7 @@ function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
               <span className="text-xs text-muted-foreground">
                 {row.number} · {row.purchaseId ? "Dari pembelian · " : ""}
                 {row.status === "prepared"
-                  ? `Disiapkan di Gudang Pusat · tanggal kirim ${formatDateKey(row.date)}`
+                  ? `Tanggal kirim ${formatDateKey(row.date)}`
                   : row.status === "cancelled"
                     ? `Dibatalkan · dikirim ${formatDateKey(row.date)}`
                     : row.receivedAt
@@ -59,22 +60,28 @@ function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
 
 // Kiriman masuk untuk admin outlet: yang menunggu diperiksa di atas, riwayat 14 hari di bawah.
 export function IncomingShipmentList({ rows }: { rows: IncomingShipmentRow[] }) {
-  // Kiriman yang masih disiapkan di Pusat ikut tampil supaya outlet tahu barang akan datang.
-  const open = (row: IncomingShipmentRow) =>
-    row.status === "in_transit" || row.status === "prepared";
-  const waiting = rows.filter(open);
-  const done = rows.filter((row) => !open(row));
+  // Kiriman yang masih disiapkan di Pusat tampil terpisah supaya outlet tahu barang akan datang,
+  // tetapi belum bisa diterima dan tidak dihitung sebagai "Belum diterima" (sama dengan Dashboard).
+  const waiting = rows.filter((row) => row.status === "in_transit");
+  const prepared = rows.filter((row) => row.status === "prepared");
+  const done = rows.filter((row) => row.status !== "in_transit" && row.status !== "prepared");
   return (
     <>
       <PageHeader title="Pengiriman" />
       <SectionTabs section="outletShipping" />
-      {waiting.length === 0 ? (
+      {waiting.length === 0 && prepared.length === 0 ? (
         <EmptyState icon={Truck} title="Tidak ada kiriman yang menunggu" />
-      ) : (
+      ) : null}
+      {waiting.length > 0 ? (
         <SectionCard title={`Belum diterima (${waiting.length})`}>
           <ShipmentRows rows={waiting} />
         </SectionCard>
-      )}
+      ) : null}
+      {prepared.length > 0 ? (
+        <SectionCard title={`Disiapkan di Gudang Pusat (${prepared.length})`}>
+          <ShipmentRows rows={prepared} />
+        </SectionCard>
+      ) : null}
       {done.length > 0 ? (
         <SectionCard title="Riwayat (14 hari terakhir)">
           <ShipmentRows rows={done} />
