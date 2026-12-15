@@ -169,7 +169,7 @@ export async function DashboardOverview() {
                     </span>
                     <StatusBadge
                       tone={row.count > 0 ? "late" : "done"}
-                      label={row.count > 0 ? `${row.count} barang rendah atau habis` : "Aman"}
+                      label={row.count > 0 ? `${row.count} barang` : "Aman"}
                     />
                   </Link>
                 </li>

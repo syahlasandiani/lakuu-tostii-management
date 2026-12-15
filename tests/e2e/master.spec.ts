@@ -39,7 +39,8 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
   await expect(section("Gudang").getByText("Belum terdaftar")).toHaveCount(0);
 
   // Barang yang belum dipakai dihapus permanen dan hilang dari daftar.
-  await page.getByRole("button", { name: "Hapus barang" }).click();
+  await page.getByRole("button", { name: /^Lainnya untuk/ }).click();
+  await page.getByRole("menuitem", { name: "Hapus barang" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Hapus" }).click();
   await expect(page).toHaveURL(/\/super\/items$/);
   await expect(page.getByRole("link", { name: `Barang uji ${code}` })).toHaveCount(0);
