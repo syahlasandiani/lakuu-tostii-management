@@ -102,9 +102,7 @@ export function StockTable({
                 aria-hidden
               />
               <span className="text-muted-foreground">{stockStatusLabel[key]}</span>
-              <span className="font-medium">
-                {rows.filter((row) => row.status === key).length}
-              </span>
+              <span className="font-medium">{rows.filter((row) => row.status === key).length}</span>
             </li>
           ))
         : null}
@@ -187,7 +185,7 @@ export function StockTable({
           <table className="w-full table-fixed border-collapse">
             {/* Kolom terbagi rata dan semuanya rata kiri, supaya jarak antar kolom seragam. */}
             <colgroup>
-              {(showValue ? [34, 16, 14, 14, 13, 9] : [40, 18, 15, 17, 10]).map((width, index) => (
+              {(showValue ? [27, 20, 13, 14, 17, 9] : [40, 18, 15, 17, 10]).map((width, index) => (
                 <col key={index} style={{ width: `${width}%` }} />
               ))}
             </colgroup>
