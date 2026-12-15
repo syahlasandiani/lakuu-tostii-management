@@ -12,6 +12,7 @@ import { LeaveGuard } from "@/components/shared/leave-guard";
 import { QuantityField } from "@/components/shared/quantity-field";
 import { SectionCard } from "@/components/shared/section-card";
 import { Select } from "@/components/shared/select";
+import { SwitchField } from "@/components/shared/switch-field";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -94,6 +95,7 @@ function OpeningStockFormBody({
   const [restored, setRestored] = useState(hasDraft);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("name");
+  const [onlyEmpty, setOnlyEmpty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -112,15 +114,17 @@ function OpeningStockFormBody({
     const result = resolveQuantityEntry(entry, { wholeOnly: item.unit === "pcs" });
     return result.kind === "ready" ? result.text : null;
   };
-  const filled = items.filter((item) => (entries[item.itemId]?.text ?? "").trim() !== "").length;
+  const unfilled = items.filter((item) => (entries[item.itemId]?.text ?? "").trim() === "");
+  const filled = items.length - unfilled.length;
 
   const shown = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     const list = items.filter(
       (item) =>
-        keyword === "" ||
-        item.name.toLowerCase().includes(keyword) ||
-        item.code.toLowerCase().includes(keyword),
+        (!onlyEmpty || (entries[item.itemId]?.text ?? "").trim() === "") &&
+        (keyword === "" ||
+          item.name.toLowerCase().includes(keyword) ||
+          item.code.toLowerCase().includes(keyword)),
     );
     const byName = (a: OpeningItem, b: OpeningItem) => a.name.localeCompare(b.name, "id");
     return [...list].sort((a, b) =>
@@ -130,7 +134,7 @@ function OpeningStockFormBody({
           ? a.category.localeCompare(b.category, "id") || byName(a, b)
           : byName(a, b),
     );
-  }, [items, query, sort]);
+  }, [items, entries, onlyEmpty, query, sort]);
 
   // Masalah pertama beserta barangnya, supaya halaman bisa langsung menunjuk kolom yang salah.
   function check(): { message: string; item?: OpeningItem } | null {
@@ -155,6 +159,7 @@ function OpeningStockFormBody({
     const itemId = problem.item.itemId;
     // Kolom yang salah mungkin tersembunyi oleh pencarian.
     setQuery("");
+    setOnlyEmpty(false);
     requestAnimationFrame(() => {
       const field = document.getElementById(`opening-${itemId}`);
       field?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -243,6 +248,12 @@ function OpeningStockFormBody({
               />
             </Field>
           </div>
+          <SwitchField
+            label="Hanya yang belum diisi"
+            checked={onlyEmpty}
+            onChange={setOnlyEmpty}
+            className="w-fit"
+          />
           <div className="relative min-w-0 lg:ml-auto lg:w-80">
             <Input
               type="search"
@@ -329,6 +340,18 @@ function OpeningStockFormBody({
               {formatDateKey(date)}. Setelah disimpan, stok awal tidak bisa diatur ulang.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {unfilled.length > 0 ? (
+            <div className="flex flex-col gap-1 rounded-lg bg-surface p-fib-2 text-sm">
+              <p className="font-medium">Dihitung 0:</p>
+              <p className="text-muted-foreground">
+                {unfilled
+                  .slice(0, 8)
+                  .map((item) => item.name)
+                  .join(", ")}
+                {unfilled.length > 8 ? ` dan ${unfilled.length - 8} barang lainnya` : ""}
+              </p>
+            </div>
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
             <Button onClick={submit}>Ya, simpan</Button>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { BrandLogo } from "@/components/layout/brand";
 import { cardClass } from "@/components/shared/section-card";
+import { logoutAction } from "@/features/auth/actions";
 import { ChangePasswordForm } from "@/features/auth/components/change-password-form";
 import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/server/auth/current-user";
@@ -16,6 +17,22 @@ async function Intro() {
   // Login pertama: kata sandi sementara dari Super Admin wajib diganti dulu.
   if (!user.mustChangePassword) return null;
   return <p className="text-sm text-muted-foreground">Ganti kata sandi sementara Anda.</p>;
+}
+
+// Login pertama: akun yang salah bisa ditinggalkan, karena halaman lain belum bisa dibuka.
+async function ForcedExit() {
+  const user = await getCurrentUser();
+  if (!user?.mustChangePassword) return null;
+  return (
+    <form action={logoutAction} className="text-center">
+      <button
+        type="submit"
+        className="rounded-sm text-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        Bukan akun Anda? Keluar
+      </button>
+    </form>
+  );
 }
 
 export default function ChangePasswordPage() {
@@ -35,6 +52,9 @@ export default function ChangePasswordPage() {
           </Suspense>
         </div>
         <ChangePasswordForm />
+        <Suspense fallback={null}>
+          <ForcedExit />
+        </Suspense>
       </div>
     </main>
   );

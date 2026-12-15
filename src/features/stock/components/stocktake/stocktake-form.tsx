@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { PackageSearch } from "lucide-react";
 
@@ -9,6 +10,7 @@ import { ButtonStatus } from "@/components/shared/button-status";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
+import { LeaveGuard } from "@/components/shared/leave-guard";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { submitStocktakeAction } from "@/features/stock/actions";
 import {
+  countInputId,
   emptyEntry,
   resolveEntry,
   type CountEntry,
@@ -55,6 +58,8 @@ export function StocktakeForm({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [onlyFilled, setOnlyFilled] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState(false);
   const [note, setNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,17 +78,39 @@ export function StocktakeForm({
   const differences = filled.filter(
     ({ item, physical }) => roundQuantity(physical - item.expected) !== 0,
   );
-  const blocked = items.some(
-    (item) => resolveEntry(item, entries[item.code] ?? emptyEntry).kind === "invalid",
-  );
   const noteRequired = differences.length > 0;
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
   const isFilled = (item: CountItem) => (entries[item.code]?.text ?? "").trim() !== "";
+  const dirty = Object.values(entries).some((entry) => entry.text.trim() !== "");
+  const blockedCount = items.filter(
+    (item) => resolveEntry(item, entries[item.code] ?? emptyEntry).kind === "invalid",
+  ).length;
   const groups = groupCountItems(items, {
     query,
     category,
     hide: (item) => onlyFilled && !isFilled(item),
   });
+
+  // Menampilkan isian salah pertama: saringan dilepas, kelompoknya dibuka, lalu difokus.
+  function jumpToInvalid() {
+    const target = groupCountItems(items, { query: "", category: "all", hide: () => false })
+      .flatMap((group) => group.items)
+      .find((item) => resolveEntry(item, entries[item.code] ?? emptyEntry).kind === "invalid");
+    if (!target) return;
+    flushSync(() => {
+      setQuery("");
+      setCategory("all");
+      setOnlyFilled(false);
+      setCollapsed((current) => {
+        const next = new Set(current);
+        next.delete(target.category);
+        return next;
+      });
+    });
+    const input = document.getElementById(countInputId(target));
+    input?.scrollIntoView({ block: "center" });
+    input?.focus({ preventScroll: true });
+  }
 
   function save() {
     setError(null);
@@ -95,6 +122,7 @@ export function StocktakeForm({
       });
       if (!result.ok) setError(result.message);
       else {
+        setSaved(true);
         setReviewing(false);
         toast.success(
           result.data.differences > 0
@@ -107,6 +135,7 @@ export function StocktakeForm({
 
   return (
     <>
+      <LeaveGuard when={dirty && !pending && !saved} title="Opname belum disimpan" />
       <SectionCard title={title} action={headerAction}>
         <CountToolbar
           query={query}
@@ -123,6 +152,8 @@ export function StocktakeForm({
             groups={groups}
             isFilled={isFilled}
             lastColumn="Selisih"
+            collapsed={collapsed}
+            onCollapsedChange={setCollapsed}
             renderRow={(item) => (
               <CountRow
                 key={item.code}
@@ -138,20 +169,35 @@ export function StocktakeForm({
       </SectionCard>
 
       <div className={cn(actionBarClass, "flex items-center justify-between gap-fib-2")}>
-        <p className="text-sm text-muted-foreground">
-          {filled.length === 0 ? (
-            "Belum ada barang yang dihitung"
-          ) : (
-            <>
-              <span className="font-semibold text-foreground">{filled.length} barang</span> dihitung
-              {differences.length > 0 ? ` · ${differences.length} selisih` : ""}
-            </>
-          )}
-        </p>
+        {blockedCount > 0 ? (
+          <button
+            type="button"
+            onClick={jumpToInvalid}
+            className="rounded-sm text-sm font-medium text-destructive underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {blockedCount} isian perlu diperbaiki
+          </button>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {filled.length === 0 ? (
+              "Belum ada barang yang dihitung"
+            ) : (
+              <>
+                <span className="font-semibold text-foreground">{filled.length} barang</span>{" "}
+                dihitung
+                {differences.length > 0 ? ` · ${differences.length} selisih` : ""}
+              </>
+            )}
+          </p>
+        )}
         <Button
           className="h-11 px-fib-3"
-          disabled={pending || blocked || filled.length === 0}
+          disabled={pending || (blockedCount === 0 && filled.length === 0)}
           onClick={() => {
+            if (blockedCount > 0) {
+              jumpToInvalid();
+              return;
+            }
             setError(null);
             setReviewing(true);
           }}
@@ -208,7 +254,11 @@ export function StocktakeForm({
               save();
             }}
           >
-            <Field label="Catatan" htmlFor="stocktake-note">
+            <Field
+              label="Catatan"
+              htmlFor="stocktake-note"
+              hint={noteRequired ? "Wajib diisi karena ada barang yang berselisih." : undefined}
+            >
               <Input
                 id="stocktake-note"
                 value={note}

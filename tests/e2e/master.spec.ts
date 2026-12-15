@@ -99,7 +99,7 @@ test("Super Admin membuat akun admin outlet yang wajib ganti kata sandi saat log
   await login(outletAdmin, { email, password });
   await expect(outletAdmin).toHaveURL(/\/change-password$/);
   await outletAdmin.getByLabel("Kata sandi lama").fill(password);
-  await outletAdmin.getByLabel("Kata sandi baru (minimal 8 karakter)").fill("kataSandiBaru1");
+  await outletAdmin.getByLabel("Kata sandi baru", { exact: true }).fill("kataSandiBaru1");
   await outletAdmin.getByLabel("Ulangi kata sandi baru").fill("kataSandiBaru1");
   await outletAdmin.getByRole("button", { name: "Simpan kata sandi" }).click();
   await expect(outletAdmin).toHaveURL(/\/outlet\/dashboard$/);
@@ -107,7 +107,8 @@ test("Super Admin membuat akun admin outlet yang wajib ganti kata sandi saat log
   await expect(outletAdmin.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
 
   // Dinonaktifkan Super Admin: sesi admin outlet langsung berakhir.
-  await row.getByRole("button", { name: `Nonaktifkan ${name}` }).click();
+  await row.getByRole("button", { name: `Lainnya untuk ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Nonaktifkan" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Nonaktifkan" }).click();
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(row).toBeHidden();

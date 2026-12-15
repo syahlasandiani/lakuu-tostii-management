@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronRight, PackageSearch, Plus, Search } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -39,8 +38,10 @@ type ItemsViewProps = {
   categories: Option[];
   warehouses: Option[];
   today: string;
-  // Kata kunci awal dari alamat (?q=).
+  // Saringan awal dari alamat (?q=&category=&status=), supaya kembali dari rincian barang tidak mengulang.
   initialQuery?: string;
+  initialCategory?: string;
+  initialStatus?: string;
 };
 
 // Barang nonaktif: sudah dihapus tetapi punya riwayat stok, jadi disimpan dan disembunyikan.
@@ -56,13 +57,31 @@ function priceLabel(item: MasterItem) {
 
 // Daftar barang (spesifikasi 5.3). Setiap baris membuka rincian barang, tempat mengubah data,
 // harga, gudang, dan menghapus barang.
-export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewProps) {
-  const router = useRouter();
+export function ItemsView({
+  items,
+  categories,
+  initialQuery = "",
+  initialCategory = "all",
+  initialStatus = "active",
+}: ItemsViewProps) {
   const [query, setQuery] = useState(initialQuery);
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("active");
+  const [categoryFilter, setCategoryFilter] = useState(initialCategory);
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+
+  // Saringan ditulis ke alamat tanpa memuat ulang halaman; nilai bawaan tidak ditulis.
+  function remember(next: { q?: string; category?: string; status?: string }) {
+    const params = new URLSearchParams();
+    const q = (next.q ?? query).trim();
+    const category = next.category ?? categoryFilter;
+    const status = next.status ?? statusFilter;
+    if (q) params.set("q", q);
+    if (category !== "all") params.set("category", category);
+    if (status !== "active") params.set("status", status);
+    const text = params.toString();
+    window.history.replaceState(null, "", text ? `?${text}` : window.location.pathname);
+  }
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -97,6 +116,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
               value={categoryFilter}
               onChange={(event) => {
                 setCategoryFilter(event.target.value);
+                remember({ category: event.target.value });
                 setPage(1);
               }}
               wrapperClassName="min-w-0 flex-1 sm:w-52 sm:flex-none"
@@ -113,6 +133,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
               value={statusFilter}
               onChange={(event) => {
                 setStatusFilter(event.target.value);
+                remember({ status: event.target.value });
                 setPage(1);
               }}
               wrapperClassName="min-w-0 flex-1 sm:w-44 sm:flex-none"
@@ -128,6 +149,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
+                remember({ q: event.target.value });
                 setPage(1);
               }}
               placeholder="Cari nama atau kode barang"
@@ -177,8 +199,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
                 {visible.map((item) => (
                   <tr
                     key={item.id}
-                    className="cursor-pointer border-b transition-colors hover:bg-surface/60"
-                    onClick={() => router.push(`/super/items/${item.id}`)}
+                    className="relative border-b transition-colors hover:bg-surface/60"
                   >
                     <td className={bodyCell}>
                       <div className="flex items-center gap-fib-2">
@@ -208,7 +229,7 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
                         </p>
                       ) : null}
                     </td>
-                    <td className={cn(bodyCell, "truncate")}>
+                    <td className={bodyCell}>
                       {item.warehouses.length === 0 ? (
                         <span className="text-warning">Belum terdaftar</span>
                       ) : (
@@ -216,10 +237,15 @@ export function ItemsView({ items, categories, initialQuery = "" }: ItemsViewPro
                       )}
                     </td>
                     <td className={cn(bodyCell, "text-right")}>
-                      <span className="inline-flex items-center gap-0.5 text-sm font-medium text-primary">
+                      {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
+                      <Link
+                        href={`/super/items/${item.id}`}
+                        aria-label={`Rincian ${item.name}`}
+                        className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
+                      >
                         Rincian
                         <ChevronRight className="size-4" aria-hidden />
-                      </span>
+                      </Link>
                     </td>
                   </tr>
                 ))}

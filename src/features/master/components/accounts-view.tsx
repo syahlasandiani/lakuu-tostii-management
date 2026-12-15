@@ -3,7 +3,17 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, Copy, KeyRound, Pencil, Plus, Trash2, UserSearch, UserX } from "lucide-react";
+import {
+  Check,
+  Copy,
+  KeyRound,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+  UserSearch,
+  UserX,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
@@ -25,6 +35,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   createAccountAction,
@@ -63,11 +79,9 @@ function AccountStatus({ account }: { account: OutletAccount }) {
   return <StatusBadge tone="done" label="Aktif" />;
 }
 
-// Tombol tindakan satu akun: hanya ikon (nama lengkap di aria-label dan keterangan
-// saat disorot). Akun nonaktif hanya bisa diaktifkan lagi lewat reset kata
-// sandi.
-const actionButton = "h-11 w-11 px-0";
-
+// Tindakan satu akun: Ubah dan Reset sandi (atau Aktifkan) selalu terlihat dengan katanya.
+// Tindakan yang jarang dan berisiko (Nonaktifkan, Hapus) ada di menu "Lainnya". Akun nonaktif
+// hanya bisa diaktifkan lagi lewat reset kata sandi.
 function AccountActions({
   account,
   onOpen,
@@ -79,49 +93,52 @@ function AccountActions({
 }) {
   const resetLabel = account.active ? "Reset sandi" : "Aktifkan";
   return (
-    <div className={cn("flex flex-nowrap gap-fib-1", className)}>
+    <div className={cn("flex flex-nowrap items-center gap-fib-1", className)}>
       <Button
         variant="outline"
-        className={actionButton}
+        className="h-11 px-fib-2"
         aria-label={`Ubah ${account.name}`}
-        title="Ubah"
         onClick={() => onOpen({ kind: "edit", account })}
       >
         <Pencil aria-hidden />
-        <span className="sr-only">Ubah</span>
+        Ubah
       </Button>
       <Button
         variant="outline"
-        className={actionButton}
+        className="h-11 px-fib-2"
         aria-label={`${resetLabel} ${account.name}`}
         title={account.active ? "Reset kata sandi" : "Aktifkan dengan kata sandi baru"}
         onClick={() => onOpen({ kind: "reset", account })}
       >
         <KeyRound aria-hidden />
-        <span className="sr-only">{resetLabel}</span>
+        {resetLabel}
       </Button>
-      {account.active ? (
-        <Button
-          variant="outline"
-          className={actionButton}
-          aria-label={`Nonaktifkan ${account.name}`}
-          title="Nonaktifkan"
-          onClick={() => onOpen({ kind: "deactivate", account })}
-        >
-          <UserX aria-hidden />
-          <span className="sr-only">Nonaktifkan</span>
-        </Button>
-      ) : null}
-      <Button
-        variant="outline"
-        className={cn(actionButton, "text-destructive hover:text-destructive")}
-        aria-label={`Hapus ${account.name}`}
-        title="Hapus"
-        onClick={() => onOpen({ kind: "delete", account })}
-      >
-        <Trash2 aria-hidden />
-        <span className="sr-only">Hapus</span>
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            className="h-11 w-11 px-0"
+            aria-label={`Lainnya untuk ${account.name}`}
+          >
+            <MoreHorizontal aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          {account.active ? (
+            <DropdownMenuItem onSelect={() => onOpen({ kind: "deactivate", account })}>
+              <UserX aria-hidden />
+              Nonaktifkan
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => onOpen({ kind: "delete", account })}
+          >
+            <Trash2 aria-hidden />
+            Hapus
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
@@ -181,12 +198,22 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
         }
       >
         {filtered.length === 0 ? (
-          <EmptyState plain icon={UserSearch} title="Belum ada akun admin outlet" />
+          <EmptyState
+            plain
+            icon={UserSearch}
+            title={
+              accounts.length === 0
+                ? "Belum ada akun admin outlet"
+                : showInactive || outletFilter !== "all"
+                  ? "Tidak ada akun yang cocok"
+                  : "Semua akun admin outlet nonaktif"
+            }
+          />
         ) : (
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[24, 12, 26, 17, 21].map((width, index) => (
+                {[19, 11, 22, 14, 34].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
