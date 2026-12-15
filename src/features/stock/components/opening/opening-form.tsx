@@ -219,7 +219,7 @@ function OpeningStockFormBody({
         title="Hasil hitung semua barang"
         action={
           <p className="text-sm text-muted-foreground">
-            {filled} dari {items.length} diisi, sisanya 0
+            {filled} dari {items.length} barang diisi
           </p>
         }
       >
