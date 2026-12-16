@@ -172,3 +172,12 @@ test("halaman pengiriman tidak bisa digeser ke samping", async ({ page }) => {
     await expectNoHorizontalScroll(page);
   }
 });
+
+test("daftar pengiriman dibagi per halaman", async ({ page }) => {
+  await signIn(page, SUPER);
+  await page.goto("/super/stock/shipments");
+  const rows = page.locator("tbody tr");
+  await expect(rows.first()).toBeVisible();
+  expect(await rows.count()).toBeLessThanOrEqual(25);
+  await expect(page.getByText(/^Menampilkan \d+–\d+ dari \d+ kiriman$/)).toBeVisible();
+});

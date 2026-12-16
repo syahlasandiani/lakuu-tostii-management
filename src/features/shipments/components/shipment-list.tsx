@@ -3,6 +3,7 @@ import { Plus, Store, Truck, ChevronRight } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
+import { PagedTable } from "@/components/shared/paged-table";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SectionCard } from "@/components/shared/section-card";
 import { headCell, headRow, bodyCell } from "@/components/shared/table-styles";
@@ -75,74 +76,73 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
         {rows.length === 0 ? (
           <EmptyState plain icon={Truck} title={`Belum ada pengiriman ${monthLabel}`} />
         ) : (
-          <>
-            <table className="w-full table-fixed border-collapse">
-              <colgroup>
-                {[16, 23, 14, 12, 25, 10].map((width, index) => (
-                  <col key={index} style={{ width: `${width}%` }} />
-                ))}
-              </colgroup>
-              <thead>
-                <tr className={headRow}>
-                  <th scope="col" className={headCell}>
-                    Tanggal kirim
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Barang
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Tujuan
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Dicatat oleh
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Status
-                  </th>
-                  <th scope="col" className={headCell}>
-                    <span className="sr-only">Rincian</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="relative border-b transition-colors hover:bg-surface/60"
-                  >
-                    <td className={cn(bodyCell, "whitespace-nowrap")}>
-                      <p>{formatDateKey(row.date)}</p>
-                      <p className="text-xs text-muted-foreground">{row.number}</p>
-                    </td>
-                    <td className={cn(bodyCell, "truncate")} title={itemsLabel(row)}>
-                      {itemsLabel(row)}
-                    </td>
-                    <td className={bodyCell}>
-                      <p>{row.destination}</p>
-                      {row.purchaseId ? (
-                        <p className="text-xs text-muted-foreground">Dari pembelian</p>
-                      ) : null}
-                    </td>
-                    <td className={bodyCell}>{row.createdBy}</td>
-                    <td className={bodyCell}>
-                      <ShipmentStatusBadge status={row.status} since={row.date} />
-                    </td>
-                    <td className={cn(bodyCell, "text-right")}>
-                      {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
-                      <Link
-                        href={`/super/stock/shipments/${row.id}`}
-                        aria-label={`Rincian pengiriman ${formatDateKey(row.date)} ke ${row.destination}`}
-                        className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
-                      >
-                        Rincian
-                        <ChevronRight className="size-4" aria-hidden />
-                      </Link>
-                    </td>
+          <PagedTable
+            className="w-full table-fixed border-collapse"
+            noun="kiriman"
+            head={
+              <>
+                <colgroup>
+                  {[16, 23, 14, 12, 25, 10].map((width, index) => (
+                    <col key={index} style={{ width: `${width}%` }} />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr className={headRow}>
+                    <th scope="col" className={headCell}>
+                      Tanggal kirim
+                    </th>
+                    <th scope="col" className={headCell}>
+                      Barang
+                    </th>
+                    <th scope="col" className={headCell}>
+                      Tujuan
+                    </th>
+                    <th scope="col" className={headCell}>
+                      Dicatat oleh
+                    </th>
+                    <th scope="col" className={headCell}>
+                      Status
+                    </th>
+                    <th scope="col" className={headCell}>
+                      <span className="sr-only">Rincian</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
+                </thead>
+              </>
+            }
+            rows={rows.map((row) => (
+              <tr key={row.id} className="relative border-b transition-colors hover:bg-surface/60">
+                <td className={cn(bodyCell, "whitespace-nowrap")}>
+                  <p>{formatDateKey(row.date)}</p>
+                  <p className="text-xs text-muted-foreground">{row.number}</p>
+                </td>
+                <td className={cn(bodyCell, "truncate")} title={itemsLabel(row)}>
+                  {itemsLabel(row)}
+                </td>
+                <td className={bodyCell}>
+                  <p>{row.destination}</p>
+                  {row.purchaseId ? (
+                    <p className="text-xs text-muted-foreground">Dari pembelian</p>
+                  ) : null}
+                </td>
+                <td className={bodyCell}>{row.createdBy}</td>
+                <td className={bodyCell}>
+                  <ShipmentStatusBadge status={row.status} since={row.date} />
+                </td>
+                <td className={cn(bodyCell, "text-right")}>
+                  {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
+                  <Link
+                    href={`/super/stock/shipments/${row.id}`}
+                    aria-label={`Rincian pengiriman ${formatDateKey(row.date)} ke ${row.destination}`}
+                    className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
+                  >
+                    Rincian
+                    <ChevronRight className="size-4" aria-hidden />
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          />
         )}
       </SectionCard>
     </>
