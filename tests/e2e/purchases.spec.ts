@@ -90,7 +90,10 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(page.getByLabel("Jumlah baris 2")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Hapus barang baris 2" })).toBeDisabled();
   await expect(page.getByLabel("Harga total baris 2")).toBeEnabled();
+  // Belum ada yang diubah: tidak ada yang perlu disimpan.
+  await expect(page.getByRole("button", { name: "Simpan perubahan" })).toBeDisabled();
   await page.getByLabel("Catatan").fill("Nota dibetulkan");
+  await page.getByLabel("Harga total baris 2").fill("26000");
   // Isian yang belum disimpan tidak hilang tanpa peringatan.
   await page.getByRole("link", { name: "Rincian pembelian" }).click();
   const leave = page.getByRole("alertdialog");
@@ -100,6 +103,8 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   const confirmEdit = page.getByRole("alertdialog");
   await expect(confirmEdit).toContainText("Sudah diterima Tostii");
+  // Harga yang diubah ditulis lama → baru.
+  await expect(confirmEdit).toContainText(/Rp[\d.]+ → Rp26\.000 · .* · diubah/);
   await confirmEdit.getByRole("button", { name: "Ya, simpan" }).click();
   await expect(page.getByText("Perubahan tersimpan.")).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Nota dibetulkan");

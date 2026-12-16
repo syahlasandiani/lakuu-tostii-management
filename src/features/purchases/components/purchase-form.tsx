@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { savePurchaseAction } from "@/features/purchases/actions";
-import { formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import { formatDateKey, formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
 import { compressReceipt } from "@/lib/image";
 import { formatIncrease, priceIncrease } from "@/lib/price-alert";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
@@ -356,6 +356,14 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   }
 
   // Ringkasan per gudang untuk jendela konfirmasi.
+  // Saat mengubah, tiap baris dibandingkan dengan baris aslinya (kunci baris tidak berubah):
+  // yang berubah ditulis "lama → baru" dan diberi label, supaya tidak perlu diingat sendiri.
+  const originalByKey = new Map(initial?.items.map((line, index) => [`item-${index}`, line]) ?? []);
+  const nameOf = (itemId: string) => itemById.get(itemId)?.name ?? "";
+  const amountOf = (itemId: string, value: number) =>
+    formatQuantity(value, formatUnit(itemById.get(itemId)?.unit ?? ""));
+  const changed = (before: string, after: string) =>
+    before === after ? after : `${before} → ${after}`;
   const perWarehouse = [...new Set(items.map((row) => row.warehouseId).filter(Boolean))].map(
     (warehouseId) => ({
       id: warehouseId,
@@ -363,18 +371,51 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       lines: items
         .filter((row) => row.warehouseId === warehouseId)
         .map((row) => {
-          const item = itemById.get(row.itemId);
           const quantity = resolveQuantityEntry(row.quantity);
-          const amount =
-            quantity.kind === "ready"
-              ? formatQuantity(quantity.value, formatUnit(item?.unit ?? ""))
-              : "";
-          const price = row.lineTotal ? ` · ${formatRupiah(row.lineTotal)}` : "";
-          const store = row.store.trim() ? ` · ${row.store.trim()}` : "";
-          return `${item?.name ?? ""} ${amount}${price}${store}`;
+          const amount = quantity.kind === "ready" ? amountOf(row.itemId, quantity.value) : "";
+          const price = row.lineTotal ? formatRupiah(row.lineTotal) : "";
+          const store = row.store.trim();
+          const original = originalByKey.get(row.key);
+          if (!initial || !original) {
+            const text = [`${nameOf(row.itemId)} ${amount}`, price, store]
+              .filter(Boolean)
+              .join(" · ");
+            return { key: row.key, text, mark: initial ? "baru" : null };
+          }
+          const before = {
+            name: nameOf(String(original.itemId)),
+            amount: amountOf(String(original.itemId), Number(original.quantity)),
+            price: original.lineTotal ? formatRupiah(Number(original.lineTotal)) : "",
+            store: original.store ?? "",
+            expires: original.expiresOn ?? "",
+          };
+          const parts = [
+            `${changed(before.name, nameOf(row.itemId))} ${changed(before.amount, amount)}`,
+            changed(before.price || "–", price || "–"),
+            store || before.store ? changed(before.store || "–", store || "–") : "",
+            row.expiresOn !== before.expires
+              ? `kedaluwarsa ${changed(
+                  before.expires ? formatDateKey(before.expires) : "–",
+                  row.expiresOn ? formatDateKey(row.expiresOn) : "–",
+                )}`
+              : "",
+            String(original.warehouseId) !== row.warehouseId
+              ? `semula ke ${warehouseName.get(String(original.warehouseId)) ?? ""}`
+              : "",
+          ];
+          const text = parts.filter((part) => part && part !== "–").join(" · ");
+          return { key: row.key, text, mark: text.includes("→") || parts[4] ? "diubah" : null };
         }),
     }),
   );
+  const removedLines =
+    initial?.items.flatMap((line, index) =>
+      items.some((row) => row.key === `item-${index}`)
+        ? []
+        : [
+            `${nameOf(String(line.itemId))} ${amountOf(String(line.itemId), Number(line.quantity))}`,
+          ],
+    ) ?? [];
 
   return (
     <>
@@ -713,9 +754,10 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 {problems.length} isian perlu diperbaiki
               </button>
             ) : null}
+            {/* Mengubah tanpa perubahan apa pun tidak perlu disimpan (dan tidak perlu dicatat). */}
             <Button
               className="h-11 px-fib-3"
-              disabled={pending || compressing}
+              disabled={pending || compressing || (initial !== null && !dirty)}
               onClick={handleSave}
             >
               <ButtonStatus pending={pending}>
@@ -748,12 +790,18 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                       : `Masuk ke ${group.name}`}
                   </p>
                   <ul className="list-disc pl-fib-3 text-muted-foreground">
-                    {group.lines.map((line, index) => (
-                      <li key={index}>{line}</li>
+                    {group.lines.map((line) => (
+                      <li key={line.key} className={cn(line.mark && "text-warning")}>
+                        {line.text}
+                        {line.mark ? ` · ${line.mark}` : ""}
+                      </li>
                     ))}
                   </ul>
                 </div>
               ))}
+              {removedLines.length > 0 ? (
+                <p className="text-warning">Dihapus: {removedLines.join(", ")}</p>
+              ) : null}
               <p>
                 Total nota <span className="font-medium">{formatRupiah(totalAmount)}</span>
               </p>

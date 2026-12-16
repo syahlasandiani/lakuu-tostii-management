@@ -106,6 +106,10 @@ test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({
   // Halaman Kirim Barang yang tadi dibuka tetap tersimpan tersembunyi, jadi ambil kolom yang terlihat.
   const quantity = page.getByLabel("Jumlah baris 1").filter({ visible: true });
   await expect(quantity).toHaveValue("1");
+  // Belum ada yang diubah: tidak ada yang perlu disimpan.
+  await expect(
+    page.getByRole("button", { name: "Simpan perubahan" }).filter({ visible: true }),
+  ).toBeDisabled();
   await quantity.fill("2");
   await page.getByRole("link", { name: /^SJ-/ }).click();
   const leaveEdit = page.getByRole("alertdialog");
@@ -116,6 +120,7 @@ test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   const confirmEdit = page.getByRole("alertdialog");
   await expect(confirmEdit).toContainText("Simpan perubahan kiriman ke Tostii?");
+  await expect(confirmEdit).toContainText("1 kg → 2 kg · diubah");
   await confirmEdit.getByRole("button", { name: "Ya, simpan" }).click();
   await expect(page).toHaveURL(/\/super\/stock\/shipments\/\d+(\?saved=updated)?$/);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);

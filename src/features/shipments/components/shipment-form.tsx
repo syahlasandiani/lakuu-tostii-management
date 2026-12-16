@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState, startTransition } from "react";
+import { toast } from "sonner";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
 
 import { formatPersonName } from "@/lib/person-name";
@@ -132,6 +133,10 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
     return item ? Number(item.centralStock) + (previousQuantity.get(itemId) ?? 0) : null;
   }
 
+  // Barang kiriman lama yang tidak ada lagi di daftar (dihapus saat mengubah).
+  const removed =
+    initial?.items.filter((line) => !items.some((row) => row.itemId === String(line.itemId))) ?? [];
+
   // Barang dari permintaan boleh diisi 0: barang itu tidak dikirim dan tidak ikut disimpan.
   function isSkipped(row: ItemRow) {
     if (initial || !request || !requested.has(row.itemId)) return false;
@@ -156,6 +161,22 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
 
   function updateRow(key: string, patch: Partial<ItemRow>) {
     setItems((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  // Barang yang tidak terdaftar di outlet baru dikeluarkan dari daftar (beserta jumlahnya), dan
+  // disebut namanya supaya tidak hilang diam-diam.
+  function changeDestination(value: string) {
+    const outletName = options.outlets.find((outlet) => String(outlet.id) === value)?.name;
+    const dropped = items.filter(
+      (row) => row.itemId && !itemById.get(row.itemId)?.warehouseIds.includes(Number(value)),
+    );
+    setToWarehouseId(value);
+    if (dropped.length === 0) return;
+    const kept = items.filter((row) => !dropped.includes(row));
+    setItems(kept.length > 0 ? kept : [newRow()]);
+    toast(
+      `${dropped.map((row) => itemById.get(row.itemId)?.name).join(", ")} tidak terdaftar di ${outletName}, dikeluarkan dari daftar.`,
+    );
   }
 
   // Semua galat dikumpulkan sekaligus, urut sesuai letak kolomnya di halaman.
@@ -190,7 +211,9 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
           message:
             !initial && request && requested.has(row.itemId)
               ? "Isi jumlah kirim, atau 0 bila tidak dikirim."
-              : "Isi jumlah lebih dari 0.",
+              : initial
+                ? "Isi jumlah lebih dari 0, atau hapus barisnya."
+                : "Isi jumlah lebih dari 0.",
         });
       else if (available !== null && quantity.value > available)
         problems.push({
@@ -266,18 +289,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
               value={toWarehouseId}
               disabled={request !== null}
               {...invalidProps(errorOf("shipment-destination"), "shipment-destination")}
-              onChange={(event) => {
-                setToWarehouseId(event.target.value);
-                // Barang yang tidak terdaftar di outlet baru dikosongkan.
-                setItems((current) =>
-                  current.map((row) =>
-                    row.itemId &&
-                    !itemById.get(row.itemId)?.warehouseIds.includes(Number(event.target.value))
-                      ? { ...row, itemId: "" }
-                      : row,
-                  ),
-                );
-              }}
+              onChange={(event) => changeDestination(event.target.value)}
             >
               <option value="" disabled>
                 Pilih outlet
@@ -451,7 +463,12 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                 {problems.length} isian perlu diperbaiki
               </button>
             ) : null}
-            <Button className="h-11 px-fib-3" disabled={pending} onClick={handleSave}>
+            {/* Mengubah tanpa perubahan apa pun tidak perlu disimpan (dan tidak perlu dicatat). */}
+            <Button
+              className="h-11 px-fib-3"
+              disabled={pending || (initial !== null && !dirty)}
+              onClick={handleSave}
+            >
               <ButtonStatus pending={pending}>
                 {initial ? "Simpan perubahan" : request ? "Setujui dan siapkan" : "Siapkan kiriman"}
               </ButtonStatus>
@@ -483,23 +500,55 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
           </AlertDialogHeader>
           <p className="text-sm">
             Pengantar <span className="font-medium">{formatPersonName(carrierName)}</span>
+            {initial?.carrierName &&
+            formatPersonName(initial.carrierName) !== formatPersonName(carrierName) ? (
+              <span className="text-warning">
+                {" "}
+                · semula {formatPersonName(initial.carrierName)}
+              </span>
+            ) : null}
           </p>
+          {/* Saat mengubah, yang berubah ditulis "lama → baru" supaya tidak perlu diingat sendiri. */}
           <ul className="list-disc pl-fib-3 text-sm">
             {items
               .filter((row) => !isSkipped(row))
               .map((row) => {
                 const item = itemById.get(row.itemId);
+                const unit = formatUnit(item?.unit ?? "");
                 const quantity = resolveQuantityEntry(row.quantity);
+                const value = quantity.kind === "ready" ? quantity.value : null;
+                const before = initial ? previousQuantity.get(row.itemId) : undefined;
                 return (
                   <li key={row.key}>
                     {item?.name} ·{" "}
-                    {quantity.kind === "ready"
-                      ? formatQuantity(quantity.value, formatUnit(item?.unit ?? ""))
-                      : ""}
+                    {initial && before === undefined ? (
+                      <span className="text-warning">
+                        {value === null ? "" : formatQuantity(value, unit)} · baru
+                      </span>
+                    ) : before !== undefined && value !== null && before !== value ? (
+                      <span className="text-warning">
+                        {formatQuantity(before, unit)} → {formatQuantity(value, unit)} · diubah
+                      </span>
+                    ) : value === null ? (
+                      ""
+                    ) : (
+                      formatQuantity(value, unit)
+                    )}
                   </li>
                 );
               })}
           </ul>
+          {removed.length > 0 ? (
+            <p className="text-sm text-warning">
+              Dihapus:{" "}
+              {removed
+                .map((line) => {
+                  const item = itemById.get(String(line.itemId));
+                  return `${item?.name} (${formatQuantity(Number(line.quantity), formatUnit(item?.unit ?? ""))})`;
+                })
+                .join(", ")}
+            </p>
+          ) : null}
           {items.some(isSkipped) ? (
             <p className="text-sm text-warning">
               Tidak dikirim:{" "}
