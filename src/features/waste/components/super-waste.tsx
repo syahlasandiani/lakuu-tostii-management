@@ -30,7 +30,9 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
 
   const locations = await getWasteFormOptions(db, user);
   const active = locations.find((entry) => String(entry.id) === text("warehouse")) ?? null;
-  const formLocations = active ? [active, ...locations.filter((entry) => entry !== active)] : locations;
+  const formLocations = active
+    ? [active, ...locations.filter((entry) => entry !== active)]
+    : locations;
   const rows = await listWaste(db, user, {
     warehouseId: active?.id,
     from: period.from as DateKey,
@@ -113,18 +115,21 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
           ...reasonItems,
         ]}
       />
-      <WasteList
-        title={`Daftar barang terbuang ${period.label}`}
-        rows={rows}
-        showLocation={!active}
-        showValue
-        canCancel={() => true}
-      />
+      <div id="waste-list" className="scroll-mt-fib-3">
+        <WasteList
+          title={`Daftar barang terbuang ${period.label}`}
+          rows={rows}
+          showLocation={!active}
+          showValue
+          canCancel={() => true}
+        />
+      </div>
       <WasteForm
         locations={formLocations}
         dates={null}
         today={today}
         initialStock={initialStock}
+        listId="waste-list"
       />
     </>
   );

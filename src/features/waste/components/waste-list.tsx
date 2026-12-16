@@ -32,11 +32,12 @@ export function WasteList({
   canCancel: (row: WasteRow) => boolean;
 }) {
   const columns: Column[] = [
-    { key: "date", label: showLocation ? "Tanggal, lokasi" : "Tanggal", width: 17 },
+    { key: "date", label: showLocation ? "Tanggal, lokasi" : "Tanggal", width: 18 },
+    // Barang paling lebar: keterangan pembatalan di bawahnya dibaca utuh.
     { key: "item", label: "Barang", width: 17 },
-    { key: "quantity", label: "Jumlah", width: 10, number: true },
+    { key: "quantity", label: "Jumlah", width: 9, number: true },
     { key: "reason", label: "Kategori", width: 16 },
-    { key: "by", label: "Dicatat oleh", width: 16 },
+    { key: "by", label: "Dicatat oleh", width: 15 },
     { key: "value", label: "Nilai", width: 11, number: true },
     { key: "action", label: "Tindakan", width: 14, hidden: true },
   ].filter((column) => column.key !== "value" || showValue);
@@ -69,7 +70,11 @@ export function WasteList({
                       scope="col"
                       className={cn(headCell, column.number && numberCell)}
                     >
-                      {column.hidden ? <span className="sr-only">{column.label}</span> : column.label}
+                      {column.hidden ? (
+                        <span className="sr-only">{column.label}</span>
+                      ) : (
+                        column.label
+                      )}
                     </th>
                   ))}
                 </tr>
@@ -95,21 +100,24 @@ export function WasteList({
                   <p className={cn("truncate", struck)} title={row.itemName}>
                     {row.itemName}
                   </p>
+                  {/* Keterangan (alasan pembatalan atau catatan) dibaca utuh, jadi boleh terlipat. */}
                   {details ? (
-                    <p className="truncate text-xs text-muted-foreground" title={details}>
-                      {details}
-                    </p>
+                    <p className="text-xs break-words text-muted-foreground">{details}</p>
                   ) : null}
                 </td>
                 <td className={cn(bodyCell, numberCell, "whitespace-nowrap", struck)}>
                   {formatQuantity(Number(row.quantity), formatUnit(row.unit))}
                 </td>
-                <td className={cn(bodyCell, "whitespace-nowrap", cancelled && "text-muted-foreground")}>
+                <td
+                  className={cn(
+                    bodyCell,
+                    "whitespace-nowrap",
+                    cancelled && "text-muted-foreground",
+                  )}
+                >
                   {wasteReasonLabel[row.reason]}
                 </td>
-                <td className={cn(bodyCell, "truncate")} title={row.createdBy}>
-                  {row.createdBy}
-                </td>
+                <td className={cn(bodyCell, "break-words")}>{row.createdBy}</td>
                 {showValue ? (
                   <td className={cn(bodyCell, numberCell, "whitespace-nowrap", struck)}>
                     {row.value !== null ? formatRupiah(Number(row.value)) : "–"}
@@ -119,7 +127,10 @@ export function WasteList({
                   {cancelled ? (
                     <StatusBadge tone="idle" label="Dibatalkan" />
                   ) : canCancel(row) ? (
-                    <CancelWasteButton wasteId={row.id} label={row.itemName} />
+                    <CancelWasteButton
+                      wasteId={row.id}
+                      label={`${row.itemName} ${formatQuantity(Number(row.quantity), formatUnit(row.unit))}, ${formatDateKey(row.date)}`}
+                    />
                   ) : null}
                 </td>
               </tr>

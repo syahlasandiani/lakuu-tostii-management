@@ -27,6 +27,7 @@ export function WasteForm({
   dates,
   today,
   initialStock,
+  listId,
 }: {
   locations: WasteLocation[];
   // Pilihan tanggal untuk admin outlet; null berarti tanggal bebas sampai hari ini (Super Admin).
@@ -34,6 +35,9 @@ export function WasteForm({
   today: string;
   // Stok lokasi pertama pada tanggal pertama; lokasi atau tanggal lain dibaca saat dipilih.
   initialStock: WasteStock;
+  // Super Admin: daftar ada di atas form, jadi setelah tersimpan halaman menggulir ke daftar supaya
+  // catatan barunya terlihat.
+  listId?: string;
 }) {
   const [warehouseId, setWarehouseId] = useState(String(locations[0]?.id ?? ""));
   const [date, setDate] = useState(dates?.[0]?.value ?? today);
@@ -86,7 +90,9 @@ export function WasteForm({
   const itemError = attempted && !item ? "Pilih barang." : undefined;
   const quantityMessage = overStock
     ? "Melebihi stok."
-    : attempted && item && (parsed.kind === "empty" || (parsed.kind === "ready" && parsed.value <= 0))
+    : attempted &&
+        item &&
+        (parsed.kind === "empty" || (parsed.kind === "ready" && parsed.value <= 0))
       ? "Isi jumlah lebih dari 0."
       : quantityError;
   const reasonError = attempted && reason === "" ? "Pilih kategori." : undefined;
@@ -134,6 +140,7 @@ export function WasteForm({
       setItemId("");
       setQuantity(emptyQuantityEntry);
       setNote("");
+      if (listId) document.getElementById(listId)?.scrollIntoView({ block: "start" });
     });
   }
 
