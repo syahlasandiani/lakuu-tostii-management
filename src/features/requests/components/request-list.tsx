@@ -68,8 +68,11 @@ function RequestTable({
               <p>{formatDateKey(toDateKey(row.createdAt))}</p>
               <p className="text-xs text-muted-foreground">{row.number}</p>
             </td>
-            <td className={cn(bodyCell, "truncate")} title={itemsLabel(row)}>
-              {itemsLabel(row)}
+            {/* Ringkasan barang boleh dua baris, supaya "+2 lainnya" tidak terpotong. */}
+            <td className={bodyCell}>
+              <span className="line-clamp-2 break-words" title={itemsLabel(row)}>
+                {itemsLabel(row)}
+              </span>
             </td>
             {showOutlet ? <td className={bodyCell}>{row.outlet}</td> : null}
             <td className={bodyCell}>{row.requestedBy}</td>

@@ -58,10 +58,11 @@ const tableLabel: Record<string, string> = {
   users: "Akun",
 };
 
-// Saringan aksi di Riwayat Aktivitas (spesifikasi 5.3): tambah, ubah, hapus.
+// Saringan aksi di Riwayat Aktivitas (spesifikasi 5.3): tambah, ubah, hapus. Menyetujui, menolak,
+// mengirim, dan membatalkan tercatat sebagai ubah, jadi labelnya menyebut itu supaya tidak ditebak.
 const actionLabel: Record<AuditAction, string> = {
   create: "Tambah",
-  update: "Ubah",
+  update: "Ubah, setujui",
   delete: "Hapus",
 };
 
@@ -179,7 +180,7 @@ export async function AuditOverview({
         {/* Saringan di satu baris; pilihan pertama setiap daftar sudah menjelaskan dirinya. */}
         <AutoSubmitForm
           action={basePath}
-          className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1.25fr_1fr_1fr] lg:items-end"
+          className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-[1.15fr_1fr_1.2fr_1fr_1fr] lg:items-end"
         >
           {/* Jumlah baris per halaman ikut terbawa saat saringan berubah. */}
           {filter.pageSize !== DEFAULT_PAGE_SIZE ? (
@@ -371,7 +372,7 @@ function Description({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <p>{title}</p>
+      <p className="text-pretty">{title}</p>
       {reason ? <p className="text-xs text-muted-foreground">Alasan: {reason}</p> : null}
       {details.length > 0 ? (
         <details className="group">
@@ -388,10 +389,13 @@ function Description({
                 key={`${detail.label}-${index}`}
                 className="flex items-baseline justify-between gap-fib-2 py-fib-1"
               >
-                <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+                {/* Nama barang tidak diperas oleh nilai yang panjang: nilainya yang terlipat. */}
+                <dt className="max-w-1/2 shrink-0 text-muted-foreground [overflow-wrap:anywhere]">
                   {detail.label}
                 </dt>
-                <dd className="shrink-0 text-right font-medium">{detail.value}</dd>
+                <dd className="min-w-0 text-right font-medium [overflow-wrap:anywhere]">
+                  {detail.value}
+                </dd>
               </div>
             ))}
             {more > 0 ? (

@@ -21,7 +21,7 @@ async function Detail({ params, searchParams }: PageProps<"/super/stock/shipment
     query.saved === "approved"
       ? "Permintaan disetujui, kiriman disiapkan."
       : query.saved === "1"
-        ? "Pengiriman tersimpan."
+        ? "Kiriman disiapkan."
         : query.saved === "updated"
           ? "Perubahan tersimpan."
           : null;

@@ -28,7 +28,7 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
 }) => {
   await signIn(page, SUPER);
   await fillShipment(page, "Lakuu", "2");
-  await expect(page.getByText("Pengiriman tersimpan.")).toBeVisible();
+  await expect(page.getByText("Kiriman disiapkan.")).toBeVisible();
   // Kiriman dimulai Disiapkan; Super Admin menekan Kirim saat barang berangkat.
   await expect(page.locator("h1").getByText("Disiapkan", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Kirim", exact: true }).click();
@@ -78,7 +78,7 @@ test("jumlah melebihi stok Pusat ditandai di kolomnya dan tidak bisa disiapkan",
 test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }) => {
   await signIn(page, SUPER);
   await fillShipment(page, "Tostii", "1");
-  await expect(page.getByText(/Pengiriman tersimpan/)).toBeVisible();
+  await expect(page.getByText(/Kiriman disiapkan/)).toBeVisible();
   await page.getByRole("button", { name: "Batalkan" }).click();
   await page.getByLabel("Alasan pembatalan").fill("Salah outlet tujuan");
   await page.getByRole("button", { name: "Batalkan pengiriman" }).click();
@@ -100,7 +100,7 @@ test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({
   await expect(page).toHaveURL(/\/super\/stock\/shipments\/new$/);
 
   await fillShipment(page, "Tostii", "1");
-  await expect(page.getByText(/Pengiriman tersimpan/)).toBeVisible();
+  await expect(page.getByText(/Kiriman disiapkan/)).toBeVisible();
   await page.getByRole("link", { name: "Ubah" }).click();
   await expect(page).toHaveURL(/\/edit$/);
   // Halaman Kirim Barang yang tadi dibuka tetap tersimpan tersembunyi, jadi ambil kolom yang terlihat.

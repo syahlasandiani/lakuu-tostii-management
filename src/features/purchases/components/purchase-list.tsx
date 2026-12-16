@@ -31,14 +31,25 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
   return (
     <>
       <PageHeader title="Pembelian">
-        <a
-          href={`/api/export?type=purchases&month=${month}`}
-          aria-label={`Unduh Excel rekap pembelian ${monthLabel}`}
-          className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
-        >
-          <Download className="size-4" aria-hidden />
-          Unduh Excel
-        </a>
+        {/* Bulan tanpa pembelian tidak punya rekap untuk diunduh. */}
+        {rows.length > 0 ? (
+          <a
+            href={`/api/export?type=purchases&month=${month}`}
+            aria-label={`Unduh Excel rekap pembelian ${monthLabel}`}
+            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
+          >
+            <Download className="size-4" aria-hidden />
+            Unduh Excel
+          </a>
+        ) : (
+          <span
+            aria-disabled
+            className="inline-flex h-11 cursor-not-allowed items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium opacity-50"
+          >
+            <Download className="size-4" aria-hidden />
+            Unduh Excel
+          </span>
+        )}
         <Link
           href="/super/stock/purchases/new"
           className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-fib-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"

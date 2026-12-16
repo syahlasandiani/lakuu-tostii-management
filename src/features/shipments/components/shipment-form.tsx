@@ -191,7 +191,8 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
     const used = new Set<string>();
     for (const row of items) {
       if (!row.itemId) {
-        problems.push({ id: fieldId.item(row.key), message: "Pilih barang." });
+        // Selama outlet belum dipilih, kolom barang masih terkunci: cukup galat di kolom outlet.
+        if (toWarehouseId) problems.push({ id: fieldId.item(row.key), message: "Pilih barang." });
         continue;
       }
       if (used.has(row.itemId))
@@ -218,7 +219,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
       else if (available !== null && quantity.value > available)
         problems.push({
           id: fieldId.quantity(row.key),
-          message: "Melebihi stok Pusat.",
+          message: available <= 0 ? "Stok Pusat habis." : "Melebihi stok Pusat.",
           live: true,
         });
     }
@@ -379,15 +380,16 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                   <span>
                     {available === null ? "–" : formatQuantity(available, formatUnit(item!.unit))}
                   </span>
+                  {/* Jumlah yang diminta adalah acuan utama saat menyetujui, jadi tidak disamarkan. */}
                   {item && requested.has(row.itemId) ? (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs">
                       Diminta {formatQuantity(requested.get(row.itemId)!, formatUnit(item.unit))}
                     </span>
                   ) : null}
                   {/* Stok dan target outlet tujuan, sebagai panduan jumlah kirim. */}
                   {item && destination && item.outlets[destination.id] ? (
                     <span className="text-xs text-muted-foreground">
-                      {destination.name}{" "}
+                      Stok {destination.name}{" "}
                       {formatQuantity(
                         Number(item.outlets[destination.id].stock),
                         formatUnit(item.unit),

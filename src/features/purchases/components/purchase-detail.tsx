@@ -23,7 +23,9 @@ function PriceIncreaseNote({ line }: { line: Detail["items"][number] }) {
         <TrendingUp className="size-3.5 shrink-0" aria-hidden />
         Naik {formatIncrease(line.increase)}
       </span>
-      <span className="block">rata-rata {formatRupiah(Math.round(Number(line.averagePrice)))}</span>
+      <span className="block whitespace-nowrap">
+        rata-rata {formatRupiah(Math.round(Number(line.averagePrice)))}
+      </span>
     </span>
   );
 }

@@ -61,7 +61,12 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
         title={
           <>
             Permintaan {request.outlet}{" "}
-            <RequestStatusBadge status={request.status} shipmentStatus={request.shipment?.status} />
+            {/* Sama dengan daftar: permintaan yang menunggu menyebut sudah berapa lama. */}
+            <RequestStatusBadge
+              status={request.status}
+              shipmentStatus={request.shipment?.status}
+              since={new Date(request.createdAt)}
+            />
           </>
         }
         description={[
