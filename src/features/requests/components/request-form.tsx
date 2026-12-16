@@ -9,6 +9,7 @@ import { Field } from "@/components/shared/field";
 import { FieldError } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { ItemCombobox } from "@/components/shared/item-combobox";
+import { useFocusAfterRender } from "@/components/shared/use-focus-after-render";
 import { QuantityField } from "@/components/shared/quantity-field";
 import { SectionCard } from "@/components/shared/section-card";
 import {
@@ -70,6 +71,20 @@ export function RequestForm({
   const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
+  const focusAfterRender = useFocusAfterRender();
+
+  // Setelah baris dihapus, fokus pindah ke baris penggantinya (atau baris sebelumnya).
+  function removeRow(index: number) {
+    const neighbor = rows[index + 1] ?? rows[index - 1];
+    if (neighbor) focusAfterRender(fieldId.item(neighbor.key), "request-add-item");
+    setRows((current) => current.filter((_, other) => other !== index));
+  }
+
+  function addRow() {
+    const row = newRow();
+    focusAfterRender(fieldId.item(row.key));
+    setRows((current) => [...current, row]);
+  }
 
   const itemById = useMemo(
     () => new Map(options.map((item) => [String(item.id), item])),
@@ -267,9 +282,7 @@ export function RequestForm({
                   className="size-11 md:order-last"
                   aria-label={`Hapus barang baris ${index + 1}`}
                   disabled={rows.length === 1}
-                  onClick={() =>
-                    setRows((current) => current.filter((other) => other.key !== row.key))
-                  }
+                  onClick={() => removeRow(index)}
                 >
                   <Trash2 aria-hidden />
                 </Button>
@@ -300,10 +313,11 @@ export function RequestForm({
           })}
         </ul>
         <Button
+          id="request-add-item"
           type="button"
           variant="outline"
           className="h-11 self-start px-fib-2"
-          onClick={() => setRows((current) => [...current, newRow()])}
+          onClick={addRow}
         >
           <Plus aria-hidden />
           Tambah barang

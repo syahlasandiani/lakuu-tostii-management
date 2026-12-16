@@ -10,6 +10,7 @@ import { Field } from "@/components/shared/field";
 import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { ItemCombobox } from "@/components/shared/item-combobox";
+import { useFocusAfterRender } from "@/components/shared/use-focus-after-render";
 import { LeaveGuard } from "@/components/shared/leave-guard";
 import { Select } from "@/components/shared/select";
 import { QuantityField } from "@/components/shared/quantity-field";
@@ -136,6 +137,21 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
     if (initial || !request || !requested.has(row.itemId)) return false;
     const quantity = resolveQuantityEntry(row.quantity);
     return quantity.kind === "ready" && quantity.value === 0;
+  }
+
+  const focusAfterRender = useFocusAfterRender();
+
+  // Setelah baris dihapus, fokus pindah ke baris penggantinya (atau baris sebelumnya).
+  function removeRow(index: number) {
+    const neighbor = items[index + 1] ?? items[index - 1];
+    if (neighbor) focusAfterRender(fieldId.item(neighbor.key), "shipment-add-item");
+    setItems((current) => current.filter((_, other) => other !== index));
+  }
+
+  function addRow() {
+    const row = newRow();
+    focusAfterRender(fieldId.item(row.key));
+    setItems((current) => [...current, row]);
   }
 
   function updateRow(key: string, patch: Partial<ItemRow>) {
@@ -347,19 +363,6 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                   />
                   <FieldError id={fieldId.item(row.key)} message={errorOf(fieldId.item(row.key))} />
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  className="size-11 order-last"
-                  aria-label={`Hapus barang baris ${index + 1}`}
-                  disabled={items.length === 1}
-                  onClick={() =>
-                    setItems((current) => current.filter((other) => other.key !== row.key))
-                  }
-                >
-                  <Trash2 aria-hidden />
-                </Button>
                 <div className="flex min-h-11 flex-col justify-center text-sm">
                   <span>
                     {available === null ? "–" : formatQuantity(available, formatUnit(item!.unit))}
@@ -400,16 +403,28 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                     <p className="text-xs text-muted-foreground">Tidak dikirim</p>
                   ) : null}
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  className="size-11"
+                  aria-label={`Hapus barang baris ${index + 1}`}
+                  disabled={items.length === 1}
+                  onClick={() => removeRow(index)}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
               </li>
             );
           })}
         </ul>
         <Button
+          id="shipment-add-item"
           type="button"
           variant="outline"
           className="h-11 self-start px-fib-2"
           disabled={!toWarehouseId}
-          onClick={() => setItems((current) => [...current, newRow()])}
+          onClick={addRow}
         >
           <Plus aria-hidden />
           Tambah barang

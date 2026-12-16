@@ -11,6 +11,7 @@ import { FormError } from "@/components/shared/form-error";
 import { LeaveGuard } from "@/components/shared/leave-guard";
 import { MoneyInput } from "@/components/shared/money-input";
 import { ItemCombobox } from "@/components/shared/item-combobox";
+import { useFocusAfterRender } from "@/components/shared/use-focus-after-render";
 import { Select } from "@/components/shared/select";
 import { QuantityField } from "@/components/shared/quantity-field";
 import { SectionCard } from "@/components/shared/section-card";
@@ -235,6 +236,29 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
     if (fileInput.current) fileInput.current.value = "";
   }
 
+  const focusAfterRender = useFocusAfterRender();
+
+  // Setelah nota atau baris dihapus, fokus pindah ke penggantinya (atau yang sebelumnya). Baris
+  // yang sudah diterima outlet hanya bisa diubah harganya, jadi kolom harga menjadi cadangan.
+  function removeReceipt(index: number) {
+    const neighbor = receipts[index + 1] ?? receipts[index - 1];
+    focusAfterRender(...(neighbor ? [fieldId.receiptAmount(neighbor.key)] : []), "receipt-files");
+    setReceipts((current) => current.filter((_, other) => other !== index));
+  }
+
+  function removeItem(index: number) {
+    const neighbor = items[index + 1] ?? items[index - 1];
+    if (neighbor)
+      focusAfterRender(fieldId.item(neighbor.key), fieldId.total(neighbor.key), "purchase-add-item");
+    setItems((current) => current.filter((_, other) => other !== index));
+  }
+
+  function addItem() {
+    const row = newItemRow(items.at(-1)?.store ?? "");
+    focusAfterRender(fieldId.item(row.key));
+    setItems((current) => [...current, row]);
+  }
+
   function updateItem(key: string, patch: Partial<ItemRow>) {
     setItems((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
@@ -434,9 +458,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                   size="icon-lg"
                   className="col-start-3 row-start-1 size-11 sm:col-start-4"
                   aria-label={`Hapus nota ${index + 1}`}
-                  onClick={() =>
-                    setReceipts((current) => current.filter((row) => row.key !== receipt.key))
-                  }
+                  onClick={() => removeReceipt(index)}
                 >
                   <Trash2 aria-hidden />
                 </Button>
@@ -537,9 +559,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                   className="size-11 md:col-start-4 md:row-start-1"
                   aria-label={`Hapus barang baris ${index + 1}`}
                   disabled={items.length === 1 || row.received}
-                  onClick={() =>
-                    setItems((current) => current.filter((other) => other.key !== row.key))
-                  }
+                  onClick={() => removeItem(index)}
                 >
                   <Trash2 aria-hidden />
                 </Button>
@@ -657,12 +677,11 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
           ))}
         </datalist>
         <Button
+          id="purchase-add-item"
           type="button"
           variant="outline"
           className="h-11 self-start px-fib-2"
-          onClick={() =>
-            setItems((current) => [...current, newItemRow(current.at(-1)?.store ?? "")])
-          }
+          onClick={addItem}
         >
           <Plus aria-hidden />
           Tambah barang

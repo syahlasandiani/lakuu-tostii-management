@@ -123,6 +123,43 @@ test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({
   await expect(page.getByRole("main").filter({ visible: true })).toContainText("2 kg");
 });
 
+test("fokus keyboard tidak hilang setelah dialog ditutup atau baris ditambah dan dihapus", async ({
+  page,
+}) => {
+  await signIn(page, SUPER);
+  await page.goto("/super/stock/shipments/new");
+  await page.waitForLoadState("networkidle");
+  await chooseOption(page.getByLabel("Outlet tujuan"), "Tostii");
+  await page.getByLabel("Pengantar").fill("Fasya");
+  await chooseItem(page, "Barang baris 1", "Gula pasir");
+  await page.getByLabel("Jumlah baris 1").fill("1");
+
+  // Tambah barang: fokus ke kolom barang baris baru.
+  await page.getByRole("button", { name: "Tambah barang" }).click();
+  await expect(page.getByRole("combobox", { name: "Barang baris 2", exact: true })).toBeFocused();
+  // Hapus baris 2: fokus ke baris yang tersisa.
+  await page.getByRole("button", { name: "Hapus barang baris 2" }).click();
+  await expect(page.getByRole("combobox", { name: "Barang baris 1", exact: true })).toBeFocused();
+
+  // Dialog konfirmasi ditutup dengan Esc: fokus kembali ke tombol simpan.
+  const save = page.getByRole("button", { name: "Siapkan kiriman" });
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(save).toBeFocused();
+
+  // Peringatan meninggalkan isian dibatalkan: fokus kembali ke tautan yang tadi dipilih.
+  const dashboard = page.getByRole("link", { name: "Dashboard", exact: true });
+  await dashboard.focus();
+  await page.keyboard.press("Enter");
+  const leave = page.getByRole("alertdialog");
+  await expect(leave).toContainText("Kiriman belum disimpan");
+  await leave.getByRole("button", { name: "Batal" }).click();
+  await expect(dashboard).toBeFocused();
+});
+
 test("halaman pengiriman tidak bisa digeser ke samping", async ({ page }) => {
   await signIn(page, SUPER);
   for (const target of ["/super/stock/shipments", "/super/stock/shipments/new"]) {
