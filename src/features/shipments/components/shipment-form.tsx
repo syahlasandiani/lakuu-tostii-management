@@ -172,7 +172,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
         problems.push({
           id: fieldId.quantity(row.key),
           message:
-            request && requested.has(row.itemId)
+            !initial && request && requested.has(row.itemId)
               ? "Isi jumlah kirim, atau 0 bila tidak dikirim."
               : "Isi jumlah lebih dari 0.",
         });
@@ -213,7 +213,8 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
   function submit() {
     const form = new FormData();
     if (initial) form.set("shipmentId", String(initial.id));
-    if (request) form.set("requestId", String(request.id));
+    // Saat mengubah, permintaannya sudah disetujui; requestId hanya untuk menyetujui yang baru.
+    if (request && !initial) form.set("requestId", String(request.id));
     form.set("date", date);
     form.set("toWarehouseId", toWarehouseId);
     form.set("note", note);

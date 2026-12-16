@@ -56,6 +56,18 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await page.getByRole("alertdialog").getByRole("button", { name: "Ya, siapkan" }).click();
   await expect(page.getByText("Permintaan disetujui, kiriman disiapkan.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Permintaan PS-/ })).toBeVisible();
+  // Mengubah kiriman dari permintaan: outlet tetap terkunci dan jumlah yang diminta tetap terlihat.
+  await page.getByRole("link", { name: "Ubah" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  const outlet = page.getByLabel("Outlet tujuan").filter({ visible: true });
+  await expect(outlet).toBeDisabled();
+  await expect(
+    page.getByText(/^Permintaan PS-.+ dari Lakuu/).filter({ visible: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Jumlah baris 1").filter({ visible: true })).toHaveValue("2");
+  await expect(
+    page.getByText("Diminta 1 kg", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
 
   // Outlet melihat permintaannya disetujui, dan aktivitasnya tercatat di riwayat outlet.
   await lakuu.goto(`/outlet/requests/${requestId}`);

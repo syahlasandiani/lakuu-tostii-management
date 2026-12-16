@@ -257,8 +257,14 @@ export async function getOutletRequest(
 }
 
 // Isi awal form kiriman saat Super Admin memproses permintaan: outlet tujuan, catatan, dan barang
-// beserta jumlah yang diminta. Hanya untuk permintaan yang masih menunggu.
-export async function getRequestForShipment(tx: Tx, user: UserContext, requestId: number) {
+// beserta jumlah yang diminta. Untuk kiriman baru hanya permintaan yang masih menunggu; saat
+// mengubah kiriman dari permintaan, permintaannya sudah disetujui dan dimuat sebagai rujukan.
+export async function getRequestForShipment(
+  tx: Tx,
+  user: UserContext,
+  requestId: number,
+  { approved = false }: { approved?: boolean } = {},
+) {
   assertSuperAdmin(user);
   const request = await tx.stockRequest.findUnique({
     where: { id: requestId },
@@ -267,7 +273,7 @@ export async function getRequestForShipment(tx: Tx, user: UserContext, requestId
       items: { orderBy: { id: "asc" }, select: { itemId: true, quantity: true } },
     },
   });
-  if (!request || request.status !== "pending") return null;
+  if (!request || request.status !== (approved ? "approved" : "pending")) return null;
   return {
     id: request.id,
     number: requestNumber(request.id, request.createdAt),
