@@ -67,7 +67,7 @@ export function DispatchShipmentButton({
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button
               disabled={pending}
               onClick={() =>

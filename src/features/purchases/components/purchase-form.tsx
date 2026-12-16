@@ -836,7 +836,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
             </div>
           </AlertDialogDescription>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button onClick={submit}>Ya, simpan</Button>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Undo2 } from "lucide-react";
 
 import { Field } from "@/components/shared/field";
+import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import {
   AlertDialog,
@@ -31,9 +32,18 @@ export function CancelHolidayButton({
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Tombol tetap aktif; alasan yang belum diisi ditandai di kolomnya setelah tombol ditekan.
+  const [attempted, setAttempted] = useState(false);
+  const reasonError =
+    attempted && reason.trim().length < 3 ? "Tulis alasan pembatalan." : undefined;
   const [pending, startTransition] = useTransition();
 
   function submit() {
+    setAttempted(true);
+    if (reason.trim().length < 3) {
+      document.getElementById("cancel-holiday-reason")?.focus();
+      return;
+    }
     setError(null);
     startTransition(async () => {
       const result = await cancelHolidayAction(warehouseId, date, reason);
@@ -59,7 +69,13 @@ export function CancelHolidayButton({
         Batalkan status libur
       </Button>
 
-      <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setAttempted(false);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Batalkan libur {outletName}?</AlertDialogTitle>
@@ -71,13 +87,15 @@ export function CancelHolidayButton({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 className="h-11"
+                {...invalidProps(reasonError, "cancel-holiday-reason")}
               />
+              <FieldError id="cancel-holiday-reason" message={reasonError} />
             </Field>
             <FormError message={error} />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
-            <Button disabled={pending || reason.trim().length < 3} onClick={submit}>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
+            <Button disabled={pending} onClick={submit}>
               <ButtonStatus pending={pending} pendingLabel="Membatalkan...">
                 Ya, batalkan libur
               </ButtonStatus>

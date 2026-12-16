@@ -33,6 +33,10 @@ test("Super Admin melihat status rekap dan mengoreksi rekap stok", async ({ page
   await page.getByRole("button", { name: "Tinjau koreksi" }).click();
   const review = page.getByRole("dialog", { name: "Simpan koreksi?" });
   await expect(review.getByText("Gula pasir")).toBeVisible();
+  // Tombol simpan tidak mati diam-diam: alasan kosong ditandai di kolomnya.
+  await review.getByRole("button", { name: "Simpan koreksi" }).click();
+  await expect(review.getByText("Tulis alasan koreksi.", { exact: true })).toBeVisible();
+  await expect(review.getByLabel("Alasan koreksi")).toBeFocused();
   await review.getByLabel("Alasan koreksi").fill("Salah hitung gula");
   await review.getByRole("button", { name: "Simpan koreksi" }).click();
   await expect(

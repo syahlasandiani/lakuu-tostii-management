@@ -107,7 +107,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await page.getByRole("link", { name: "Rincian pembelian" }).click();
   const leave = page.getByRole("alertdialog");
   await expect(leave).toContainText("Perubahan pembelian belum disimpan");
-  await leave.getByRole("button", { name: "Batal" }).click();
+  await leave.getByRole("button", { name: "Kembali" }).click();
   await expect(page).toHaveURL(/\/edit$/);
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   const confirmEdit = page.getByRole("alertdialog");

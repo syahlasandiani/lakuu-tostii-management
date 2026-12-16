@@ -353,7 +353,7 @@ function OpeningStockFormBody({
             </div>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button onClick={submit}>Ya, simpan</Button>
           </AlertDialogFooter>
         </AlertDialogContent>

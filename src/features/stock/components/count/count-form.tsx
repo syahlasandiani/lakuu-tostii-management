@@ -545,7 +545,7 @@ function CountFormBody({
                   </>
                 ) : (
                   <>
-                    <AlertDialogCancel>Batal</AlertDialogCancel>
+                    <AlertDialogCancel>Kembali</AlertDialogCancel>
                     <Button onClick={() => send({})}>Ya, kirim</Button>
                   </>
                 )}
@@ -560,7 +560,7 @@ function CountFormBody({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Batal</AlertDialogCancel>
+                <AlertDialogCancel>Kembali</AlertDialogCancel>
                 <Button onClick={() => send({ ...confirm.flags, confirmCancelHoliday: true })}>
                   Ya, kirim laporan
                 </Button>
@@ -581,7 +581,7 @@ function CountFormBody({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Batal</AlertDialogCancel>
+                <AlertDialogCancel>Kembali</AlertDialogCancel>
                 <Button
                   onClick={() =>
                     confirm?.kind === "holiday" ? handleHoliday() : send({ confirmNoChange: true })

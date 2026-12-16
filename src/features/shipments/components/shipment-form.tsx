@@ -559,7 +559,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             </p>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button onClick={submit}>
               {initial ? "Ya, simpan" : request ? "Ya, setujui" : "Ya, siapkan"}
             </Button>

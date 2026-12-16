@@ -367,7 +367,7 @@ export function RequestForm({
             })}
           </ul>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button onClick={submit}>Ya, kirim</Button>
           </AlertDialogFooter>
         </AlertDialogContent>

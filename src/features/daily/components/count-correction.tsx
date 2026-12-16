@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { actionBarClass } from "@/components/shared/action-bar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
+import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { LeaveGuard } from "@/components/shared/leave-guard";
 import { SectionCard } from "@/components/shared/section-card";
@@ -79,6 +80,10 @@ export function CountCorrection({
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  // Tombol simpan tetap aktif; alasan yang belum diisi ditandai di kolomnya setelah ditekan.
+  const [reasonAttempted, setReasonAttempted] = useState(false);
+  const reasonError =
+    reasonAttempted && reason.trim().length < 3 ? "Tulis alasan koreksi." : undefined;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -260,11 +265,23 @@ export function CountCorrection({
           <LeaveGuard
             when={(changes.length > 0 || invalid.length > 0) && !pending}
             title="Koreksi belum disimpan"
+            description={
+              changes.length > 0
+                ? `${changes.length} barang yang diubah akan kembali ke angka semula.`
+                : undefined
+            }
           />
         </>
       )}
 
-      <Dialog open={reviewing} onOpenChange={(open) => !pending && setReviewing(open)}>
+      <Dialog
+        open={reviewing}
+        onOpenChange={(open) => {
+          if (pending) return;
+          setReviewing(open);
+          if (!open) setReasonAttempted(false);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-lg">Simpan koreksi?</DialogTitle>
@@ -294,6 +311,11 @@ export function CountCorrection({
             className="flex flex-col gap-fib-3"
             onSubmit={(event) => {
               event.preventDefault();
+              setReasonAttempted(true);
+              if (reason.trim().length < 3) {
+                document.getElementById("correct-count-reason")?.focus();
+                return;
+              }
               save();
             }}
           >
@@ -305,7 +327,9 @@ export function CountCorrection({
                 autoComplete="off"
                 autoFocus
                 className="h-11"
+                {...invalidProps(reasonError, "correct-count-reason")}
               />
+              <FieldError id="correct-count-reason" message={reasonError} />
             </Field>
             <FormError message={error} />
             <DialogFooter>
@@ -316,13 +340,9 @@ export function CountCorrection({
                 disabled={pending}
                 onClick={() => setReviewing(false)}
               >
-                Batal
+                Kembali
               </Button>
-              <Button
-                type="submit"
-                className="h-11 px-fib-3"
-                disabled={pending || reason.trim().length < 3}
-              >
+              <Button type="submit" className="h-11 px-fib-3" disabled={pending}>
                 <ButtonStatus pending={pending}>Simpan koreksi</ButtonStatus>
               </Button>
             </DialogFooter>

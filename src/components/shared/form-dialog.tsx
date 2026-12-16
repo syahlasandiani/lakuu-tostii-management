@@ -68,7 +68,7 @@ function DialogForm<T>({
       <FormError message={state && !state.ok ? state.message : null} />
       <DialogFooter>
         <Button type="button" variant="outline" className="h-11 px-fib-2" onClick={onDone}>
-          Batal
+          Kembali
         </Button>
         <Button type="submit" className="h-11 px-fib-3" disabled={pending}>
           <ButtonStatus pending={pending}>{submitLabel}</ButtonStatus>

@@ -44,7 +44,7 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await page.getByRole("button", { name: "Tolak permintaan" }).click();
   await expect(page.getByText("Tulis alasan penolakan.", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Alasan penolakan")).toHaveAttribute("aria-invalid", "true");
-  await page.getByRole("button", { name: "Batal" }).click();
+  await page.getByRole("button", { name: "Kembali" }).click();
   await page.getByRole("link", { name: "Setujui dan siapkan" }).click();
   await expect(page.getByLabel("Outlet tujuan")).toBeDisabled();
   await expect(page.getByLabel("Jumlah baris 1")).toHaveValue("1");

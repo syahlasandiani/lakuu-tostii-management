@@ -61,7 +61,7 @@ test("Super Admin menambah dan mengganti nama kategori", async ({ page }) => {
   await page.getByRole("dialog").getByLabel("Nama kategori").fill(name.toUpperCase());
   await page.getByRole("dialog").getByRole("button", { name: "Simpan kategori" }).click();
   await expect(page.getByRole("dialog").getByText(/sudah ada/)).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Batal" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Kembali" }).click();
 
   await page.getByRole("button", { name: `Ubah nama ${name}` }).click();
   await page.getByRole("dialog").getByLabel("Nama kategori").fill(`${name} baru`);

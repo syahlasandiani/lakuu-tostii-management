@@ -9,6 +9,7 @@ import { actionBarClass } from "@/components/shared/action-bar";
 import { ButtonStatus } from "@/components/shared/button-status";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
+import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { LeaveGuard } from "@/components/shared/leave-guard";
 import { SectionCard } from "@/components/shared/section-card";
@@ -62,6 +63,8 @@ export function StocktakeForm({
   const [saved, setSaved] = useState(false);
   const [note, setNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  // Tombol simpan tetap aktif; catatan wajib yang belum diisi ditandai di kolomnya setelah ditekan.
+  const [noteAttempted, setNoteAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -79,6 +82,10 @@ export function StocktakeForm({
     ({ item, physical }) => roundQuantity(physical - item.expected) !== 0,
   );
   const noteRequired = differences.length > 0;
+  const noteError =
+    noteAttempted && noteRequired && note.trim().length < 3
+      ? "Tulis catatan penyebab selisih."
+      : undefined;
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
   const isFilled = (item: CountItem) => (entries[item.code]?.text ?? "").trim() !== "";
   const dirty = Object.values(entries).some((entry) => entry.text.trim() !== "");
@@ -206,7 +213,14 @@ export function StocktakeForm({
         </Button>
       </div>
 
-      <Dialog open={reviewing} onOpenChange={(open) => !pending && setReviewing(open)}>
+      <Dialog
+        open={reviewing}
+        onOpenChange={(open) => {
+          if (pending) return;
+          setReviewing(open);
+          if (!open) setNoteAttempted(false);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-lg">Simpan opname?</DialogTitle>
@@ -251,6 +265,11 @@ export function StocktakeForm({
             className="flex flex-col gap-fib-3"
             onSubmit={(event) => {
               event.preventDefault();
+              setNoteAttempted(true);
+              if (noteRequired && note.trim().length < 3) {
+                document.getElementById("stocktake-note")?.focus();
+                return;
+              }
               save();
             }}
           >
@@ -266,7 +285,9 @@ export function StocktakeForm({
                 autoComplete="off"
                 autoFocus
                 className="h-11"
+                {...invalidProps(noteError, "stocktake-note")}
               />
+              <FieldError id="stocktake-note" message={noteError} />
             </Field>
             <FormError message={error} />
             <DialogFooter>
@@ -277,13 +298,9 @@ export function StocktakeForm({
                 disabled={pending}
                 onClick={() => setReviewing(false)}
               >
-                Batal
+                Kembali
               </Button>
-              <Button
-                type="submit"
-                className="h-11 px-fib-3"
-                disabled={pending || (noteRequired && note.trim().length < 3)}
-              >
+              <Button type="submit" className="h-11 px-fib-3" disabled={pending}>
                 <ButtonStatus pending={pending}>Simpan opname</ButtonStatus>
               </Button>
             </DialogFooter>

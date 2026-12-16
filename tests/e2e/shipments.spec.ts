@@ -96,7 +96,7 @@ test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   const leaveNew = page.getByRole("alertdialog");
   await expect(leaveNew).toContainText("Kiriman belum disimpan");
-  await leaveNew.getByRole("button", { name: "Batal" }).click();
+  await leaveNew.getByRole("button", { name: "Kembali" }).click();
   await expect(page).toHaveURL(/\/super\/stock\/shipments\/new$/);
 
   await fillShipment(page, "Tostii", "1");
@@ -114,7 +114,7 @@ test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({
   await page.getByRole("link", { name: /^SJ-/ }).click();
   const leaveEdit = page.getByRole("alertdialog");
   await expect(leaveEdit).toContainText("Perubahan kiriman belum disimpan");
-  await leaveEdit.getByRole("button", { name: "Batal" }).click();
+  await leaveEdit.getByRole("button", { name: "Kembali" }).click();
   await expect(page).toHaveURL(/\/edit$/);
   // Sesudah disimpan, pindah ke rincian tanpa peringatan.
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
@@ -161,7 +161,7 @@ test("fokus keyboard tidak hilang setelah dialog ditutup atau baris ditambah dan
   await page.keyboard.press("Enter");
   const leave = page.getByRole("alertdialog");
   await expect(leave).toContainText("Kiriman belum disimpan");
-  await leave.getByRole("button", { name: "Batal" }).click();
+  await leave.getByRole("button", { name: "Kembali" }).click();
   await expect(dashboard).toBeFocused();
 });
 

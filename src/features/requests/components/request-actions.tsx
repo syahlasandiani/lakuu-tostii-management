@@ -73,7 +73,7 @@ export function RejectRequestButton({ requestId, outlet }: { requestId: number; 
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={pending}
@@ -132,7 +132,7 @@ export function CancelRequestButton({ requestId }: { requestId: number }) {
           </AlertDialogHeader>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={pending}

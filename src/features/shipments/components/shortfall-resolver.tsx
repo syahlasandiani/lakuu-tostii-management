@@ -85,7 +85,7 @@ export function ShortfallResolver({
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button
               variant={choice === "lost" ? "destructive" : "default"}
               disabled={pending}

@@ -72,7 +72,7 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
           </Field>
           <FormError message={error} />
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel>Kembali</AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={pending}

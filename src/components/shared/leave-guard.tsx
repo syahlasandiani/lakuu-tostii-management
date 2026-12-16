@@ -62,7 +62,7 @@ export function LeaveGuard({
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Batal</AlertDialogCancel>
+          <AlertDialogCancel>Kembali</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
               if (target) router.push(target);

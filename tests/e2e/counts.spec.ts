@@ -26,7 +26,7 @@ test("Super Admin mengatur stok awal outlet baru", async ({ page }) => {
   await page.getByRole("link", { name: "Stok", exact: true }).first().click();
   const leave = page.getByRole("alertdialog");
   await expect(leave).toContainText("belum disimpan");
-  await leave.getByRole("button", { name: "Batal" }).click();
+  await leave.getByRole("button", { name: "Kembali" }).click();
 
   // Kolom kosong dihitung 0, jadi cukup perbaiki isian yang salah.
   await page.getByLabel("Sisa Cup 12").fill("40");
