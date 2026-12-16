@@ -37,7 +37,7 @@ async function EditShipment({
   ]);
   return (
     <>
-      <BackLink href={`/super/stock/shipments/${shipment.id}`}>Rincian pengiriman</BackLink>
+      <BackLink href={`/super/stock/shipments/${shipment.id}`}>{shipment.number}</BackLink>
       <PageHeader title="Ubah Pengiriman" />
       <ShipmentForm options={options} initial={shipment} today={today} request={request} />
     </>

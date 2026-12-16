@@ -107,7 +107,7 @@ test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({
   const quantity = page.getByLabel("Jumlah baris 1").filter({ visible: true });
   await expect(quantity).toHaveValue("1");
   await quantity.fill("2");
-  await page.getByRole("link", { name: "Rincian pengiriman" }).click();
+  await page.getByRole("link", { name: /^SJ-/ }).click();
   const leaveEdit = page.getByRole("alertdialog");
   await expect(leaveEdit).toContainText("Perubahan kiriman belum disimpan");
   await leaveEdit.getByRole("button", { name: "Batal" }).click();

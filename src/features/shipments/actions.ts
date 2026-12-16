@@ -43,8 +43,8 @@ export async function saveShipmentAction(
   const note = String(form.get("note") ?? "").trim() || null;
   // Ditulis seragam (huruf kapital di awal kata) supaya sama di semua dokumen.
   const carrierName = formatPersonName(String(form.get("carrierName") ?? ""));
-  if (!carrierName) return fail("Isi nama orang yang membawa barang.");
-  if (carrierName.length > 80) return fail("Nama pembawa paling banyak 80 huruf.");
+  if (!carrierName) return fail("Isi nama pengantar.");
+  if (carrierName.length > 80) return fail("Nama pengantar paling banyak 80 huruf.");
 
   const itemIds = form.getAll("itemId");
   const quantities = form.getAll("quantity");
