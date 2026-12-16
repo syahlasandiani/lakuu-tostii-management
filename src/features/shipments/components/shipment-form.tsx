@@ -10,6 +10,7 @@ import { Field } from "@/components/shared/field";
 import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { ItemCombobox } from "@/components/shared/item-combobox";
+import { LeaveGuard } from "@/components/shared/leave-guard";
 import { Select } from "@/components/shared/select";
 import { QuantityField } from "@/components/shared/quantity-field";
 import { SectionCard } from "@/components/shared/section-card";
@@ -88,6 +89,17 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
       };
     });
   });
+  // Isian dibandingkan dengan keadaan saat halaman dibuka: bila berbeda, meninggalkan halaman
+  // meminta konfirmasi supaya isian tidak hilang tanpa sengaja.
+  const snapshot = JSON.stringify({
+    date,
+    toWarehouseId,
+    note,
+    carrierName,
+    items: items.map((row) => [row.itemId, row.quantity.text]),
+  });
+  const [initialSnapshot] = useState(snapshot);
+  const dirty = snapshot !== initialSnapshot;
   // Sesudah tombol ditekan sekali, galat tampil di kolomnya dan hilang begitu kolomnya diperbaiki.
   const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -431,6 +443,11 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
           </div>
         </div>
       </div>
+
+      <LeaveGuard
+        when={dirty && !pending}
+        title={initial ? "Perubahan kiriman belum disimpan" : "Kiriman belum disimpan"}
+      />
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>

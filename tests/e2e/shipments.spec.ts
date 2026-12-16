@@ -88,6 +88,39 @@ test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }) => {
   await expect(page.getByText("Alasan: Salah outlet tujuan")).toBeVisible();
 });
 
+test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({ page }) => {
+  await signIn(page, SUPER);
+  await page.goto("/super/stock/shipments/new");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Pengantar").fill("Fasya");
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  const leaveNew = page.getByRole("alertdialog");
+  await expect(leaveNew).toContainText("Kiriman belum disimpan");
+  await leaveNew.getByRole("button", { name: "Batal" }).click();
+  await expect(page).toHaveURL(/\/super\/stock\/shipments\/new$/);
+
+  await fillShipment(page, "Tostii", "1");
+  await expect(page.getByText(/Pengiriman tersimpan/)).toBeVisible();
+  await page.getByRole("link", { name: "Ubah" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  // Halaman Kirim Barang yang tadi dibuka tetap tersimpan tersembunyi, jadi ambil kolom yang terlihat.
+  const quantity = page.getByLabel("Jumlah baris 1").filter({ visible: true });
+  await expect(quantity).toHaveValue("1");
+  await quantity.fill("2");
+  await page.getByRole("link", { name: "Rincian pengiriman" }).click();
+  const leaveEdit = page.getByRole("alertdialog");
+  await expect(leaveEdit).toContainText("Perubahan kiriman belum disimpan");
+  await leaveEdit.getByRole("button", { name: "Batal" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  // Sesudah disimpan, pindah ke rincian tanpa peringatan.
+  await page.getByRole("button", { name: "Simpan perubahan" }).click();
+  const confirmEdit = page.getByRole("alertdialog");
+  await expect(confirmEdit).toContainText("Simpan perubahan kiriman ke Tostii?");
+  await confirmEdit.getByRole("button", { name: "Ya, simpan" }).click();
+  await expect(page).toHaveURL(/\/super\/stock\/shipments\/\d+$/);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+});
+
 test("halaman pengiriman tidak bisa digeser ke samping", async ({ page }) => {
   await signIn(page, SUPER);
   for (const target of ["/super/stock/shipments", "/super/stock/shipments/new"]) {
