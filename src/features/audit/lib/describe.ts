@@ -20,6 +20,8 @@ export type AuditLookups = {
   users: Map<number, string>;
   // Nomor surat jalan menurut id kiriman; bisa kosong (mis. di tes).
   shipments?: Map<string, string>;
+  // Nomor permintaan (PS-…) menurut id permintaan; bisa kosong (mis. di tes).
+  requests?: Map<string, string>;
 };
 
 export type AuditRowInput = {
@@ -340,15 +342,18 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
 
     case "stock_requests": {
       const outlet = warehouse(row.warehouseId);
+      // Nomor permintaan ikut ditulis, supaya baris-baris serupa bisa dibedakan.
+      const number = lookups.requests?.get(row.recordId);
+      const request = number ? `permintaan ${number}` : "permintaan";
       if (row.action === "create") {
         return result(
-          `Meminta barang dari Gudang Pusat untuk ${outlet}`,
+          `Membuat ${request} untuk ${outlet}`,
           itemLines(asList(newValues.items), "quantity"),
         );
       }
       if (newValues.status === "approved") {
         return result(
-          `Menyetujui permintaan stok ${outlet}`,
+          `Menyetujui ${request} dari ${outlet}`,
           asList(newValues.items).map((entry) => {
             const sent = num(entry.approved_quantity);
             const asked = num(entry.quantity);
@@ -356,7 +361,7 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
               label: itemName(entry.item_id),
               value:
                 sent === 0
-                  ? `Tidak disetujui (diminta ${amount(entry.item_id, entry.quantity)})`
+                  ? `Tidak dikirim (diminta ${amount(entry.item_id, entry.quantity)})`
                   : sent === asked
                     ? amount(entry.item_id, entry.approved_quantity)
                     : `${amount(entry.item_id, entry.approved_quantity)} dari ${amount(entry.item_id, entry.quantity)}`,
@@ -364,9 +369,11 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
           }),
         );
       }
-      if (newValues.status === "rejected") return result(`Menolak permintaan stok ${outlet}`);
-      if (newValues.status === "cancelled") return result(`Membatalkan permintaan stok ${outlet}`);
-      return result(`Permintaan stok ${outlet} kembali menunggu keputusan`);
+      if (newValues.status === "rejected") return result(`Menolak ${request} dari ${outlet}`);
+      if (newValues.status === "cancelled") return result(`Membatalkan ${request} dari ${outlet}`);
+      return result(
+        `${request[0].toUpperCase()}${request.slice(1)} dari ${outlet} kembali menunggu keputusan`,
+      );
     }
 
     case "purchases": {

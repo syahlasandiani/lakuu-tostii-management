@@ -400,7 +400,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
                     onChange={(entry) => updateRow(row.key, { quantity: entry })}
                   />
                   {isSkipped(row) && !errorOf(fieldId.quantity(row.key)) ? (
-                    <p className="text-xs text-muted-foreground">Tidak dikirim</p>
+                    <p className="text-xs text-warning">Tidak dikirim</p>
                   ) : null}
                 </div>
                 <Button
@@ -471,7 +471,9 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
             <AlertDialogTitle>
               {initial
                 ? `Simpan perubahan kiriman ke ${destination?.name}?`
-                : `Siapkan kiriman ke ${destination?.name}?`}
+                : request
+                  ? `Setujui permintaan ${request.number} dan siapkan kiriman ke ${destination?.name}?`
+                  : `Siapkan kiriman ke ${destination?.name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {initial
@@ -499,7 +501,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
               })}
           </ul>
           {items.some(isSkipped) ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-warning">
               Tidak dikirim:{" "}
               {items
                 .filter(isSkipped)
@@ -509,7 +511,9 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
-            <Button onClick={submit}>{initial ? "Ya, simpan" : "Ya, siapkan"}</Button>
+            <Button onClick={submit}>
+              {initial ? "Ya, simpan" : request ? "Ya, setujui" : "Ya, siapkan"}
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

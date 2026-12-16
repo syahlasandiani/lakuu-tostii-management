@@ -53,7 +53,10 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await expect(page.getByText("Diminta 1 kg", { exact: true })).toBeVisible();
   await page.getByLabel("Pengantar").fill("Fasya");
   await page.getByRole("button", { name: "Setujui dan siapkan" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, siapkan" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText(
+    /^Setujui permintaan PS-\d{4}-\d{4} dan siapkan kiriman ke Lakuu\?/,
+  );
+  await page.getByRole("alertdialog").getByRole("button", { name: "Ya, setujui" }).click();
   await expect(page.getByText("Permintaan disetujui, kiriman disiapkan.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Permintaan PS-/ })).toBeVisible();
   // Mengubah kiriman dari permintaan: outlet tetap terkunci dan jumlah yang diminta tetap terlihat.
@@ -69,6 +72,12 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
     page.getByText("Diminta 1 kg", { exact: true }).filter({ visible: true }),
   ).toBeVisible();
 
+  // Rincian permintaan yang sudah disetujui kembali ke kirimannya, bukan ke daftar yang menunggu.
+  await page.goto(`/super/stock/requests/${requestId}`);
+  await expect(
+    page.getByRole("link", { name: /^Kiriman SJ-\d{4}-\d{4}$/ }).filter({ visible: true }),
+  ).toBeVisible();
+
   // Outlet melihat permintaannya disetujui, dan aktivitasnya tercatat di riwayat outlet.
   await lakuu.goto(`/outlet/requests/${requestId}`);
   // Setelah disetujui, status permintaan mengikuti kirimannya: baru disiapkan, belum hijau.
@@ -81,11 +90,14 @@ test("admin Lakuu meminta barang, Super Admin menyetujui dengan membuat kiriman"
   await lakuu.goto("/outlet/audit");
   // Riwayat berbentuk tabel; yang dicek hanya yang terlihat.
   await expect(
-    lakuu.getByText("Menyetujui permintaan stok Lakuu").filter({ visible: true }).first(),
+    lakuu
+      .getByText(/^Menyetujui permintaan PS-\d{4}-\d{4} dari Lakuu$/)
+      .filter({ visible: true })
+      .first(),
   ).toBeVisible();
   await expect(
     lakuu
-      .getByText("Meminta barang dari Gudang Pusat untuk Lakuu")
+      .getByText(/^Membuat permintaan PS-\d{4}-\d{4} untuk Lakuu$/)
       .filter({ visible: true })
       .first(),
   ).toBeVisible();

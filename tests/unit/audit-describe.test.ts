@@ -153,7 +153,7 @@ describe("describeAudit", () => {
       },
       lookups,
     );
-    expect(created.title).toBe("Meminta barang dari Gudang Pusat untuk Tostii");
+    expect(created.title).toBe("Membuat permintaan untuk Tostii");
     expect(created.details).toEqual([{ label: "Gula pasir", value: "10 kg" }]);
 
     const approved = describeAudit(
@@ -172,12 +172,12 @@ describe("describeAudit", () => {
           ],
         },
       },
-      lookups,
+      { ...lookups, requests: new Map([["4", "PS-2612-0004"]]) },
     );
-    expect(approved.title).toBe("Menyetujui permintaan stok Tostii");
+    expect(approved.title).toBe("Menyetujui permintaan PS-2612-0004 dari Tostii");
     expect(approved.details).toEqual([
       { label: "Gula pasir", value: "6 kg dari 10 kg" },
-      { label: "Cup 12", value: "Tidak disetujui (diminta 50 pcs)" },
+      { label: "Cup 12", value: "Tidak dikirim (diminta 50 pcs)" },
     ]);
   });
 

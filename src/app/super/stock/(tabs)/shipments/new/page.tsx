@@ -33,7 +33,7 @@ async function NewShipment({
   return (
     <>
       <BackLink href={request ? `/super/stock/requests/${request.id}` : "/super/stock/shipments"}>
-        {request ? "Kembali ke permintaan" : "Semua kiriman"}
+        {request ? `Permintaan ${request.number}` : "Semua kiriman"}
       </BackLink>
       <PageHeader title={request ? "Setujui dan Siapkan" : "Siapkan Kiriman"} />
       <ShipmentForm options={options} initial={null} today={today} request={request} />

@@ -45,10 +45,17 @@ export function RequestDetail({ request, area, justSaved = false }: RequestDetai
 
   return (
     <>
-      <BackLink href={isSuper ? "/super/stock/requests" : "/outlet/requests"}>
-        {/* Daftar Super Admin hanya memuat yang menunggu; daftar outlet memuat riwayatnya juga. */}
-        {isSuper ? "Permintaan menunggu" : "Semua permintaan"}
-      </BackLink>
+      {/* Daftar Super Admin hanya memuat yang menunggu: permintaan yang sudah disetujui dibuka dari
+          kirimannya, jadi kembali ke kiriman itu. Daftar outlet memuat riwayatnya juga. */}
+      {isSuper && request.shipment ? (
+        <BackLink href={`/super/stock/shipments/${request.shipment.id}`}>
+          Kiriman {request.shipment.number}
+        </BackLink>
+      ) : (
+        <BackLink href={isSuper ? "/super/stock/requests" : "/outlet/requests"}>
+          {isSuper ? "Permintaan menunggu" : "Semua permintaan"}
+        </BackLink>
+      )}
       {justSaved ? <FlashToast message="Permintaan terkirim ke Super Admin." /> : null}
       <PageHeader
         title={
@@ -167,7 +174,7 @@ function ApprovedQuantity({ line }: { line: StockRequestDetail["items"][number] 
   if (line.approvedQuantity === null) return null;
   const changed = Number(line.approvedQuantity) !== Number(line.quantity);
   if (Number(line.approvedQuantity) === 0) {
-    return <span className="text-warning">Tidak disetujui</span>;
+    return <span className="text-warning">Tidak dikirim</span>;
   }
   return (
     <span className={cn(changed && "text-warning")}>
