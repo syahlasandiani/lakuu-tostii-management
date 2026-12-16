@@ -7,7 +7,7 @@ import {
   pendingShipmentsUntil,
   setOpeningStock,
   submitDailyCount,
-  warehousesWithoutHistory,
+  warehousesWithoutOpening,
 } from "@/server/services/counts";
 import { getCorrectionCountSheet, getCountSheet } from "@/server/dto/counts";
 import { recalculateFrom } from "@/server/services/recalc";
@@ -366,10 +366,35 @@ describe("Super Admin tidak mengisi rekap stok", () => {
 });
 
 describe("stok awal go-live", () => {
+  it("gudang yang sudah punya mutasi tetap bisa diatur, paling lambat tanggal mutasi pertamanya", async () => {
+    await inRollback(async (tx) => {
+      const { boss, outlet, gula, cup } = await setup(tx);
+      await addPurchaseMovement(tx, {
+        userId: boss.userId,
+        itemId: gula.id,
+        warehouseId: outlet.id,
+        quantity: "4",
+        date: yesterday,
+      });
+      expect((await warehousesWithoutOpening(tx)).find((w) => w.id === outlet.id)).toMatchObject({
+        firstMovement: yesterday,
+      });
+      const entries = [
+        { itemId: gula.id, physicalQuantity: "4" },
+        { itemId: cup.id, physicalQuantity: "0" },
+      ];
+      await expect(
+        setOpeningStock(tx, boss, { warehouseId: outlet.id, date: today, entries }),
+      ).rejects.toMatchObject({ code: "OPENING_AFTER_MOVEMENT" });
+      await setOpeningStock(tx, boss, { warehouseId: outlet.id, date: yesterday, entries });
+      expect((await warehousesWithoutOpening(tx)).map((w) => w.id)).not.toContain(outlet.id);
+    });
+  });
+
   it("hanya untuk gudang tanpa riwayat, semua barang wajib diisi, sisa 0 tanpa mutasi", async () => {
     await inRollback(async (tx) => {
       const { boss, admin, outlet, gula, cup } = await setup(tx);
-      expect((await warehousesWithoutHistory(tx)).map((w) => w.id)).toContain(outlet.id);
+      expect((await warehousesWithoutOpening(tx)).map((w) => w.id)).toContain(outlet.id);
       const base = { warehouseId: outlet.id, date: today };
       await expect(setOpeningStock(tx, admin, { ...base, entries: [] })).rejects.toMatchObject({
         code: "UNAUTHORIZED",
@@ -391,7 +416,7 @@ describe("stok awal go-live", () => {
       const levels = await getStockLevels(tx, outlet.id, today);
       expect(levels.get(gula.id)).toBe("3");
       expect(levels.has(cup.id)).toBe(false);
-      expect((await warehousesWithoutHistory(tx)).map((w) => w.id)).not.toContain(outlet.id);
+      expect((await warehousesWithoutOpening(tx)).map((w) => w.id)).not.toContain(outlet.id);
       await expect(
         setOpeningStock(tx, boss, {
           ...base,

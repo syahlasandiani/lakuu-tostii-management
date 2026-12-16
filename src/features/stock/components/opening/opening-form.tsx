@@ -37,6 +37,9 @@ type OpeningStockFormProps = {
   warehouseName: string;
   items: OpeningItem[];
   today: string;
+  // Tanggal hitung terakhir yang boleh: hari ini, atau tanggal mutasi pertama bila gudang sudah
+  // punya catatan stok (misalnya pembelian Pusat yang dicatat sebelum stok awal).
+  latest: string;
 };
 
 type Sort = "name" | "code" | "category";
@@ -84,11 +87,12 @@ function OpeningStockFormBody({
   warehouseName,
   items,
   today,
+  latest,
   draft,
 }: OpeningStockFormProps & { draft: Draft | null }) {
   const router = useRouter();
   const hasDraft = draft !== null && Object.values(draft.entries).some((e) => e.text.trim() !== "");
-  const [date, setDate] = useState(hasDraft ? draft.date : today);
+  const [date, setDate] = useState(hasDraft && draft.date <= latest ? draft.date : latest);
   const [entries, setEntries] = useState<Record<number, QuantityEntry>>(
     hasDraft ? draft.entries : {},
   );
@@ -139,6 +143,11 @@ function OpeningStockFormBody({
   // Masalah pertama beserta barangnya, supaya halaman bisa langsung menunjuk kolom yang salah.
   function check(): { message: string; item?: OpeningItem } | null {
     if (date > today) return { message: "Tanggal tidak boleh lebih dari hari ini." };
+    if (date > latest) {
+      return {
+        message: `Tanggal hitung paling lambat ${formatDateKey(latest)}, hari pertama ada catatan stok ${warehouseName}.`,
+      };
+    }
     const wrong = items.find((item) => valueOf(item) === null);
     if (wrong) {
       return {
@@ -206,7 +215,7 @@ function OpeningStockFormBody({
             className="h-11 shrink-0 bg-card px-fib-3"
             onClick={() => {
               setEntries({});
-              setDate(today);
+              setDate(latest);
               setRestored(false);
             }}
           >
@@ -242,7 +251,7 @@ function OpeningStockFormBody({
                 id="opening-date"
                 type="date"
                 value={date}
-                max={today}
+                max={latest}
                 onChange={(event) => setDate(event.target.value)}
                 className="h-11 w-full lg:w-48"
               />

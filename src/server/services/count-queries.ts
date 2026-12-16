@@ -3,12 +3,12 @@ import "server-only";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
-import { warehousesWithoutHistory } from "@/server/services/counts";
+import { warehousesWithoutOpening } from "@/server/services/counts";
 
-// Data halaman "Atur stok awal": gudang yang belum punya riwayat dan barang terdaftarnya.
+// Data halaman "Atur stok awal": gudang yang belum punya stok awal dan barang terdaftarnya.
 export async function getOpeningStockForm(tx: Tx, user: UserContext, warehouseId?: number) {
   assertSuperAdmin(user);
-  const warehouses = await warehousesWithoutHistory(tx);
+  const warehouses = await warehousesWithoutOpening(tx);
   const active = warehouses.find((warehouse) => warehouse.id === warehouseId) ?? warehouses[0];
   if (!active) return { warehouses, active: null, items: [] };
   const registered = await tx.warehouseItem.findMany({

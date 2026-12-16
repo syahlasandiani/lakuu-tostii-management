@@ -14,7 +14,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getStockComparison, getSuperStock } from "@/server/dto/stock";
 import { getAverageCosts } from "@/server/services/valuation";
-import { warehousesWithoutHistory } from "@/server/services/counts";
+import { warehousesWithoutOpening } from "@/server/services/counts";
 import { todayKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -34,9 +34,9 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   const active = warehouses.find((item) => String(item.id) === warehouse) ?? warehouses[0];
   // Harga rata-rata dihitung sekali untuk semua lokasi (Tahap 2 #9).
   const costs = await getAverageCosts(db, today);
-  const [stocks, withoutHistory] = await Promise.all([
+  const [stocks, withoutOpening] = await Promise.all([
     Promise.all(warehouses.map((item) => getSuperStock(db, user, item.id, today, costs))),
-    warehousesWithoutHistory(db),
+    warehousesWithoutOpening(db),
   ]);
   // Nilai persediaan per lokasi menurut harga rata-rata, ditulis langsung di pilihan lokasi.
   const locationValues = stocks.map((rows) =>
@@ -47,14 +47,14 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   // Barang stok rendah atau habis di setiap lokasi, untuk lencana pilihan lokasi. Sama dengan isi
   // tabel bila filter "Stok rendah dan habis" dipilih; lokasi tanpa stok awal belum dihitung.
   const restock = warehouses.map((item, index) => {
-    if (withoutHistory.some((entry) => entry.id === item.id)) return { low: 0, out: 0 };
+    if (withoutOpening.some((entry) => entry.id === item.id)) return { low: 0, out: 0 };
     const statuses = toStockRows(stocks[index]).map((row) => row.status);
     return {
       low: statuses.filter((status) => status === "low_stock").length,
       out: statuses.filter((status) => status === "out_of_stock").length,
     };
   });
-  const activeWithoutHistory = withoutHistory.some((item) => item.id === active.id);
+  const activeWithoutOpening = withoutOpening.some((item) => item.id === active.id);
 
   const viewKey = compare ? "compare" : "now";
   const keepView: Record<string, string> = compare ? { view: "compare" } : {};
@@ -72,10 +72,10 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
           <Download className="size-4" aria-hidden />
           Unduh Excel
         </a>
-        {/* Spesifikasi 5.3: hanya muncul selama masih ada gudang tanpa riwayat stok. */}
-        {withoutHistory.length > 0 && !activeWithoutHistory ? (
+        {/* Spesifikasi 5.3: hanya muncul selama masih ada gudang tanpa stok awal. */}
+        {withoutOpening.length > 0 && !activeWithoutOpening ? (
           <Button asChild variant="outline" className="h-11 px-fib-2">
-            <Link href={`/super/stock/opening?warehouse=${withoutHistory[0].id}`}>
+            <Link href={`/super/stock/opening?warehouse=${withoutOpening[0].id}`}>
               <PackagePlus aria-hidden />
               Atur stok awal
             </Link>
@@ -102,7 +102,8 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
                 return {
                   key: String(item.id),
                   label: item.name,
-                  note: locationValues[index] !== 0 ? formatRupiah(locationValues[index]) : undefined,
+                  note:
+                    locationValues[index] !== 0 ? formatRupiah(locationValues[index]) : undefined,
                   href: locationHref(item.id),
                   icon: item.type === "central" ? WarehouseIcon : Store,
                   badge: low + out,
@@ -117,7 +118,8 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
               })}
             />
             <p className="text-sm text-muted-foreground">
-              Total <span className="font-semibold text-foreground">{formatRupiah(totalValue)}</span>
+              Total{" "}
+              <span className="font-semibold text-foreground">{formatRupiah(totalValue)}</span>
             </p>
           </div>
         }
@@ -141,7 +143,7 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
         }
       />
 
-      {activeWithoutHistory ? (
+      {activeWithoutOpening ? (
         <div className="flex flex-col gap-fib-2 rounded-xl bg-latte p-fib-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-start gap-fib-1 text-sm text-latte-foreground">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -169,7 +171,7 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
             initialStatus={initialStatus}
             warehouseId={active.id}
             showValue
-            opened={!activeWithoutHistory}
+            opened={!activeWithoutOpening}
           />
         </>
       )}

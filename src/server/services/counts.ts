@@ -15,7 +15,7 @@ import {
   lockPairs,
   lowestBalanceFrom,
 } from "@/server/services/stock-guard";
-import { previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
+import { fromDbDate, previousDateKey, todayKey, toDbDate, type DateKey } from "@/server/time";
 
 export type CountEntryInput = { itemId: number; physicalQuantity: string };
 
@@ -355,13 +355,28 @@ export async function markHoliday(tx: Tx, user: UserContext, date: DateKey) {
   return session;
 }
 
-// Gudang tanpa riwayat mutasi sama sekali: hanya gudang ini yang boleh diatur stok awalnya.
-export async function warehousesWithoutHistory(tx: Tx) {
-  return tx.warehouse.findMany({
-    where: { stockMovements: { none: {} } },
+// Gudang yang belum punya stok awal. Mutasi yang sudah ada (misalnya pembelian Pusat yang dicatat
+// lebih dulu) tidak menutup jalan: stok awal tetap bisa diatur paling lambat pada tanggal mutasi
+// pertamanya (firstMovement).
+export async function warehousesWithoutOpening(tx: Tx) {
+  const warehouses = await tx.warehouse.findMany({
+    where: { countSessions: { none: { type: "opening" } } },
     orderBy: { id: "asc" },
     select: { id: true, name: true, type: true },
   });
+  if (warehouses.length === 0) return [];
+  const first = await tx.stockMovement.groupBy({
+    by: ["warehouseId"],
+    where: { warehouseId: { in: warehouses.map((warehouse) => warehouse.id) } },
+    _min: { date: true },
+  });
+  const firstById = new Map(
+    first.map((row) => [row.warehouseId, row._min.date ? fromDbDate(row._min.date) : null]),
+  );
+  return warehouses.map((warehouse) => ({
+    ...warehouse,
+    firstMovement: firstById.get(warehouse.id) ?? null,
+  }));
 }
 
 // Stok awal go-live: semua barang terdaftar wajib diisi; sisa 0 tidak membuat mutasi.
@@ -380,15 +395,23 @@ export async function setOpeningStock(
   });
   const pairs = registered.map(({ itemId }) => ({ warehouseId: input.warehouseId, itemId }));
   await lockPairs(tx, pairs);
-  // Spesifikasi 3.5: ditolak bila gudang sudah punya mutasi bertanggal sebelum tanggal stok awal.
-  const earlier = await tx.stockMovement.count({
-    where: { warehouseId: input.warehouseId, date: { lt: toDbDate(input.date) } },
-  });
   // Stok awal hanya sekali per gudang.
   const opened = await tx.countSession.count({
     where: { warehouseId: input.warehouseId, type: "opening" },
   });
-  if (earlier > 0 || opened > 0) throw new BusinessError("WAREHOUSE_HAS_HISTORY");
+  if (opened > 0) throw new BusinessError("WAREHOUSE_HAS_HISTORY");
+  // Spesifikasi 3.5: ditolak bila gudang sudah punya mutasi bertanggal sebelum tanggal stok awal.
+  const earliest = await tx.stockMovement.findFirst({
+    where: { warehouseId: input.warehouseId, date: { lt: toDbDate(input.date) } },
+    orderBy: { date: "asc" },
+    select: { date: true },
+  });
+  if (earliest) {
+    throw new BusinessError(
+      "OPENING_AFTER_MOVEMENT",
+      `Tanggal hitung paling lambat ${formatDateKey(fromDbDate(earliest.date))}, hari pertama ada catatan stok di gudang ini.`,
+    );
+  }
   await validateEntries(tx, input.warehouseId, input.entries);
   const filled = new Set(input.entries.map((entry) => entry.itemId));
   if (registered.length === 0 || registered.some(({ itemId }) => !filled.has(itemId))) {

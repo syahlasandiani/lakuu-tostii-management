@@ -65,8 +65,9 @@ export const errorMessages = {
     "Ada sisa di gudang yang lebih banyak dari catatan. Periksa lagi sebelum mengirim.",
   HOLIDAY_REJECTED: "Tanggal ini sudah ada data terisi, jadi tidak bisa ditandai libur.",
   OPENING_INCOMPLETE: "Hitung semua barang sebelum menyimpan stok awal.",
-  WAREHOUSE_HAS_HISTORY:
-    "Gudang ini sudah punya riwayat stok sebelum tanggal tersebut, jadi tidak bisa dijadikan stok awal.",
+  WAREHOUSE_HAS_HISTORY: "Stok awal gudang ini sudah tercatat, jadi tidak bisa diatur ulang.",
+  OPENING_AFTER_MOVEMENT:
+    "Gudang ini sudah punya catatan stok sebelum tanggal tersebut. Pilih tanggal yang lebih awal.",
   DAY_IS_HOLIDAY: "Tanggal ini ditandai libur, jadi tidak ada isian yang perlu dikirim.",
   CONFIRM_CANCEL_HOLIDAY: "Tanggal ini ditandai libur. Simpan tetap dan batalkan status libur?",
   REASON_REQUIRED: "Tulis alasan singkat. Perubahan ini tercatat di log.",

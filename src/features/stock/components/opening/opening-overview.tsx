@@ -11,7 +11,7 @@ import { db } from "@/server/db";
 import { getOpeningStockForm } from "@/server/services/count-queries";
 import { todayKey } from "@/server/time";
 
-// Stok awal go-live: hanya untuk gudang yang belum punya riwayat stok sama sekali.
+// Stok awal go-live: hanya untuk gudang yang belum punya stok awal.
 export async function OpeningStockOverview({
   searchParams,
 }: {
@@ -20,6 +20,7 @@ export async function OpeningStockOverview({
   const user = await requirePageUser("super_admin");
   const { warehouse } = await searchParams;
   const data = await getOpeningStockForm(db, user, Number(warehouse) || undefined);
+  const today = todayKey();
 
   if (!data.active) {
     return (
@@ -52,7 +53,12 @@ export async function OpeningStockOverview({
         warehouseId={data.active.id}
         warehouseName={data.active.name}
         items={data.items}
-        today={todayKey()}
+        today={today}
+        latest={
+          data.active.firstMovement !== null && data.active.firstMovement < today
+            ? data.active.firstMovement
+            : today
+        }
       />
     </>
   );

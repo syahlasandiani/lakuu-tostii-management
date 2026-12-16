@@ -16,7 +16,7 @@ import { formatClock, formatDateKey, formatMonth, formatUnit } from "@/lib/forma
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getStocktakeSheet } from "@/server/dto/counts";
-import { warehousesWithoutHistory } from "@/server/services/counts";
+import { warehousesWithoutOpening } from "@/server/services/counts";
 import { isMonthClosed } from "@/server/services/periods";
 import { listStocktakes } from "@/server/services/stocktakes";
 import { fromDbDate, isValidDateKey, todayKey, type DateKey } from "@/server/time";
@@ -46,7 +46,7 @@ export async function StocktakeOverview({
       select: { date: true },
     }),
     isMonthClosed(db, date),
-    warehousesWithoutHistory(db),
+    warehousesWithoutOpening(db),
   ]);
   const items: CountItem[] = sheet.items.map((row) => ({
     itemId: row.itemId,
@@ -70,7 +70,7 @@ export async function StocktakeOverview({
       {!opening || fromDbDate(opening.date) > date ? (
         <SectionCard title={title}>
           <EmptyState plain icon={Warehouse} title="Stok awal Pusat belum tercatat">
-            {/* Halaman Stok awal hanya memuat gudang tanpa riwayat stok. */}
+            {/* Halaman Stok awal hanya memuat gudang yang belum punya stok awal. */}
             {emptyWarehouses.some((warehouse) => warehouse.id === sheet.warehouseId) ? (
               <Button asChild variant="outline" className="h-11 px-fib-3">
                 <Link href={`/super/stock/opening?warehouse=${sheet.warehouseId}`}>
