@@ -68,7 +68,8 @@ export async function saveShipmentAction(
       await db.$transaction((tx) => updateShipment(tx, user, shipmentId.data, input), {
         timeout: 20_000,
       });
-      destination = `/super/stock/shipments/${shipmentId.data}`;
+      revalidatePath("/", "layout");
+      destination = `/super/stock/shipments/${shipmentId.data}?saved=updated`;
     } else {
       const shipment = await db.$transaction(
         (tx) => createShipment(tx, user, input, { requestId: requestId?.data }),

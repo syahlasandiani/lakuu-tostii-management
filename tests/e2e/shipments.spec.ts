@@ -117,8 +117,10 @@ test("isian kiriman yang belum disimpan tidak hilang tanpa peringatan", async ({
   const confirmEdit = page.getByRole("alertdialog");
   await expect(confirmEdit).toContainText("Simpan perubahan kiriman ke Tostii?");
   await confirmEdit.getByRole("button", { name: "Ya, simpan" }).click();
-  await expect(page).toHaveURL(/\/super\/stock\/shipments\/\d+$/);
+  await expect(page).toHaveURL(/\/super\/stock\/shipments\/\d+(\?saved=updated)?$/);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByText("Perubahan tersimpan.")).toBeVisible();
+  await expect(page.getByRole("main").filter({ visible: true })).toContainText("2 kg");
 });
 
 test("halaman pengiriman tidak bisa digeser ke samping", async ({ page }) => {

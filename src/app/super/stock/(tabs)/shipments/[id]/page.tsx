@@ -22,7 +22,9 @@ async function Detail({ params, searchParams }: PageProps<"/super/stock/shipment
       ? "Permintaan disetujui, kiriman disiapkan."
       : query.saved === "1"
         ? "Pengiriman tersimpan."
-        : null;
+        : query.saved === "updated"
+          ? "Perubahan tersimpan."
+          : null;
   return <ShipmentDetail shipment={shipment} flash={flash} />;
 }
 
