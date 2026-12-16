@@ -69,7 +69,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   expect(response.headers()["content-type"]).toMatch(/^image\//);
 
   // Barang untuk Tostii menjadi kiriman yang langsung dikirim; admin Tostii memeriksa lalu menekan Diterima.
-  const delivery = page.getByRole("link", { name: /Ke Tostii/ });
+  const delivery = page.getByRole("link", { name: /^Kiriman SJ-.* ke Tostii/ });
   await expect(delivery).toContainText("Dikirim");
   const href = await delivery.getAttribute("href");
   const tostii = await (await browser.newContext()).newPage();
@@ -82,7 +82,9 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   // Penerimaan selesai: arsip tanda tangan tampil di rincian kiriman yang sama.
   await expect(tostii.getByRole("img", { name: "Tanda tangan Budi" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("link", { name: /Ke Tostii/ })).toContainText("Diterima");
+  await expect(page.getByRole("link", { name: /^Kiriman SJ-.* ke Tostii/ })).toContainText(
+    "Diterima",
+  );
 
   // Ubah pembelian: barang ke Tostii sudah diterima, jadi barang dan jumlahnya terkunci; harganya
   // tetap boleh dibetulkan.
@@ -90,6 +92,13 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(page.getByLabel("Jumlah baris 2")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Hapus barang baris 2" })).toBeDisabled();
   await expect(page.getByLabel("Harga total baris 2")).toBeEnabled();
+  // Outlet yang sudah menerima tetap tampil di pilihan gudang baris baru, tetapi tidak bisa dipilih.
+  await page.getByRole("button", { name: "Tambah barang" }).click();
+  await chooseItem(page, "Barang baris 3", "UHT");
+  await page.getByLabel("Gudang tujuan baris 3").click();
+  await expect(page.getByRole("option", { name: "Tostii · sudah diterima" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Hapus barang baris 3" }).click();
   // Belum ada yang diubah: tidak ada yang perlu disimpan.
   await expect(page.getByRole("button", { name: "Simpan perubahan" })).toBeDisabled();
   await page.getByLabel("Catatan").fill("Nota dibetulkan");

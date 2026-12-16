@@ -70,63 +70,6 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
         ]}
       />
 
-      {purchase.shipments.length > 0 ? (
-        <SectionCard title="Kiriman ke outlet">
-          <ul className="flex flex-col">
-            {purchase.shipments.map((shipment) => (
-              <li key={shipment.id} className="border-b last:border-0">
-                <Link
-                  href={`/super/stock/shipments/${shipment.id}`}
-                  className="flex items-center justify-between gap-fib-2 py-fib-2"
-                >
-                  <span className="flex flex-wrap items-center gap-fib-1">
-                    <span className="font-medium">Ke {shipment.destination}</span>
-                    <ShipmentStatusBadge status={shipment.status} />
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      ) : null}
-
-      <SectionCard title="Nota">
-        <ul className="grid gap-fib-2 sm:grid-cols-2 xl:grid-cols-3">
-          {purchase.receipts.map((receipt, index) => (
-            <li key={receipt.id}>
-              <a
-                href={`/api/receipts/${receipt.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="group flex flex-col overflow-hidden rounded-lg border transition-colors duration-150 ease-out hover:border-foreground/25"
-              >
-                <span className="flex h-44 items-center justify-center bg-surface text-muted-foreground">
-                  {receipt.isPdf ? (
-                    <FileText className="size-8" aria-hidden />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element -- dialirkan lewat server khusus Super Admin
-                    <img
-                      src={`/api/receipts/${receipt.id}`}
-                      alt={`Nota ${index + 1}, ${formatRupiah(Number(receipt.amount))}`}
-                      className="size-full object-cover"
-                    />
-                  )}
-                </span>
-                <span className="flex items-center justify-between gap-fib-1 p-fib-2 text-sm">
-                  <span className="truncate text-muted-foreground group-hover:text-foreground">
-                    {receipt.fileName}
-                  </span>
-                  <span className="shrink-0 font-medium">
-                    {formatRupiah(Number(receipt.amount))}
-                  </span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </SectionCard>
-
       <SectionCard title="Barang">
         <table className="w-full table-fixed border-collapse">
           <colgroup>
@@ -191,6 +134,64 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
           </tbody>
         </table>
       </SectionCard>
+      <SectionCard title="Nota">
+        <ul className="grid gap-fib-2 sm:grid-cols-3 xl:grid-cols-4">
+          {purchase.receipts.map((receipt, index) => (
+            <li key={receipt.id}>
+              <a
+                href={`/api/receipts/${receipt.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="group flex flex-col overflow-hidden rounded-lg border transition-colors duration-150 ease-out hover:border-foreground/25"
+              >
+                <span className="flex h-28 items-center justify-center bg-surface text-muted-foreground">
+                  {receipt.isPdf ? (
+                    <FileText className="size-8" aria-hidden />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element -- dialirkan lewat server khusus Super Admin
+                    <img
+                      src={`/api/receipts/${receipt.id}`}
+                      alt={`Nota ${index + 1}, ${formatRupiah(Number(receipt.amount))}`}
+                      className="size-full object-cover"
+                    />
+                  )}
+                </span>
+                <span className="flex items-center justify-between gap-fib-1 p-fib-2 text-sm">
+                  <span className="truncate text-muted-foreground group-hover:text-foreground">
+                    {receipt.fileName}
+                  </span>
+                  <span className="shrink-0 font-medium">
+                    {formatRupiah(Number(receipt.amount))}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+
+      {purchase.shipments.length > 0 ? (
+        <SectionCard title="Kiriman ke outlet">
+          <ul className="flex flex-col">
+            {purchase.shipments.map((shipment) => (
+              <li key={shipment.id} className="border-b last:border-0">
+                <Link
+                  href={`/super/stock/shipments/${shipment.id}`}
+                  className="flex items-center justify-between gap-fib-2 py-fib-2"
+                >
+                  <span className="flex flex-wrap items-center gap-fib-1">
+                    <span className="font-medium">
+                      Kiriman {shipment.number} ke {shipment.destination}
+                    </span>
+                    <ShipmentStatusBadge status={shipment.status} />
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      ) : null}
     </>
   );
 }

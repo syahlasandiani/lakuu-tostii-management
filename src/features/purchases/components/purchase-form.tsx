@@ -597,17 +597,6 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                   <FieldError id={ids.item} message={errorOf(ids.item)} />
                   {row.received ? <StatusBadge tone="done" label="Diterima" /> : null}
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  className="size-11 md:col-start-4 md:row-start-1"
-                  aria-label={`Hapus barang baris ${index + 1}`}
-                  disabled={items.length === 1 || row.received}
-                  onClick={() => removeItem(index)}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-1">
                   <Select
                     id={ids.warehouse}
@@ -620,17 +609,19 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     <option value="" disabled>
                       Pilih gudang
                     </option>
+                    {/* Outlet yang sudah menerima barang pembelian ini tetap tampil, tetapi tidak
+                        bisa dipilih untuk baris baru, supaya tidak hilang tanpa alasan. */}
                     {options.warehouses
-                      .filter(
-                        (warehouse) =>
-                          item?.warehouseIds.includes(warehouse.id) &&
-                          (row.received || !receivedWarehouses.has(String(warehouse.id))),
-                      )
-                      .map((warehouse) => (
-                        <option key={warehouse.id} value={warehouse.id}>
-                          {warehouse.name}
-                        </option>
-                      ))}
+                      .filter((warehouse) => item?.warehouseIds.includes(warehouse.id))
+                      .map((warehouse) => {
+                        const locked =
+                          !row.received && receivedWarehouses.has(String(warehouse.id));
+                        return (
+                          <option key={warehouse.id} value={warehouse.id} disabled={locked}>
+                            {locked ? `${warehouse.name} · sudah diterima` : warehouse.name}
+                          </option>
+                        );
+                      })}
                   </Select>
                   <FieldError id={ids.warehouse} message={errorOf(ids.warehouse)} />
                 </div>
@@ -712,6 +703,18 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     </p>
                   ) : null}
                 </div>
+                {/* Terakhir di urutan Tab (sesudah semua kolom baris ini); letaknya tetap di kanan atas. */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  className="size-11 md:col-start-4 md:row-start-1"
+                  aria-label={`Hapus barang baris ${index + 1}`}
+                  disabled={items.length === 1 || row.received}
+                  onClick={() => removeItem(index)}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
               </li>
             );
           })}

@@ -5,6 +5,7 @@ import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
 import { priceIncrease } from "@/lib/price-alert";
+import { shipmentNumber } from "@/lib/shipment-number";
 import { averagePurchasePrices, lastPurchasePrices, unitPriceOf } from "@/server/services/prices";
 import { displayStatus, type ShipmentDisplayStatus } from "@/server/services/shipment-queries";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
@@ -110,7 +111,7 @@ export type PurchaseDetail = {
     expiresOn: DateKey | null;
   }[];
   // Kiriman ke outlet yang dibuat dari pembelian ini, beserta statusnya.
-  shipments: { id: number; destination: string; status: ShipmentDisplayStatus }[];
+  shipments: { id: number; number: string; destination: string; status: ShipmentDisplayStatus }[];
   // Outlet yang barangnya sudah diterima: di form ubah, barang dan jumlahnya terkunci.
   receivedWarehouseIds: number[];
   totalAmount: string;
@@ -191,6 +192,7 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
     items,
     shipments: purchase.shipments.map((shipment) => ({
       id: shipment.id,
+      number: shipmentNumber(shipment.id, shipment.createdAt),
       destination: shipment.toWarehouse.name,
       status: displayStatus(shipment),
     })),
