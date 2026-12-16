@@ -199,6 +199,11 @@ export function CountCorrection({
                 key={item.code}
                 difference={central}
                 usageHint={!central}
+                previous={
+                  changedCodes.has(item.code)
+                    ? `semula ${item.submitted === null ? "ikut catatan" : formatQuantity(item.submitted, item.baseUnit)}`
+                    : undefined
+                }
                 item={item}
                 entry={entries[item.code] ?? emptyEntry}
                 disabled={pending}

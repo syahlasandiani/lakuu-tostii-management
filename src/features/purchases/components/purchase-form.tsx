@@ -249,7 +249,11 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   function removeItem(index: number) {
     const neighbor = items[index + 1] ?? items[index - 1];
     if (neighbor)
-      focusAfterRender(fieldId.item(neighbor.key), fieldId.total(neighbor.key), "purchase-add-item");
+      focusAfterRender(
+        fieldId.item(neighbor.key),
+        fieldId.total(neighbor.key),
+        "purchase-add-item",
+      );
     setItems((current) => current.filter((_, other) => other !== index));
   }
 

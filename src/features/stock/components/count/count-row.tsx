@@ -23,7 +23,7 @@ export const countGrid =
 // latar krem dan tanda centang di ikonnya; centang memantul hanya bila baru saja diketik (bukan
 // isian yang dipulihkan saat halaman dibuka).
 export function CountRow(props: CountRowProps) {
-  const { item, entry } = props;
+  const { item, entry, previous } = props;
   const ready = resolveEntry(item, entry).kind === "ready";
   const expected = formatQuantity(item.expected, item.baseUnit);
   const [typed, setTyped] = useState(false);
@@ -37,7 +37,7 @@ export function CountRow(props: CountRowProps) {
       className={cn(
         "grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-fib-2 gap-y-fib-1 border-b py-fib-2 transition-colors duration-200 ease-out last:border-0 md:py-fib-1",
         countGrid,
-        ready && "bg-cream",
+        previous ? "bg-warning-strong/12" : ready && "bg-cream",
       )}
     >
       <div className="flex min-w-0 items-center gap-fib-2">
@@ -46,7 +46,8 @@ export function CountRow(props: CountRowProps) {
           {ready ? (
             <span
               className={cn(
-                "absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-success text-white ring-2 ring-cream",
+                "absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-success text-white ring-2",
+                previous ? "ring-card" : "ring-cream",
                 typed && "animate-pop",
               )}
               aria-hidden
@@ -66,7 +67,16 @@ export function CountRow(props: CountRowProps) {
         <span className="sr-only">Tercatat </span>
         {expected}
       </p>
-      <CountInput {...props} onChange={onChange} />
+      {previous ? (
+        <div className="flex flex-col gap-1">
+          <CountInput {...props} onChange={onChange} />
+          <p id={`${countInputId(item)}-previous`} className="text-xs text-warning">
+            {previous}
+          </p>
+        </div>
+      ) : (
+        <CountInput {...props} onChange={onChange} />
+      )}
       <div
         id={`${countInputId(item)}-feedback`}
         className="col-span-2 min-w-0 empty:hidden md:col-span-1 md:empty:block"

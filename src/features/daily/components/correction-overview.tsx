@@ -17,7 +17,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCorrectionCountSheet } from "@/server/dto/counts";
 import { isMonthClosed } from "@/server/services/periods";
-import { clockKey, isValidDateKey, todayKey, type DateKey } from "@/server/time";
+import { clockKey, fromDbDate, isValidDateKey, todayKey, type DateKey } from "@/server/time";
 
 // Koreksi rekap stok satu outlet pada satu tanggal oleh Super Admin (spesifikasi 3.8 dan 5.3).
 // Super Admin tidak mengisi rekap: hanya laporan yang sudah dikirim yang bisa dikoreksi, dan libur
@@ -30,11 +30,6 @@ export async function CorrectionOverview({
   const user = await requirePageUser("super_admin");
   const [{ warehouseId }, query] = await Promise.all([params, searchParams]);
   const today = todayKey();
-  const date = (
-    typeof query.date === "string" && isValidDateKey(query.date) && query.date <= today
-      ? query.date
-      : today
-  ) as DateKey;
   const outlets = await db.warehouse.findMany({
     where: { type: "outlet" },
     orderBy: { id: "asc" },
@@ -42,6 +37,13 @@ export async function CorrectionOverview({
   });
   const outlet = outlets.find((item) => String(item.id) === warehouseId);
   if (!outlet) notFound();
+  // Tanpa tanggal di alamat, halaman dibuka pada laporan terakhir yang sudah dikirim outlet ini
+  // (laporan hari ini baru masuk menjelang tutup), atau hari ini bila belum pernah ada laporan.
+  const date = (
+    typeof query.date === "string" && isValidDateKey(query.date) && query.date <= today
+      ? query.date
+      : await latestReportDate(outlet.id, today)
+  ) as DateKey;
   const [sheet, closed] = await Promise.all([
     getCorrectionCountSheet(db, user, outlet.id, date),
     isMonthClosed(db, date),
@@ -149,4 +151,13 @@ export async function CorrectionOverview({
       )}
     </>
   );
+}
+
+async function latestReportDate(warehouseId: number, today: DateKey): Promise<DateKey> {
+  const latest = await db.countSession.findFirst({
+    where: { warehouseId, type: "daily", status: "completed" },
+    orderBy: { date: "desc" },
+    select: { date: true },
+  });
+  return latest ? fromDbDate(latest.date) : today;
 }

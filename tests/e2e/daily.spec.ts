@@ -27,6 +27,8 @@ test("Super Admin melihat status rekap dan mengoreksi rekap stok", async ({ page
   await expect(page.getByText(/^Terkirim · \d{2}\.\d{2}$/)).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Gula pasir").fill("2");
+  // Baris yang diubah menyebut angka kiriman karyawan.
+  await expect(page.getByText("semula 1 kg", { exact: true })).toBeVisible();
   // Perubahan ditinjau dulu di jendela, sekaligus menulis alasannya.
   await page.getByRole("button", { name: "Tinjau koreksi" }).click();
   const review = page.getByRole("dialog", { name: "Simpan koreksi?" });
@@ -36,6 +38,22 @@ test("Super Admin melihat status rekap dan mengoreksi rekap stok", async ({ page
   await expect(
     page.getByText("Rekap stok dikoreksi dan barang terpakai dihitung ulang."),
   ).toBeVisible();
+});
+
+test("Rekap Outlet dibuka pada laporan terakhir dan tanggal bisa dipilih dari kalender", async ({
+  page,
+}) => {
+  const outlet = freshOutlet();
+  await signIn(page, SUPER);
+  // Tanpa tanggal di alamat: laporan terakhir yang sudah dikirim (rekap hari ini dari counts.spec).
+  await page.goto(`/super/stock/counts/${outlet.id}`);
+  await expect(page.getByText(/^Terkirim · \d{2}\.\d{2}$/)).toBeVisible();
+
+  // Tanggal di tengah pemilih hari membuka kalender; memilih tanggal berpindah ke tanggal itu.
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: /^Pilih tanggal \(/ })).toBeVisible();
+  await page.locator('input[type="date"]').fill("2026-11-02", { force: true });
+  await expect(page).toHaveURL(new RegExp(`/super/stock/counts/${outlet.id}\\?date=2026-11-02$`));
 });
 
 test("halaman harian Super Admin tidak bisa digeser ke samping", async ({ page }) => {

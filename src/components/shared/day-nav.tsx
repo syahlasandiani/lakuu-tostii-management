@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
+import { DayPickerButton } from "@/components/shared/day-picker-button";
 
 import { formatDateKey, weekdayOfKey } from "@/lib/format";
 import { nextDateKey, previousDateKey, todayKey, type DateKey } from "@/server/time";
@@ -7,7 +9,8 @@ import { nextDateKey, previousDateKey, todayKey, type DateKey } from "@/server/t
 const arrowClass =
   "flex size-11 shrink-0 items-center justify-center text-foreground transition-colors hover:bg-surface";
 
-// Pemilih hari: panah hari sebelumnya dan sesudahnya, bentuknya sama dengan pemilih bulan.
+// Pemilih hari: panah hari sebelumnya dan sesudahnya, bentuknya sama dengan pemilih bulan;
+// tanggal di tengah membuka kalender untuk lompat jauh.
 // Hari yang belum datang tidak bisa dipilih. Parameter lain ikut dibawa lewat `hidden`.
 export function DayNav({
   action,
@@ -21,6 +24,7 @@ export function DayNav({
   const href = (target: string) => `${action}?${new URLSearchParams({ ...hidden, date: target })}`;
   const previous = previousDateKey(date);
   const next = nextDateKey(date);
+  const today = todayKey();
 
   return (
     <nav
@@ -34,11 +38,14 @@ export function DayNav({
       >
         <ChevronLeft className="size-5" aria-hidden />
       </Link>
-      <span className="inline-flex min-w-56 items-center justify-center gap-fib-1 self-stretch border-x px-fib-3 text-sm font-medium">
-        <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
-        {weekdayOfKey(date)}, {formatDateKey(date)}
-      </span>
-      {next <= todayKey() ? (
+      <DayPickerButton
+        action={action}
+        date={date}
+        max={today}
+        label={`${weekdayOfKey(date)}, ${formatDateKey(date)}`}
+        hidden={hidden}
+      />
+      {next <= today ? (
         <Link
           href={href(next)}
           aria-label={`Hari berikutnya (${formatDateKey(next)})`}

@@ -5,7 +5,7 @@ import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 
-// Menu Stok › Koreksi Rekap: langsung membuka rekap outlet pertama hari ini.
+// Menu Rekap Stok › Rekap Outlet: langsung membuka outlet pertama pada laporan terakhirnya.
 export default function CountsIndexPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>

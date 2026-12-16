@@ -41,6 +41,9 @@ export type CountRowProps = {
   // Koreksi Super Admin: pemakaian tidak biasa (aturan lonceng) ditandai di kolom Terpakai, supaya
   // "Periksa" dari lonceng langsung terlihat barangnya.
   usageHint?: boolean;
+  // Koreksi Super Admin: angka kiriman karyawan untuk baris yang diubah ("semula 2 kg"), supaya
+  // barang yang sudah dikoreksi terlihat di daftar dan angka aslinya tidak hilang dari layar.
+  previous?: string;
 };
 
 export const countInputId = (item: CountItem) => `count-${item.code}`;
@@ -52,6 +55,7 @@ export function CountInput({
   disabled,
   readOnly = false,
   onChange,
+  previous,
   className,
 }: CountRowProps & { className?: string }) {
   const invalid = resolveEntry(item, entry).kind === "invalid";
@@ -68,7 +72,7 @@ export function CountInput({
         // Terkunci dan kosong berarti sama dengan catatan: angka tercatat tampil samar.
         placeholder={readOnly ? String(item.expected).replace(".", ",") : undefined}
         aria-invalid={invalid}
-        aria-describedby={`${countInputId(item)}-unit ${countInputId(item)}-expected ${countInputId(item)}-feedback`}
+        aria-describedby={`${countInputId(item)}-unit ${countInputId(item)}-expected ${countInputId(item)}-feedback${previous ? ` ${countInputId(item)}-previous` : ""}`}
         onChange={(event) => onChange({ text: event.target.value })}
         onBlur={() => {
           if (!readOnly) onChange({ text: rewriteQuantity(entry.text) });
