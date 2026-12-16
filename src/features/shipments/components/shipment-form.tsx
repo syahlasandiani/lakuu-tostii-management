@@ -435,10 +435,15 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Siapkan kiriman ke {destination?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {initial
+                ? `Simpan perubahan kiriman ke ${destination?.name}?`
+                : `Siapkan kiriman ke ${destination?.name}?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Stok Gudang Pusat langsung berkurang. Barang berangkat setelah Anda menekan Kirim di
-              rincian kiriman.
+              {initial
+                ? "Stok Gudang Pusat disesuaikan dengan jumlah baru."
+                : "Stok Gudang Pusat langsung berkurang. Barang berangkat setelah Anda menekan Kirim di rincian kiriman."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm">
@@ -471,7 +476,7 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
-            <Button onClick={submit}>Ya, siapkan</Button>
+            <Button onClick={submit}>{initial ? "Ya, simpan" : "Ya, siapkan"}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
