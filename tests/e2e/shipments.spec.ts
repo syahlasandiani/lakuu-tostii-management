@@ -80,8 +80,14 @@ test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }) => {
   await fillShipment(page, "Tostii", "1");
   await expect(page.getByText(/Kiriman disiapkan/)).toBeVisible();
   await page.getByRole("button", { name: "Batalkan" }).click();
+  const dialog = page.getByRole("alertdialog");
+  // Dialog menyebut kiriman yang dibatalkan dan akibatnya pada stok Pusat.
+  await expect(dialog.getByRole("heading")).toHaveText(
+    /^Batalkan kiriman SJ-\d{4}-\d{4} ke Tostii\?$/,
+  );
+  await expect(dialog.getByText("1 barang kembali ke stok Gudang Pusat.")).toBeVisible();
   await page.getByLabel("Alasan pembatalan").fill("Salah outlet tujuan");
-  await page.getByRole("button", { name: "Batalkan pengiriman" }).click();
+  await page.getByRole("button", { name: "Batalkan kiriman" }).click();
   // Kiriman yang dibatalkan tidak dihapus (Tahap 1 #4): tetap di rinciannya dengan status dan alasan.
   await expect(page).toHaveURL(/\/super\/stock\/shipments\/\d+$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Dibatalkan");

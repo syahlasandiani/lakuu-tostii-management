@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelHolidayAction } from "@/features/stock/actions";
 import { ButtonStatus } from "@/components/shared/button-status";
+import { formatDateKey } from "@/lib/format";
 
 export function CancelHolidayButton({
   warehouseId,
@@ -78,7 +79,9 @@ export function CancelHolidayButton({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Batalkan libur {outletName}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Batalkan libur {outletName}, {formatDateKey(date)}?
+            </AlertDialogTitle>
           </AlertDialogHeader>
           <div className="flex flex-col gap-fib-2 py-fib-1">
             <Field label="Alasan pembatalan" htmlFor="cancel-holiday-reason">
@@ -95,9 +98,9 @@ export function CancelHolidayButton({
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Kembali</AlertDialogCancel>
-            <Button disabled={pending} onClick={submit}>
+            <Button variant="destructive" disabled={pending} onClick={submit}>
               <ButtonStatus pending={pending} pendingLabel="Membatalkan...">
-                Ya, batalkan libur
+                Batalkan libur
               </ButtonStatus>
             </Button>
           </AlertDialogFooter>

@@ -11,6 +11,7 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -22,7 +23,20 @@ import { ButtonStatus } from "@/components/shared/button-status";
 
 // Pembatalan menghapus perpindahan stok, tetapi surat jalannya tetap ada dengan status Dibatalkan;
 // alasan wajib dan tercatat di log perubahan.
-export function CancelShipmentButton({ shipmentId }: { shipmentId: number }) {
+export function CancelShipmentButton({
+  shipmentId,
+  number,
+  destination,
+  itemCount,
+  requestNumber,
+}: {
+  shipmentId: number;
+  number: string;
+  destination: string;
+  itemCount: number;
+  // Nomor permintaan outlet bila kiriman ini dibuat dari permintaan; permintaan itu dibuka lagi.
+  requestNumber: string | null;
+}) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +74,13 @@ export function CancelShipmentButton({ shipmentId }: { shipmentId: number }) {
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>Batalkan pengiriman ini?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Batalkan kiriman {number} ke {destination}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {itemCount} barang kembali ke stok Gudang Pusat.
+              {requestNumber ? ` Permintaan ${requestNumber} kembali menunggu persetujuan.` : null}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <Field label="Alasan pembatalan" htmlFor="cancel-reason">
             <Input
@@ -87,14 +107,14 @@ export function CancelShipmentButton({ shipmentId }: { shipmentId: number }) {
                 startTransition(async () => {
                   const result = await cancelShipmentAction(shipmentId, reason);
                   if (result.ok) {
-                    toast.success("Pengiriman dibatalkan.");
+                    toast.success("Kiriman dibatalkan.");
                     setOpen(false);
                   } else setError(result.message);
                 });
               }}
             >
               <ButtonStatus pending={pending} pendingLabel="Membatalkan...">
-                Batalkan pengiriman
+                Batalkan kiriman
               </ButtonStatus>
             </Button>
           </AlertDialogFooter>

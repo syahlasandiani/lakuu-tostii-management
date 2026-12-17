@@ -21,7 +21,8 @@ export function SummaryStrip({ label, items }: { label: string; items: SummaryIt
         "grid divide-x",
         items.length === 2 && "grid-cols-2",
         items.length === 3 && "grid-cols-3",
-        items.length >= 4 && "grid-cols-4",
+        items.length === 4 && "grid-cols-4",
+        items.length >= 5 && "grid-cols-5",
       )}
     >
       {items.map((item) => (
@@ -29,7 +30,8 @@ export function SummaryStrip({ label, items }: { label: string; items: SummaryIt
           <p className="text-sm text-muted-foreground">{item.label}</p>
           <p
             className={cn(
-              "text-xl font-semibold",
+              // Lima angka sebaris: huruf sedikit lebih kecil supaya angka jutaan tidak bertabrakan.
+              items.length >= 5 ? "text-lg font-semibold" : "text-xl font-semibold",
               item.tone === "warning" && "text-warning",
               item.tone === "danger" && "text-destructive",
               item.tone === "muted" && "text-muted-foreground",

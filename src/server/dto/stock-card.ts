@@ -32,6 +32,8 @@ export type StockCardSummaryRow = {
   // Nilai rupiah menurut harga rata-rata tertimbang (Tahap 2 #9): stok awal memakai rata-rata
   // sehari sebelum rentang, sisanya rata-rata pada akhir rentang. null bila barang belum berharga.
   openingValue: string | null;
+  inValue: string | null;
+  outValue: string | null;
   usageValue: string | null;
   wasteValue: string | null;
   closingValue: string | null;
@@ -150,6 +152,8 @@ export async function getStockCardSummary(
       usage: usage.toString(),
       waste: waste.toString(),
       openingValue: valueText(item.id, openingDate, opening),
+      inValue: valueText(item.id, to, totalIn),
+      outValue: valueText(item.id, to, totalOut),
       usageValue: valueText(item.id, to, usage),
       wasteValue: valueText(item.id, to, waste),
       closingValue: valueText(item.id, to, closing),

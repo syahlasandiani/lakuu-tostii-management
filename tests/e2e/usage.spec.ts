@@ -15,8 +15,13 @@ test("Super Admin melihat pemakaian (kartu stok) per gudang dan per bulan", asyn
   await warehouses.getByRole("link", { name: /Tostii/ }).click();
   await expect(page).toHaveURL(/\/super\/stock\/usage\?.*warehouse=2/);
 
-  await expect(page.getByRole("columnheader", { name: "Stok awal" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Stok akhir" })).toBeVisible();
+  // Stok awal dan akhir bulan bertanggal, supaya tidak tertukar dengan stok awal go-live.
+  await expect(page.getByRole("columnheader", { name: /^Stok 1 \w+$/ })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /^Stok \d+ \w+$/ })).toHaveCount(2);
+  const strip = page.getByRole("region", { name: /^Nilai persediaan/ });
+  for (const label of ["Masuk", "Pemakaian", "Keluar lainnya"]) {
+    await expect(strip.getByText(label, { exact: true })).toBeVisible();
+  }
   await expectNoHorizontalScroll(page);
 
   // Satu barang: rincian mutasi dengan stok sesudahnya, lalu kembali ke semua barang.
@@ -25,7 +30,7 @@ test("Super Admin melihat pemakaian (kartu stok) per gudang dan per bulan", asyn
     .first()
     .click();
   await expect(page).toHaveURL(/item=\d+/);
-  await expect(page.getByText("Stok awal").first()).toBeVisible();
+  await expect(page.getByText("Sisa dari bulan sebelumnya")).toBeVisible();
   await chooseOption(page.getByLabel("Pilih barang"), "Semua barang");
   await expect(page).not.toHaveURL(/item=\d/);
 

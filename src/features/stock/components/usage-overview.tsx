@@ -13,7 +13,13 @@ import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Select } from "@/components/shared/select";
 import { SummaryStrip } from "@/components/shared/summary-strip";
 import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/table-styles";
-import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import {
+  formatDateKey,
+  formatDayMonthKey,
+  formatQuantity,
+  formatRupiah,
+  formatUnit,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CloseMonthButton } from "@/features/stock/components/close-month-button";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -166,13 +172,17 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
         }
       />
 
-      {card ? null : <UsageValueStrip rows={summary} periodLabel={period.label} />}
+      {card ? null : (
+        <UsageValueStrip rows={summary} periodLabel={period.label} from={from} to={to} />
+      )}
 
       {card ? (
         <StockCardLedger card={card} periodLabel={period.label} filter={itemFilter} />
       ) : (
         <StockCardSummary
           rows={summary}
+          from={from}
+          to={to}
           filter={itemFilter}
           itemHref={(id) => `/super/stock/usage?${query({ item: String(id) })}`}
         />
@@ -185,28 +195,42 @@ const rupiahOrDash = (value: string | null) =>
   value === null ? "–" : Number(value) === 0 ? "–" : formatRupiah(Number(value));
 
 // Nilai rupiah gudang ini sebulan menurut harga rata-rata tertimbang (Tahap 2 #9).
+// Urutannya bisa dicek: stok awal bulan + masuk − pemakaian − keluar lainnya ≈ stok akhir. Hanya
+// "kira-kira" karena stok awal bulan dinilai dengan harga rata-rata hari sebelumnya, sisanya dengan
+// harga rata-rata akhir rentang.
 function UsageValueStrip({
   rows,
   periodLabel,
+  from,
+  to,
 }: {
   rows: StockCardSummaryRow[];
   periodLabel: string;
+  from: DateKey;
+  to: DateKey;
 }) {
   const sum = (pick: (row: StockCardSummaryRow) => string | null) =>
     rows.reduce((total, row) => total + Number(pick(row) ?? 0), 0);
   const unpriced = rows.filter((row) => row.closingValue === null && Number(row.closing) !== 0);
+  const usage = sum((row) => row.usageValue);
+  const waste = sum((row) => row.wasteValue);
   return (
     <SummaryStrip
       label={`Nilai persediaan ${periodLabel}`}
       items={[
-        { label: "Nilai stok awal", value: formatRupiah(sum((row) => row.openingValue)) },
         {
-          label: "Nilai pemakaian",
-          value: formatRupiah(sum((row) => row.usageValue)),
+          label: `Stok ${formatDayMonthKey(from)}`,
+          value: formatRupiah(sum((row) => row.openingValue)),
         },
-        { label: "Nilai barang terbuang", value: formatRupiah(sum((row) => row.wasteValue)) },
+        { label: "Masuk", value: formatRupiah(sum((row) => row.inValue)) },
+        { label: "Pemakaian", value: formatRupiah(usage) },
         {
-          label: "Nilai stok akhir",
+          label: "Keluar lainnya",
+          value: formatRupiah(sum((row) => row.outValue) - usage),
+          note: waste > 0 ? `${formatRupiah(waste)} terbuang` : undefined,
+        },
+        {
+          label: `Stok ${formatDayMonthKey(to)}`,
           value: formatRupiah(sum((row) => row.closingValue)),
           note: unpriced.length > 0 ? `${unpriced.length} barang belum punya harga` : undefined,
         },
@@ -217,10 +241,14 @@ function UsageValueStrip({
 
 function StockCardSummary({
   rows,
+  from,
+  to,
   filter,
   itemHref,
 }: {
   rows: StockCardSummaryRow[];
+  from: DateKey;
+  to: DateKey;
   filter: React.ReactNode;
   itemHref: (itemId: number) => string;
 }) {
@@ -243,7 +271,7 @@ function StockCardSummary({
                   Barang
                 </th>
                 <th scope="col" className={cn(headCell, numberCell)}>
-                  Stok awal
+                  Stok {formatDayMonthKey(from)}
                 </th>
                 <th scope="col" className={cn(headCell, numberCell)}>
                   Masuk
@@ -252,7 +280,7 @@ function StockCardSummary({
                   Keluar
                 </th>
                 <th scope="col" className={cn(headCell, numberCell)}>
-                  Stok akhir
+                  Stok {formatDayMonthKey(to)}
                 </th>
                 <th scope="col" className={cn(headCell, numberCell)}>
                   Nilai pemakaian
@@ -326,10 +354,10 @@ function StockCardLedger({
       <SummaryStrip
         label={`Ringkasan pemakaian ${card.item.name} ${periodLabel}`}
         items={[
-          { label: "Stok awal", value: qty(card.opening, unit), note: formatDateKey(card.from) },
+          { label: `Stok ${formatDayMonthKey(card.from)}`, value: qty(card.opening, unit) },
           { label: "Masuk", value: qtyOrDash(card.in, unit) },
           { label: "Keluar", value: qtyOrDash(card.out, unit) },
-          { label: "Stok akhir", value: qty(card.closing, unit), note: formatDateKey(card.to) },
+          { label: `Stok ${formatDayMonthKey(card.to)}`, value: qty(card.closing, unit) },
         ]}
       />
       <SectionCard>
@@ -372,7 +400,9 @@ function StockCardLedger({
                 <td className={cn(bodyCell, "whitespace-nowrap text-muted-foreground")}>
                   {formatDateKey(card.from)}
                 </td>
-                <td className={cn(bodyCell, "text-muted-foreground")}>Stok awal</td>
+                <td className={cn(bodyCell, "text-muted-foreground")}>
+                  Sisa dari bulan sebelumnya
+                </td>
                 <td className={cn(bodyCell, numberCell)} />
                 <td className={cn(bodyCell, numberCell)} />
                 <td className={cn(bodyCell, numberCell, "text-muted-foreground")}>

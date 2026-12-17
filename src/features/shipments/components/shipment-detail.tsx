@@ -133,7 +133,13 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
                 Ubah
               </Link>
             ) : null}
-            <CancelShipmentButton shipmentId={shipment.id} />
+            <CancelShipmentButton
+              shipmentId={shipment.id}
+              number={shipment.number}
+              destination={shipment.destination}
+              itemCount={shipment.items.length}
+              requestNumber={shipment.request?.number ?? null}
+            />
             {prepared ? (
               <DispatchShipmentButton
                 shipmentId={shipment.id}
