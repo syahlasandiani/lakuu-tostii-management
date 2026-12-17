@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/shared/form-error";
+import { FieldErrorsProvider, useRequiredFields } from "@/components/shared/required-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,9 +63,11 @@ function DialogForm<T>({
     null,
   );
 
+  const required = useRequiredFields();
+
   return (
-    <form action={formAction} className="flex flex-col gap-fib-3">
-      {children}
+    <form action={formAction} className="flex flex-col gap-fib-3" {...required.formProps}>
+      <FieldErrorsProvider errors={required.errors}>{children}</FieldErrorsProvider>
       <FormError message={state && !state.ok ? state.message : null} />
       <DialogFooter>
         <Button type="button" variant="outline" className="h-11 px-fib-2" onClick={onDone}>

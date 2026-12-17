@@ -419,7 +419,11 @@ export function PriceDialog({
             <Field label={`Harga baru per ${formatUnit(item.unit)}`} htmlFor="price-value">
               <PriceInput id="price-value" name="pricePerUnit" required />
             </Field>
-            <Field label="Berlaku mulai" htmlFor="price-date">
+            <Field
+              label="Berlaku mulai"
+              htmlFor="price-date"
+              requiredMessage="Isi tanggal mulai berlaku."
+            >
               <Input
                 id="price-date"
                 name="effectiveFrom"

@@ -130,3 +130,31 @@ test("halaman master tidak bisa digeser ke samping", async ({ page }) => {
     await expectNoHorizontalScroll(page);
   }
 });
+
+test("form barang dan akun yang kosong ditandai di kolomnya, bukan dengan gelembung browser", async ({
+  page,
+}) => {
+  await signIn(page, SUPER);
+  await page.goto("/super/items/new");
+  await page.getByRole("button", { name: "Simpan barang" }).click();
+  for (const message of ["Isi kode.", "Isi nama barang.", "Pilih kategori.", "Pilih satuan."]) {
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByLabel("Kode")).toBeFocused();
+  await expect(page.getByLabel("Kode")).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Kode").fill("X");
+  await expect(page.getByText("Isi kode.", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Isi nama barang.", { exact: true })).toBeVisible();
+
+  await page.goto("/super/accounts");
+  await page.getByRole("button", { name: "Tambah akun" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Buat akun" }).click();
+  for (const message of ["Isi nama.", "Pilih outlet.", "Isi email."]) {
+    await expect(dialog.getByText(message, { exact: true })).toBeVisible();
+  }
+  await expect(dialog.getByLabel("Nama")).toBeFocused();
+  await dialog.getByLabel("Email").fill("tanpa-at");
+  await dialog.getByRole("button", { name: "Buat akun" }).click();
+  await expect(dialog.getByText("Alamat email belum lengkap.", { exact: true })).toBeVisible();
+});
