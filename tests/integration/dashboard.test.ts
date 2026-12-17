@@ -107,12 +107,12 @@ describe("dashboard", () => {
   it("gudang tanpa stok awal belum dihitung", async () => {
     await inRollback(async (tx) => {
       const { boss, outlet } = await createTestOutlet(tx);
-      const data = await getDashboard(tx, boss, today);
+      const data = await getDashboard(tx, boss, today, outlet.id);
       expect(data.stock.find((row) => row.id === outlet.id)).toMatchObject({
         opened: false,
         out: 0,
-        runningOut: [],
       });
+      expect(data.detail).toMatchObject({ opened: false, runningOut: [], movement: null });
     });
   });
 
@@ -142,8 +142,7 @@ describe("dashboard", () => {
       }
       await recalculateFrom(tx, [{ warehouseId: outlet.id, itemId: gula.id }], daysAgo(15));
 
-      const data = await getDashboard(tx, boss, today);
-      const summary = data.stock.find((row) => row.id === outlet.id)!;
+      const summary = (await getDashboard(tx, boss, today, outlet.id)).detail!;
       expect(summary.forecastReady).toBe(true);
       expect(summary.runningOut.map((row) => [row.name, row.daily, row.daysLeft])).toEqual([
         ["Gula uji", "2", 42],
@@ -174,9 +173,7 @@ describe("dashboard", () => {
       }
       await recalculateFrom(tx, [{ warehouseId: outlet.id, itemId: gula.id }], daysAgo(15));
 
-      const summary = (await getDashboard(tx, boss, today)).stock.find(
-        (row) => row.id === outlet.id,
-      )!;
+      const summary = (await getDashboard(tx, boss, today, outlet.id)).detail!;
       expect(summary.forecastReady).toBe(false);
       expect(summary.runningOut[0]).toMatchObject({
         name: "Gula uji",
@@ -221,7 +218,7 @@ describe("dashboard", () => {
         },
       });
 
-      const summary = (await getDashboard(tx, boss, today)).stock.find((row) => row.central)!;
+      const summary = (await getDashboard(tx, boss, today, pusat.id)).detail!;
       expect(summary.forecastReady).toBe(true);
       expect(summary.runningOut.find((row) => row.itemId === gula.id)).toMatchObject({
         daily: "2",
@@ -251,9 +248,7 @@ describe("dashboard", () => {
         await use(cup.id, previousDateKey(monthStartKey(today)), "9");
       }
 
-      const { movement } = (await getDashboard(tx, boss, today)).stock.find(
-        (row) => row.id === outlet.id,
-      )!;
+      const movement = (await getDashboard(tx, boss, today, outlet.id)).detail?.movement;
       expect(movement).toMatchObject({
         moving: 2,
         previousMoving: 2,
@@ -261,7 +256,7 @@ describe("dashboard", () => {
         topRise: { name: "Gula uji", percent: 50 },
       });
       // Pada tanggal 1 keduanya sama-sama sehari; yang lebih dulu menurut abjad dipilih.
-      expect(movement.mostFrequent).toEqual({
+      expect(movement?.mostFrequent).toEqual({
         itemId: cup.id,
         name: "Cup uji",
         days: firstDay ? 1 : 2,

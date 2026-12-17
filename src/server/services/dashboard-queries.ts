@@ -4,7 +4,6 @@ import { Prisma } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
-import { getStockLevels } from "@/server/services/stock";
 import { averageDailyUsage } from "@/server/services/usage-stats";
 import {
   fromDbDate,
@@ -32,13 +31,6 @@ export const RUNNING_OUT_ROWS = 5;
 // dan selisih opname tidak dihitung karena bukan pemakaian rutin.
 const OUTFLOW_TYPES = ["usage", "shipment_out"] as const;
 
-export type DayReport = {
-  count: "open" | "completed" | "holiday";
-  countAt: string | null;
-  // Laporan stok terkirim tanpa barang yang diisi.
-  noChange: boolean;
-};
-
 export type RunningOutRow = {
   itemId: number;
   name: string;
@@ -52,10 +44,13 @@ export type RunningOutRow = {
 
 export type ItemMovement = { itemId: number; name: string };
 
+// Angka kontainer dan pilihan lokasi, untuk semua gudang.
 export type WarehouseSummary = {
   id: number;
   name: string;
   central: boolean;
+  // Usaha outlet ("Lakuu", "Tostii"), untuk warna kontainernya; null untuk Pusat.
+  business: string | null;
   // Gudang yang belum punya stok awal belum dihitung (semua angka 0).
   opened: boolean;
   // Habis: sisa 0 atau kurang. Menipis: masih ada tapi di bawah stok minimum.
@@ -65,158 +60,175 @@ export type WarehouseSummary = {
   // dibeli). Di Pusat semua barang habis harus dibeli, jadi sendable null.
   sendable: number | null;
   toBuy: number;
+};
+
+export type Movement = {
+  // Jumlah barang yang keluar di bulan berjalan dan di rentang tanggal yang sama bulan lalu;
+  // previousMoving null bila gudang belum punya stok awal di awal rentang bulan lalu.
+  moving: number;
+  previousMoving: number | null;
+  // Barang terdaftar yang sama sekali tidak keluar bulan ini.
+  idle: number;
+  // Barang yang paling sering keluar (jumlah hari) dan yang keluarnya paling naik dari bulan lalu.
+  mostFrequent: (ItemMovement & { days: number }) | null;
+  topRise: (ItemMovement & { percent: number }) | null;
+};
+
+// Rincian satu lokasi yang dipilih: barang segera habis dan pergerakan bulan ini. Hanya dihitung
+// untuk lokasi itu supaya Dashboard tetap cepat walau gudangnya banyak.
+export type WarehouseDetail = {
+  id: number;
+  name: string;
+  opened: boolean;
   forecastReady: boolean;
   runningOut: RunningOutRow[];
-  movement: {
-    // Jumlah barang yang keluar di bulan berjalan dan di rentang tanggal yang sama bulan lalu;
-    // previousMoving null bila gudang belum punya stok awal di awal rentang bulan lalu.
-    moving: number;
-    previousMoving: number | null;
-    // Barang terdaftar yang sama sekali tidak keluar bulan ini.
-    idle: number;
-    // Barang yang paling sering keluar (jumlah hari) dan yang keluarnya paling naik dari bulan lalu.
-    mostFrequent: (ItemMovement & { days: number }) | null;
-    topRise: (ItemMovement & { percent: number }) | null;
-  };
+  movement: Movement | null;
+};
+
+type Registration = {
+  warehouseId: number;
+  itemId: number;
+  minStock: Prisma.Decimal;
+  item: { name: string; unit: string };
 };
 
 const ZERO = new Prisma.Decimal(0);
 
-export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
+export async function getDashboard(
+  tx: Tx,
+  user: UserContext,
+  today: DateKey,
+  selectedWarehouseId?: number,
+) {
   assertSuperAdmin(user);
-  const dates = [today];
-  while (dates.length < 7) dates.push(previousDateKey(dates[dates.length - 1]));
-  const from = toDbDate(dates[dates.length - 1]);
-
   const warehouses = await tx.warehouse.findMany({
-    orderBy: [{ type: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, type: true },
+    orderBy: [{ type: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, type: true, business: { select: { name: true } } },
   });
   const outlets = warehouses.filter((warehouse) => warehouse.type === "outlet");
 
-  const sessions = await tx.countSession.findMany({
-    where: { type: "daily", date: { gte: from } },
-    select: { warehouseId: true, date: true, status: true, noChange: true, completedAt: true },
+  const [reported, levelRows, registrations, openings] = await Promise.all([
+    // Rekap stok hari ini per outlet, untuk bilah kemajuan (libur dihitung masuk).
+    tx.countSession.count({
+      where: {
+        type: "daily",
+        date: toDbDate(today),
+        warehouseId: { in: outlets.map((row) => row.id) },
+      },
+    }),
+    // Stok semua gudang sekaligus: jumlah mutasi sampai hari ini.
+    tx.stockMovement.groupBy({
+      by: ["warehouseId", "itemId"],
+      where: { date: { lte: toDbDate(today) } },
+      _sum: { quantity: true },
+    }),
+    tx.warehouseItem.findMany({
+      where: { item: { status: "active" } },
+      select: {
+        warehouseId: true,
+        itemId: true,
+        minStock: true,
+        item: { select: { name: true, unit: true } },
+      },
+      orderBy: { item: { name: "asc" } },
+    }),
+    tx.countSession.groupBy({
+      by: ["warehouseId"],
+      where: { type: "opening" },
+      _min: { date: true },
+    }),
+  ]);
+  const levels = new Map(
+    levelRows.map((row) => [`${row.warehouseId}:${row.itemId}`, row._sum.quantity ?? ZERO]),
+  );
+  const levelOf = (warehouseId: number, itemId: number) =>
+    levels.get(`${warehouseId}:${itemId}`) ?? ZERO;
+  const openedOn = new Map(
+    openings.flatMap((row) =>
+      row._min.date ? [[row.warehouseId, fromDbDate(row._min.date)]] : [],
+    ),
+  );
+  const centralId = warehouses.find((warehouse) => warehouse.type === "central")?.id;
+
+  const stock: WarehouseSummary[] = warehouses.map((warehouse) => {
+    const central = warehouse.type === "central";
+    const base = {
+      id: warehouse.id,
+      name: warehouse.name,
+      central,
+      business: warehouse.business?.name ?? null,
+    };
+    if (!openedOn.has(warehouse.id)) {
+      return { ...base, opened: false, out: 0, low: 0, sendable: central ? null : 0, toBuy: 0 };
+    }
+    const registered = registrations.filter((row) => row.warehouseId === warehouse.id);
+    const outItems = registered.filter((row) =>
+      levelOf(warehouse.id, row.itemId).lessThanOrEqualTo(0),
+    );
+    const low = registered.filter((row) => {
+      const level = levelOf(warehouse.id, row.itemId);
+      return level.greaterThan(0) && level.lessThan(row.minStock);
+    }).length;
+    const sendable =
+      central || centralId === undefined
+        ? null
+        : outItems.filter((row) => levelOf(centralId, row.itemId).greaterThan(0)).length;
+    return {
+      ...base,
+      opened: true,
+      out: outItems.length,
+      low,
+      sendable,
+      toBuy: outItems.length - (sendable ?? 0),
+    };
   });
 
-  const reportOf = (warehouseId: number, date: DateKey): DayReport => {
-    const session = sessions.find(
-      (row) => row.warehouseId === warehouseId && fromDbDate(row.date) === date,
-    );
-    const holiday = session?.status === "holiday";
-    return {
-      count: holiday ? "holiday" : session ? "completed" : "open",
-      countAt: session && !holiday ? session.completedAt.toISOString() : null,
-      noChange: Boolean(session?.noChange),
-    };
-  };
-
-  const central = warehouses.find((warehouse) => warehouse.type === "central");
-  const centralLevels = central ? await getStockLevels(tx, central.id, today) : new Map();
-  const stock: WarehouseSummary[] = [];
-  for (const warehouse of warehouses) {
-    stock.push(
-      await summarizeWarehouse(
+  const active =
+    warehouses.find((warehouse) => warehouse.id === selectedWarehouseId) ?? warehouses[0];
+  const detail = active
+    ? await detailOf(
         tx,
-        warehouse,
+        active,
         today,
-        warehouse.type === "central" ? null : centralLevels,
-      ),
-    );
-  }
-
-  // Pembelian dan pengiriman bulan berjalan, sampai hari ini.
-  const monthRange = { gte: toDbDate(monthStartKey(today)), lte: toDbDate(today) };
-  const [purchaseCount, shipmentCount, inTransit] = await Promise.all([
-    tx.purchase.count({ where: { date: monthRange } }),
-    tx.shipment.count({ where: { date: monthRange, status: { not: "cancelled" } } }),
-    tx.shipment.count({ where: { status: { in: ["prepared", "in_transit"] } } }),
-  ]);
+        openedOn.get(active.id) ?? null,
+        registrations.filter((row) => row.warehouseId === active.id),
+        (itemId) => levelOf(active.id, itemId),
+      )
+    : null;
 
   return {
-    dates,
-    outlets: outlets.map((outlet) => ({
-      id: outlet.id,
-      name: outlet.name,
-      days: dates.map((date) => ({ date, ...reportOf(outlet.id, date) })),
-    })),
+    reports: { done: reported, total: outlets.length },
     stock,
-    // Ringkasan lama untuk tampilan sekarang; diganti kontainer di tampilan Dashboard baru.
-    lowStock: stock.map((row) => ({
-      warehouseId: row.id,
-      name: row.name,
-      central: row.central,
-      count: row.out + row.low,
-      out: row.out,
-    })),
-    month: {
-      purchases: purchaseCount,
-      shipments: shipmentCount,
-    },
-    inTransit,
+    detail,
     shipments: await summarizeShipments(tx, today),
   };
 }
 
 export type Dashboard = Awaited<ReturnType<typeof getDashboard>>;
 
-async function summarizeWarehouse(
+async function detailOf(
   tx: Tx,
   warehouse: { id: number; name: string; type: "central" | "outlet" },
   today: DateKey,
-  centralLevels: Map<number, string> | null,
-): Promise<WarehouseSummary> {
-  const central = warehouse.type === "central";
-  const [registered, levels, opening] = await Promise.all([
-    tx.warehouseItem.findMany({
-      where: { warehouseId: warehouse.id, item: { status: "active" } },
-      select: { itemId: true, minStock: true, item: { select: { name: true, unit: true } } },
-      orderBy: { item: { name: "asc" } },
-    }),
-    getStockLevels(tx, warehouse.id, today),
-    tx.countSession.findFirst({
-      where: { warehouseId: warehouse.id, type: "opening" },
-      orderBy: { date: "asc" },
-      select: { date: true },
-    }),
-  ]);
-  const base = { id: warehouse.id, name: warehouse.name, central };
-  if (!opening) {
-    return {
-      ...base,
-      opened: false,
-      out: 0,
-      low: 0,
-      sendable: central ? null : 0,
-      toBuy: 0,
-      forecastReady: false,
-      runningOut: [],
-      movement: { moving: 0, previousMoving: null, idle: 0, mostFrequent: null, topRise: null },
-    };
+  openedOn: DateKey | null,
+  registered: Registration[],
+  levelOf: (itemId: number) => Prisma.Decimal,
+): Promise<WarehouseDetail> {
+  const base = { id: warehouse.id, name: warehouse.name };
+  if (!openedOn) {
+    return { ...base, opened: false, forecastReady: false, runningOut: [], movement: null };
   }
-  const openedOn = fromDbDate(opening.date);
-  const levelOf = (itemId: number) => new Prisma.Decimal(levels.get(itemId) ?? 0);
-  const outItems = registered.filter((row) => levelOf(row.itemId).lessThanOrEqualTo(0));
-  const low = registered.filter((row) => {
-    const level = levelOf(row.itemId);
-    return level.greaterThan(0) && level.lessThan(row.minStock);
-  }).length;
-  const sendable = centralLevels
-    ? outItems.filter((row) =>
-        new Prisma.Decimal(centralLevels.get(row.itemId) ?? 0).greaterThan(0),
-      ).length
-    : null;
 
   // Perkiraan habis.
-  const averages = central
-    ? await centralDailyOutflow(tx, warehouse.id, today, openedOn)
-    : (await outletReady(tx, warehouse.id, today))
-      ? await averageDailyUsage(tx, warehouse.id, today, undefined, {
-          days: FORECAST_WINDOW_DAYS,
-          minDays: FORECAST_MIN_DAYS,
-        })
-      : null;
-  const forecastReady = averages !== null;
+  const averages =
+    warehouse.type === "central"
+      ? await centralDailyOutflow(tx, warehouse.id, today, openedOn)
+      : (await outletReady(tx, warehouse.id, today))
+        ? await averageDailyUsage(tx, warehouse.id, today, undefined, {
+            days: FORECAST_WINDOW_DAYS,
+            minDays: FORECAST_MIN_DAYS,
+          })
+        : null;
   const candidates = registered
     .filter((row) => levelOf(row.itemId).greaterThan(0))
     .map((row) => {
@@ -246,11 +258,7 @@ async function summarizeWarehouse(
   return {
     ...base,
     opened: true,
-    out: outItems.length,
-    low,
-    sendable,
-    toBuy: outItems.length - (sendable ?? 0),
-    forecastReady,
+    forecastReady: averages !== null,
     runningOut: candidates.slice(0, RUNNING_OUT_ROWS).map((candidate) => candidate.row),
     movement: await summarizeMovement(tx, warehouse.id, today, openedOn, registered),
   };
@@ -304,7 +312,7 @@ async function summarizeMovement(
   today: DateKey,
   openedOn: DateKey,
   registered: { itemId: number; item: { name: string } }[],
-): Promise<WarehouseSummary["movement"]> {
+): Promise<Movement> {
   const previous = samePeriodLastMonth(today);
   const where = (gte: DateKey, lte: DateKey) => ({
     warehouseId,
@@ -339,8 +347,8 @@ async function summarizeMovement(
   const comparable = openedOn <= previous.from;
   const nameOf = new Map(registered.map((row) => [row.itemId, row.item.name]));
 
-  let mostFrequent: WarehouseSummary["movement"]["mostFrequent"] = null;
-  let topRise: WarehouseSummary["movement"]["topRise"] = null;
+  let mostFrequent: Movement["mostFrequent"] = null;
+  let topRise: Movement["topRise"] = null;
   for (const [itemId, entry] of current) {
     const name = nameOf.get(itemId);
     if (!name) continue;

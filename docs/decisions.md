@@ -354,9 +354,12 @@ dan hapus butir yang digantikannya.
   Master (Barang · Kategori · Akun), Riwayat Aktivitas. Admin outlet (4): Dashboard, Pengiriman
   (Kiriman Masuk · Permintaan), Rekap Stok (Rekap Stok · Barang Terbuang), Riwayat Aktivitas. Nama
   dan pola sama di kedua peran. HP: Super Admin empat menu + tombol Menu; admin outlet keempat menu
-  langsung. Dashboard Super Admin: empat angka ringkas sebaris, lalu Rekap Stok 7 Hari (termasuk
-  hari ini) dan Stok Rendah per Lokasi; kotak besar dan kartu "Rekap Stok Hari Ini" yang dobel
-  dihapus.
+  langsung. Dashboard Super Admin (17 Des 2026, arahan dosen): bilah "Rekap masuk hari ini", tiga
+  kontainer (Kiriman; stok habis Lakuu dan Tostii dengan angka merah dan warna usahanya: Lakuu biru
+  tinta, Tostii cokelat roti panggang, beda dari marun utama), lalu pilihan lokasi Pusat · Lakuu ·
+  Tostii untuk tabel Segera habis (5 baris) dan kartu Pergerakan bulan ini. Rekap Stok 7 Hari,
+  Pembelian dan Pengiriman bulan ini, serta Stok Rendah per Lokasi dihapus (isinya ada di Rekap
+  Stok, lonceng, dan kontainer).
 - Pola bersama: kontrol segmen untuk pilihan lokasi dan tampilan, pencarian dan saringan di dalam
   kartu tabel, status berupa pil bertitik (`StatusBadge`), tabel berangka rata kanan, kaki tabel
   dengan pilihan 10/25/50 baris, pemilih bulan berupa tombol panah dan "Bulan ini" di kepala
@@ -419,12 +422,13 @@ umum gudang F&B dan tetap ditandai asumsi.
 - Perkiraan habis di Dashboard: rata-rata barang keluar per hari selama 14 hari sebelum hari ini,
   minimal 7 hari data (sebelum itu tampil "–"). Outlet: pemakaian di hari rekap terkirim, hari
   libur tidak dihitung. Pusat: kiriman keluar, semua hari sejak stok awal. Barang terbuang dan
-  selisih opname tidak dihitung sebagai barang keluar.
+  selisih opname tidak dihitung sebagai barang keluar. Perkiraan 3 hari atau kurang ditulis merah.
 
 ## 13. Perubahan terbaru
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                                                                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-17 | Tampilan Dashboard baru: kontainer Kiriman, Lakuu, dan Tostii (warna usaha), pilihan lokasi dengan tabel Segera habis dan kartu Pergerakan bulan ini; Rekap Stok 7 Hari, angka pembelian/pengiriman bulan ini, dan Stok Rendah per Lokasi dihapus. Tanpa migrasi.                                                                     |
 | 2026-12-17 | Data Dashboard sebagai kesimpulan: habis dan menipis per gudang, bisa dikirim Pusat atau harus dibeli, lima barang paling cepat habis, pergerakan dibanding bulan lalu, dan kiriman di jalan. Tanpa migrasi.                                                                                                                          |
 | 2026-12-17 | Tanpa harga dan nilai rupiah: harga master, harga per baris pembelian, nominal nota, nilai persediaan, nilai kiriman dan barang terbuang, peringatan kenaikan harga, dan kolom harga di Excel dihapus; riwayat harga di rincian barang menjadi riwayat pembelian. Migrasi `20261217120000_hapus_harga`.                               |
 | 2026-12-06 | Penulisan skripsi: design science research dibuang dari Bab III dan outline (metode cukup ICONIX); Bab III disesuaikan arahan dosen dan dilepas dari nomor UC/FR (bagian 11).                                                                                                                                                         |

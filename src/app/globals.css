@@ -33,6 +33,10 @@
   --color-latte-foreground: var(--latte-foreground);
   --color-cream: var(--cream);
   --color-cream-deep: var(--cream-deep);
+  --color-lakuu: var(--lakuu);
+  --color-lakuu-soft: var(--lakuu-soft);
+  --color-tostii: var(--tostii);
+  --color-tostii-soft: var(--tostii-soft);
 
   /* Tangga ukuran huruf berbasis golden ratio (langkah = akar 1,618): 13, 16, 20, 26, 33, 42 px. */
   --text-xs: 0.8125rem;
@@ -157,6 +161,12 @@
   --latte-foreground: #5a3a22;
   --cream: #fefcef;
   --cream-deep: #f3edd3;
+  /* Warna usaha di kontainer Dashboard, beda dari marun utama tapi sama-sama hangat dan redup:
+     Lakuu biru tinta, Tostii cokelat roti panggang. Teksnya lolos kontras 4,5:1 di atas "-soft". */
+  --lakuu: #2f4d7e;
+  --lakuu-soft: #eef2f8;
+  --tostii: #8a4b17;
+  --tostii-soft: #fbf2e7;
   /* Abu muda: baris judul tabel dan latar halus */
   --surface: #f5f5f4;
   /* Latar aplikasi di belakang kartu putih */

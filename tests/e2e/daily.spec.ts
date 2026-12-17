@@ -6,22 +6,12 @@ import { expectNoHorizontalScroll, freshOutlet, signIn, SUPER, TOSTII } from "./
 // (Gula pasir sisa 1 kg, UHT lebih 1 liter).
 test.describe.configure({ mode: "serial" });
 
-test("Super Admin melihat status rekap dan mengoreksi rekap stok", async ({ page }) => {
+test("Super Admin mengoreksi rekap stok", async ({ page }) => {
   const outlet = freshOutlet();
   await signIn(page, SUPER);
 
-  // Dashboard: rekap stok outlet uji sudah dikirim hari ini (baris pertama tabel 7 hari).
-  await page.goto("/super/dashboard");
-  const todayCell = page
-    .locator("section", { hasText: "Rekap Stok 7 Hari Terakhir" })
-    .getByRole("link", { name: new RegExp(`rekap stok ${outlet.name} \\d`) })
-    .filter({ visible: true })
-    .first();
-  await expect(todayCell).toContainText(/Terkirim/);
-
-  // Koreksi rekap stok dibuka dari tabel Dashboard.
-  await todayCell.click();
-  await expect(page).toHaveURL(new RegExp(`/super/stock/counts/${outlet.id}`));
+  // Rekap stok outlet uji hari ini sudah dikirim (counts.spec).
+  await page.goto(`/super/stock/counts/${outlet.id}`);
   await expect(page.getByRole("heading", { name: "Laporan rekap stok" })).toBeVisible();
   // Status laporan berupa pil di kepala daftar: "Terkirim · 09.23".
   await expect(page.getByText(/^Terkirim · \d{2}\.\d{2}$/)).toBeVisible();

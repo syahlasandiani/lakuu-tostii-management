@@ -8,10 +8,10 @@ import {
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage() {
+export default function DashboardPage({ searchParams }: PageProps<"/super/dashboard">) {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
-      <DashboardOverview />
+      <DashboardOverview searchParams={searchParams} />
     </Suspense>
   );
 }
