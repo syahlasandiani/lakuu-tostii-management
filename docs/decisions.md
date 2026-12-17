@@ -289,6 +289,15 @@ dan hapus butir yang digantikannya.
 - Ekspor Excel (ExcelJS, sel angka, huruf Inter), hanya Super Admin: rekap pembelian bulanan (barang
   × tanggal 1–31, total jumlah), kartu stok, dan stok saat ini; semuanya tanpa kolom harga atau
   nilai.
+- Dashboard sebagai kesimpulan (arahan dosen 17 Des 2026, seperti Google Analytics; rinciannya tetap
+  di halaman Stok dan Excel). Per gudang (Pusat, Lakuu, Tostii): jumlah barang habis (sisa ≤ 0) dan
+  menipis (masih ada, di bawah minimum); barang habis di outlet dipecah "bisa dikirim Pusat" (stok
+  Pusat > 0) dan "harus dibeli"; lima barang yang paling cepat habis (sisa ÷ rata-rata keluar per
+  hari, dibulatkan ke bawah; barang tanpa perkiraan diurutkan dari sisa terdekat ke stok minimum);
+  pergerakan bulan berjalan dibanding tanggal yang sama bulan lalu (banyaknya barang yang keluar,
+  barang paling sering keluar, barang yang keluarnya paling naik, barang yang tidak keluar). Jumlah
+  keluar tidak dijumlahkan antarbarang karena satuannya berbeda. Kiriman: yang disiapkan, yang di
+  jalan, dan yang paling lama di jalan (sejak diberangkatkan). Gudang tanpa stok awal belum dihitung.
 - Riwayat Aktivitas (`/super/audit`): aksi Buat, Ubah, Hapus dengan data lama, data baru, alasan,
   pengguna, dan waktu; ditulis sebagai kalimat. Bentuk tabel (6 Des 2026, mengikuti contoh dari
   user): saringan sebaris (jenis data, aksi, pengguna, rentang tanggal), jumlah total ditulis samar
@@ -407,11 +416,16 @@ umum gudang F&B dan tetap ditandai asumsi.
 - Wajib tanggal kedaluwarsa: bawaan kategori Bahan Baku Segar dan Bahan Olahan; peringatan mulai
   H-7, mendesak H-3, barang lewat diingatkan paling lama 30 hari.
 - Pemakaian tidak wajar: lebih dari 2× rata-rata harian 7 hari, minimal 3 hari rekap.
+- Perkiraan habis di Dashboard: rata-rata barang keluar per hari selama 14 hari sebelum hari ini,
+  minimal 7 hari data (sebelum itu tampil "–"). Outlet: pemakaian di hari rekap terkirim, hari
+  libur tidak dihitung. Pusat: kiriman keluar, semua hari sejak stok awal. Barang terbuang dan
+  selisih opname tidak dihitung sebagai barang keluar.
 
 ## 13. Perubahan terbaru
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                                                                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-17 | Data Dashboard sebagai kesimpulan: habis dan menipis per gudang, bisa dikirim Pusat atau harus dibeli, lima barang paling cepat habis, pergerakan dibanding bulan lalu, dan kiriman di jalan. Tanpa migrasi.                                                                                                                          |
 | 2026-12-17 | Tanpa harga dan nilai rupiah: harga master, harga per baris pembelian, nominal nota, nilai persediaan, nilai kiriman dan barang terbuang, peringatan kenaikan harga, dan kolom harga di Excel dihapus; riwayat harga di rincian barang menjadi riwayat pembelian. Migrasi `20261217120000_hapus_harga`.                               |
 | 2026-12-06 | Penulisan skripsi: design science research dibuang dari Bab III dan outline (metode cukup ICONIX); Bab III disesuaikan arahan dosen dan dilepas dari nomor UC/FR (bagian 11).                                                                                                                                                         |
 | 2026-12-06 | Hanya laptop: tampilan khusus HP dihapus (navigasi bawah, header HP, daftar versi HP); Playwright hanya proyek laptop. Tanpa migrasi.                                                                                                                                                                                                 |
