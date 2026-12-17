@@ -7,7 +7,7 @@ import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SectionCard } from "@/components/shared/section-card";
 import { SummaryStrip } from "@/components/shared/summary-strip";
 import { MonthForm } from "@/components/shared/month-form";
-import { formatDateKey, formatRupiah } from "@/lib/format";
+import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PurchaseListRow } from "@/server/services/purchase-queries";
 import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
@@ -25,7 +25,6 @@ type PurchaseListProps = {
 };
 
 export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
-  const total = rows.reduce((sum, row) => sum + Number(row.totalAmount), 0);
   const itemLines = rows.reduce((sum, row) => sum + row.itemCount, 0);
 
   return (
@@ -65,12 +64,8 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
       <SummaryStrip
         label="Ringkasan pembelian"
         items={[
-          { label: `Total nota ${monthLabel}`, value: formatRupiah(total) },
-          {
-            label: "Jumlah pembelian",
-            value: String(rows.length),
-            note: `${itemLines} baris barang`,
-          },
+          { label: `Jumlah pembelian ${monthLabel}`, value: String(rows.length) },
+          { label: "Baris barang", value: String(itemLines) },
         ]}
       />
 
@@ -84,7 +79,7 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
             head={
               <>
                 <colgroup>
-                  {[19, 29, 15, 13, 14, 10].map((width, index) => (
+                  {[16, 32, 18, 14, 10, 10].map((width, index) => (
                     <col key={index} style={{ width: `${width}%` }} />
                   ))}
                 </colgroup>
@@ -103,7 +98,7 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
                       Dicatat oleh
                     </th>
                     <th scope="col" className={cn(headCell, numberCell)}>
-                      Total nota
+                      Nota
                     </th>
                     <th scope="col" className={headCell}>
                       <span className="sr-only">Rincian</span>
@@ -125,18 +120,13 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
                 </td>
                 <td className={cn(bodyCell, "truncate")}>{row.warehouses.join(", ")}</td>
                 <td className={cn(bodyCell, "truncate")}>{row.createdBy}</td>
-                <td className={cn(bodyCell, numberCell)}>
-                  {formatRupiah(Number(row.totalAmount))}
-                  <span className="block text-xs text-muted-foreground">
-                    {row.receiptCount} nota
-                  </span>
-                </td>
+                <td className={cn(bodyCell, numberCell)}>{row.receiptCount}</td>
                 <td className={cn(bodyCell, "text-right")}>
-                  {/* Seluruh baris bisa diklik lewat tautan yang membentang. Labelnya memuat barang
-                      dan total, karena satu tanggal bisa berisi beberapa pembelian. */}
+                  {/* Seluruh baris bisa diklik lewat tautan yang membentang. Labelnya memuat barang,
+                      karena satu tanggal bisa berisi beberapa pembelian. */}
                   <Link
                     href={`/super/stock/purchases/${row.id}`}
-                    aria-label={`Rincian pembelian ${formatDateKey(row.date)}, ${itemsLabel(row)}, ${formatRupiah(Number(row.totalAmount))}`}
+                    aria-label={`Rincian pembelian ${formatDateKey(row.date)}, ${itemsLabel(row)}`}
                     className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
                   >
                     Rincian

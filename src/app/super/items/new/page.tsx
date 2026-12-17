@@ -8,14 +8,13 @@ import { ItemCreateForm } from "@/features/master/components/item-create-form";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getItemFormOptions } from "@/server/services/master-queries";
-import { todayKey } from "@/server/time";
 
 export const metadata: Metadata = { title: "Tambah Barang" };
 
 async function NewItem() {
   const user = await requirePageUser("super_admin");
   const options = await getItemFormOptions(db, user);
-  return <ItemCreateForm {...options} today={todayKey()} />;
+  return <ItemCreateForm {...options} />;
 }
 
 export default function NewItemPage() {

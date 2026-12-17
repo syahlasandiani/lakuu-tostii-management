@@ -10,8 +10,7 @@ import { displayStatus, type ShipmentDisplayStatus } from "@/server/services/shi
 import { getStockLevels } from "@/server/services/stock";
 import { zonedDateTime, type DateKey } from "@/server/time";
 
-// Data halaman permintaan stok. Tidak ada harga di sini, jadi bentuknya sama untuk kedua peran;
-// yang berbeda hanya permintaan mana yang boleh dilihat dan stok gudang mana yang ditampilkan.
+// Data halaman permintaan stok. Bentuknya sama untuk kedua peran; yang berbeda hanya permintaan mana yang boleh dilihat dan stok gudang mana yang ditampilkan.
 
 function assertOutlet(user: UserContext) {
   if (user.role !== "outlet_admin" || !user.warehouseId) throw new BusinessError("UNAUTHORIZED");

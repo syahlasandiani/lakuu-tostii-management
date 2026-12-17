@@ -12,13 +12,7 @@ import { CancelShipmentButton } from "@/features/shipments/components/cancel-shi
 import { DispatchShipmentButton } from "@/features/shipments/components/dispatch-shipment-button";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { ShortfallResolver } from "@/features/shipments/components/shortfall-resolver";
-import {
-  formatDateKey,
-  formatDateTime,
-  formatQuantity,
-  formatRupiah,
-  formatUnit,
-} from "@/lib/format";
+import { formatDateKey, formatDateTime, formatQuantity, formatUnit } from "@/lib/format";
 import type { ShipmentDetail as Detail } from "@/server/services/shipment-queries";
 import { PageHeader } from "@/components/layout/page-header";
 import { ReceiverArchiveCard } from "@/features/shipments/components/receipt-signature";
@@ -69,8 +63,6 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
   const inTransit = shipment.status === "in_transit";
   // Belum diterima dan belum dibatalkan: masih disiapkan atau sedang dikirim.
   const waiting = prepared || inTransit;
-  // Baris tanpa harga tidak masuk nilai dikirim; jumlahnya disebut supaya total tidak menyesatkan.
-  const unpriced = shipment.items.filter((line) => line.value === null).length;
   const cancellation = shipment.cancellation;
   const fromPurchase = shipment.purchaseId !== null;
   return (
@@ -195,14 +187,8 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
                       .filter(Boolean)
                       .join(" · "),
                   },
-          {
-            label: "Nilai dikirim",
-            value: formatRupiah(Number(shipment.totalValue)),
-            note:
-              unpriced > 0
-                ? `${unpriced} barang belum ada harga, tidak dihitung`
-                : "Harga rata-rata",
-          },
+          // Kiriman yang masih disiapkan sudah menyebut isinya di kartu pertama.
+          ...(prepared ? [] : [{ label: "Isi kiriman", value: `${shipment.items.length} barang` }]),
         ]}
       />
 
@@ -226,7 +212,7 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
       <SectionCard title="Barang">
         <table className="w-full table-fixed border-collapse">
           <colgroup>
-            {[34, 18, 30, 18].map((width, index) => (
+            {[40, 24, 36].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -241,9 +227,6 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
               <th scope="col" className={cn(headCell, numberCell)}>
                 Diterima
               </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Nilai
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -256,9 +239,6 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
                 <td className={cn(bodyCell, numberCell)}>{qty(line.quantity, line.unit)}</td>
                 <td className={cn(bodyCell, numberCell)}>
                   <ReceivedCell line={line} waiting={waiting} />
-                </td>
-                <td className={cn(bodyCell, numberCell)}>
-                  {line.value ? formatRupiah(Number(line.value)) : "–"}
                 </td>
               </tr>
             ))}

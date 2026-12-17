@@ -10,8 +10,6 @@ export type StockRow = {
   quantity: number;
   minStock: number;
   status: StockStatus;
-  // Nilai rupiah (jumlah × harga master). Selalu null untuk admin outlet.
-  value: number | null;
 };
 
 // Satu barang di form hitung fisik.

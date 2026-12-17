@@ -16,9 +16,6 @@ const MONTH = "2026-09";
 async function septemberData(tx: Tx) {
   const context = await createTestOutlet(tx);
   const { boss, admin, outlet, gula, cup } = context;
-  await tx.itemPrice.create({
-    data: { itemId: gula.id, pricePerUnit: "17000", effectiveFrom: toDbDate("2026-01-01") },
-  });
   for (const itemId of [gula.id, cup.id]) {
     await addPurchaseMovement(tx, {
       userId: boss.userId,
@@ -115,7 +112,7 @@ async function readBack(workbook: ExcelJS.Workbook, sheetName?: string) {
 }
 
 describe("ekspor Excel", () => {
-  it("rekap pembelian: baris barang, kolom tanggal, total, dan nilai harga master", async () => {
+  it("rekap pembelian: baris barang, kolom tanggal, dan total tanpa kolom nilai", async () => {
     await inRollback(async (tx) => {
       const { boss, outlet } = await septemberData(tx);
       const sheet = await readBack(
@@ -124,10 +121,10 @@ describe("ekspor Excel", () => {
       const row = [...Array(sheet.rowCount).keys()]
         .map((index) => sheet.getRow(index + 1))
         .find((candidate) => candidate.getCell(2).value === "Gula uji")!;
-      // Kolom 4 = tanggal 1; 30 hari di September, lalu Total dan Nilai.
+      // Kolom 4 = tanggal 1; 30 hari di September, lalu Total sebagai kolom terakhir.
       expect(row.getCell(4).value).toBe(10);
       expect(row.getCell(4 + 30).value).toBe(10);
-      expect(row.getCell(5 + 30).value).toBe(170000);
+      expect(row.cellCount).toBe(4 + 30);
     });
   });
 });

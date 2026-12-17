@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, startTransition } from "react";
-import { Camera, FileText, Plus, Trash2, TrendingUp, TriangleAlert } from "lucide-react";
+import { Camera, FileText, Plus, Trash2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { actionBarClass } from "@/components/shared/action-bar";
@@ -9,7 +9,6 @@ import { Field } from "@/components/shared/field";
 import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { LeaveGuard } from "@/components/shared/leave-guard";
-import { MoneyInput } from "@/components/shared/money-input";
 import { ItemCombobox } from "@/components/shared/item-combobox";
 import { useFocusAfterRender } from "@/components/shared/use-focus-after-render";
 import { Select } from "@/components/shared/select";
@@ -28,9 +27,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { savePurchaseAction } from "@/features/purchases/actions";
-import { formatDateKey, formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
 import { compressReceipt } from "@/lib/image";
-import { formatIncrease, priceIncrease } from "@/lib/price-alert";
 import { emptyQuantityEntry, resolveQuantityEntry, type QuantityEntry } from "@/lib/quantity-entry";
 import type { ActionResult } from "@/server/errors";
 import type { PurchaseDetail, PurchaseFormOptions } from "@/server/services/purchase-queries";
@@ -38,28 +36,20 @@ import { ButtonStatus } from "@/components/shared/button-status";
 import { StatusBadge } from "@/components/shared/status-badge";
 
 type ReceiptRow =
-  | {
-      key: string;
-      kind: "existing";
-      id: number;
-      fileName: string;
-      isPdf: boolean;
-      amount: number | null;
-    }
-  | { key: string; kind: "new"; file: File; previewUrl: string | null; amount: number | null };
+  | { key: string; kind: "existing"; id: number; fileName: string; isPdf: boolean }
+  | { key: string; kind: "new"; file: File; previewUrl: string | null };
 
-// lineTotal: harga total baris sesuai nota (rupiah bulat). store: tempat beli, teks bebas.
+// store: tempat beli, teks bebas.
 type ItemRow = {
   key: string;
   itemId: string;
   warehouseId: string;
   quantity: QuantityEntry;
-  lineTotal: number | null;
   store: string;
   // Tanggal kedaluwarsa opsional ("YYYY-MM-DD" atau kosong), untuk barang mudah basi.
   expiresOn: string;
   // Barang ke outlet yang sudah menerimanya: barang, gudang, dan jumlah tidak bisa diubah lagi
-  // (aturan yang sama diperiksa server); harga, tempat beli, dan kedaluwarsa tetap boleh.
+  // (aturan yang sama diperiksa server); tempat beli dan kedaluwarsa tetap boleh.
   received: boolean;
 };
 
@@ -68,13 +58,12 @@ type Problem = { id: string; message: string };
 
 // Id kolom per baris, dipakai untuk label, penanda galat, dan lompatan fokus.
 const fieldId = {
-  receiptAmount: (key: string) => `receipt-amount-${key}`,
+  receiptRemove: (key: string) => `receipt-remove-${key}`,
   item: (key: string) => `item-${key}`,
   warehouse: (key: string) => `warehouse-${key}`,
   quantity: (key: string) => `quantity-${key}`,
   store: (key: string) => `store-${key}`,
   expires: (key: string) => `expires-${key}`,
-  total: (key: string) => `total-${key}`,
 };
 
 type PurchaseFormProps = {
@@ -90,7 +79,7 @@ const nextKey = () => `row-${++counter}`;
 
 const STORE_OPTIONS_ID = "purchase-store-options";
 
-// Label baris kedua tiap barang (Tempat beli, Kedaluwarsa, Harga total), seukuran kepala kolom
+// Label baris kedua tiap barang (Tempat beli, Kedaluwarsa), seukuran kepala kolom
 // baris pertama (Barang, Gudang tujuan, Jumlah) supaya satu barang memakai satu ukuran label.
 const rowLabel = "text-sm font-medium";
 
@@ -102,7 +91,6 @@ function newItemRow(store = ""): ItemRow {
     itemId: "",
     warehouseId: "",
     quantity: emptyQuantityEntry,
-    lineTotal: null,
     store,
     expiresOn: "",
     received: false,
@@ -125,7 +113,6 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       id: receipt.id,
       fileName: receipt.fileName,
       isPdf: receipt.isPdf,
-      amount: Number(receipt.amount),
     })) ?? [],
   );
   const [items, setItems] = useState<ItemRow[]>(
@@ -134,7 +121,6 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       itemId: String(line.itemId),
       warehouseId: String(line.warehouseId),
       quantity: { text: line.quantity.replace(".", ",") },
-      lineTotal: line.lineTotal === null ? null : Number(line.lineTotal),
       store: line.store ?? "",
       expiresOn: line.expiresOn ?? "",
       received: receivedWarehouses.has(String(line.warehouseId)),
@@ -145,14 +131,11 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   const snapshot = JSON.stringify({
     date,
     note,
-    receipts: receipts.map((receipt) =>
-      receipt.kind === "existing" ? [receipt.id, receipt.amount] : [receipt.key, receipt.amount],
-    ),
+    receipts: receipts.map((receipt) => (receipt.kind === "existing" ? receipt.id : receipt.key)),
     items: items.map((row) => [
       row.itemId,
       row.warehouseId,
       row.quantity.text,
-      row.lineTotal,
       row.store,
       row.expiresOn,
     ]),
@@ -199,29 +182,6 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
     [options.warehouses],
   );
 
-  const totalAmount = receipts.reduce((sum, receipt) => sum + (receipt.amount ?? 0), 0);
-  // Jumlah harga semua baris, dibandingkan dengan total nota. Selisih tidak menghalangi simpan
-  // (nota bisa memuat ongkos parkir, kantong plastik, atau potongan), tetapi diperlihatkan.
-  const linesTotal = items.reduce((sum, row) => sum + (row.lineTotal ?? 0), 0);
-  const noteDifference = totalAmount - linesTotal;
-  // Barang yang harganya naik melewati ambang dibanding rata-rata 90 hari (Tahap 2 #8).
-  const increases = items.flatMap((row) => {
-    const item = itemById.get(row.itemId);
-    const quantity = resolveQuantityEntry(row.quantity);
-    if (!item?.averagePrice || !row.lineTotal || quantity.kind !== "ready" || quantity.value <= 0)
-      return [];
-    const unitPrice = row.lineTotal / quantity.value;
-    const increase = priceIncrease(unitPrice, Number(item.averagePrice));
-    return increase === null
-      ? []
-      : [
-          {
-            key: row.key,
-            text: `${item.name} ${formatPrice(Math.round(unitPrice * 100) / 100)} / ${formatUnit(item.unit)}, naik ${formatIncrease(increase)} dari rata-rata ${formatRupiah(Math.round(Number(item.averagePrice)))}`,
-          },
-        ];
-  });
-
   async function addFiles(fileList: FileList | null) {
     if (!fileList?.length) return;
     setCompressing(true);
@@ -230,7 +190,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       const file = await compressReceipt(original);
       const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
       if (previewUrl) previewUrls.current.push(previewUrl);
-      added.push({ key: nextKey(), kind: "new", file, previewUrl, amount: null });
+      added.push({ key: nextKey(), kind: "new", file, previewUrl });
     }
     setReceipts((current) => [...current, ...added]);
     setCompressing(false);
@@ -240,10 +200,10 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   const focusAfterRender = useFocusAfterRender();
 
   // Setelah nota atau baris dihapus, fokus pindah ke penggantinya (atau yang sebelumnya). Baris
-  // yang sudah diterima outlet hanya bisa diubah harganya, jadi kolom harga menjadi cadangan.
+  // yang sudah diterima outlet hanya bisa diubah tempat belinya, jadi kolom itu menjadi cadangan.
   function removeReceipt(index: number) {
     const neighbor = receipts[index + 1] ?? receipts[index - 1];
-    focusAfterRender(...(neighbor ? [fieldId.receiptAmount(neighbor.key)] : []), "receipt-files");
+    focusAfterRender(...(neighbor ? [fieldId.receiptRemove(neighbor.key)] : []), "receipt-files");
     setReceipts((current) => current.filter((_, other) => other !== index));
   }
 
@@ -252,7 +212,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
     if (neighbor)
       focusAfterRender(
         fieldId.item(neighbor.key),
-        fieldId.total(neighbor.key),
+        fieldId.store(neighbor.key),
         "purchase-add-item",
       );
     setItems((current) => current.filter((_, other) => other !== index));
@@ -276,10 +236,6 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       problems.push({ id: "purchase-date", message: "Tanggal tidak boleh lebih dari hari ini." });
     if (receipts.length === 0)
       problems.push({ id: "receipt-files", message: "Tambahkan minimal satu foto nota." });
-    for (const receipt of receipts) {
-      if (receipt.amount === null)
-        problems.push({ id: fieldId.receiptAmount(receipt.key), message: "Isi nominal nota." });
-    }
     for (const row of items) {
       const picked = itemById.get(row.itemId);
       if (!picked) {
@@ -300,8 +256,6 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
           id: fieldId.expires(row.key),
           message: "Tidak boleh sebelum tanggal belanja.",
         });
-      if (!row.lineTotal)
-        problems.push({ id: fieldId.total(row.key), message: "Isi harga total sesuai nota." });
     }
     return problems;
   }
@@ -335,20 +289,14 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
     form.set("date", date);
     form.set("note", note);
     for (const receipt of receipts) {
-      if (receipt.kind === "existing") {
-        form.append("keptReceiptId", String(receipt.id));
-        form.append("keptReceiptAmount", String(receipt.amount));
-      } else {
-        form.append("receiptFile", receipt.file);
-        form.append("receiptAmount", String(receipt.amount));
-      }
+      if (receipt.kind === "existing") form.append("keptReceiptId", String(receipt.id));
+      else form.append("receiptFile", receipt.file);
     }
     for (const row of items) {
       const quantity = resolveQuantityEntry(row.quantity);
       form.append("itemId", row.itemId);
       form.append("warehouseId", row.warehouseId);
       form.append("quantity", quantity.kind === "ready" ? quantity.text : "");
-      form.append("lineTotal", String(row.lineTotal ?? ""));
       form.append("store", row.store);
       form.append("expiresOn", row.expiresOn);
     }
@@ -374,25 +322,20 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
         .map((row) => {
           const quantity = resolveQuantityEntry(row.quantity);
           const amount = quantity.kind === "ready" ? amountOf(row.itemId, quantity.value) : "";
-          const price = row.lineTotal ? formatRupiah(row.lineTotal) : "";
           const store = row.store.trim();
           const original = originalByKey.get(row.key);
           if (!initial || !original) {
-            const text = [`${nameOf(row.itemId)} ${amount}`, price, store]
-              .filter(Boolean)
-              .join(" · ");
+            const text = [`${nameOf(row.itemId)} ${amount}`, store].filter(Boolean).join(" · ");
             return { key: row.key, text, mark: initial ? "baru" : null };
           }
           const before = {
             name: nameOf(String(original.itemId)),
             amount: amountOf(String(original.itemId), Number(original.quantity)),
-            price: original.lineTotal ? formatRupiah(Number(original.lineTotal)) : "",
             store: original.store ?? "",
             expires: original.expiresOn ?? "",
           };
           const parts = [
             `${changed(before.name, nameOf(row.itemId))} ${changed(before.amount, amount)}`,
-            changed(before.price || "–", price || "–"),
             store || before.store ? changed(before.store || "–", store || "–") : "",
             row.expiresOn !== before.expires
               ? `kedaluwarsa ${changed(
@@ -405,7 +348,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               : "",
           ];
           const text = parts.filter((part) => part && part !== "–").join(" · ");
-          return { key: row.key, text, mark: text.includes("→") || parts[4] ? "diubah" : null };
+          return { key: row.key, text, mark: text.includes("→") || parts[3] ? "diubah" : null };
         }),
     }),
   );
@@ -446,16 +389,13 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
         </div>
       </SectionCard>
 
-      <SectionCard
-        title="Nota"
-        action={<p className="text-sm text-muted-foreground">Total {formatRupiah(totalAmount)}</p>}
-      >
+      <SectionCard title="Nota">
         {receipts.length > 0 ? (
           <ul className="flex flex-col gap-fib-1">
             {receipts.map((receipt, index) => (
               <li
                 key={receipt.key}
-                className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-fib-2 rounded-lg border p-fib-1 sm:grid-cols-[3.5rem_minmax(0,1fr)_12rem_auto]"
+                className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-fib-2 rounded-lg border p-fib-1"
               >
                 <span className="flex size-14 items-center justify-center overflow-hidden rounded-md bg-surface text-muted-foreground">
                   {receipt.kind === "new" && receipt.previewUrl ? (
@@ -478,31 +418,12 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     <span className="block text-xs text-muted-foreground">Baru</span>
                   ) : null}
                 </span>
-                <div className="col-span-2 sm:col-span-1 sm:col-start-3">
-                  <MoneyInput
-                    id={fieldId.receiptAmount(receipt.key)}
-                    aria-label={`Nominal nota ${index + 1}`}
-                    {...invalidProps(
-                      errorOf(fieldId.receiptAmount(receipt.key)),
-                      fieldId.receiptAmount(receipt.key),
-                    )}
-                    value={receipt.amount}
-                    onChange={(amount) =>
-                      setReceipts((current) =>
-                        current.map((row) => (row.key === receipt.key ? { ...row, amount } : row)),
-                      )
-                    }
-                  />
-                  <FieldError
-                    id={fieldId.receiptAmount(receipt.key)}
-                    message={errorOf(fieldId.receiptAmount(receipt.key))}
-                  />
-                </div>
                 <Button
+                  id={fieldId.receiptRemove(receipt.key)}
                   type="button"
                   variant="outline"
                   size="icon-lg"
-                  className="col-start-3 row-start-1 size-11 sm:col-start-4"
+                  className="size-11"
                   aria-label={`Hapus nota ${index + 1}`}
                   onClick={() => removeReceipt(index)}
                 >
@@ -558,16 +479,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               quantity: fieldId.quantity(row.key),
               store: fieldId.store(row.key),
               expires: fieldId.expires(row.key),
-              total: fieldId.total(row.key),
             };
-            const quantity = resolveQuantityEntry(row.quantity);
-            const unitLabel = formatUnit(item?.unit ?? "");
-            const unitPrice =
-              row.lineTotal && quantity.kind === "ready" && quantity.value > 0
-                ? row.lineTotal / quantity.value
-                : null;
-            const increase =
-              unitPrice !== null ? priceIncrease(unitPrice, Number(item?.averagePrice ?? 0)) : null;
             return (
               <li
                 key={row.key}
@@ -672,38 +584,6 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                   />
                   <FieldError id={ids.expires} message={errorOf(ids.expires)} />
                 </div>
-                <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-3 md:row-start-2">
-                  <Label htmlFor={ids.total} className={rowLabel}>
-                    Harga total
-                  </Label>
-                  <MoneyInput
-                    id={ids.total}
-                    aria-label={`Harga total baris ${index + 1}`}
-                    {...invalidProps(errorOf(ids.total), ids.total)}
-                    value={row.lineTotal}
-                    disabled={!item}
-                    onChange={(lineTotal) => updateItem(row.key, { lineTotal })}
-                  />
-                  <FieldError id={ids.total} message={errorOf(ids.total)} />
-                  {unitPrice !== null ? (
-                    <p className="text-xs text-muted-foreground">
-                      {formatPrice(Math.round(unitPrice * 100) / 100)} / {unitLabel}
-                    </p>
-                  ) : null}
-                  {increase !== null ? (
-                    <p className="flex items-start gap-1 text-xs font-medium text-warning">
-                      <TrendingUp className="mt-px size-3.5 shrink-0" aria-hidden />
-                      Naik {formatIncrease(increase)} dari rata-rata 90 hari (
-                      {formatRupiah(Math.round(Number(item?.averagePrice)))} / {unitLabel})
-                    </p>
-                  ) : null}
-                  {item?.lastPrice ? (
-                    <p className="text-xs text-muted-foreground">
-                      Terakhir {formatPrice(Number(item.lastPrice.pricePerUnit))} / {unitLabel}
-                      {item.lastPrice.store ? ` di ${item.lastPrice.store}` : ""}
-                    </p>
-                  ) : null}
-                </div>
                 {/* Terakhir di urutan Tab (sesudah semua kolom baris ini); letaknya tetap di kanan atas. */}
                 <Button
                   type="button"
@@ -739,15 +619,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
 
       <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>
         <FormError message={state && !state.ok ? state.message : null} />
-        <div className="flex items-center justify-between gap-fib-3">
-          <div className="text-sm">
-            <p>
-              Total nota <span className="font-semibold">{formatRupiah(totalAmount)}</span>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Jumlah harga barang {formatRupiah(linesTotal)}
-            </p>
-          </div>
+        <div className="flex items-center justify-end gap-fib-3">
           <div className="flex items-center gap-fib-3">
             {problems.length > 0 ? (
               <button
@@ -805,34 +677,6 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
               ))}
               {removedLines.length > 0 ? (
                 <p className="text-warning">Dihapus: {removedLines.join(", ")}</p>
-              ) : null}
-              <p>
-                Total nota <span className="font-medium">{formatRupiah(totalAmount)}</span>
-              </p>
-              <p>
-                Jumlah harga barang <span className="font-medium">{formatRupiah(linesTotal)}</span>
-              </p>
-              {increases.length > 0 ? (
-                <div className="flex items-start gap-1.5 rounded-lg bg-warning-soft p-fib-1 text-warning">
-                  <TrendingUp className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <div>
-                    <p className="font-medium">Harga naik lebih dari 20% dari rata-rata 90 hari</p>
-                    <ul className="list-disc pl-fib-2">
-                      {increases.map((entry) => (
-                        <li key={entry.key}>{entry.text}</li>
-                      ))}
-                    </ul>
-                    <p>Pastikan angkanya sesuai nota.</p>
-                  </div>
-                </div>
-              ) : null}
-              {noteDifference !== 0 ? (
-                <p className="flex items-start gap-1.5 rounded-lg bg-warning-soft p-fib-1 text-warning">
-                  <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  Total nota {noteDifference > 0 ? "lebih besar" : "lebih kecil"}{" "}
-                  {formatRupiah(Math.abs(noteDifference))} dari jumlah harga barang. Periksa lagi
-                  bila bukan karena ongkos atau potongan.
-                </p>
               ) : null}
             </div>
           </AlertDialogDescription>

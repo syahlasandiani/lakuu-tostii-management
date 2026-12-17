@@ -7,8 +7,7 @@ import { wasteReasonLabel } from "@/lib/waste";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
-import { getAverageCosts } from "@/server/services/valuation";
-import { fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
+import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
 // Kartu stok (menu Pemakaian): setiap mutasi satu barang di satu gudang secara berurutan, dengan
 // stok sesudah tiap mutasi. Sumbernya buku mutasi (stock_movements), sumber yang sama dengan angka
@@ -29,14 +28,6 @@ export type StockCardSummaryRow = {
   // Pemakaian (dari rekap stok) dan waste dalam rentang, sebagai jumlah keluar (positif).
   usage: string;
   waste: string;
-  // Nilai rupiah menurut harga rata-rata tertimbang (Tahap 2 #9): stok awal memakai rata-rata
-  // sehari sebelum rentang, sisanya rata-rata pada akhir rentang. null bila barang belum berharga.
-  openingValue: string | null;
-  inValue: string | null;
-  outValue: string | null;
-  usageValue: string | null;
-  wasteValue: string | null;
-  closingValue: string | null;
 };
 
 export type StockCardEntry = {
@@ -125,11 +116,6 @@ export async function getStockCardSummary(
     (
       consumed.find((row) => row.itemId === itemId && row.type === type)?._sum.quantity ?? zero
     ).neg();
-  const costs = await getAverageCosts(tx, to);
-  const openingDate = previousDateKey(from);
-  const valueText = (itemId: number, date: DateKey, quantity: Prisma.Decimal) =>
-    costs.value(itemId, date, quantity)?.toFixed(0) ?? null;
-
   return items.map((item) => {
     const opening = openingOf.get(item.id) ?? zero;
     const totalIn = inOf.get(item.id)?._sum.quantity ?? zero;
@@ -151,12 +137,6 @@ export async function getStockCardSummary(
       movements: (inOf.get(item.id)?._count._all ?? 0) + (outOf.get(item.id)?._count._all ?? 0),
       usage: usage.toString(),
       waste: waste.toString(),
-      openingValue: valueText(item.id, openingDate, opening),
-      inValue: valueText(item.id, to, totalIn),
-      outValue: valueText(item.id, to, totalOut),
-      usageValue: valueText(item.id, to, usage),
-      wasteValue: valueText(item.id, to, waste),
-      closingValue: valueText(item.id, to, closing),
     };
   });
 }

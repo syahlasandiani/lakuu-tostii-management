@@ -6,8 +6,6 @@ import { writeAudit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
-import { addPrice } from "@/server/services/prices";
-import type { DateKey } from "@/server/time";
 
 type ItemFields = {
   code: string;
@@ -39,12 +37,7 @@ async function assertCodeFree(tx: Tx, code: string, exceptId?: number) {
   }
 }
 
-export async function createItem(
-  tx: Tx,
-  user: UserContext,
-  // Harga awal opsional (spesifikasi 5.3, Tambah barang).
-  input: ItemFields & { pricePerUnit: string | null; priceEffectiveFrom: DateKey },
-) {
+export async function createItem(tx: Tx, user: UserContext, input: ItemFields) {
   assertSuperAdmin(user);
   input = { ...input, code: input.code.toUpperCase() };
   await assertCodeFree(tx, input.code);
@@ -70,17 +63,10 @@ export async function createItem(
     },
     userId: user.userId,
   });
-  if (input.pricePerUnit !== null) {
-    await addPrice(tx, user, {
-      itemId: item.id,
-      pricePerUnit: input.pricePerUnit,
-      effectiveFrom: input.priceEffectiveFrom,
-    });
-  }
   return item;
 }
 
-// Satuan tidak bisa diubah setelah barang punya mutasi (briefing: Satuan dan harga).
+// Satuan tidak bisa diubah setelah barang punya mutasi (briefing: Satuan).
 export async function updateItem(tx: Tx, user: UserContext, itemId: number, input: ItemFields) {
   assertSuperAdmin(user);
   const before = await tx.item.findUnique({ where: { id: itemId } });
@@ -148,7 +134,7 @@ export async function setItemStatus(tx: Tx, user: UserContext, itemId: number, s
   });
 }
 
-// Hapus barang (spesifikasi 3.17): permanen beserta harga dan pendaftaran gudangnya bila belum
+// Hapus barang (spesifikasi 3.17): permanen beserta pendaftaran gudangnya bila belum
 // punya riwayat (mutasi stok atau dokumen yang merujuk); selain itu dinonaktifkan supaya riwayat
 // stoknya tetap utuh.
 export async function deleteItem(tx: Tx, user: UserContext, itemId: number) {
@@ -173,7 +159,6 @@ export async function deleteItem(tx: Tx, user: UserContext, itemId: number) {
     if (item.status !== "inactive") await setItemStatus(tx, user, itemId, "inactive");
     return "deactivated" as const;
   }
-  await tx.itemPrice.deleteMany({ where: { itemId } });
   await tx.warehouseItem.deleteMany({ where: { itemId } });
   await tx.item.delete({ where: { id: itemId } });
   await writeAudit(tx, {

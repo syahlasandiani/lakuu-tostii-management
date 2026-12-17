@@ -19,7 +19,7 @@ async function Detail({ params }: Pick<PageProps<"/super/items/[id]">, "params">
     ? await getMasterItem(db, user, Number(id), today)
     : null;
   if (!detail) notFound();
-  return <ItemDetail detail={detail} today={today} />;
+  return <ItemDetail detail={detail} />;
 }
 
 export default function ItemDetailPage({ params }: PageProps<"/super/items/[id]">) {

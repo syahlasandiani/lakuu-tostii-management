@@ -61,7 +61,7 @@ describe("master barang", () => {
     });
   });
 
-  it("membuat barang beserta harga awal dan mencatat log perubahan", async () => {
+  it("membuat barang dan mencatat log perubahan", async () => {
     await inRollback(async (tx) => {
       const user = await contextFor(tx, SUPER_EMAIL);
       const kategori = await tx.category.findUniqueOrThrow({ where: { name: "Bahan Kering" } });
@@ -70,23 +70,11 @@ describe("master barang", () => {
         name: "Choco powder",
         categoryId: kategori.id,
         unit: "gram",
-        pricePerUnit: "2800",
-        priceEffectiveFrom: "2026-10-01",
       });
-      expect(await tx.itemPrice.count({ where: { itemId: item.id } })).toBe(1);
       const itemLog = await tx.auditLog.findFirst({
         where: { tableName: "items", recordId: String(item.id), action: "create" },
       });
-      const priceLog = await tx.auditLog.findFirst({
-        where: {
-          tableName: "item_prices",
-          action: "create",
-          // Isi log memakai nama kolom gaya database (spesifikasi 3.18).
-          newValues: { path: ["item_id"], equals: item.id },
-        },
-      });
       expect(itemLog?.changedById).toBe(user.userId);
-      expect(priceLog?.changedById).toBe(user.userId);
     });
   });
 
@@ -100,8 +88,6 @@ describe("master barang", () => {
           name: "UHT kedua",
           categoryId: kategori.id,
           unit: "liter",
-          pricePerUnit: "17000",
-          priceEffectiveFrom: "2026-10-01",
         }),
       ).rejects.toMatchObject({ code: "CODE_TAKEN" });
     });
@@ -133,15 +119,11 @@ describe("master barang", () => {
         ...fields,
         code: "UJI-HAPUS-1",
         name: "Barang belum dipakai",
-        pricePerUnit: "1000",
-        priceEffectiveFrom: "2026-10-01",
       });
       const used = await createItem(tx, user, {
         ...fields,
         code: "UJI-HAPUS-2",
         name: "Barang sudah dibeli",
-        pricePerUnit: "1000",
-        priceEffectiveFrom: "2026-10-01",
       });
       await addPurchaseMovement(tx, {
         userId: user.userId,
@@ -153,7 +135,6 @@ describe("master barang", () => {
 
       expect(await deleteItem(tx, user, fresh.id)).toBe("deleted");
       expect(await tx.item.count({ where: { id: fresh.id } })).toBe(0);
-      expect(await tx.itemPrice.count({ where: { itemId: fresh.id } })).toBe(0);
 
       expect(await deleteItem(tx, user, used.id)).toBe("deactivated");
       expect(await tx.item.findUniqueOrThrow({ where: { id: used.id } })).toMatchObject({

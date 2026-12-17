@@ -5,12 +5,10 @@ import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { isSuperAdmin } from "@/server/permissions";
-import { getAverageCosts } from "@/server/services/valuation";
 import { expectedQuantities } from "@/server/services/counts";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
-// Data halaman waste. Super Admin melihat semua lokasi beserta nilai rupiah (harga master pada
-// tanggal kejadian); admin outlet hanya outletnya sendiri, tanpa harga.
+// Data halaman waste. Super Admin melihat semua lokasi; admin outlet hanya outletnya sendiri.
 
 export type WasteLocation = {
   id: number;
@@ -102,8 +100,6 @@ export type WasteRow = {
   createdBy: string;
   createdAt: Date;
   cancellation: { by: string | null; at: Date; reason: string } | null;
-  // Nilai rupiah menurut harga rata-rata bulan itu; selalu null untuk admin outlet.
-  value: string | null;
 };
 
 export async function listWaste(
@@ -130,13 +126,10 @@ export async function listWaste(
     },
   });
   const rows: WasteRow[] = [];
-  const costs = superAdmin ? await getAverageCosts(tx, filter.to) : null;
   for (const record of records) {
-    const date = fromDbDate(record.date);
-    const value = costs?.value(record.itemId, date, record.quantity)?.toFixed(0) ?? null;
     rows.push({
       id: record.id,
-      date,
+      date: fromDbDate(record.date),
       warehouseId: record.warehouseId,
       warehouseName: record.warehouse.name,
       itemName: record.item.name,
@@ -155,7 +148,6 @@ export async function listWaste(
               reason: record.cancelReason,
             }
           : null,
-      value,
     });
   }
   return rows;

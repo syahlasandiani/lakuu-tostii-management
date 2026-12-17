@@ -21,7 +21,6 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
   await chooseOption(page.getByLabel("Kategori", { exact: true }), "Bahan Kering");
   await expect(expiry).toHaveAttribute("aria-checked", "false");
   await chooseOption(page.getByLabel("Satuan", { exact: true }), "kg");
-  await page.getByLabel("Harga per satuan").fill("18.000");
   // Barang baru langsung didaftarkan ke semua gudang (sakelar bawaan menyala).
   await expect(page.getByRole("switch", { name: "Pusat" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Simpan barang" }).click();
@@ -35,7 +34,7 @@ test("Super Admin menambah barang, membuka rinciannya, lalu menghapusnya", async
     page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-  await expect(section("Harga master").getByText(/Rp18\.000 \/ kg/)).toBeVisible();
+  await expect(section("Riwayat pembelian").getByText("Belum ada pembelian.")).toBeVisible();
   await expect(section("Gudang").getByText("Belum terdaftar")).toHaveCount(0);
 
   // Barang yang belum dipakai dihapus permanen dan hilang dari daftar.

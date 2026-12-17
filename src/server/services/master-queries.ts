@@ -9,13 +9,9 @@ import {
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
-import { lastPurchasePrices } from "@/server/services/prices";
-import {
-  getPurchasePriceHistory,
-  type PurchasePriceHistoryRow,
-} from "@/server/services/purchase-queries";
+import { getPurchaseHistory, type PurchaseHistoryRow } from "@/server/services/purchase-queries";
 import { averageDailyUsage } from "@/server/services/usage-stats";
-import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
+import { toDbDate, type DateKey } from "@/server/time";
 
 // Data halaman master. Hanya Super Admin; semua angka dikirim sebagai teks desimal.
 
@@ -30,21 +26,12 @@ export type MasterItem = {
   // Tanggal kedaluwarsa wajib diisi saat pembelian.
   requiresExpiry: boolean;
   hasMovements: boolean;
-  // Harga terkini: yang paling baru antara harga pembelian terakhir dan harga master (lihat
-  // getPriceOn). prices hanya riwayat harga master.
-  currentPrice: {
-    pricePerUnit: string;
-    effectiveFrom: DateKey;
-    source: "purchase" | "master";
-  } | null;
-  prices: { pricePerUnit: string; effectiveFrom: DateKey }[];
   // targetStock: stok maksimum di Pusat, target stok di outlet; null bila belum diatur.
   warehouses: { warehouseId: number; name: string; minStock: string; targetStock: string | null }[];
 };
 
 const itemInclude = {
   category: { select: { name: true } },
-  prices: { orderBy: { effectiveFrom: "desc" } },
   warehouseItems: {
     include: { warehouse: { select: { name: true } } },
     orderBy: { warehouseId: "asc" },
@@ -53,31 +40,7 @@ const itemInclude = {
 
 type ItemWithMaster = Prisma.ItemGetPayload<{ include: typeof itemInclude }>;
 
-type LastPurchasePrices = Awaited<ReturnType<typeof lastPurchasePrices>>;
-
-function toMasterItem(
-  item: ItemWithMaster,
-  hasMovements: boolean,
-  today: DateKey,
-  purchasePrices: LastPurchasePrices,
-): MasterItem {
-  const prices = item.prices.map((price) => ({
-    pricePerUnit: price.pricePerUnit.toString(),
-    effectiveFrom: fromDbDate(price.effectiveFrom),
-  }));
-  const master = prices.find((price) => price.effectiveFrom <= today);
-  const bought = purchasePrices.get(item.id);
-  // Tanggal sama: harga pembelian yang dipakai (sama dengan getPriceOn).
-  const currentPrice =
-    bought && (!master || bought.effectiveFrom >= master.effectiveFrom)
-      ? {
-          pricePerUnit: bought.pricePerUnit.toString(),
-          effectiveFrom: bought.effectiveFrom,
-          source: "purchase" as const,
-        }
-      : master
-        ? { ...master, source: "master" as const }
-        : null;
+function toMasterItem(item: ItemWithMaster, hasMovements: boolean): MasterItem {
   return {
     id: item.id,
     code: item.code,
@@ -88,8 +51,6 @@ function toMasterItem(
     status: item.status,
     requiresExpiry: item.requiresExpiry,
     hasMovements,
-    currentPrice,
-    prices,
     warehouses: item.warehouseItems.map((entry) => ({
       warehouseId: entry.warehouseId,
       name: entry.warehouse.name,
@@ -115,9 +76,9 @@ export async function getItemFormOptions(tx: Tx, user: UserContext) {
   return { categories, warehouses };
 }
 
-export async function getMasterItems(tx: Tx, user: UserContext, today: DateKey) {
+export async function getMasterItems(tx: Tx, user: UserContext) {
   assertSuperAdmin(user);
-  const [items, [categories, warehouses], movementCounts, purchasePrices] = await Promise.all([
+  const [items, [categories, warehouses], movementCounts] = await Promise.all([
     tx.item.findMany({
       where: { status: { in: ["active", "inactive"] } },
       orderBy: { code: "asc" },
@@ -125,12 +86,9 @@ export async function getMasterItems(tx: Tx, user: UserContext, today: DateKey) 
     }),
     masterOptions(tx),
     tx.stockMovement.groupBy({ by: ["itemId"], _count: { _all: true } }),
-    lastPurchasePrices(tx, today),
   ]);
   const withMovements = new Set(movementCounts.map((row) => row.itemId));
-  const rows = items.map((item) =>
-    toMasterItem(item, withMovements.has(item.id), today, purchasePrices),
-  );
+  const rows = items.map((item) => toMasterItem(item, withMovements.has(item.id)));
   return { items: rows, categories, warehouses };
 }
 
@@ -141,11 +99,11 @@ export type StockSuggestion = {
   targetStock: string;
 };
 
-// Rincian satu barang (spesifikasi 5.3): data master, riwayat harga, dan stok saat ini di setiap
+// Rincian satu barang (spesifikasi 5.3): data master, riwayat pembelian, dan stok saat ini di setiap
 // gudang beserta stok minimumnya.
 export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, today: DateKey) {
   assertSuperAdmin(user);
-  const [item, [categories, warehouses], stock, purchasePrices, priceHistory] = await Promise.all([
+  const [item, [categories, warehouses], stock, purchases] = await Promise.all([
     tx.item.findFirst({
       where: { id: itemId, status: { in: ["active", "inactive"] } },
       include: itemInclude,
@@ -156,11 +114,10 @@ export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, t
       where: { itemId, date: { lte: toDbDate(today) } },
       _sum: { quantity: true },
     }),
-    lastPurchasePrices(tx, today),
-    getPurchasePriceHistory(tx, user, itemId),
+    getPurchaseHistory(tx, user, itemId),
   ]);
   if (!item) return null;
-  const master = toMasterItem(item, stock.length > 0, today, purchasePrices);
+  const master = toMasterItem(item, stock.length > 0);
   // Saran stok minimum dan target per outlet dari pemakaian 14 hari terakhir (src/lib/stock-suggestion.ts).
   const suggestions: StockSuggestion[] = [];
   for (const warehouse of warehouses.filter((entry) => entry.type === "outlet")) {
@@ -182,7 +139,7 @@ export async function getMasterItem(tx: Tx, user: UserContext, itemId: number, t
   return {
     suggestions,
     item: master,
-    priceHistory: priceHistory satisfies PurchasePriceHistoryRow[],
+    purchases: purchases satisfies PurchaseHistoryRow[],
     categories,
     warehouses,
     stock: warehouses.map((warehouse) => {

@@ -1,12 +1,5 @@
 import type { WasteReason } from "@/generated/prisma/enums";
-import {
-  formatDateKey,
-  formatMonth,
-  formatPrice,
-  formatQuantity,
-  formatRupiah,
-  formatUnit,
-} from "@/lib/format";
+import { formatDateKey, formatMonth, formatQuantity, formatUnit } from "@/lib/format";
 import { wasteReasonLabel } from "@/lib/waste";
 
 // Riwayat Aktivitas untuk orang awam: setiap log diubah menjadi satu kalimat ("Mengirim rekap stok
@@ -196,17 +189,6 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
       );
     }
 
-    case "item_prices": {
-      const unit = lookups.items.get(num(newValues.item_id))?.unit;
-      return result(`Mengatur harga ${itemName(newValues.item_id)}`, [
-        {
-          label: "Harga",
-          value: `${formatPrice(num(newValues.price_per_unit))}${unit ? ` per ${formatUnit(unit)}` : ""}`,
-        },
-        { label: "Berlaku mulai", value: date(newValues.effective_from) },
-      ]);
-    }
-
     case "warehouse_items": {
       // Minimum dan target (stok maksimum di Pusat) per gudang; target ada sejak 3 Desember 2026.
       type Limits = { min: unknown; target: unknown };
@@ -379,12 +361,7 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
     case "purchases": {
       const values = row.action === "delete" ? oldValues : newValues;
       const verb = { create: "Mencatat", update: "Mengubah", delete: "Menghapus" }[row.action];
-      const total = asList(values.receipts).reduce(
-        (sum, receipt) => sum + (num(receipt.amount) || 0),
-        0,
-      );
       return result(withDate(`${verb} pembelian`, values.date), [
-        ...(total > 0 ? [{ label: "Total nota", value: formatRupiah(total) }] : []),
         ...itemLines(asList(values.items), "quantity", (entry) =>
           entry.warehouse_id ? ` · ${warehouse(entry.warehouse_id)}` : "",
         ),

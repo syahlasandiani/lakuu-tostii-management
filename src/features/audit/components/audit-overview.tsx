@@ -6,7 +6,6 @@ import {
   History,
   Package,
   ShoppingCart,
-  Tag,
   Truck,
   UserRound,
   Trash2,
@@ -46,7 +45,6 @@ const tableLabel: Record<string, string> = {
   stock_counts: "Koreksi rekap stok",
   stock_movements: "Mutasi stok",
   items: "Barang",
-  item_prices: "Harga",
   categories: "Kategori",
   warehouse_items: "Barang per gudang",
   warehouses: "Gudang/outlet",
@@ -71,7 +69,6 @@ const tableIcon: Record<string, LucideIcon> = {
   count_sessions: ClipboardCheck,
   stock_counts: ClipboardCheck,
   items: Package,
-  item_prices: Tag,
   categories: Package,
   warehouse_items: Package,
   purchases: ShoppingCart,
@@ -84,7 +81,7 @@ const tableIcon: Record<string, LucideIcon> = {
 
 // Riwayat Aktivitas (KF-47): siapa mengubah apa, kapan, nilai lama dan baru, serta alasannya.
 // Super Admin melihat semuanya; admin outlet hanya aktivitas yang menyangkut outletnya (lihat
-// listAuditLogs), tanpa harga.
+// listAuditLogs).
 export async function AuditOverview({
   searchParams,
   area = "super",

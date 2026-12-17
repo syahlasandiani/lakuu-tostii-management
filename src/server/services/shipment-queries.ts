@@ -6,7 +6,6 @@ import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
-import { getAverageCosts } from "@/server/services/valuation";
 import { getStockLevels } from "@/server/services/stock";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
@@ -164,9 +163,7 @@ export type ShipmentDetail = {
     shortfallAction: ShortfallAction | null;
     shortfallNote: string | null;
     resolvedBy: string | null;
-    value: string | null;
   }[];
-  totalValue: string;
 };
 
 export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: number) {
@@ -192,18 +189,8 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
   if (!shipment) return null;
   const date = fromDbDate(shipment.date);
 
-  let total = new Prisma.Decimal(0);
   const items = [];
-  const costs = await getAverageCosts(
-    tx,
-    date,
-    shipment.items.map((line) => line.itemId),
-  );
   for (const line of shipment.items) {
-    // Nilai distribusi memakai harga rata-rata bulan kirim. Aturan B6: dibulatkan per baris,
-    // total = jumlah baris yang sudah dibulatkan.
-    const value = costs.value(line.itemId, date, line.quantity);
-    if (value) total = total.add(value);
     const shortfall =
       line.receivedQuantity !== null && line.quantity.greaterThan(line.receivedQuantity)
         ? line.quantity.sub(line.receivedQuantity).toString()
@@ -220,7 +207,6 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
       shortfallAction: line.shortfallAction,
       shortfallNote: line.shortfallNote,
       resolvedBy: line.resolvedBy?.name ?? null,
-      value: value?.toFixed(0) ?? null,
     });
   }
 
@@ -244,7 +230,6 @@ export async function getShipmentDetail(tx: Tx, user: UserContext, shipmentId: n
     cancellation: cancellationOf(shipment),
     shippedAt: shipment.shippedAt,
     items,
-    totalValue: total.toFixed(0),
     shippedBy: shipment.shippedBy?.name ?? null,
   };
   return detail;
@@ -315,7 +300,7 @@ export async function getShipmentFormOptions(tx: Tx, user: UserContext, today: D
 
 export type ShipmentFormOptions = Awaited<ReturnType<typeof getShipmentFormOptions>>;
 
-// ───────────── Untuk admin outlet: jumlah saja, tanpa harga ─────────────
+// ───────────── Untuk admin outlet ─────────────
 
 function assertOutlet(user: UserContext) {
   if (user.role !== "outlet_admin" || !user.warehouseId) throw new BusinessError("UNAUTHORIZED");
@@ -446,7 +431,7 @@ export async function getIncomingShipment(tx: Tx, user: UserContext, shipmentId:
   return detail;
 }
 
-// ───────────── Surat jalan: untuk Super Admin dan admin outlet tujuan, tanpa harga ─────────────
+// ───────────── Surat jalan: untuk Super Admin dan admin outlet tujuan ─────────────
 
 export type DeliveryNote = {
   id: number;
@@ -476,7 +461,7 @@ export type DeliveryNote = {
 };
 
 // Isi surat jalan satu kiriman. Super Admin boleh membuka semua; admin outlet hanya kiriman ke
-// outletnya sendiri (kiriman outlet lain dianggap tidak ada). Tidak memuat harga atau nilai.
+// outletnya sendiri (kiriman outlet lain dianggap tidak ada).
 export async function getDeliveryNote(tx: Tx, user: UserContext, shipmentId: number) {
   const where =
     user.role === "super_admin"

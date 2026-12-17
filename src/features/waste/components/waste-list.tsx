@@ -6,7 +6,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/table-styles";
 import { CancelWasteButton } from "@/features/waste/components/cancel-waste-button";
-import { formatDateKey, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { wasteReasonLabel } from "@/lib/waste";
 import type { WasteRow } from "@/server/services/waste-queries";
@@ -16,19 +16,16 @@ type Column = { key: string; label: string; width: number; number?: boolean; hid
 // Tabel catatan barang terbuang, terbaru dulu, dibagi per halaman. Kategori ditulis biasa (bukan
 // status); satu-satunya label adalah "Dibatalkan", di kolom terakhir tempat tombol Batalkan. Catatan
 // yang dibatalkan tetap tampil dicoret, alasannya di baris keterangan bawah nama barang.
-// showLocation (lokasi di bawah tanggal) untuk Super Admin yang melihat semua lokasi; showValue (nilai rupiah) hanya untuk
-// Super Admin. canCancel menentukan catatan mana yang masih boleh dibatalkan pengguna ini.
+// showLocation (lokasi di bawah tanggal) untuk Super Admin yang melihat semua lokasi. canCancel menentukan catatan mana yang masih boleh dibatalkan pengguna ini.
 export function WasteList({
   title,
   rows,
   showLocation = false,
-  showValue = false,
   canCancel,
 }: {
   title: string;
   rows: WasteRow[];
   showLocation?: boolean;
-  showValue?: boolean;
   canCancel: (row: WasteRow) => boolean;
 }) {
   const columns: Column[] = [
@@ -38,9 +35,8 @@ export function WasteList({
     { key: "quantity", label: "Jumlah", width: 9, number: true },
     { key: "reason", label: "Kategori", width: 16 },
     { key: "by", label: "Dicatat oleh", width: 15 },
-    { key: "value", label: "Nilai", width: 11, number: true },
     { key: "action", label: "Tindakan", width: 14, hidden: true },
-  ].filter((column) => column.key !== "value" || showValue);
+  ];
   // Lebar kolom yang tidak dipakai dibagi ke kolom Barang.
   const spare = 100 - columns.reduce((sum, column) => sum + column.width, 0);
 
@@ -118,11 +114,6 @@ export function WasteList({
                   {wasteReasonLabel[row.reason]}
                 </td>
                 <td className={cn(bodyCell, "break-words")}>{row.createdBy}</td>
-                {showValue ? (
-                  <td className={cn(bodyCell, numberCell, "whitespace-nowrap", struck)}>
-                    {row.value !== null ? formatRupiah(Number(row.value)) : "–"}
-                  </td>
-                ) : null}
                 <td className={cn(bodyCell, "text-right")}>
                   {cancelled ? (
                     <StatusBadge tone="idle" label="Dibatalkan" />

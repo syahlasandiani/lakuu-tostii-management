@@ -18,10 +18,9 @@ test("Super Admin melihat pemakaian (kartu stok) per gudang dan per bulan", asyn
   // Stok awal dan akhir bulan bertanggal, supaya tidak tertukar dengan stok awal go-live.
   await expect(page.getByRole("columnheader", { name: /^Stok 1 \w+$/ })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: /^Stok \d+ \w+$/ })).toHaveCount(2);
-  const strip = page.getByRole("region", { name: /^Nilai persediaan/ });
-  for (const label of ["Masuk", "Pemakaian", "Keluar lainnya"]) {
-    await expect(strip.getByText(label, { exact: true })).toBeVisible();
-  }
+  // Tanpa nilai rupiah: kolom Pemakaian berisi jumlah barang (keputusan 17 Desember 2026).
+  await expect(page.getByRole("columnheader", { name: "Pemakaian", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Nilai persediaan/ })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 
   // Satu barang: rincian mutasi dengan stok sesudahnya, lalu kembali ke semua barang.

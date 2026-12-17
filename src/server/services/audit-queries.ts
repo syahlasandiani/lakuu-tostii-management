@@ -20,8 +20,8 @@ export type AuditFilter = {
   pageSize?: number;
 };
 
-// Jenis data yang tampil di Riwayat Aktivitas admin outlet: semuanya tanpa harga atau nilai rupiah
-// (pembelian, harga, akun, dan data master tidak ikut).
+// Jenis data yang tampil di Riwayat Aktivitas admin outlet (pembelian, akun, dan data master tidak
+// ikut).
 export const OUTLET_AUDIT_TABLES = [
   "count_sessions",
   "stock_counts",

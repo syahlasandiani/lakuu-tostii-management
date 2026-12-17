@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { parseMoney } from "@/lib/money";
 import { parseQuantity } from "@/lib/quantity";
 import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -24,8 +23,6 @@ import {
   setWarehouseItems,
   updateItem,
 } from "@/server/services/items";
-import { addPrice } from "@/server/services/prices";
-import { isValidDateKey } from "@/server/time";
 
 const ITEMS_PATH = "/super/items";
 const ACCOUNTS_PATH = "/super/accounts";
@@ -35,29 +32,6 @@ const units = ["liter", "ml", "kg", "gram", "pcs", "pack"] as const;
 const text = (label: string, max = 120) =>
   z.string().trim().min(1, `${label} wajib diisi.`).max(max, `${label} terlalu panjang.`);
 const id = z.coerce.number().int().positive();
-const dateKey = z.string().refine((value) => isValidDateKey(value), "Tanggal belum benar.");
-// Harga per satuan (spesifikasi 3.2): titik ribuan, koma desimal maks. 2 angka.
-const money = z.string().transform((value, ctx) => {
-  const parsed = parseMoney(value, { allowDecimals: true });
-  if (parsed.kind !== "valid") {
-    ctx.addIssue({
-      code: "custom",
-      message: parsed.kind === "invalid" ? parsed.message : "Angka belum diisi.",
-    });
-    return z.NEVER;
-  }
-  return parsed.value;
-});
-// Harga awal barang baru boleh kosong.
-const optionalMoney = z.string().transform((value, ctx) => {
-  if (value.trim() === "") return null;
-  const parsed = parseMoney(value, { allowDecimals: true });
-  if (parsed.kind !== "valid") {
-    ctx.addIssue({ code: "custom", message: parsed.kind === "invalid" ? parsed.message : "" });
-    return z.NEVER;
-  }
-  return parsed.value;
-});
 const quantity = z.string().transform((value, ctx) => {
   const parsed = parseQuantity(value === "" ? "0" : value);
   if (parsed.kind !== "valid") {
@@ -112,9 +86,7 @@ export async function createItemAction(
   _prev: ActionResult | null,
   form: FormData,
 ): Promise<ActionResult<{ itemId: number }>> {
-  const parsed = itemSchema
-    .extend({ pricePerUnit: optionalMoney, priceEffectiveFrom: dateKey })
-    .safeParse(Object.fromEntries(form));
+  const parsed = itemSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return invalid(parsed.error);
   const warehouseIds = form.getAll("warehouse").map(Number).filter(Number.isInteger);
   return superAction(ITEMS_PATH, async (user) => {
@@ -160,20 +132,6 @@ export async function deleteItemAction(
   return superAction(ITEMS_PATH, async (user) => ({
     outcome: await db.$transaction((tx) => deleteItem(tx, user, itemId)),
   }));
-}
-
-export async function addPriceAction(
-  _prev: ActionResult | null,
-  form: FormData,
-): Promise<ActionResult> {
-  const parsed = z
-    .object({ itemId: id, pricePerUnit: money, effectiveFrom: dateKey })
-    .safeParse(Object.fromEntries(form));
-  if (!parsed.success) return invalid(parsed.error);
-  return superAction(ITEMS_PATH, async (user) => {
-    await db.$transaction((tx) => addPrice(tx, user, parsed.data));
-    return undefined;
-  });
 }
 
 export async function setWarehouseItemsAction(

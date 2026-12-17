@@ -7,7 +7,6 @@ import { requestNumber, shipmentNumber } from "@/lib/shipment-number";
 import { BusinessError } from "@/server/errors";
 import { assertSuperAdmin } from "@/server/permissions";
 import { getExpiryAlerts, type ExpiryAlert } from "@/server/services/expiry";
-import { getPurchaseIncreases } from "@/server/services/purchase-queries";
 import { countCentralLowStock } from "@/server/services/central-low-stock";
 import { averageDailyUsage } from "@/server/services/usage-stats";
 import { isUnusualUsage } from "@/lib/usage-alert";
@@ -16,8 +15,8 @@ import { getStockLevels } from "@/server/services/stock";
 import { clockKey, fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
 // Batas notifikasi (keputusan 3 Desember 2026, dikonfirmasi client 6 Desember 2026): pengingat
-// Cek Stok mulai pukul 21.00, dan kabar permintaan ditolak, kiriman dibatalkan, atau harga naik tampil
-// selama 3 hari. Opname Pusat BULANAN (client, 6 Desember 2026): diingatkan mulai tanggal 25 bila
+// Cek Stok mulai pukul 21.00, dan kabar permintaan ditolak atau kiriman dibatalkan tampil selama 3
+// hari. Opname Pusat BULANAN (client, 6 Desember 2026): diingatkan mulai tanggal 25 bila
 // bulan itu belum ada opname, supaya opname dilakukan sebelum bulan diakhiri.
 export const STOCKTAKE_REMINDER_DAY = 25;
 export const COUNT_REMINDER_CLOCK = "21:00";
@@ -47,13 +46,6 @@ export type AttentionItem =
   | { kind: "own_late_report"; date: DateKey }
   // Barang Gudang Pusat di bawah stok minimum (daftar belanja).
   | { kind: "shopping_needed"; itemCount: number; warehouseId: number }
-  // Pembelian yang dicatat beberapa hari terakhir dengan harga naik melewati ambang (Tahap 2 #8).
-  | {
-      kind: "price_increase";
-      purchaseId: number;
-      date: DateKey;
-      items: { name: string; increase: number }[];
-    }
   // Rekap outlet beberapa hari terakhir dengan pemakaian jauh di atas rata-rata 7 hari (Tahap 3 #11).
   | {
       kind: "unusual_usage";
@@ -181,7 +173,6 @@ export async function getAttentionItems(
     ...asked,
     ...shipments,
     ...(await centralAttention(tx, today)),
-    ...(await priceNews(tx, now)),
     ...(await usageNews(tx, now)),
   ];
 }
@@ -235,32 +226,6 @@ async function usageNews(tx: Tx, now: Date): Promise<AttentionItem[]> {
       outletName: session.warehouse.name,
       date,
       items: unusual,
-    });
-  }
-  return items;
-}
-
-// Kabar kenaikan harga: pembelian yang dicatat dalam NEWS_DAYS hari terakhir (menurut waktu dicatat,
-// karena tanggal belanja boleh mundur) yang memuat barang dengan harga naik melewati ambang.
-async function priceNews(tx: Tx, now: Date): Promise<AttentionItem[]> {
-  const purchases = await tx.purchase.findMany({
-    where: {
-      createdAt: { gte: new Date(now.getTime() - NEWS_DAYS * DAY_MS) },
-      items: { some: { lineTotal: { not: null } } },
-    },
-    orderBy: { id: "desc" },
-    take: 20,
-    select: { id: true, date: true },
-  });
-  const items: AttentionItem[] = [];
-  for (const purchase of purchases) {
-    const increases = await getPurchaseIncreases(tx, purchase.id);
-    if (increases.length === 0) continue;
-    items.push({
-      kind: "price_increase",
-      purchaseId: purchase.id,
-      date: fromDbDate(purchase.date),
-      items: increases.map(({ name, increase }) => ({ name, increase })),
     });
   }
   return items;

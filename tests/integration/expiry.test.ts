@@ -41,15 +41,12 @@ async function setup(tx: Tx) {
     createPurchase(tx, user, {
       date,
       note: null,
-      receipts: [
-        { fileId: `2026-10/basi-${++receiptNo}.jpg`, fileName: "nota.jpg", amount: "204000" },
-      ],
+      receipts: [{ fileId: `2026-10/basi-${++receiptNo}.jpg`, fileName: "nota.jpg" }],
       items: [
         {
           itemId: item.id,
           warehouseId: pusat.id,
           quantity,
-          lineTotal: "204000",
           store: null,
           expiresOn,
         },

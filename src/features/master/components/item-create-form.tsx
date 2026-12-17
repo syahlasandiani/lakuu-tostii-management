@@ -10,7 +10,6 @@ import { ButtonStatus } from "@/components/shared/button-status";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { FieldErrorsProvider, useRequiredFields } from "@/components/shared/required-fields";
-import { PriceInput } from "@/components/shared/price-input";
 import { SectionCard } from "@/components/shared/section-card";
 import { Select } from "@/components/shared/select";
 import { Button } from "@/components/ui/button";
@@ -25,16 +24,14 @@ import type { ActionResult } from "@/server/errors";
 
 type Option = { id: number; name: string };
 
-// Halaman Tambah barang (spesifikasi 3.3), dulu jendela pop-up. Tiga kelompok seperti form lain:
-// data barang, gudang tempat barang dipakai, dan harga awal. Simpan ada di bilah bawah.
+// Halaman Tambah barang (spesifikasi 3.3), dulu jendela pop-up. Dua kelompok seperti form lain:
+// data barang dan gudang tempat barang dipakai. Simpan ada di bilah bawah.
 export function ItemCreateForm({
   categories,
   warehouses,
-  today,
 }: {
   categories: Option[];
   warehouses: Option[];
-  today: string;
 }) {
   const router = useRouter();
   // Barang baru langsung terdaftar di semua gudang; bisa dimatikan per gudang.
@@ -174,28 +171,6 @@ export function ItemCreateForm({
               );
             })}
           </ul>
-        </SectionCard>
-
-        <SectionCard title="Harga awal">
-          <div className="grid gap-fib-2 sm:grid-cols-2">
-            <Field label="Harga per satuan" htmlFor="item-price" hint="Opsional">
-              <PriceInput id="item-price" name="pricePerUnit" />
-            </Field>
-            <Field
-              label="Berlaku mulai"
-              htmlFor="item-price-date"
-              requiredMessage="Isi tanggal mulai berlaku."
-            >
-              <Input
-                id="item-price-date"
-                name="priceEffectiveFrom"
-                type="date"
-                defaultValue={today}
-                required
-                className="h-11"
-              />
-            </Field>
-          </div>
         </SectionCard>
 
         <div className={cn(actionBarClass, "flex flex-col gap-fib-2")}>

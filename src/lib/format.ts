@@ -3,23 +3,9 @@ const quantityFormatter = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 3,
 });
 
-const rupiahNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
-
 export function formatQuantity(value: number, unit?: string) {
   const formatted = quantityFormatter.format(value);
   return unit ? `${formatted} ${unit}` : formatted;
-}
-
-// Spesifikasi 3.2: "Rp1.570.000" tanpa spasi; negatif "-Rp75.000".
-export function formatRupiah(value: number) {
-  const text = `Rp${rupiahNumber.format(Math.abs(value))}`;
-  return value < 0 && Math.round(value) !== 0 ? `-${text}` : text;
-}
-
-// Harga per satuan boleh berdesimal (maks. 2 angka): "Rp17.000,5".
-const priceNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
-export function formatPrice(value: number) {
-  return `Rp${priceNumber.format(value)}`;
 }
 
 // Nama bulan dan hari memakai tabel sendiri, bukan pengaturan bahasa peramban, supaya hasil di
@@ -68,26 +54,6 @@ export function weekdayOfKey(key: string) {
 export function formatDayMonthKey(key: string) {
   const { month, day } = partsOf(key);
   return `${day} ${MONTH_NAMES[month - 1]}`;
-}
-
-// Angka bulat dengan titik ribuan, tanpa "Rp". Dipakai di kolom isian nominal.
-const thousandsFormatter = new Intl.NumberFormat("id-ID", {
-  maximumFractionDigits: 0,
-});
-
-export function formatThousands(value: number) {
-  return thousandsFormatter.format(value);
-}
-
-// Rupiah ringkas untuk grafik: 1.038.400 menjadi "1,04 jt", 51.400 menjadi "51 rb".
-export function formatCompactRupiah(value: number) {
-  if (value >= 1_000_000) {
-    return `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(value / 1_000_000)} jt`;
-  }
-  if (value >= 1_000) {
-    return `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(value / 1_000)} rb`;
-  }
-  return String(value);
 }
 
 // Tanggal tanpa tahun, misalnya "13 Oktober".

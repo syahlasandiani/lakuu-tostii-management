@@ -12,17 +12,12 @@ import { FormDialog } from "@/components/shared/form-dialog";
 import { ItemIcon } from "@/components/shared/item-icon";
 import { Select } from "@/components/shared/select";
 import { Pagination } from "@/components/shared/pagination";
-import { PriceInput } from "@/components/shared/price-input";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  addPriceAction,
-  setWarehouseItemsAction,
-  updateItemAction,
-} from "@/features/master/actions";
+import { setWarehouseItemsAction, updateItemAction } from "@/features/master/actions";
 import { ExpirySwitch } from "@/features/master/components/expiry-switch";
-import { formatDateKey, formatPrice, formatQuantity, formatUnit } from "@/lib/format";
+import { formatQuantity, formatUnit } from "@/lib/format";
 import { SUGGEST_WINDOW_DAYS } from "@/lib/stock-suggestion";
 import { parseQuantity, rewriteQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
@@ -37,7 +32,6 @@ type ItemsViewProps = {
   items: MasterItem[];
   categories: Option[];
   warehouses: Option[];
-  today: string;
   // Saringan awal dari alamat (?q=&category=&status=), supaya kembali dari rincian barang tidak mengulang.
   initialQuery?: string;
   initialCategory?: string;
@@ -50,13 +44,8 @@ export function ItemStatusBadge({ status }: { status: string }) {
   return status === "active" ? null : <StatusBadge tone="holiday" label="Nonaktif" />;
 }
 
-function priceLabel(item: MasterItem) {
-  if (!item.currentPrice) return "Belum ada harga";
-  return `${formatPrice(Number(item.currentPrice.pricePerUnit))} / ${formatUnit(item.unit)}`;
-}
-
 // Daftar barang (spesifikasi 5.3). Setiap baris membuka rincian barang, tempat mengubah data,
-// harga, gudang, dan menghapus barang.
+// gudang, dan menghapus barang.
 // Gudang tempat barang terdaftar: "Semua gudang" bila di semuanya, selain itu nama-namanya
 // (paling banyak tiga, sisanya dihitung), supaya baris tidak memanjang saat gudang bertambah.
 function registeredLabel(registered: string[], total: number) {
@@ -178,7 +167,7 @@ export function ItemsView({
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[28, 18, 8, 19, 17, 10].map((width, index) => (
+                {[32, 20, 10, 28, 10].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -192,9 +181,6 @@ export function ItemsView({
                   </th>
                   <th scope="col" className={headCell}>
                     Satuan
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Harga sekarang
                   </th>
                   <th scope="col" className={headCell}>
                     Gudang terdaftar
@@ -229,15 +215,6 @@ export function ItemsView({
                     </td>
                     <td className={bodyCell}>{item.category}</td>
                     <td className={bodyCell}>{formatUnit(item.unit)}</td>
-                    <td className={bodyCell}>
-                      <p>{priceLabel(item)}</p>
-                      {item.currentPrice ? (
-                        <p className="text-xs whitespace-nowrap text-muted-foreground">
-                          {item.currentPrice.source === "purchase" ? "dibeli" : "sejak"}{" "}
-                          {formatDateKey(item.currentPrice.effectiveFrom)}
-                        </p>
-                      ) : null}
-                    </td>
                     <td className={bodyCell}>
                       {item.warehouses.length === 0 ? (
                         <span className="text-warning">Belum terdaftar</span>
@@ -371,71 +348,6 @@ export function ItemFormDialog({
         </Field>
       </div>
       <ExpirySwitch checked={requiresExpiry} onChange={setRequiresExpiry} />
-    </FormDialog>
-  );
-}
-
-export function PriceDialog({
-  item,
-  today,
-  onClose,
-}: {
-  item: MasterItem | null;
-  today: string;
-  onClose: () => void;
-}) {
-  return (
-    <FormDialog
-      open={item !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      title={item ? `Harga ${item.name}` : "Harga"}
-      action={addPriceAction}
-      submitLabel="Tambah harga"
-      successMessage="Harga baru disimpan."
-    >
-      {item ? (
-        <>
-          <input type="hidden" name="itemId" value={item.id} />
-          {item.prices.length > 0 ? (
-            <ul className="flex flex-col rounded-lg border">
-              {item.prices.map((entry) => (
-                <li
-                  key={entry.effectiveFrom}
-                  className="flex items-center justify-between border-b px-fib-2 py-fib-1 text-sm last:border-0"
-                >
-                  <span className="text-muted-foreground">
-                    Mulai {formatDateKey(entry.effectiveFrom)}
-                  </span>
-                  <span className="font-medium">
-                    {formatPrice(Number(entry.pricePerUnit))} / {formatUnit(item.unit)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="grid gap-fib-2 sm:grid-cols-2">
-            <Field label={`Harga baru per ${formatUnit(item.unit)}`} htmlFor="price-value">
-              <PriceInput id="price-value" name="pricePerUnit" required />
-            </Field>
-            <Field
-              label="Berlaku mulai"
-              htmlFor="price-date"
-              requiredMessage="Isi tanggal mulai berlaku."
-            >
-              <Input
-                id="price-date"
-                name="effectiveFrom"
-                type="date"
-                defaultValue={today}
-                required
-                className="h-11"
-              />
-            </Field>
-          </div>
-        </>
-      ) : null}
     </FormDialog>
   );
 }

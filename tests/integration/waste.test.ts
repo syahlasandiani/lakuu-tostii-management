@@ -167,12 +167,9 @@ describe("waste", () => {
     });
   });
 
-  it("daftar waste outlet tanpa nilai rupiah, Super Admin dengan nilai", async () => {
+  it("daftar waste outlet dan Super Admin berisi jumlah dan kategori, tanpa nilai rupiah", async () => {
     await inRollback(async (tx) => {
       const { admin, boss, outlet, gula } = await setup(tx);
-      await tx.itemPrice.create({
-        data: { itemId: gula.id, pricePerUnit: "17000", effectiveFrom: new Date("2026-01-01") },
-      });
       await recordWaste(tx, admin, {
         date: today,
         warehouseId: outlet.id,
@@ -182,13 +179,15 @@ describe("waste", () => {
         note: null,
       });
       const [own] = await listWaste(tx, admin, { from: today, to: today });
-      expect(own).toMatchObject({ quantity: "0.5", reason: "tester", value: null });
+      expect(own).toMatchObject({ quantity: "0.5", reason: "tester" });
+      expect(own).not.toHaveProperty("value");
       const [all] = await listWaste(tx, boss, {
         warehouseId: outlet.id,
         from: today,
         to: today,
       });
-      expect(all.value).toBe("8500");
+      expect(all).toMatchObject({ quantity: "0.5", reason: "tester" });
+      expect(all).not.toHaveProperty("value");
     });
   });
 });

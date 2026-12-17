@@ -24,16 +24,13 @@ export type ReceiptInput = {
   id?: number;
   fileId: string;
   fileName: string;
-  amount: string;
 };
 
-// lineTotal: harga total baris sesuai nota, rupiah bulat (wajib, lebih dari 0). store: tempat beli,
-// teks bebas karena pemasok tidak tetap; kosong boleh.
+// store: tempat beli, teks bebas karena pemasok tidak tetap; kosong boleh.
 export type PurchaseItemInput = {
   itemId: number;
   warehouseId: number;
   quantity: string;
-  lineTotal: string;
   store: string | null;
   // Tanggal kedaluwarsa (Tahap 2 #10), tidak boleh sebelum tanggal belanja. Wajib untuk barang
   // bertanda requiresExpiry, opsional untuk yang lain.
@@ -49,8 +46,8 @@ export function normalizeStore(text: string | null | undefined) {
 }
 
 // Nama toko yang sudah pernah dipakai dengan huruf besar-kecil berbeda ("indomaret" dan
-// "Indomaret") disamakan dengan penulisan yang terakhir dipakai, supaya riwayat harga tidak
-// terpecah. Nama baru diterima apa adanya.
+// "Indomaret") disamakan dengan penulisan yang terakhir dipakai, supaya riwayat pembelian
+// tidak terpecah. Nama baru diterima apa adanya.
 async function canonicalStores(tx: Tx, items: PurchaseItemInput[]) {
   const spelling = new Map<string, string>();
   for (const line of items) {
@@ -93,7 +90,8 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
   }
 
   // Saat mengubah pembelian, barang yang sudah tercatat di gudang yang sama tetap boleh disimpan
-  // walaupun barangnya sudah dinonaktifkan, supaya nota atau harganya masih bisa dibetulkan.
+  // walaupun barangnya sudah dinonaktifkan, supaya nota atau tempat belinya masih bisa
+  // dibetulkan.
   const existing = new Set(
     purchaseId
       ? (
@@ -106,12 +104,6 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
   );
   const seen = new Set<string>();
   for (const [index, line] of input.items.entries()) {
-    if (!/^\d{1,16}$/.test(line.lineTotal) || /^0+$/.test(line.lineTotal)) {
-      throw new BusinessError(
-        "INVALID_INPUT",
-        `Harga barang baris ${index + 1} harus rupiah bulat lebih dari 0.`,
-      );
-    }
     if (line.expiresOn) {
       if (!isValidDateKey(line.expiresOn)) {
         throw new BusinessError(
@@ -174,9 +166,6 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
     seen.add(key);
   }
   for (const receipt of input.receipts) {
-    if (!/^\d{1,16}$/.test(receipt.amount)) {
-      throw new BusinessError("INVALID_INPUT", "Rupiah harus bilangan bulat, tanpa koma.");
-    }
     // Satu foto nota tidak boleh dipakai di dua pembelian.
     const used = await tx.purchaseReceipt.findFirst({
       where: { fileId: receipt.fileId, NOT: purchaseId ? { purchaseId } : undefined },
@@ -212,7 +201,6 @@ async function createItemsWithMovements(
         itemId: line.itemId,
         warehouseId: line.warehouseId,
         quantity: line.quantity,
-        lineTotal: line.lineTotal,
         store: line.store,
         expiresOn: line.expiresOn ? toDbDate(line.expiresOn) : null,
       },
@@ -283,7 +271,7 @@ function snapshot(input: PurchaseInput) {
   return {
     date: input.date,
     note: input.note,
-    receipts: input.receipts.map(({ fileName, amount }) => ({ fileName, amount })),
+    receipts: input.receipts.map(({ fileName }) => ({ fileName })),
     items: input.items,
   };
 }
@@ -315,7 +303,6 @@ export async function createPurchase(tx: Tx, user: UserContext, rawInput: Purcha
         create: input.receipts.map((receipt) => ({
           fileId: receipt.fileId,
           fileName: receipt.fileName,
-          amount: receipt.amount,
         })),
       },
     },
@@ -382,21 +369,10 @@ export async function updatePurchase(
   });
   await tx.purchaseReceipt.deleteMany({ where: { purchaseId, id: { notIn: [...keptIds] } } });
   for (const receipt of input.receipts) {
-    if (receipt.id) {
-      await tx.purchaseReceipt.update({
-        where: { id: receipt.id },
-        data: { amount: receipt.amount },
-      });
-    } else {
-      await tx.purchaseReceipt.create({
-        data: {
-          purchaseId,
-          fileId: receipt.fileId,
-          fileName: receipt.fileName,
-          amount: receipt.amount,
-        },
-      });
-    }
+    if (receipt.id) continue;
+    await tx.purchaseReceipt.create({
+      data: { purchaseId, fileId: receipt.fileId, fileName: receipt.fileName },
+    });
   }
 
   // Kiriman yang masih diantar tidak dihapus, supaya nomor surat jalannya tetap: kiriman ke outlet
@@ -423,13 +399,12 @@ export async function updatePurchase(
     });
     await markCancelled(tx, user, shipment, "Barang untuk outlet ini dihapus dari pembelian.");
   }
-  // Harga dan tempat beli tetap boleh dibetulkan pada barang yang sudah diterima outlet, karena tidak
+  // Tempat beli dan tanggal kedaluwarsa tetap boleh dibetulkan pada barang yang sudah diterima outlet, karena tidak
   // mengubah stok: barisnya diperbarui di tempat.
   for (const line of input.items.filter((entry) => locked.has(entry.warehouseId))) {
     await tx.purchaseItem.updateMany({
       where: { purchaseId, warehouseId: line.warehouseId, itemId: line.itemId },
       data: {
-        lineTotal: line.lineTotal,
         store: line.store,
         expiresOn: line.expiresOn ? toDbDate(line.expiresOn) : null,
       },
@@ -466,12 +441,11 @@ export async function updatePurchase(
     oldValues: {
       date: oldDate,
       note: before.note,
-      receipts: before.receipts.map(({ fileName, amount }) => ({ fileName, amount })),
-      items: before.items.map(({ itemId, warehouseId, quantity, lineTotal, store, expiresOn }) => ({
+      receipts: before.receipts.map(({ fileName }) => ({ fileName })),
+      items: before.items.map(({ itemId, warehouseId, quantity, store, expiresOn }) => ({
         itemId,
         warehouseId,
         quantity,
-        lineTotal,
         store,
         expiresOn: expiresOn ? fromDbDate(expiresOn) : null,
       })),

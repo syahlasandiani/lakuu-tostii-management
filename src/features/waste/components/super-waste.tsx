@@ -8,7 +8,6 @@ import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SummaryStrip } from "@/components/shared/summary-strip";
 import { WasteForm } from "@/features/waste/components/waste-form";
 import { WasteList } from "@/features/waste/components/waste-list";
-import { formatRupiah } from "@/lib/format";
 import { wasteReasonLabel } from "@/lib/waste";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -43,28 +42,23 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
   const live = rows.filter((row) => row.cancellation === null);
   const byReason = Object.entries(wasteReasonLabel)
     .map(([reason, label]) => {
-      const matched = live.filter((row) => row.reason === reason);
-      const value = matched.reduce((sum, row) => sum + Number(row.value ?? 0), 0);
-      return { label, count: matched.length, value };
+      const count = live.filter((row) => row.reason === reason).length;
+      return { label, count };
     })
     .filter((entry) => entry.count > 0)
-    .sort((a, b) => b.value - a.value);
+    .sort((a, b) => b.count - a.count);
   // Kartu ringkasan muat empat kotak: total, lalu tiga kategori. Bila lebih, dua kategori terbesar
   // tampil sendiri dan sisanya digabung, supaya tidak ada kategori yang hilang dari ringkasan.
   const shown = byReason.length <= 3 ? byReason : byReason.slice(0, 2);
   const rest = byReason.slice(shown.length);
   const reasonItems = [
-    ...shown.map((entry) => ({
-      label: entry.label,
-      value: formatRupiah(entry.value),
-      note: `${entry.count} kejadian`,
-    })),
+    ...shown.map((entry) => ({ label: entry.label, value: `${entry.count} kejadian` })),
     ...(rest.length > 0
       ? [
           {
             label: "Kategori lain",
-            value: formatRupiah(rest.reduce((sum, entry) => sum + entry.value, 0)),
-            note: `${rest.map((entry) => entry.label).join(", ")} · ${rest.reduce((sum, entry) => sum + entry.count, 0)} kejadian`,
+            value: `${rest.reduce((sum, entry) => sum + entry.count, 0)} kejadian`,
+            note: rest.map((entry) => entry.label).join(", "),
           },
         ]
       : []),
@@ -72,7 +66,6 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
   const initialStock = formLocations[0]
     ? await getWasteStock(db, user, formLocations[0].id, today)
     : {};
-  const total = live.reduce((sum, row) => sum + Number(row.value ?? 0), 0);
   const href = (warehouse: string) =>
     `/super/stock/waste?${new URLSearchParams({ ...(warehouse ? { warehouse } : {}), month: period.month })}`;
 
@@ -109,8 +102,7 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
         items={[
           {
             label: `Barang terbuang ${period.label}`,
-            value: formatRupiah(total),
-            note: `${live.length} kejadian`,
+            value: `${live.length} kejadian`,
           },
           ...reasonItems,
         ]}
@@ -120,7 +112,6 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
           title={`Daftar barang terbuang ${period.label}`}
           rows={rows}
           showLocation={!active}
-          showValue
           canCancel={() => true}
         />
       </div>

@@ -9,7 +9,7 @@ import { StatTile } from "@/components/shared/stat-tile";
 import { TodayPill } from "@/components/shared/today-pill";
 import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
 import { countStatus, DAILY_DEADLINE } from "@/lib/count-status";
-import { formatDateKey, formatDayMonthKey, formatRupiah, weekdayOfKey } from "@/lib/format";
+import { formatDateKey, formatDayMonthKey, weekdayOfKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -61,8 +61,8 @@ export async function DashboardOverview() {
         />
         <StatTile
           label="Pembelian bulan ini"
-          value={formatRupiah(Number(data.month.purchaseTotal))}
-          note={`${data.month.purchases} pembelian · ${period}`}
+          value={`${data.month.purchases} pembelian`}
+          note={period}
           href="/super/stock/purchases"
         />
         <StatTile

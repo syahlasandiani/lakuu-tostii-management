@@ -13,13 +13,7 @@ import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { Select } from "@/components/shared/select";
 import { SummaryStrip } from "@/components/shared/summary-strip";
 import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/table-styles";
-import {
-  formatDateKey,
-  formatDayMonthKey,
-  formatQuantity,
-  formatRupiah,
-  formatUnit,
-} from "@/lib/format";
+import { formatDateKey, formatDayMonthKey, formatQuantity, formatUnit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CloseMonthButton } from "@/features/stock/components/close-month-button";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -172,10 +166,6 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
         }
       />
 
-      {card ? null : (
-        <UsageValueStrip rows={summary} periodLabel={period.label} from={from} to={to} />
-      )}
-
       {card ? (
         <StockCardLedger card={card} periodLabel={period.label} filter={itemFilter} />
       ) : (
@@ -188,54 +178,6 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
         />
       )}
     </>
-  );
-}
-
-const rupiahOrDash = (value: string | null) =>
-  value === null ? "–" : Number(value) === 0 ? "–" : formatRupiah(Number(value));
-
-// Nilai rupiah gudang ini sebulan menurut harga rata-rata tertimbang (Tahap 2 #9).
-// Urutannya bisa dicek: stok awal bulan + masuk − pemakaian − keluar lainnya ≈ stok akhir. Hanya
-// "kira-kira" karena stok awal bulan dinilai dengan harga rata-rata hari sebelumnya, sisanya dengan
-// harga rata-rata akhir rentang.
-function UsageValueStrip({
-  rows,
-  periodLabel,
-  from,
-  to,
-}: {
-  rows: StockCardSummaryRow[];
-  periodLabel: string;
-  from: DateKey;
-  to: DateKey;
-}) {
-  const sum = (pick: (row: StockCardSummaryRow) => string | null) =>
-    rows.reduce((total, row) => total + Number(pick(row) ?? 0), 0);
-  const unpriced = rows.filter((row) => row.closingValue === null && Number(row.closing) !== 0);
-  const usage = sum((row) => row.usageValue);
-  const waste = sum((row) => row.wasteValue);
-  return (
-    <SummaryStrip
-      label={`Nilai persediaan ${periodLabel}`}
-      items={[
-        {
-          label: `Stok ${formatDayMonthKey(from)}`,
-          value: formatRupiah(sum((row) => row.openingValue)),
-        },
-        { label: "Masuk", value: formatRupiah(sum((row) => row.inValue)) },
-        { label: "Pemakaian", value: formatRupiah(usage) },
-        {
-          label: "Keluar lainnya",
-          value: formatRupiah(sum((row) => row.outValue) - usage),
-          note: waste > 0 ? `${formatRupiah(waste)} terbuang` : undefined,
-        },
-        {
-          label: `Stok ${formatDayMonthKey(to)}`,
-          value: formatRupiah(sum((row) => row.closingValue)),
-          note: unpriced.length > 0 ? `${unpriced.length} barang belum punya harga` : undefined,
-        },
-      ]}
-    />
   );
 }
 
@@ -283,7 +225,7 @@ function StockCardSummary({
                   Stok {formatDayMonthKey(to)}
                 </th>
                 <th scope="col" className={cn(headCell, numberCell)}>
-                  Nilai pemakaian
+                  Pemakaian
                 </th>
                 <th scope="col" className={headCell}>
                   <span className="sr-only">Rincian</span>
@@ -313,14 +255,7 @@ function StockCardSummary({
             <td className={cn(bodyCell, numberCell, "font-medium")}>
               {qty(row.closing, row.unit)}
             </td>
-            <td className={cn(bodyCell, numberCell)}>
-              {rupiahOrDash(row.usageValue)}
-              {Number(row.usage) !== 0 ? (
-                <span className="block text-xs text-muted-foreground">
-                  {qty(row.usage, row.unit)} dipakai
-                </span>
-              ) : null}
-            </td>
+            <td className={cn(bodyCell, numberCell)}>{qtyOrDash(row.usage, row.unit)}</td>
             <td className={cn(bodyCell, "text-right")}>
               {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
               <Link

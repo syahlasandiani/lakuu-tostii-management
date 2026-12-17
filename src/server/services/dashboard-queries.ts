@@ -76,14 +76,10 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
     });
   }
 
-  // Pembelian (total nota) dan pengiriman bulan berjalan, sampai hari ini.
+  // Pembelian dan pengiriman bulan berjalan, sampai hari ini.
   const monthRange = { gte: toDbDate(monthStartKey(today)), lte: toDbDate(today) };
-  const [purchaseCount, purchaseSum, shipmentCount, inTransit] = await Promise.all([
+  const [purchaseCount, shipmentCount, inTransit] = await Promise.all([
     tx.purchase.count({ where: { date: monthRange } }),
-    tx.purchaseReceipt.aggregate({
-      where: { purchase: { date: monthRange } },
-      _sum: { amount: true },
-    }),
     tx.shipment.count({ where: { date: monthRange, status: { not: "cancelled" } } }),
     tx.shipment.count({ where: { status: { in: ["prepared", "in_transit"] } } }),
   ]);
@@ -98,7 +94,6 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
     lowStock,
     month: {
       purchases: purchaseCount,
-      purchaseTotal: purchaseSum._sum.amount?.toString() ?? "0",
       shipments: shipmentCount,
     },
     inTransit,

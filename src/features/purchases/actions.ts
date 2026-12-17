@@ -3,7 +3,6 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { parseMoney } from "@/lib/money";
 import { parseQuantity } from "@/lib/quantity";
 import { requireActionUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
@@ -24,14 +23,9 @@ function fail(message: string): ActionResult {
   return { ok: false, code: "INVALID_INPUT", message };
 }
 
-function money(value: FormDataEntryValue | null) {
-  const parsed = parseMoney(String(value ?? ""));
-  return parsed.kind === "valid" ? parsed.value : null;
-}
-
 // Satu aksi untuk mencatat dan mengubah pembelian. Isian berulang dikirim sebagai daftar sejajar:
-// barang (itemId, warehouseId, quantity, lineTotal, store, expiresOn), nota baru (receiptFile, receiptAmount), dan nota lama yang
-// dipertahankan saat mengubah (keptReceiptId, keptReceiptAmount).
+// barang (itemId, warehouseId, quantity, store, expiresOn), nota baru (receiptFile), dan nota lama
+// yang dipertahankan saat mengubah (keptReceiptId).
 export async function savePurchaseAction(
   _prev: ActionResult | null,
   form: FormData,
@@ -46,7 +40,6 @@ export async function savePurchaseAction(
   const itemIds = form.getAll("itemId");
   const warehouseIds = form.getAll("warehouseId");
   const quantities = form.getAll("quantity");
-  const lineTotals = form.getAll("lineTotal");
   const stores = form.getAll("store");
   const expiries = form.getAll("expiresOn");
   const items = [];
@@ -60,10 +53,6 @@ export async function savePurchaseAction(
     if (quantity.kind !== "valid" || quantity.value <= 0) {
       return fail(`Jumlah barang baris ${index + 1} harus angka lebih dari 0.`);
     }
-    const lineTotal = money(lineTotals[index] ?? null);
-    if (lineTotal === null || /^0+$/.test(lineTotal)) {
-      return fail(`Isi harga barang baris ${index + 1} sesuai nota.`);
-    }
     const store = normalizeStore(String(stores[index] ?? ""));
     if (store && store.length > STORE_MAX_LENGTH) {
       return fail(`Tempat beli baris ${index + 1} maksimal ${STORE_MAX_LENGTH} karakter.`);
@@ -76,7 +65,6 @@ export async function savePurchaseAction(
       itemId: itemId.data,
       warehouseId: warehouseId.data,
       quantity: quantity.text,
-      lineTotal,
       store,
       expiresOn,
     });
@@ -84,32 +72,24 @@ export async function savePurchaseAction(
 
   const receipts: ReceiptInput[] = [];
   const keptIds = form.getAll("keptReceiptId");
-  const keptAmounts = form.getAll("keptReceiptAmount");
-  for (let index = 0; index < keptIds.length; index++) {
-    const receiptId = id.safeParse(keptIds[index]);
-    const amount = money(keptAmounts[index]);
-    if (!receiptId.success || amount === null) return fail("Nominal nota belum benar.");
-    receipts.push({ id: receiptId.data, fileId: "", fileName: "", amount });
+  for (const keptId of keptIds) {
+    const receiptId = id.safeParse(keptId);
+    if (!receiptId.success) return fail("Nota tidak dikenali.");
+    receipts.push({ id: receiptId.data, fileId: "", fileName: "" });
   }
 
   const files = form.getAll("receiptFile").filter((value): value is File => value instanceof File);
-  const amounts = form.getAll("receiptAmount");
   for (const file of files) {
     if (!(await isAllowedReceipt(file)))
       return { ok: false, code: "FILE_INVALID", message: errorMessages.FILE_INVALID };
-  }
-  for (const [index] of files.entries()) {
-    if (money(amounts[index]) === null)
-      return fail(`Isi nominal nota ke-${keptIds.length + index + 1}.`);
   }
 
   let destination: string;
   try {
     const user = await requireActionUser("super_admin");
     // File disimpan dulu; database hanya menyimpan ID dan nama filenya.
-    for (const [index, file] of files.entries()) {
-      const saved = await saveReceipt(file, date.slice(0, 7));
-      receipts.push({ ...saved, amount: money(amounts[index])! });
+    for (const file of files) {
+      receipts.push(await saveReceipt(file, date.slice(0, 7)));
     }
     const input = { date, note, receipts, items };
     if (purchaseId) {

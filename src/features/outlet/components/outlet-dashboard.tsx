@@ -77,7 +77,6 @@ export async function OutletDashboard() {
     }),
     db.stockCount.count({ where: { date, warehouseId, type: "daily" } }),
     missedYesterdayReport(db, warehouseId, today),
-    // Jumlah saja; admin outlet tidak menerima harga.
     listIncomingShipments(db, user, today),
   ]);
   const holiday = session?.status === "holiday";

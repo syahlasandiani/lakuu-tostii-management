@@ -4,8 +4,6 @@ export const errorMessages = {
   ACCOUNT_INACTIVE: "Akun ini tidak aktif.",
   INVALID_CREDENTIALS: "Email atau kata sandi salah.",
   MONTH_CLOSED: "Bulan ini sudah diakhiri, data stoknya terkunci dan tidak bisa diubah.",
-  PRICE_MONTH_CLOSED: "Tanggal berlaku harga tidak boleh di bulan yang sudah ditutup.",
-  PRICE_DATE_TAKEN: "Sudah ada harga yang berlaku mulai tanggal itu. Pilih tanggal lain.",
   FUTURE_DATE: "Tanggal tidak boleh lebih dari hari ini.",
   INVALID_QUANTITY: "Jumlah harus berupa angka lebih dari 0.",
   ITEM_NOT_REGISTERED:

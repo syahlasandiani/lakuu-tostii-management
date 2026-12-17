@@ -15,7 +15,7 @@ import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/tab
 import { StockStatusBadge, stockStatusColor } from "@/features/stock/components/stock-status-badge";
 import { stockStatusLabel } from "@/features/stock/lib/stock-status";
 import type { StockRow, StockStatus } from "@/features/stock/types";
-import { formatQuantity, formatRupiah } from "@/lib/format";
+import { formatQuantity } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 // "restock": stok rendah atau habis (di bawah stok minimum), dipakai tautan dari dashboard.
@@ -41,8 +41,6 @@ type StockTableProps = {
   initialStatus?: StatusFilter;
   // Gudang yang tampil; "Rincian" membuka pergerakan barang itu di menu Pemakaian.
   warehouseId: number;
-  // Kolom Nilai hanya untuk Super Admin.
-  showValue: boolean;
   // Gudang sudah punya stok awal. Sebelum itu status belum bermakna dan tidak ditampilkan.
   opened?: boolean;
 };
@@ -53,7 +51,6 @@ export function StockTable({
   initialQuery = "",
   initialStatus = "all",
   warehouseId,
-  showValue,
   opened = true,
 }: StockTableProps) {
   const [query, setQuery] = useState(initialQuery);
@@ -87,7 +84,6 @@ export function StockTable({
       : matches;
   }, [rows, query, status, category, opened]);
 
-  const unpriced = rows.filter((row) => row.value === null).length;
   // Jumlah barang per status di kepala kartu, pengganti kartu ringkasan terpisah.
   const legend = (
     <ul className="flex flex-wrap items-center gap-x-fib-3 gap-y-fib-1 text-sm">
@@ -106,9 +102,6 @@ export function StockTable({
             </li>
           ))
         : null}
-      {showValue && unpriced > 0 ? (
-        <li className="text-muted-foreground">{unpriced} belum ada harga</li>
-      ) : null}
     </ul>
   );
 
@@ -185,7 +178,7 @@ export function StockTable({
           <table className="w-full table-fixed border-collapse">
             {/* Kolom terbagi rata dan semuanya rata kiri, supaya jarak antar kolom seragam. */}
             <colgroup>
-              {(showValue ? [27, 20, 13, 14, 17, 9] : [40, 18, 15, 17, 10]).map((width, index) => (
+              {[40, 18, 15, 17, 10].map((width, index) => (
                 <col key={index} style={{ width: `${width}%` }} />
               ))}
             </colgroup>
@@ -203,11 +196,6 @@ export function StockTable({
                 <th scope="col" className={headCell}>
                   Status
                 </th>
-                {showValue ? (
-                  <th scope="col" className={cn(headCell, "text-right")}>
-                    Nilai
-                  </th>
-                ) : null}
                 <th scope="col" className={headCell}>
                   <span className="sr-only">Rincian</span>
                 </th>
@@ -241,15 +229,6 @@ export function StockTable({
                       <StatusBadge tone="idle" label="Belum diatur" />
                     )}
                   </td>
-                  {showValue ? (
-                    <td className={cn(bodyCell, numberCell)}>
-                      {row.value === null ? (
-                        <span className="text-xs text-muted-foreground">Belum ada harga</span>
-                      ) : (
-                        formatRupiah(row.value)
-                      )}
-                    </td>
-                  ) : null}
                   <td className={cn(bodyCell, "text-right")}>
                     {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
                     <Link

@@ -65,8 +65,8 @@ dan hapus butir yang digantikannya.
   Ganti kata sandi memutus sesi lain. Kata sandi Super Admin tidak bisa direset siapa pun
   (`SUPER_ADMIN_RESET`).
 - Login ditolak setelah 5 kali gagal per email dan IP dalam 15 menit (`login_attempts`).
-- Harga tidak pernah dikirim ke browser admin outlet: data outlet dibentuk di `src/server/dto`
-  dengan daftar kolom tetap, dijaga tes.
+- Data outlet dibentuk di `src/server/dto` dengan daftar kolom tetap, jadi hanya kolom yang memang
+  untuk outlet yang dikirim ke browser admin outlet.
 - Foto nota hanya dialirkan lewat `/api/receipts/[id]` yang memeriksa peran Super Admin.
 
 ## 4. Gudang dan barang
@@ -78,13 +78,13 @@ dan hapus butir yang digantikannya.
 - Seed berisi 126 barang asli (`prisma/data/items.ts`) dengan daftar gudangnya, nama sudah
   dirapikan pemilik. Matcha Lakuu dan Tostii satu barang per gram (client, 6 Des 2026): BHN-115
   "Matcha Powder (Porsi)" digantikan BHN-205 "Bubuk Matcha", BHN-119 "Matcha Strawberry 500 Gram"
-  digantikan BHN-207 "Matcha Strawberry" (harga Rp80/gram dari Rp40.000 per 500 gram). Migrasi
+  digantikan BHN-207 "Matcha Strawberry" (1 pack = 500 gram). Migrasi
   `20261206090000_gabung_matcha` mendaftarkan barang pengganti di Lakuu dan menonaktifkan barang
   lama; stok lama tidak dipindahkan karena satuannya beda (catat ulang lewat opname bila ada). Barang contoh hanya untuk pengujian (`SEED_DEMO_ITEMS=true`).
 - Kode barang maks. 30 karakter (huruf, angka, titik, strip, garis bawah), huruf besar, unik tanpa
   membedakan huruf besar-kecil.
 - Tambah barang di halaman `/super/items/new` dengan sakelar gudang (bawaan semua). Rincian barang
-  berisi data, harga bertanggal, stok dan stok minimum per gudang, Ubah, Hapus.
+  berisi data, riwayat pembelian, stok dan stok minimum per gudang, Ubah, Hapus.
 - Hapus barang: permanen bila belum punya riwayat; selain itu dinonaktifkan dan disembunyikan.
 - Kategori: tambah dan ubah nama, tanpa hapus; nama unik tanpa membedakan huruf besar-kecil.
 - Delapan kategori bawaan dari riset gudang FNB (keputusan 3 Des 2026, menggantikan Bahan,
@@ -112,28 +112,14 @@ dan hapus butir yang digantikannya.
   dibutuhkan): Daftar Belanja (tumpang tindih dengan Stok Barang › Pusat › Stok Rendah; notifikasi
   "barang Pusat perlu dibeli" kini membuka halaman itu), tampilan Tidak bergerak di Stok, pilihan
   Pemakaian Mingguan, dan ringkasan rata-rata waktu pengiriman.
-- Harga master: harga per satuan dengan tanggal berlaku; harga baru = baris baru. Harga awal barang
-  baru opsional. — Laporan lama tidak berubah saat harga berubah.
-- **Harga terakhir** (`getPriceOn`, Tahap 2, 5 Des 2026): yang paling baru di antara harga
-  pembelian terakhir (harga total baris / jumlah) dan harga master terakhir, keduanya tidak melewati
-  tanggal itu; tanggal sama → harga pembelian. Dipakai untuk panduan harga di form pembelian.
-- **Nilai persediaan = harga pokok rata-rata tertimbang per bulan** (Tahap 2 #9, keputusan user 5
-  Des 2026; `src/server/services/valuation.ts`). Per barang per bulan, satu harga untuk semua
-  lokasi: (nilai stok awal bulan + nilai pembelian bulan itu) / (jumlah stok awal + jumlah dibeli).
-  Stok awal bulan dinilai dengan rata-rata bulan sebelumnya (bulan pertama: harga master tanggal 1).
-  Barang masuk berharga = pembelian (harga di nota; pembelian lama: harga master) dan stok awal
-  gudang (harga master). Kiriman antarlokasi, opname, dan koreksi tidak mengubah rata-rata. Bulan
-  tanpa stok dan pembelian memakai rata-rata sebelumnya. Rata-rata 2 desimal; nilai per baris
-  dibulatkan ke rupiah. Dihitung saat dibaca (tanpa tabel), jadi pembelian yang dibetulkan ikut
-  terhitung; bulan yang diakhiri tidak bisa berubah lagi. — Per bulan supaya cocok dengan tutup
-  bulan dan mudah dihitung ulang dengan tangan (bab pengujian); satu harga untuk semua lokasi karena
-  memindahkan barang tidak mengubah harga pokoknya.
-- Dipakai untuk: nilai stok di Stok Barang (plus ringkasan nilai persediaan per lokasi), nilai
-  kiriman, nilai waste, dan halaman Pemakaian (nilai stok awal, pemakaian, waste, stok akhir per
-  gudang per bulan; kolom Nilai pemakaian), termasuk Excel Stok dan Pemakaian. Barang dalam
-  perjalanan (Disiapkan/Dikirim) tidak ada di stok lokasi mana pun, jadi tidak ikut nilai
-  persediaan. — Harga master tetap cadangan untuk barang yang belum pernah
-  dibeli lewat sistem dan untuk stok awal (keputusan user 5 Des 2026).
+- **Tanpa harga dan nilai rupiah** (17 Des 2026, keputusan user setelah bimbingan: fokus sistem
+  adalah stok, bukan keuangan; nilai uang, harga barang, dan perubahan harga tidak relevan). Dihapus
+  seluruhnya: harga master dan riwayatnya (`item_prices`), harga total per baris pembelian, nominal
+  nota, harga rata-rata tertimbang dan nilai persediaan, nilai kiriman dan barang terbuang, ringkasan
+  nilai di Pemakaian, peringatan kenaikan harga, serta kolom harga/nilai di Excel. Foto nota, tempat
+  beli, dan tanggal kedaluwarsa tetap. Migrasi `20261217120000_hapus_harga` juga menghapus log
+  pengaturan harga dan membuang harga dari log pembelian. — Menggantikan keputusan Tahap 2 #7–#9
+  (5 Des 2026).
 
 ## 5. Pembelian
 
@@ -153,29 +139,13 @@ dan hapus butir yang digantikannya.
   itu terkunci (`PURCHASE_ITEMS_RECEIVED`).
 - Pilihan barang di Catat Pembelian dan Kirim Barang bisa dicari dengan nama atau kode
   (`ItemCombobox`).
-- **Harga per baris** (Tahap 2 #7, 5 Des 2026): setiap barang pembelian wajib diisi harga total
-  baris sesuai nota (rupiah bulat, > 0); harga per satuan = total / jumlah, dibulatkan 2 desimal
-  setengah ke atas, dihitung saat dibaca. — Angka total selalu tertulis di nota, harga satuan sering
-  tidak (keputusan user). Pembelian lama tanpa harga tetap ada; rekap pembelian Excel menilainya
-  dengan harga master.
-- Jumlah harga barang dibandingkan dengan total nota. Selisih hanya diperingatkan, tidak
-  menghalangi simpan — nota bisa memuat ongkos, kantong, atau potongan. Pembanding lama (nota vs
-  harga master, ambang 20%) dihapus.
 - **Tempat beli** per baris, teks bebas 1–80 karakter, boleh kosong; tanpa tabel pemasok. —
   Pemasok Lakuu/Tostii tidak tetap (permintaan user 5 Des 2026). Nama yang pernah dipakai muncul
   sebagai saran (`<datalist>`), nama baru tetap diterima. Spasi dirapikan, dan nama yang sama
   dengan huruf besar-kecil berbeda disamakan dengan penulisan terakhir supaya riwayat tidak
   terpecah. Baris baru menyalin tempat beli baris sebelumnya.
-- Harga dan tempat beli barang outlet yang sudah diterima masih bisa dibetulkan (tidak mengubah
-  stok); jumlahnya tetap terkunci.
-- **Peringatan kenaikan harga** (Tahap 2 #8, 5 Des 2026; aturan di `src/lib/price-alert.ts`): harga
-  per satuan dibandingkan dengan rata-rata tertimbang (total rupiah / total jumlah) pembelian lain
-  barang itu dalam 90 hari sampai tanggal pembelian; pembelian itu sendiri tidak ikut. Naik lebih
-  dari 20% → peringatan di bawah kolom harga dan di jendela konfirmasi (tidak menghalangi simpan),
-  tanda "Naik n%" di rincian pembelian, dan notifikasi Super Admin selama 3 hari sejak dicatat.
-  Harga turun tidak diperingatkan. Tanpa pembelian pembanding → tidak ada peringatan (harga master
-  tidak dipakai sebagai pembanding). — Rata-rata tertimbang supaya pembelian eceran kecil tidak
-  menggeser pembanding sebesar pembelian besar.
+- Tempat beli dan tanggal kedaluwarsa barang outlet yang sudah diterima masih bisa dibetulkan (tidak
+  mengubah stok); jumlahnya tetap terkunci.
 - **Kedaluwarsa versi ringan** (Tahap 2 #10, keputusan user 5 Des 2026; `src/server/services/expiry.ts`,
   batas di `src/lib/expiry.ts`): tanggal kedaluwarsa per baris pembelian (wajib untuk barang
   bertanda "wajib tanggal kedaluwarsa", opsional untuk yang lain), tidak boleh sebelum tanggal
@@ -187,9 +157,8 @@ dan hapus butir yang digantikannya.
   ada waste otomatis. Peringatan hilang sendiri saat stok turun. — FIFO gabungan karena barang satu
   belanjaan tersebar ke beberapa lokasi dan batch penuh di luar cakupan TA; admin outlet tidak
   melihat peringatan karena lokasinya tidak bisa dipastikan.
-- Rincian barang menampilkan **Harga pembelian** (20 terakhir: tanggal, tempat beli, jumlah, total,
-  harga per satuan) yang terbentuk otomatis, di atas Harga master. Form pembelian menampilkan harga
-  per satuan dari isian dan harga pembelian terakhir barang itu sebagai panduan.
+- Rincian barang menampilkan **Riwayat pembelian** (20 terakhir: tanggal, tempat beli, gudang
+  tujuan, jumlah, kedaluwarsa) yang terbentuk otomatis dari pembelian.
 
 ## 6. Pengiriman dan penerimaan
 
@@ -232,7 +201,7 @@ dan hapus butir yang digantikannya.
 - Rekap stok ditolak selama ada kiriman bertanggal sampai hari rekap yang belum diterima
   (`SHIPMENT_PENDING`). Bulan tidak bisa diakhiri selama ada kiriman belum diterima atau selisih
   belum diputuskan.
-- Surat jalan `/delivery-notes/[id]`: nomor `SJ-YYMM-NNNN` dari id kiriman, A4 tanpa harga, kotak tanda
+- Surat jalan `/delivery-notes/[id]`: nomor `SJ-YYMM-NNNN` dari id kiriman, A4, kotak tanda
   tangan Dibuat oleh, Pengirim, Penerima; bisa dibuka Super Admin dan admin outlet tujuan. Setelah
   diterima, admin outlet mengisi nama dan tanda tangan penerima (digambar di layar) sekali saja.
   — Masukan dosen: perpindahan barang perlu dokumen pengawal.
@@ -256,8 +225,7 @@ dan hapus butir yang digantikannya.
   hari sebelumnya. Hari yang dihitung = hari dengan rekap terkirim (libur tidak; hari tanpa pemakaian
   = 0), minimal 3 hari. Lebih dari 2× rata-rata → muncul di jendela konfirmasi bersama "Selisih
   terdeteksi" (judul "Pemakaian tidak biasa" bila hanya ini), tetap bisa dikirim. Rekap yang tetap
-  dikirim menjadi notifikasi Super Admin selama 3 hari, menuju Koreksi Rekap. Hanya jumlah, tanpa
-  harga. Pemakaian yang lebih sedikit tidak diperingatkan (sudah ditangkap peringatan stok lebih).
+  dikirim menjadi notifikasi Super Admin selama 3 hari, menuju Koreksi Rekap. Pemakaian yang lebih sedikit tidak diperingatkan (sudah ditangkap peringatan stok lebih).
 
 - Buku mutasi (`stock_movements`) adalah satu-satunya sumber stok: stok = jumlah semua mutasi
   barang di gudang itu sampai suatu tanggal. Tepat satu kolom asal per mutasi, dan tanda jumlah
@@ -301,9 +269,9 @@ dan hapus butir yang digantikannya.
   boleh melebihi stok tercatat pada tanggal itu (`WASTE_EXCEEDS_STOCK`). Admin outlet mencatat
   untuk outletnya, hari ini atau kemarin, selama rekap tanggal itu belum dikirim
   (`WASTE_COUNT_SENT`). Super Admin mencatat untuk lokasi mana pun termasuk Pusat (Stok › Waste),
-  melihat nilai rupiah menurut harga master; waste yang dicatat sesudah rekap terkirim memindahkan
-  sebagian pemakaian menjadi waste. Tidak dihapus: salah catat dibatalkan dengan alasan, mutasinya
-  dihapus. Tanpa persetujuan. Waste ikut di Riwayat Aktivitas outlet (tanpa nilai rupiah).
+  dengan ringkasan jumlah kejadian per kategori; waste yang dicatat sesudah rekap terkirim
+  memindahkan sebagian pemakaian menjadi waste. Tidak dihapus: salah catat dibatalkan dengan alasan,
+  mutasinya dihapus. Tanpa persetujuan. Waste ikut di Riwayat Aktivitas outlet.
 - Di tampilan ditulis **Barang Terbuang** (6 Des 2026, permintaan user: lebih formal dan umum);
   nama di kode dan database tetap `waste`. Admin outlet tidak punya menu sendiri lagi: pencatatan
   ada di tab kedua menu Rekap Stok (`/outlet/counts/waste`; alamat lama `/outlet/waste`
@@ -314,13 +282,13 @@ dan hapus butir yang digantikannya.
 - Stok › Stok Barang: stok saat ini per lokasi dan tampilan Perbandingan 3 hari. Status stok:
   Tersedia, Stok Rendah (di bawah minimum), Habis; "Belum diatur" sebelum stok awal diisi.
 - Stok › Pemakaian (`/super/stock/usage`): kartu stok per outlet per bulan (stok awal, masuk,
-  keluar, stok akhir), dengan rincian setiap mutasi per barang dan tautan ke dokumen asalnya.
+  keluar, stok akhir, pemakaian), dengan rincian setiap mutasi per barang dan tautan ke dokumen asalnya.
   Tombol Akhiri bulan ada di sini. — Masukan dosen: pergerakan setiap barang harus bisa ditelusuri.
 - Akhiri bulan: mulai hari terakhir bulan (WIB), berurutan sejak bulan pertama yang punya data,
   konfirmasi dengan mengetik nama bulan, tidak bisa dibatalkan, dan mengunci data stok bulan itu.
 - Ekspor Excel (ExcelJS, sel angka, huruf Inter), hanya Super Admin: rekap pembelian bulanan (barang
-  × tanggal 1–31, total, nilai harga master), kartu stok, dan stok saat ini.
-- Nilai rupiah memakai harga master pada tanggalnya, dibulatkan setengah ke atas per baris.
+  × tanggal 1–31, total jumlah), kartu stok, dan stok saat ini; semuanya tanpa kolom harga atau
+  nilai.
 - Riwayat Aktivitas (`/super/audit`): aksi Buat, Ubah, Hapus dengan data lama, data baru, alasan,
   pengguna, dan waktu; ditulis sebagai kalimat. Bentuk tabel (6 Des 2026, mengikuti contoh dari
   user): saringan sebaris (jenis data, aksi, pengguna, rentang tanggal), jumlah total ditulis samar
@@ -330,8 +298,7 @@ dan hapus butir yang digantikannya.
   simpan tanpa perubahan tidak menulis log; ganti kata sandi sendiri tidak ditampilkan.
 - Riwayat Aktivitas admin outlet (`/outlet/audit`): log yang menyangkut outletnya saja (kolom
   `audit_logs.warehouse_id`), oleh siapa pun termasuk Super Admin, dan hanya rekap stok, koreksi
-  rekap, kiriman, dan permintaan stok. Pembelian, harga, akun, dan data master tidak ikut, jadi
-  tidak ada nilai rupiah. Log lama diberi outlet saat migrasi `20261128090000_permintaan_stok`.
+  rekap, kiriman, dan permintaan stok. Pembelian, akun, dan data master tidak ikut. Log lama diberi outlet saat migrasi `20261128090000_permintaan_stok`.
 - Lonceng notifikasi Super Admin (`getAttentionItems`) berisi hal yang perlu ditindaklanjuti:
   rekap yang belum dikirim, permintaan stok yang menunggu, kiriman lama yang masih Disiapkan atau
   belum diterima, selisih belum diputuskan, barang Pusat di bawah minimum (ke Stok Barang › Pusat › Stok Rendah), dan
@@ -354,9 +321,8 @@ dan hapus butir yang digantikannya.
 ## 9. Angka dan format
 
 - Kolom jumlah membaca titik dan koma sebagai desimal (satu pemisah, maks. 3 desimal, maks. 11
-  digit). Kolom harga: titik ribuan, koma desimal maks. 2. Rupiah bulat maks. 16 digit. Angka
-  dikirim ke server sebagai teks desimal. — Spesifikasi 3.2; mencegah "37.000" terbaca 37.
-- Tampilan: "Rp1.570.000", negatif "-Rp75.000", tanggal "22 Oktober 2026", bulan "Oktober 2026".
+  digit). Angka dikirim ke server sebagai teks desimal. — Spesifikasi 3.2.
+- Tampilan: jumlah "1.500 gram", tanggal "22 Oktober 2026", bulan "Oktober 2026".
 
 ## 10. Tampilan
 
@@ -425,13 +391,11 @@ umum gudang F&B dan tetap ditandai asumsi.
 
 **Sudah dikonfirmasi client**
 
-- Harga Lakuu dari spreadsheet berlaku sejak 1 Jan 2026; harga Tostii dan Pusat menyesuaikan
-  (terisi dari pembelian, harga rata-rata).
 - Bahan Tostii yang dihitung per gram (crumble, selai) tetap per gram; matcha Lakuu dan Tostii satu
   barang yang sama, per gram (Bubuk Matcha dan Matcha Strawberry).
 - Waste: admin outlet mencatat waste outletnya, Super Admin mencatat waste Pusat, tanpa persetujuan.
 - Opname Pusat bulanan (pengingat mulai tanggal 25).
-- Tempat beli boleh kosong. Kenaikan harga cukup notifikasi.
+- Tempat beli boleh kosong.
 - Pengingat Cek Stok mulai 21.00.
 
 **Masih asumsi (praktik umum F&B, diserahkan client)**
@@ -443,14 +407,12 @@ umum gudang F&B dan tetap ditandai asumsi.
 - Wajib tanggal kedaluwarsa: bawaan kategori Bahan Baku Segar dan Bahan Olahan; peringatan mulai
   H-7, mendesak H-3, barang lewat diingatkan paling lama 30 hari.
 - Pemakaian tidak wajar: lebih dari 2× rata-rata harian 7 hari, minimal 3 hari rekap.
-- Kenaikan harga: ambang 20% dari rata-rata 90 hari.
-- Nilai persediaan: stok awal tanpa harga pembelian dinilai harga master; barang tanpa harga tidak
-  ikut dijumlahkan.
 
 ## 13. Perubahan terbaru
 
 | Tanggal    | Keputusan                                                                                                                                                                                                                                                                                                                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-17 | Tanpa harga dan nilai rupiah: harga master, harga per baris pembelian, nominal nota, nilai persediaan, nilai kiriman dan barang terbuang, peringatan kenaikan harga, dan kolom harga di Excel dihapus; riwayat harga di rincian barang menjadi riwayat pembelian. Migrasi `20261217120000_hapus_harga`.                               |
 | 2026-12-06 | Penulisan skripsi: design science research dibuang dari Bab III dan outline (metode cukup ICONIX); Bab III disesuaikan arahan dosen dan dilepas dari nomor UC/FR (bagian 11).                                                                                                                                                         |
 | 2026-12-06 | Hanya laptop: tampilan khusus HP dihapus (navigasi bawah, header HP, daftar versi HP); Playwright hanya proyek laptop. Tanpa migrasi.                                                                                                                                                                                                 |
 | 2026-12-06 | Susunan menu baru: 7 menu Super Admin dan 4 menu outlet tanpa submenu, halaman satu alur jadi tab (Rekap Stok, Pengiriman, Data Master, Stok); Dashboard tanpa bagian dobel. Tanpa migrasi.                                                                                                                                           |

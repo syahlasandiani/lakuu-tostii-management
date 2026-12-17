@@ -8,7 +8,7 @@ import { allowedCountDates, expectedQuantities } from "@/server/services/counts"
 import { averageDailyUsage } from "@/server/services/usage-stats";
 import { todayKey, toDbDate, type DateKey } from "@/server/time";
 
-// Data halaman Cek Stok untuk admin outlet: daftar kolom tetap, tanpa harga atau nilai.
+// Data halaman Cek Stok untuk admin outlet: daftar kolom tetap.
 
 export type CountSheetItem = {
   itemId: number;
@@ -21,7 +21,6 @@ export type CountSheetItem = {
   // Sisa fisik yang sudah dikirim; null bila barang itu tidak diisi.
   physicalQuantity: string | null;
   // Rata-rata pemakaian harian 7 hari sebelumnya (Tahap 3 #11); null bila datanya belum cukup.
-  // Hanya jumlah barang, tanpa harga, jadi aman untuk admin outlet.
   typicalUsage: string | null;
 };
 

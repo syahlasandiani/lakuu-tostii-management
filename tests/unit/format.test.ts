@@ -1,30 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  formatDateKey,
-  formatLongDate,
-  formatMonth,
-  formatQuantity,
-  formatRupiah,
-  formatThousands,
-} from "@/lib/format";
+import { formatDateKey, formatLongDate, formatMonth, formatQuantity } from "@/lib/format";
 
 // Format angka Indonesia: titik ribuan, koma desimal.
 describe("format angka", () => {
   it("menulis jumlah dengan satuan", () => {
     expect(formatQuantity(0.5, "kg")).toBe("0,5 kg");
     expect(formatQuantity(1500, "gr")).toBe("1.500 gr");
-  });
-
-  // Spesifikasi 3.2: tanpa spasi; negatif "-Rp75.000".
-  it("menulis rupiah tanpa desimal", () => {
-    expect(formatRupiah(1570000)).toBe("Rp1.570.000");
-    expect(formatRupiah(-75000)).toBe("-Rp75.000");
-    expect(formatRupiah(0)).toBe("Rp0");
-  });
-
-  it("menulis ribuan tanpa Rp", () => {
-    expect(formatThousands(1038400)).toBe("1.038.400");
   });
 });
 

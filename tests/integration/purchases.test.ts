@@ -23,10 +23,9 @@ async function ids(tx: Tx) {
   return { gula, uht, pusat, tostii, fasya, ninuk };
 }
 
-const receipt = (amount: string) => ({
+const receipt = () => ({
   fileId: "2026-10/contoh.jpg",
   fileName: "nota.jpg",
-  amount,
 });
 
 describe("pembelian", () => {
@@ -38,13 +37,12 @@ describe("pembelian", () => {
       const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
         note: null,
-        receipts: [receipt("1250000")],
+        receipts: [receipt()],
         items: [
           {
             itemId: gula.id,
             warehouseId: pusat.id,
             quantity: "50",
-            lineTotal: "5000",
             store: null,
           },
           {
@@ -52,7 +50,6 @@ describe("pembelian", () => {
             expiresOn: "2027-01-31",
             warehouseId: tostii.id,
             quantity: "12",
-            lineTotal: "1200",
             store: null,
           },
         ],
@@ -80,13 +77,12 @@ describe("pembelian", () => {
       const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
         note: "Pasar induk",
-        receipts: [receipt("900000")],
+        receipts: [receipt()],
         items: [
           {
             itemId: gula.id,
             warehouseId: pusat.id,
             quantity: "50",
-            lineTotal: "5000",
             store: null,
           },
         ],
@@ -112,10 +108,8 @@ describe("pembelian", () => {
       const base: PurchaseInput = {
         date: "2026-10-10",
         note: null,
-        receipts: [receipt("100000")],
-        items: [
-          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
-        ],
+        receipts: [receipt()],
+        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5", store: null }],
       };
       await expect(createPurchase(tx, user, { ...base, receipts: [] })).rejects.toMatchObject({
         code: "RECEIPT_REQUIRED",
@@ -142,13 +136,12 @@ describe("pembelian", () => {
         createPurchase(tx, user, {
           date: "2026-10-10",
           note: null,
-          receipts: [receipt("100000")],
+          receipts: [receipt()],
           items: [
             {
               itemId: gula.id,
               warehouseId: tostii.id,
               quantity: "5",
-              lineTotal: "500",
               store: null,
             },
           ],
@@ -167,10 +160,8 @@ describe("pembelian", () => {
       const input: PurchaseInput = {
         date: "2026-10-10",
         note: null,
-        receipts: [receipt("100000")],
-        items: [
-          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
-        ],
+        receipts: [receipt()],
+        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5", store: null }],
       };
       await expect(createPurchase(tx, admin, input)).rejects.toMatchObject({
         code: "UNAUTHORIZED",
@@ -185,13 +176,12 @@ describe("pembelian", () => {
       const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
         note: null,
-        receipts: [receipt("900000")],
+        receipts: [receipt()],
         items: [
           {
             itemId: gula.id,
             warehouseId: pusat.id,
             quantity: "50",
-            lineTotal: "5000",
             store: null,
           },
         ],
@@ -200,13 +190,12 @@ describe("pembelian", () => {
       await updatePurchase(tx, user, purchase.id, {
         date: "2026-10-11",
         note: "Koreksi jumlah",
-        receipts: [{ ...receipt("950000"), id: kept.id }],
+        receipts: [{ ...receipt(), id: kept.id }],
         items: [
           {
             itemId: gula.id,
             warehouseId: pusat.id,
             quantity: "45",
-            lineTotal: "4500",
             store: null,
           },
           {
@@ -214,7 +203,6 @@ describe("pembelian", () => {
             expiresOn: "2027-01-31",
             warehouseId: pusat.id,
             quantity: "6",
-            lineTotal: "600",
             store: null,
           },
         ],
@@ -227,12 +215,12 @@ describe("pembelian", () => {
         where: { id: purchase.id },
         include: { receipts: true },
       });
-      expect(after.receipts.map((r) => r.amount.toString())).toEqual(["950000"]);
+      expect(after.receipts.map((r) => r.id)).toEqual([kept.id]);
     });
   });
 
   // Barang yang dinonaktifkan setelah dibeli (misalnya matcha yang digabung) tidak boleh membuat
-  // pembeliannya terkunci: nota dan harganya tetap bisa dibetulkan, tetapi barang nonaktif tidak bisa
+  // pembeliannya terkunci: nota dan catatannya tetap bisa dibetulkan, tetapi barang nonaktif tidak bisa
   // ditambahkan sebagai baris baru.
   it("barang yang sudah nonaktif di pembelian lama tetap bisa disimpan saat diubah, tetapi tidak sebagai baris baru", async () => {
     await inRollback(async (tx) => {
@@ -242,13 +230,12 @@ describe("pembelian", () => {
         itemId: gula.id,
         warehouseId: pusat.id,
         quantity: "50",
-        lineTotal: "5000",
         store: null,
       };
       const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
         note: null,
-        receipts: [receipt("5000")],
+        receipts: [receipt()],
         items: [gulaLine],
       });
       const [kept] = await tx.purchaseReceipt.findMany({ where: { purchaseId: purchase.id } });
@@ -256,12 +243,12 @@ describe("pembelian", () => {
 
       await updatePurchase(tx, user, purchase.id, {
         date: "2026-10-10",
-        note: "Nominal nota dibetulkan",
-        receipts: [{ ...receipt("5200"), id: kept.id }],
-        items: [{ ...gulaLine, lineTotal: "5200" }],
+        note: "Catatan dibetulkan",
+        receipts: [{ ...receipt(), id: kept.id }],
+        items: [{ ...gulaLine }],
       });
       expect((await tx.purchase.findUniqueOrThrow({ where: { id: purchase.id } })).note).toBe(
-        "Nominal nota dibetulkan",
+        "Catatan dibetulkan",
       );
 
       // Barang nonaktif ke gudang lain adalah baris baru, jadi tetap ditolak.
@@ -274,11 +261,8 @@ describe("pembelian", () => {
         updatePurchase(tx, user, purchase.id, {
           date: "2026-10-10",
           note: null,
-          receipts: [{ ...receipt("5200"), id: kept.id }],
-          items: [
-            { ...gulaLine, lineTotal: "5200" },
-            { ...gulaLine, warehouseId: tostii.id, quantity: "5", lineTotal: "500" },
-          ],
+          receipts: [{ ...receipt(), id: kept.id }],
+          items: [{ ...gulaLine }, { ...gulaLine, warehouseId: tostii.id, quantity: "5" }],
         }),
       ).rejects.toMatchObject({ code: "ITEM_INACTIVE" });
       // Pembelian baru juga tidak boleh memakai barang nonaktif.
@@ -286,7 +270,7 @@ describe("pembelian", () => {
         createPurchase(tx, user, {
           date: "2026-10-10",
           note: null,
-          receipts: [receipt("5000")],
+          receipts: [receipt()],
           items: [gulaLine],
         }),
       ).rejects.toMatchObject({ code: "ITEM_INACTIVE" });
@@ -302,14 +286,13 @@ describe("pembelian", () => {
       const purchase = await createPurchase(tx, user, {
         date: "2026-10-10",
         note: null,
-        receipts: [receipt("300000")],
+        receipts: [receipt()],
         items: [
           {
             itemId: uht.id,
             expiresOn: "2027-01-31",
             warehouseId: tostii.id,
             quantity: "12",
-            lineTotal: "1200",
             store: null,
           },
         ],
@@ -320,14 +303,13 @@ describe("pembelian", () => {
       await updatePurchase(tx, user, purchase.id, {
         date: "2026-10-11",
         note: null,
-        receipts: [receipt("350000")],
+        receipts: [receipt()],
         items: [
           {
             itemId: uht.id,
             expiresOn: "2027-01-31",
             warehouseId: tostii.id,
             quantity: "14",
-            lineTotal: "1400",
             store: null,
           },
         ],
@@ -344,10 +326,8 @@ describe("pembelian", () => {
       await updatePurchase(tx, user, purchase.id, {
         date: "2026-10-11",
         note: null,
-        receipts: [receipt("350000")],
-        items: [
-          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
-        ],
+        receipts: [receipt()],
+        items: [{ itemId: gula.id, warehouseId: pusat.id, quantity: "5", store: null }],
       });
       const cancelled = await tx.shipment.findUniqueOrThrow({
         where: { id: first.id },
@@ -361,15 +341,14 @@ describe("pembelian", () => {
       await updatePurchase(tx, user, purchase.id, {
         date: "2026-10-11",
         note: null,
-        receipts: [receipt("350000")],
+        receipts: [receipt()],
         items: [
-          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", lineTotal: "500", store: null },
+          { itemId: gula.id, warehouseId: pusat.id, quantity: "5", store: null },
           {
             itemId: uht.id,
             expiresOn: "2027-01-31",
             warehouseId: tostii.id,
             quantity: "3",
-            lineTotal: "300",
             store: null,
           },
         ],
@@ -422,13 +401,12 @@ describe("pembelian", () => {
       await createPurchase(tx, user, {
         date: "2026-10-10",
         note: null,
-        receipts: [receipt("900000")],
+        receipts: [receipt()],
         items: [
           {
             itemId: gula.id,
             warehouseId: pusat.id,
             quantity: "50",
-            lineTotal: "5000",
             store: null,
           },
         ],

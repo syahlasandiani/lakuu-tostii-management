@@ -1,12 +1,9 @@
 import "server-only";
 
-import { Prisma } from "@/generated/prisma/client";
 import type { UserContext } from "@/server/auth/current-user";
 import type { Tx } from "@/server/db";
 import { assertSuperAdmin } from "@/server/permissions";
-import { priceIncrease } from "@/lib/price-alert";
 import { shipmentNumber } from "@/lib/shipment-number";
-import { averagePurchasePrices, lastPurchasePrices, unitPriceOf } from "@/server/services/prices";
 import { displayStatus, type ShipmentDisplayStatus } from "@/server/services/shipment-queries";
 import { fromDbDate, toDbDate, type DateKey } from "@/server/time";
 
@@ -21,7 +18,6 @@ export type PurchaseListRow = {
   warehouses: string[];
   stores: string[];
   receiptCount: number;
-  totalAmount: string;
 };
 
 export async function listPurchases(
@@ -37,7 +33,7 @@ export async function listPurchases(
     orderBy: [{ date: "desc" }, { id: "desc" }],
     include: {
       createdBy: { select: { name: true } },
-      receipts: { select: { amount: true } },
+      receipts: { select: { id: true } },
       items: {
         select: {
           store: true,
@@ -60,9 +56,6 @@ export async function listPurchases(
     warehouses: [...new Set(purchase.items.map((line) => line.warehouse.name))],
     stores: [...new Set(purchase.items.flatMap((line) => (line.store ? [line.store] : [])))],
     receiptCount: purchase.receipts.length,
-    totalAmount: purchase.receipts
-      .reduce((sum, receipt) => sum.add(receipt.amount), new Prisma.Decimal(0))
-      .toFixed(0),
   }));
 }
 
@@ -92,7 +85,7 @@ export type PurchaseDetail = {
   date: DateKey;
   createdBy: string;
   note: string | null;
-  receipts: { id: number; fileName: string; amount: string; isPdf: boolean }[];
+  receipts: { id: number; fileName: string; isPdf: boolean }[];
   items: {
     itemId: number;
     code: string;
@@ -101,23 +94,13 @@ export type PurchaseDetail = {
     warehouseId: number;
     warehouse: string;
     quantity: string;
-    // Harga total baris sesuai nota dan harga per satuan turunannya; kosong pada pembelian lama.
-    lineTotal: string | null;
-    unitPrice: string | null;
     store: string | null;
-    // Rata-rata harga pembelian lain dalam 90 hari, dan kenaikan (pecahan) bila lewat ambang.
-    averagePrice: string | null;
-    increase: number | null;
     expiresOn: DateKey | null;
   }[];
   // Kiriman ke outlet yang dibuat dari pembelian ini, beserta statusnya.
   shipments: { id: number; number: string; destination: string; status: ShipmentDisplayStatus }[];
   // Outlet yang barangnya sudah diterima: di form ubah, barang dan jumlahnya terkunci.
   receivedWarehouseIds: number[];
-  totalAmount: string;
-  // Jumlah harga semua baris yang berharga, dan banyaknya baris tanpa harga (pembelian lama).
-  totalLines: string;
-  unpricedCount: number;
 };
 
 export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: number) {
@@ -146,19 +129,7 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
   if (!purchase) return null;
   const date = fromDbDate(purchase.date);
 
-  let totalLines = new Prisma.Decimal(0);
-  let unpricedCount = 0;
-  const averages = await averagePurchasePrices(
-    tx,
-    date,
-    purchase.id,
-    purchase.items.map((line) => line.itemId),
-  );
   const items = purchase.items.map((line) => {
-    if (line.lineTotal) totalLines = totalLines.add(line.lineTotal);
-    else unpricedCount++;
-    const unitPrice = line.lineTotal ? unitPriceOf(line.lineTotal, line.quantity) : null;
-    const average = averages.get(line.itemId)?.average ?? null;
     return {
       itemId: line.itemId,
       code: line.item.code,
@@ -167,12 +138,8 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
       warehouseId: line.warehouseId,
       warehouse: line.warehouse.name,
       quantity: line.quantity.toString(),
-      lineTotal: line.lineTotal?.toFixed(0) ?? null,
-      unitPrice: unitPrice?.toString() ?? null,
       store: line.store,
-      averagePrice: average?.toString() ?? null,
       expiresOn: line.expiresOn ? fromDbDate(line.expiresOn) : null,
-      increase: unitPrice ? priceIncrease(unitPrice.toNumber(), average?.toNumber()) : null,
     };
   });
 
@@ -186,7 +153,6 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
     receipts: purchase.receipts.map((receipt) => ({
       id: receipt.id,
       fileName: receipt.fileName,
-      amount: receipt.amount.toFixed(0),
       isPdf: receipt.fileId.endsWith(".pdf"),
     })),
     items,
@@ -197,26 +163,19 @@ export async function getPurchaseDetail(tx: Tx, user: UserContext, purchaseId: n
       status: displayStatus(shipment),
     })),
     receivedWarehouseIds: [...received.keys()],
-    totalAmount: purchase.receipts
-      .reduce((sum, receipt) => sum.add(receipt.amount), new Prisma.Decimal(0))
-      .toFixed(0),
-    totalLines: totalLines.toFixed(0),
-    unpricedCount,
   };
   return detail;
 }
 
-// Pilihan untuk form pembelian: barang aktif beserta gudang tempat barang itu terdaftar dan harga
-// pembelian terakhirnya (sebagai panduan saat mengisi harga), serta nama tempat beli yang pernah
-// dipakai sebagai saran. Saran tidak membatasi isian: tempat beli baru tetap boleh diketik.
+// Pilihan untuk form pembelian: barang aktif beserta gudang tempat barang itu terdaftar, serta nama
+// tempat beli yang pernah dipakai sebagai saran. Saran tidak membatasi isian: tempat beli baru tetap boleh diketik.
 export async function getPurchaseFormOptions(
   tx: Tx,
   user: UserContext,
-  date: DateKey,
   editingPurchaseId?: number,
 ) {
   assertSuperAdmin(user);
-  const [items, warehouses, lastPrices, stores, averages] = await Promise.all([
+  const [items, warehouses, stores] = await Promise.all([
     // Barang nonaktif ikut dimuat hanya bila sudah tercatat di pembelian yang sedang diubah.
     tx.item.findMany({
       where: editingPurchaseId
@@ -242,18 +201,15 @@ export async function getPurchaseFormOptions(
       orderBy: [{ type: "asc" }, { id: "asc" }],
       select: { id: true, name: true },
     }),
-    lastPurchasePrices(tx, date, editingPurchaseId),
     tx.$queryRaw<{ store: string }[]>`
       SELECT store FROM purchase_items
       WHERE store IS NOT NULL
       GROUP BY store
       ORDER BY max(id) DESC
       LIMIT 200`,
-    averagePurchasePrices(tx, date, editingPurchaseId),
   ]);
   return {
     items: items.map((item) => {
-      const last = lastPrices.get(item.id);
       return {
         id: item.id,
         code: item.code,
@@ -263,15 +219,6 @@ export async function getPurchaseFormOptions(
         // Barang mudah basi: tanggal kedaluwarsa wajib diisi.
         requiresExpiry: item.requiresExpiry,
         warehouseIds: item.warehouseItems.map((entry) => entry.warehouseId),
-        lastPrice: last
-          ? {
-              pricePerUnit: last.pricePerUnit.toString(),
-              date: last.effectiveFrom,
-              store: last.store,
-            }
-          : null,
-        // Pembanding peringatan kenaikan harga di form (aturan di src/lib/price-alert.ts).
-        averagePrice: averages.get(item.id)?.average.toString() ?? null,
       };
     }),
     warehouses,
@@ -281,80 +228,37 @@ export async function getPurchaseFormOptions(
 
 export type PurchaseFormOptions = Awaited<ReturnType<typeof getPurchaseFormOptions>>;
 
-// Riwayat harga pembelian satu barang (rincian barang), terbaru dulu. Terbentuk otomatis dari baris
-// pembelian yang berharga.
-export type PurchasePriceHistoryRow = {
+// Riwayat pembelian satu barang (rincian barang), terbaru dulu.
+export type PurchaseHistoryRow = {
   purchaseId: number;
   date: DateKey;
   store: string | null;
   warehouse: string;
   quantity: string;
-  lineTotal: string;
-  unitPrice: string;
   expiresOn: DateKey | null;
 };
 
-export async function getPurchasePriceHistory(
-  tx: Tx,
-  user: UserContext,
-  itemId: number,
-  limit = 20,
-) {
+export async function getPurchaseHistory(tx: Tx, user: UserContext, itemId: number, limit = 20) {
   assertSuperAdmin(user);
   const lines = await tx.purchaseItem.findMany({
-    where: { itemId, lineTotal: { not: null } },
+    where: { itemId },
     orderBy: [{ purchase: { date: "desc" } }, { id: "desc" }],
     take: limit,
     select: {
       purchaseId: true,
       quantity: true,
-      lineTotal: true,
       store: true,
       expiresOn: true,
       purchase: { select: { date: true } },
       warehouse: { select: { name: true } },
     },
   });
-  return lines.map((line): PurchasePriceHistoryRow => ({
+  return lines.map((line): PurchaseHistoryRow => ({
     purchaseId: line.purchaseId,
     date: fromDbDate(line.purchase.date),
     store: line.store,
     warehouse: line.warehouse.name,
     quantity: line.quantity.toString(),
-    lineTotal: line.lineTotal!.toFixed(0),
-    unitPrice: unitPriceOf(line.lineTotal!, line.quantity).toString(),
     expiresOn: line.expiresOn ? fromDbDate(line.expiresOn) : null,
   }));
-}
-
-// Barang yang harganya naik melewati ambang di satu pembelian (untuk notifikasi Super Admin).
-export async function getPurchaseIncreases(tx: Tx, purchaseId: number) {
-  const purchase = await tx.purchase.findUnique({
-    where: { id: purchaseId },
-    select: {
-      date: true,
-      items: {
-        where: { lineTotal: { not: null } },
-        orderBy: { id: "asc" },
-        select: {
-          itemId: true,
-          quantity: true,
-          lineTotal: true,
-          item: { select: { name: true } },
-        },
-      },
-    },
-  });
-  if (!purchase) return [];
-  const averages = await averagePurchasePrices(
-    tx,
-    fromDbDate(purchase.date),
-    purchaseId,
-    purchase.items.map((line) => line.itemId),
-  );
-  return purchase.items.flatMap((line) => {
-    const unitPrice = unitPriceOf(line.lineTotal!, line.quantity).toNumber();
-    const increase = priceIncrease(unitPrice, averages.get(line.itemId)?.average.toNumber());
-    return increase === null ? [] : [{ itemId: line.itemId, name: line.item.name, increase }];
-  });
 }

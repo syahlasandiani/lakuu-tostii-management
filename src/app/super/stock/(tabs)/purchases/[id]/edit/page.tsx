@@ -23,7 +23,7 @@ async function EditPurchase({
     : null;
   if (!purchase) notFound();
   const today = todayKey();
-  const options = await getPurchaseFormOptions(db, user, purchase.date, purchase.id);
+  const options = await getPurchaseFormOptions(db, user, purchase.id);
   return (
     <>
       <BackLink href={`/super/stock/purchases/${purchase.id}`}>Rincian pembelian</BackLink>

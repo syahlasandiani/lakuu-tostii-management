@@ -209,7 +209,6 @@ model Item {
 
   category       Category           @relation(fields: [categoryId], references: [id])
   warehouseItems WarehouseItem[]
-  prices         ItemPrice[]
   purchaseItems  PurchaseItem[]
   shipmentItems  ShipmentItem[]
   stockCounts    StockCount[]
@@ -239,21 +238,6 @@ model WarehouseItem {
   @@map("warehouse_items")
 }
 
-// harga: per satuan, dengan tanggal berlaku. Harga baru = baris baru. Hanya untuk Super Admin.
-model ItemPrice {
-  id            Int      @id @default(autoincrement())
-  itemId        Int      @map("item_id")
-  pricePerUnit  Decimal  @map("price_per_unit") @db.Decimal(14, 2)
-  effectiveFrom DateTime @map("effective_from") @db.Date
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  item Item @relation(fields: [itemId], references: [id])
-
-  @@unique([itemId, effectiveFrom])
-  @@map("item_prices")
-}
-
 // ───────────────────────── Pembelian ─────────────────────────
 
 // pembelian: hanya oleh Fasya atau Ninuk, tanpa persetujuan.
@@ -274,13 +258,13 @@ model Purchase {
   @@map("purchases")
 }
 
-// pembelian_nota: foto disimpan di server (storage/receipts), nominal dalam rupiah bulat.
+// pembelian_nota: foto disimpan di server (storage/receipts). Tanpa nominal: sistem ini mengelola
+// stok, bukan keuangan (keputusan 17 Desember 2026).
 model PurchaseReceipt {
   id         Int      @id @default(autoincrement())
   purchaseId Int      @map("purchase_id")
   fileId     String   @map("file_id")
   fileName   String   @map("file_name")
-  amount     Decimal  @db.Decimal(16, 0)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -290,17 +274,15 @@ model PurchaseReceipt {
   @@map("purchase_receipts")
 }
 
-// pembelian_item: gudang tujuan per barang. Sejak Tahap 2 (5 Desember 2026) tiap baris membawa
-// harga total baris sesuai nota (rupiah bulat) dan tempat beli. Tempat beli teks bebas karena
-// pemasok tidak tetap (toko mana saja, "Eceran", "Pasar"); tidak ada tabel pemasok. Harga per
-// satuan = harga total / jumlah, dihitung saat dibaca. Pembelian sebelum Tahap 2 harganya kosong.
+// pembelian_item: gudang tujuan per barang dan tempat beli. Tempat beli teks bebas karena pemasok
+// tidak tetap (toko mana saja, "Eceran", "Pasar"); tidak ada tabel pemasok. Harga tidak dicatat:
+// sistem ini mengelola stok, bukan keuangan (keputusan 17 Desember 2026).
 model PurchaseItem {
   id          Int       @id @default(autoincrement())
   purchaseId  Int       @map("purchase_id")
   itemId      Int       @map("item_id")
   warehouseId Int       @map("warehouse_id")
   quantity    Decimal   @db.Decimal(14, 3)
-  lineTotal   Decimal?  @map("line_total") @db.Decimal(16, 0)
   store       String?
   // Tanggal kedaluwarsa opsional (Tahap 2 #10), untuk barang mudah basi. Tidak ada pelacakan batch:
   // sisa stok diperkirakan dengan FIFO (lihat src/server/services/expiry.ts).

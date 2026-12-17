@@ -14,7 +14,7 @@ import { getWasteFormOptions, getWasteStock, listWaste } from "@/server/services
 import { fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
 
 // Tab Barang Terbuang di Rekap Stok admin outlet: catat barang terbuang per kejadian untuk hari ini atau kemarin, selama
-// rekap stok tanggal itu belum dikirim, dan lihat catatan 14 hari terakhir tanpa harga.
+// rekap stok tanggal itu belum dikirim, dan lihat catatan 14 hari terakhir.
 export async function OutletWaste() {
   const user = await requirePageUser("outlet_admin");
   const [today, yesterday] = allowedCountDates();

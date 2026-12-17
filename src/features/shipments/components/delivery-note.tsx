@@ -14,8 +14,8 @@ const person = (name: string | null) => (name ? formatPersonName(name) : null);
 // Surat jalan satu kiriman, siap dicetak di kertas A4 atau disimpan sebagai PDF. Ikut bersama
 // barang: pengirim membawanya, penerima mencocokkan setiap barang dan menulis jumlah diterima,
 // lalu ketiga pihak menandatangani. Setelah diterima di aplikasi, jumlah diterima, nama penerima,
-// dan tanda tangannya (bila sudah diarsipkan) terisi otomatis. Tanpa harga, jadi sama untuk
-// Super Admin dan admin outlet.
+// dan tanda tangannya (bila sudah diarsipkan) terisi otomatis. Isinya sama
+// untuk Super Admin dan admin outlet.
 export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: string }) {
   const cancelled = note.cancellation;
   // Baris "Diterima" hanya untuk kiriman yang benar-benar sudah diterima; Disiapkan dan Dikirim belum.

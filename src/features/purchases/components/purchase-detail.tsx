@@ -2,37 +2,17 @@ import Link from "next/link";
 
 import { BackLink } from "@/components/shared/back-link";
 import { FlashToast } from "@/components/shared/flash-toast";
-import { ChevronRight, FileText, Pencil, TrendingUp } from "lucide-react";
+import { ChevronRight, FileText, Pencil } from "lucide-react";
 
 import { SectionCard } from "@/components/shared/section-card";
-import { SummaryStrip } from "@/components/shared/summary-strip";
 import { cn } from "@/lib/utils";
 import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
-import { formatDateKey, formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
-import { formatIncrease } from "@/lib/price-alert";
+import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
 import type { PurchaseDetail as Detail } from "@/server/services/purchase-queries";
 import { PageHeader } from "@/components/layout/page-header";
 
-// Tanda harga naik melewati ambang dibanding rata-rata pembelian 90 hari (Tahap 2 #8).
-function PriceIncreaseNote({ line }: { line: Detail["items"][number] }) {
-  if (line.increase === null || line.averagePrice === null) return null;
-  return (
-    <span className="mt-0.5 block text-right text-xs text-warning">
-      <span className="inline-flex items-center gap-1 font-medium">
-        <TrendingUp className="size-3.5 shrink-0" aria-hidden />
-        Naik {formatIncrease(line.increase)}
-      </span>
-      <span className="block whitespace-nowrap">
-        rata-rata {formatRupiah(Math.round(Number(line.averagePrice)))}
-      </span>
-    </span>
-  );
-}
-
 export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: string | null }) {
-  const difference = Number(purchase.totalAmount) - Number(purchase.totalLines);
-
   return (
     <>
       <BackLink href="/super/stock/purchases">Semua pembelian</BackLink>
@@ -51,31 +31,10 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
         </Link>
       </PageHeader>
 
-      <SummaryStrip
-        label="Ringkasan"
-        items={[
-          { label: "Total nota (uang keluar)", value: formatRupiah(Number(purchase.totalAmount)) },
-          {
-            label: "Jumlah harga barang",
-            value: formatRupiah(Number(purchase.totalLines)),
-            note:
-              purchase.unpricedCount > 0
-                ? `${purchase.unpricedCount} barang belum punya harga`
-                : undefined,
-          },
-          {
-            label: "Selisih nota dan barang",
-            value: `${difference > 0 ? "+" : ""}${formatRupiah(difference)}`,
-            // Selisih baru perlu diperiksa bila tidak nol (ongkos, potongan, atau salah ketik).
-            tone: difference === 0 ? "muted" : "warning",
-          },
-        ]}
-      />
-
       <SectionCard title="Barang">
         <table className="w-full table-fixed border-collapse">
           <colgroup>
-            {[27, 14, 11, 20, 13, 15].map((width, index) => (
+            {[34, 22, 16, 28].map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
@@ -92,12 +51,6 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
               </th>
               <th scope="col" className={headCell}>
                 Tempat beli
-              </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Harga
-              </th>
-              <th scope="col" className={cn(headCell, numberCell)}>
-                Per satuan
               </th>
             </tr>
           </thead>
@@ -119,17 +72,6 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
                 </td>
                 <td className={bodyCell}>
                   <span className="block truncate">{line.store ?? "–"}</span>
-                </td>
-                <td className={cn(bodyCell, numberCell)}>
-                  {line.lineTotal ? formatRupiah(Number(line.lineTotal)) : "–"}
-                </td>
-                <td className={cn(bodyCell, numberCell)}>
-                  <span className="whitespace-nowrap">
-                    {line.unitPrice
-                      ? `${formatPrice(Number(line.unitPrice))} / ${formatUnit(line.unit)}`
-                      : "–"}
-                  </span>
-                  <PriceIncreaseNote line={line} />
                 </td>
               </tr>
             ))}
@@ -153,18 +95,13 @@ export function PurchaseDetail({ purchase, flash }: { purchase: Detail; flash: s
                     // eslint-disable-next-line @next/next/no-img-element -- dialirkan lewat server khusus Super Admin
                     <img
                       src={`/api/receipts/${receipt.id}`}
-                      alt={`Nota ${index + 1}, ${formatRupiah(Number(receipt.amount))}`}
+                      alt={`Nota ${index + 1}`}
                       className="size-full object-cover"
                     />
                   )}
                 </span>
-                <span className="flex items-center justify-between gap-fib-1 p-fib-2 text-sm">
-                  <span className="truncate text-muted-foreground group-hover:text-foreground">
-                    {receipt.fileName}
-                  </span>
-                  <span className="shrink-0 font-medium">
-                    {formatRupiah(Number(receipt.amount))}
-                  </span>
+                <span className="truncate p-fib-2 text-sm text-muted-foreground group-hover:text-foreground">
+                  {receipt.fileName}
                 </span>
               </a>
             </li>

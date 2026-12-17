@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
-import { formatRupiah } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { StockComparison } from "@/features/stock/components/stock-comparison";
 import { StockTable } from "@/features/stock/components/stock-table";
@@ -13,13 +12,12 @@ import { toStockRows } from "@/features/stock/lib/rows";
 import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getStockComparison, getSuperStock } from "@/server/dto/stock";
-import { getAverageCosts } from "@/server/services/valuation";
 import { warehousesWithoutOpening } from "@/server/services/counts";
 import { todayKey } from "@/server/time";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-// Tab Stok untuk Super Admin (spesifikasi 5.3): stok per lokasi beserta nilai rupiahnya.
+// Tab Stok untuk Super Admin (spesifikasi 5.3): stok per lokasi.
 export async function SuperStockOverview({ searchParams }: { searchParams: SearchParams }) {
   const user = await requirePageUser("super_admin");
   const { warehouse, q, view, status } = await searchParams;
@@ -32,17 +30,10 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
 
   const warehouses = await db.warehouse.findMany({ orderBy: [{ type: "asc" }, { id: "asc" }] });
   const active = warehouses.find((item) => String(item.id) === warehouse) ?? warehouses[0];
-  // Harga rata-rata dihitung sekali untuk semua lokasi (Tahap 2 #9).
-  const costs = await getAverageCosts(db, today);
   const [stocks, withoutOpening] = await Promise.all([
-    Promise.all(warehouses.map((item) => getSuperStock(db, user, item.id, today, costs))),
+    Promise.all(warehouses.map((item) => getSuperStock(db, user, item.id, today))),
     warehousesWithoutOpening(db),
   ]);
-  // Nilai persediaan per lokasi menurut harga rata-rata, ditulis langsung di pilihan lokasi.
-  const locationValues = stocks.map((rows) =>
-    rows.reduce((sum, row) => sum + Number(row.value ?? 0), 0),
-  );
-  const totalValue = locationValues.reduce((sum, value) => sum + value, 0);
   const rows = toStockRows(stocks[warehouses.indexOf(active)]);
   // Barang stok rendah atau habis di setiap lokasi, untuk lencana pilihan lokasi. Sama dengan isi
   // tabel bila filter "Stok rendah dan habis" dipilih; lokasi tanpa stok awal belum dihitung.
@@ -90,38 +81,30 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
       </PageHeader>
       <SectionTabs section="stock" />
 
-      {/* Satu bilah pilihan: lokasi beserta nilai stoknya di kiri, tampilan di kanan. */}
+      {/* Satu bilah pilihan: lokasi di kiri, tampilan di kanan. */}
       <PageToolbar
         start={
-          <div className="flex flex-wrap items-center gap-fib-3">
-            <SegmentedNav
-              label="Pilih lokasi"
-              active={String(active.id)}
-              items={warehouses.map((item, index) => {
-                const { low, out } = restock[index];
-                return {
-                  key: String(item.id),
-                  label: item.name,
-                  note:
-                    locationValues[index] !== 0 ? formatRupiah(locationValues[index]) : undefined,
-                  href: locationHref(item.id),
-                  icon: item.type === "central" ? WarehouseIcon : Store,
-                  badge: low + out,
-                  badgeTone: out > 0 ? ("danger" as const) : ("warning" as const),
-                  badgeLabel: [
-                    out > 0 ? `${out} barang habis` : "",
-                    low > 0 ? `${low} barang stok rendah` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(", "),
-                };
-              })}
-            />
-            <p className="text-sm text-muted-foreground">
-              Total{" "}
-              <span className="font-semibold text-foreground">{formatRupiah(totalValue)}</span>
-            </p>
-          </div>
+          <SegmentedNav
+            label="Pilih lokasi"
+            active={String(active.id)}
+            items={warehouses.map((item, index) => {
+              const { low, out } = restock[index];
+              return {
+                key: String(item.id),
+                label: item.name,
+                href: locationHref(item.id),
+                icon: item.type === "central" ? WarehouseIcon : Store,
+                badge: low + out,
+                badgeTone: out > 0 ? ("danger" as const) : ("warning" as const),
+                badgeLabel: [
+                  out > 0 ? `${out} barang habis` : "",
+                  low > 0 ? `${low} barang stok rendah` : "",
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              };
+            })}
+          />
         }
         end={
           <SegmentedNav
@@ -170,7 +153,6 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
             initialQuery={initialQuery}
             initialStatus={initialStatus}
             warehouseId={active.id}
-            showValue
             opened={!activeWithoutOpening}
           />
         </>

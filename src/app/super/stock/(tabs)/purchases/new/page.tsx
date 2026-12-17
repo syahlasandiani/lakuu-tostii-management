@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Catat Pembelian" };
 async function NewPurchase() {
   const user = await requirePageUser("super_admin");
   const today = todayKey();
-  const options = await getPurchaseFormOptions(db, user, today);
+  const options = await getPurchaseFormOptions(db, user);
   return <PurchaseForm options={options} initial={null} today={today} />;
 }
 

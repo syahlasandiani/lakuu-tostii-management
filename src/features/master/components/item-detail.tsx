@@ -4,13 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MoreHorizontal, Pencil, Plus, RotateCcw, Trash2, Warehouse } from "lucide-react";
+import { MoreHorizontal, Pencil, RotateCcw, Trash2, Warehouse } from "lucide-react";
 
 import { BackLink } from "@/components/shared/back-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { SectionCard } from "@/components/shared/section-card";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,25 +21,24 @@ import { deleteItemAction, setItemActiveAction } from "@/features/master/actions
 import {
   ItemFormDialog,
   ItemStatusBadge,
-  PriceDialog,
   WarehousesDialog,
 } from "@/features/master/components/items-view";
 import { StockStatusBadge } from "@/features/stock/components/stock-status-badge";
 import { getStockStatus } from "@/features/stock/lib/stock-status";
-import { formatDateKey, formatPrice, formatQuantity, formatRupiah, formatUnit } from "@/lib/format";
+import { formatDateKey, formatQuantity, formatUnit } from "@/lib/format";
 import type { MasterItemDetail } from "@/server/services/master-queries";
 
-// Riwayat harga pembelian bertambah satu baris tiap pembelian, jadi yang terbaru saja dulu.
-const PRICE_ROWS = 5;
+// Riwayat pembelian bertambah satu baris tiap pembelian, jadi yang terbaru saja dulu.
+const PURCHASE_ROWS = 5;
 
-type Dialog = "edit" | "price" | "warehouses" | "delete" | "activate" | null;
+type Dialog = "edit" | "warehouses" | "delete" | "activate" | null;
 
 // Rincian satu barang (spesifikasi 5.3): semua tindakan untuk barang ini ada di sini sebagai tombol.
-export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today: string }) {
+export function ItemDetail({ detail }: { detail: MasterItemDetail }) {
   const router = useRouter();
-  const { item, categories, warehouses, stock, priceHistory, suggestions } = detail;
+  const { item, categories, warehouses, stock, purchases, suggestions } = detail;
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [allPrices, setAllPrices] = useState(false);
+  const [allPurchases, setAllPurchases] = useState(false);
   const close = () => setDialog(null);
   const unit = formatUnit(item.unit);
   const remaining = stock.filter((row) => Number(row.quantity) !== 0);
@@ -89,14 +87,14 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         </p>
       )}
 
-      <SectionCard title="Harga pembelian">
-        {priceHistory.length === 0 ? (
+      <SectionCard title="Riwayat pembelian">
+        {purchases.length === 0 ? (
           <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
-            Belum ada pembelian dengan harga.
+            Belum ada pembelian.
           </p>
         ) : (
           <ul className="flex flex-col">
-            {(allPrices ? priceHistory : priceHistory.slice(0, PRICE_ROWS)).map((row, index) => (
+            {(allPurchases ? purchases : purchases.slice(0, PURCHASE_ROWS)).map((row, index) => (
               <li
                 key={`${row.purchaseId}-${index}`}
                 className="flex flex-wrap items-center justify-between gap-fib-1 border-b py-fib-1 text-sm last:border-0"
@@ -105,78 +103,26 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
                   href={`/super/stock/purchases/${row.purchaseId}`}
                   className="flex min-w-0 flex-col leading-tight transition-colors hover:text-primary"
                 >
-                  <span className="flex items-center gap-fib-1">
-                    {formatDateKey(row.date)}
-                    {index === 0 && item.currentPrice?.source === "purchase" ? (
-                      <StatusBadge tone="done" label="Berlaku" />
-                    ) : null}
-                  </span>
+                  <span>{formatDateKey(row.date)}</span>
                   <span className="text-xs text-muted-foreground">
-                    {row.store ?? "Tempat beli tidak diisi"} ·{" "}
-                    {formatQuantity(Number(row.quantity), unit)} ·{" "}
-                    {formatRupiah(Number(row.lineTotal))}
+                    {row.store ?? "Tempat beli tidak diisi"} · {row.warehouse}
                     {row.expiresOn ? ` · Kedaluwarsa ${formatDateKey(row.expiresOn)}` : ""}
                   </span>
                 </Link>
-                <span className="font-medium">
-                  {formatPrice(Number(row.unitPrice))} / {unit}
-                </span>
+                <span className="font-medium">{formatQuantity(Number(row.quantity), unit)}</span>
               </li>
             ))}
           </ul>
         )}
-        {priceHistory.length > PRICE_ROWS ? (
+        {purchases.length > PURCHASE_ROWS ? (
           <Button
             variant="outline"
             className="mt-fib-2 h-11 w-fit px-fib-2"
-            onClick={() => setAllPrices((current) => !current)}
+            onClick={() => setAllPurchases((current) => !current)}
           >
-            {allPrices ? "Tampilkan yang terbaru saja" : `Tampilkan semua (${priceHistory.length})`}
+            {allPurchases ? "Tampilkan yang terbaru saja" : `Tampilkan semua (${purchases.length})`}
           </Button>
         ) : null}
-      </SectionCard>
-
-      <SectionCard
-        title="Harga master"
-        action={
-          <Button variant="outline" className="h-11 px-fib-2" onClick={() => setDialog("price")}>
-            <Plus aria-hidden />
-            Tambah harga baru
-          </Button>
-        }
-      >
-        {item.prices.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
-            Belum ada harga master.
-          </p>
-        ) : (
-          <ul className="flex flex-col">
-            {item.prices.map((price) => {
-              const current =
-                item.currentPrice?.source === "master" &&
-                price.effectiveFrom === item.currentPrice.effectiveFrom;
-              return (
-                <li
-                  key={price.effectiveFrom}
-                  className="flex flex-wrap items-center justify-between gap-fib-1 border-b py-fib-1 text-sm last:border-0"
-                >
-                  <span className="flex items-center gap-fib-1">
-                    Berlaku mulai {formatDateKey(price.effectiveFrom)}
-                    {/* Pil bertitik yang sama dengan status lain di aplikasi. */}
-                    {current ? (
-                      <StatusBadge tone="done" label="Berlaku" />
-                    ) : price.effectiveFrom > today ? (
-                      <StatusBadge tone="idle" label="Akan datang" />
-                    ) : null}
-                  </span>
-                  <span className="font-medium">
-                    {formatRupiah(Number(price.pricePerUnit))} / {unit}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </SectionCard>
 
       <SectionCard
@@ -237,7 +183,6 @@ export function ItemDetail({ detail, today }: { detail: MasterItemDetail; today:
         categories={categories}
         onClose={close}
       />
-      <PriceDialog item={dialog === "price" ? item : null} today={today} onClose={close} />
       <WarehousesDialog
         item={dialog === "warehouses" ? item : null}
         warehouses={warehouses}

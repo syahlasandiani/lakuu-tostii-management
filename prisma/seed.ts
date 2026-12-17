@@ -29,30 +29,24 @@ function env(name: string, fallback: string) {
 
 const demo = process.env.SEED_DEMO_ITEMS === "true";
 
-// Tanggal mulai berlaku harga. Harga barang asli berlaku sejak awal 2026 (ASUMSI), supaya data
-// lama yang dimasukkan belakangan tetap punya harga.
-const PRICE_DATE = new Date(demo ? "2026-10-01T00:00:00.000Z" : "2026-01-01T00:00:00.000Z");
-
 // Barang contoh untuk pengujian; semua gudang memakainya.
 const demoItems: Omit<SeedItem, "warehouses">[] = [
-  { code: "BHN-001", name: "UHT", category: "Bahan Olahan", unit: "liter", price: 17000 },
-  { code: "BHN-002", name: "Gula pasir", category: "Bahan Kering", unit: "kg", price: 17000 },
-  { code: "BHN-003", name: "Telur", category: "Bahan Baku Segar", unit: "pcs", price: 2000 },
-  { code: "BHN-004", name: "Espresso", category: "Bahan Baku Segar", unit: "liter", price: 37000 },
+  { code: "BHN-001", name: "UHT", category: "Bahan Olahan", unit: "liter" },
+  { code: "BHN-002", name: "Gula pasir", category: "Bahan Kering", unit: "kg" },
+  { code: "BHN-003", name: "Telur", category: "Bahan Baku Segar", unit: "pcs" },
+  { code: "BHN-004", name: "Espresso", category: "Bahan Baku Segar", unit: "liter" },
   {
     code: "BHN-005",
     name: "Minyak goreng",
     category: "Bumbu dan Penyedap",
     unit: "liter",
-    price: 19500,
   },
-  { code: "BHN-006", name: "SKM", category: "Bahan Olahan", unit: "kg", price: 24000 },
-  { code: "BHN-007", name: "Milo sachet", category: "Bahan Minuman", unit: "pcs", price: 3500 },
-  // Perlu diverifikasi ke client: Rp2.200 per gram terlihat terlalu mahal.
-  { code: "BHN-008", name: "Matcha powder", category: "Bahan Minuman", unit: "gram", price: 2200 },
+  { code: "BHN-006", name: "SKM", category: "Bahan Olahan", unit: "kg" },
+  { code: "BHN-007", name: "Milo sachet", category: "Bahan Minuman", unit: "pcs" },
+  { code: "BHN-008", name: "Matcha powder", category: "Bahan Minuman", unit: "gram" },
   // Asumsi 1 slop = 50 pcs.
-  { code: "KMS-001", name: "Cup 12", category: "Kemasan", unit: "pcs", price: 530 },
-  { code: "KMS-002", name: "Tutup cup", category: "Kemasan", unit: "pcs", price: 200 },
+  { code: "KMS-001", name: "Cup 12", category: "Kemasan", unit: "pcs" },
+  { code: "KMS-002", name: "Tutup cup", category: "Kemasan", unit: "pcs" },
 ];
 
 // Stok minimum contoh per satuan. Barang asli mulai dari 0 sampai Super Admin mengisinya.
@@ -155,13 +149,6 @@ async function main() {
         requiresExpiry: EXPIRY_REQUIRED_CATEGORIES.includes(entry.category),
       },
     });
-    if (entry.price !== null) {
-      await db.itemPrice.upsert({
-        where: { itemId_effectiveFrom: { itemId: item.id, effectiveFrom: PRICE_DATE } },
-        update: {},
-        create: { itemId: item.id, pricePerUnit: String(entry.price), effectiveFrom: PRICE_DATE },
-      });
-    }
     for (const warehouse of warehouses.filter((w) => entry.warehouses.includes(w.name))) {
       await db.warehouseItem.upsert({
         where: { itemId_warehouseId: { itemId: item.id, warehouseId: warehouse.id } },

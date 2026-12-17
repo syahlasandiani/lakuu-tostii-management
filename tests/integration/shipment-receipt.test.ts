@@ -324,11 +324,11 @@ describe("pembelian langsung ke outlet", () => {
       date: yesterday,
       paidById: boss.userId,
       note: null,
-      receipts: [{ fileId: "uji/nota-langsung.jpg", fileName: "nota.jpg", amount: "150000" }],
+      receipts: [{ fileId: "uji/nota-langsung.jpg", fileName: "nota.jpg" }],
       items: [
-        { itemId: gula.id, warehouseId: pusat.id, quantity: "6", lineTotal: "600", store: null },
-        { itemId: gula.id, warehouseId: outlet.id, quantity: "4", lineTotal: "400", store: null },
-        { itemId: cup.id, warehouseId: outlet.id, quantity: "20", lineTotal: "2000", store: null },
+        { itemId: gula.id, warehouseId: pusat.id, quantity: "6", store: null },
+        { itemId: gula.id, warehouseId: outlet.id, quantity: "4", store: null },
+        { itemId: cup.id, warehouseId: outlet.id, quantity: "20", store: null },
       ],
     };
     const purchase = await createPurchase(tx, boss, input);
@@ -389,7 +389,7 @@ describe("pembelian langsung ke outlet", () => {
       const receipts = await tx.purchaseReceipt.findMany({ where: { purchaseId: purchase.id } });
       await updatePurchase(tx, boss, purchase.id, {
         ...input,
-        receipts: receipts.map((r) => ({ ...r, amount: r.amount.toFixed(0) })),
+        receipts,
         items: input.items.map((line) =>
           line.warehouseId === outlet.id && line.itemId === gula.id
             ? { ...line, quantity: "5" }
@@ -422,7 +422,7 @@ describe("pembelian langsung ke outlet", () => {
       expect(detail?.receivedWarehouseIds).toEqual([outlet.id]);
       const receipts = (
         await tx.purchaseReceipt.findMany({ where: { purchaseId: purchase.id } })
-      ).map((r) => ({ ...r, amount: "160000" }));
+      ).map((r) => ({ ...r }));
 
       await expect(
         updatePurchase(tx, boss, purchase.id, {
