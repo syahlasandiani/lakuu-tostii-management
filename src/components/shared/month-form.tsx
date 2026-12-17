@@ -11,7 +11,7 @@ function shiftMonth(month: string, delta: number) {
 }
 
 const arrowClass =
-  "flex size-11 shrink-0 items-center justify-center text-foreground transition-colors hover:bg-surface";
+  "flex size-11 shrink-0 items-center justify-center text-foreground transition-colors hover:bg-surface outline-none focus-visible:bg-surface focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset";
 
 // Pemilih bulan: panah bulan sebelumnya dan sesudahnya, dengan nama bulan berbahasa Indonesia.
 // Berupa tautan biasa, jadi bekerja di semua browser dan langsung berlaku saat ditekan.

@@ -90,8 +90,9 @@ const nextKey = () => `row-${++counter}`;
 
 const STORE_OPTIONS_ID = "purchase-store-options";
 
-// Label kecil di baris kedua tiap barang (Tempat beli, Kedaluwarsa, Harga total).
-const rowLabel = "text-xs font-normal text-muted-foreground";
+// Label baris kedua tiap barang (Tempat beli, Kedaluwarsa, Harga total), seukuran kepala kolom
+// baris pertama (Barang, Gudang tujuan, Jumlah) supaya satu barang memakai satu ukuran label.
+const rowLabel = "text-sm font-medium";
 
 // Baris baru menyalin tempat beli baris sebelumnya, karena biasanya beberapa barang dibeli di toko
 // yang sama.

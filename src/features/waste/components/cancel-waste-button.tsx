@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelWasteAction } from "@/features/waste/actions";
+import { shortTextError } from "@/lib/reason";
 
 // Membatalkan catatan waste yang salah. Catatannya tetap ada dengan tanda dibatalkan; stok dan
 // pemakaian kembali seperti sebelum dicatat. Alasan wajib.
@@ -28,7 +29,7 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
   // Alasan kosong ditandai di kolomnya; galat lain dari server tampil di bawah.
   const [attempted, setAttempted] = useState(false);
   const fieldId = `cancel-waste-${wasteId}`;
-  const reasonError = attempted && reason.trim().length < 3 ? "Tulis alasan pembatalan." : undefined;
+  const reasonError = attempted ? shortTextError(reason, "Tulis alasan pembatalan.") : undefined;
   const [pending, startTransition] = useTransition();
 
   return (

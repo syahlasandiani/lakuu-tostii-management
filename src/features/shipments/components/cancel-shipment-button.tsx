@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelShipmentAction } from "@/features/shipments/actions";
 import { ButtonStatus } from "@/components/shared/button-status";
+import { shortTextError } from "@/lib/reason";
 
 // Pembatalan menghapus perpindahan stok, tetapi surat jalannya tetap ada dengan status Dibatalkan;
 // alasan wajib dan tercatat di log perubahan.
@@ -42,8 +43,7 @@ export function CancelShipmentButton({
   const [error, setError] = useState<string | null>(null);
   // Alasan kosong ditandai di kolomnya; galat lain dari server tampil di bawah.
   const [attempted, setAttempted] = useState(false);
-  const reasonError =
-    attempted && reason.trim().length < 3 ? "Tulis alasan pembatalan." : undefined;
+  const reasonError = attempted ? shortTextError(reason, "Tulis alasan pembatalan.") : undefined;
   const [pending, startTransition] = useTransition();
 
   return (

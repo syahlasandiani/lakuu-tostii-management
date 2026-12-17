@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { cancelHolidayAction } from "@/features/stock/actions";
 import { ButtonStatus } from "@/components/shared/button-status";
 import { formatDateKey } from "@/lib/format";
+import { shortTextError } from "@/lib/reason";
 
 export function CancelHolidayButton({
   warehouseId,
@@ -35,8 +36,7 @@ export function CancelHolidayButton({
   const [error, setError] = useState<string | null>(null);
   // Tombol tetap aktif; alasan yang belum diisi ditandai di kolomnya setelah tombol ditekan.
   const [attempted, setAttempted] = useState(false);
-  const reasonError =
-    attempted && reason.trim().length < 3 ? "Tulis alasan pembatalan." : undefined;
+  const reasonError = attempted ? shortTextError(reason, "Tulis alasan pembatalan.") : undefined;
   const [pending, startTransition] = useTransition();
 
   function submit() {

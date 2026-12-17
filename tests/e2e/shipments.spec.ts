@@ -86,6 +86,10 @@ test("Super Admin membatalkan pengiriman dengan alasan", async ({ page }) => {
     /^Batalkan kiriman SJ-\d{4}-\d{4} ke Tostii\?$/,
   );
   await expect(dialog.getByText("1 barang kembali ke stok Gudang Pusat.")).toBeVisible();
+  // Alasan yang terlalu pendek diberi tahu batasnya, bukan disuruh menulis lagi.
+  await page.getByLabel("Alasan pembatalan").fill("ok");
+  await page.getByRole("button", { name: "Batalkan kiriman" }).click();
+  await expect(dialog.getByText("Alasan minimal 3 huruf.")).toBeVisible();
   await page.getByLabel("Alasan pembatalan").fill("Salah outlet tujuan");
   await page.getByRole("button", { name: "Batalkan kiriman" }).click();
   // Kiriman yang dibatalkan tidak dihapus (Tahap 1 #4): tetap di rinciannya dengan status dan alasan.

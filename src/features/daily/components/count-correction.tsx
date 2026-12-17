@@ -39,6 +39,7 @@ import {
 import { CountRow } from "@/features/stock/components/count/count-row";
 import type { CountItem } from "@/features/stock/types";
 import { ButtonStatus } from "@/components/shared/button-status";
+import { shortTextError } from "@/lib/reason";
 
 const initialText = (item: CountItem) =>
   item.submitted === null ? "" : String(item.submitted).replace(".", ",");
@@ -82,8 +83,7 @@ export function CountCorrection({
   const [reviewing, setReviewing] = useState(false);
   // Tombol simpan tetap aktif; alasan yang belum diisi ditandai di kolomnya setelah ditekan.
   const [reasonAttempted, setReasonAttempted] = useState(false);
-  const reasonError =
-    reasonAttempted && reason.trim().length < 3 ? "Tulis alasan koreksi." : undefined;
+  const reasonError = reasonAttempted ? shortTextError(reason, "Tulis alasan koreksi.") : undefined;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 

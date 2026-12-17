@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelStockRequestAction, rejectStockRequestAction } from "@/features/requests/actions";
+import { shortTextError } from "@/lib/reason";
 
 // Super Admin menolak permintaan. Alasan wajib dan tampil di layar outlet.
 export function RejectRequestButton({ requestId, outlet }: { requestId: number; outlet: string }) {
@@ -27,7 +28,7 @@ export function RejectRequestButton({ requestId, outlet }: { requestId: number; 
   const [error, setError] = useState<string | null>(null);
   // Alasan kosong ditandai di kolomnya; galat lain dari server tampil di bawah.
   const [attempted, setAttempted] = useState(false);
-  const reasonError = attempted && reason.trim().length < 3 ? "Tulis alasan penolakan." : undefined;
+  const reasonError = attempted ? shortTextError(reason, "Tulis alasan penolakan.") : undefined;
   const [pending, startTransition] = useTransition();
 
   return (

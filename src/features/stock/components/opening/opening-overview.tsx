@@ -3,6 +3,7 @@ import { PackageCheck } from "lucide-react";
 import { BackLink } from "@/components/shared/back-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { OpeningStockForm } from "@/features/stock/components/opening/opening-form";
@@ -37,17 +38,21 @@ export async function OpeningStockOverview({
   return (
     <>
       <BackLink href="/super/stock">Stok</BackLink>
-      <PageHeader title={`Atur Stok Awal ${data.active.name}`}>
-        <SegmentedNav
-          label="Pilih gudang"
-          active={String(data.active.id)}
-          items={data.warehouses.map((item) => ({
-            key: String(item.id),
-            label: item.name,
-            href: `/super/stock/opening?warehouse=${item.id}`,
-          }))}
-        />
-      </PageHeader>
+      <PageHeader title={`Atur Stok Awal ${data.active.name}`} />
+      {/* Pilihan gudang di baris pilihan, sama seperti halaman lain, bukan di kepala halaman. */}
+      <PageToolbar
+        start={
+          <SegmentedNav
+            label="Pilih gudang"
+            active={String(data.active.id)}
+            items={data.warehouses.map((item) => ({
+              key: String(item.id),
+              label: item.name,
+              href: `/super/stock/opening?warehouse=${item.id}`,
+            }))}
+          />
+        }
+      />
       <OpeningStockForm
         key={data.active.id}
         warehouseId={data.active.id}

@@ -7,7 +7,7 @@ import { formatDateKey, weekdayOfKey } from "@/lib/format";
 import { nextDateKey, previousDateKey, todayKey, type DateKey } from "@/server/time";
 
 const arrowClass =
-  "flex size-11 shrink-0 items-center justify-center text-foreground transition-colors hover:bg-surface";
+  "flex size-11 shrink-0 items-center justify-center text-foreground transition-colors hover:bg-surface outline-none focus-visible:bg-surface focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset";
 
 // Pemilih hari: panah hari sebelumnya dan sesudahnya, bentuknya sama dengan pemilih bulan;
 // tanggal di tengah membuka kalender untuk lompat jauh.

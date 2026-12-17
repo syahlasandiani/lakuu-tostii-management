@@ -40,6 +40,7 @@ import type { CountItem } from "@/features/stock/types";
 import { formatQuantity } from "@/lib/format";
 import { roundQuantity } from "@/lib/quantity";
 import { cn } from "@/lib/utils";
+import { shortTextError } from "@/lib/reason";
 
 // Opname Gudang Pusat oleh Super Admin. Boleh sebagian barang: yang tidak diisi tidak ikut
 // dihitung. Kolom terakhir menunjukkan selisih dengan catatan sistem pada akhir tanggal itu.
@@ -83,8 +84,8 @@ export function StocktakeForm({
   );
   const noteRequired = differences.length > 0;
   const noteError =
-    noteAttempted && noteRequired && note.trim().length < 3
-      ? "Tulis catatan penyebab selisih."
+    noteAttempted && noteRequired
+      ? shortTextError(note, "Tulis catatan penyebab selisih.", "Catatan")
       : undefined;
   const categories = useMemo(() => [...new Set(items.map((item) => item.category))], [items]);
   const isFilled = (item: CountItem) => (entries[item.code]?.text ?? "").trim() !== "";

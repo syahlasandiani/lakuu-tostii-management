@@ -166,9 +166,10 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
                   .join(" · "),
               }
             : prepared
-              ? {
-                  label: "Disiapkan di Gudang Pusat",
-                  value: "Belum dikirim",
+              ? // Statusnya sudah tertulis di judul; kartu ini menyebut isinya.
+                {
+                  label: "Isi kiriman",
+                  value: `${shipment.items.length} barang`,
                 }
               : inTransit
                 ? {
