@@ -47,7 +47,7 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
                   Jumlah barang
                 </th>
                 <th scope="col" className={cn(headCell, "w-px text-right")}>
-                  <span className="sr-only sm:not-sr-only">Tindakan</span>
+                  <span className="sr-only">Tindakan</span>
                 </th>
               </tr>
             </thead>
@@ -59,14 +59,15 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
                   </th>
                   <td className={cn(bodyCell, numberCell)}>{category.itemCount}</td>
                   <td className={cn(bodyCell, "text-right")}>
+                    {/* Sama dengan tombol Ubah di tabel Akun: ikon beserta teksnya. */}
                     <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-9"
+                      variant="outline"
+                      className="h-11 px-fib-2"
                       aria-label={`Ubah nama ${category.name}`}
                       onClick={() => setEditing(category)}
                     >
                       <Pencil aria-hidden />
+                      Ubah
                     </Button>
                   </td>
                 </tr>

@@ -178,7 +178,10 @@ export async function AuditOverview({
       <PageHeader title="Riwayat Aktivitas" />
       <section className={cn(cardClass, "flex flex-col gap-fib-2 p-fib-2 sm:p-fib-3")}>
         {/* Saringan di satu baris; pilihan pertama setiap daftar sudah menjelaskan dirinya. */}
+        {/* Kunci ikut rentang tanggal: rentang terbalik yang ditukar di atas langsung tampil di
+            kolomnya, tidak tertinggal nilai lama dari browser. */}
         <AutoSubmitForm
+          key={`${filter.from ?? ""}_${filter.to ?? ""}`}
           action={basePath}
           className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-[1.15fr_1fr_1.2fr_1fr_1fr] lg:items-end"
         >
@@ -241,20 +244,15 @@ export async function AuditOverview({
           </Field>
         </AutoSubmitForm>
 
-        {/* Jumlah total ditulis samar, seperti keterangan kecil di atas tabel. */}
-        <div className="flex items-center justify-between gap-fib-2">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Total ({data.total.toLocaleString("id-ID")})
-          </p>
-          {anyFilter ? (
-            <Link
-              href={basePath}
-              className="text-xs font-medium tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
-            >
-              Hapus filter
-            </Link>
-          ) : null}
-        </div>
+        {/* Jumlah aktivitas sudah tertulis di kaki tabel; di sini hanya jalan pintas menghapus saringan. */}
+        {anyFilter ? (
+          <Link
+            href={basePath}
+            className="self-end text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+          >
+            Hapus filter
+          </Link>
+        ) : null}
 
         {data.rows.length === 0 ? (
           <EmptyState plain icon={History} title="Tidak ada aktivitas" />

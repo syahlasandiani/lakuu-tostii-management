@@ -33,10 +33,14 @@ test("riwayat aktivitas bisa disaring per jenis data", async ({ page }) => {
   await expect(
     page.getByText(`Menambah kategori ${name}`).filter({ visible: true }).first(),
   ).toBeVisible();
-  // Jumlah total ditulis samar di atas tabel; saringan bisa dihapus sekaligus.
-  await expect(page.getByText(/^Total \(\d+\)$/)).toBeVisible();
+  // Saringan bisa dihapus sekaligus.
   await page.getByRole("link", { name: "Hapus filter" }).click();
   await expect(page).toHaveURL(/\/super\/audit$/);
+
+  // Rentang tanggal terbalik ditukar, dan kolomnya menampilkan rentang yang benar-benar dipakai.
+  await page.goto("/super/audit?from=2026-12-10&to=2026-12-01");
+  await expect(page.getByLabel("Dari tanggal")).toHaveValue("2026-12-01");
+  await expect(page.getByLabel("Sampai tanggal")).toHaveValue("2026-12-10");
 });
 
 test("halaman alat Super Admin tidak bisa digeser ke samping", async ({ page }) => {

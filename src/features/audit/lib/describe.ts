@@ -75,7 +75,7 @@ export function describeAudit(row: AuditRowInput, lookups: AuditLookups): AuditD
   const recordId = Number(row.recordId);
 
   const warehouse = (id: unknown) => lookups.warehouses.get(num(id)) ?? "gudang";
-  const itemName = (id: unknown) => lookups.items.get(num(id))?.name ?? `Barang #${String(id)}`;
+  const itemName = (id: unknown) => lookups.items.get(num(id))?.name ?? "barang yang sudah dihapus";
   const amount = (id: unknown, quantity: unknown) => {
     const unit = lookups.items.get(num(id))?.unit;
     const value = num(quantity);

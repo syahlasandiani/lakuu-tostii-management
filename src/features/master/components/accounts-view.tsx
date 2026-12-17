@@ -91,28 +91,32 @@ function AccountActions({
   onOpen: (state: DialogState) => void;
   className?: string;
 }) {
-  const resetLabel = account.active ? "Reset sandi" : "Aktifkan";
+  // Satu tombol terlihat untuk tindakan yang paling sering: Ubah untuk akun aktif, Aktifkan untuk
+  // akun nonaktif. Tindakan yang jarang (reset sandi, nonaktifkan, hapus) ada di menu "…".
   return (
     <div className={cn("flex flex-nowrap items-center gap-fib-1", className)}>
-      <Button
-        variant="outline"
-        className="h-11 px-fib-2"
-        aria-label={`Ubah ${account.name}`}
-        onClick={() => onOpen({ kind: "edit", account })}
-      >
-        <Pencil aria-hidden />
-        Ubah
-      </Button>
-      <Button
-        variant="outline"
-        className="h-11 px-fib-2"
-        aria-label={`${resetLabel} ${account.name}`}
-        title={account.active ? "Reset kata sandi" : "Aktifkan dengan kata sandi baru"}
-        onClick={() => onOpen({ kind: "reset", account })}
-      >
-        <KeyRound aria-hidden />
-        {resetLabel}
-      </Button>
+      {account.active ? (
+        <Button
+          variant="outline"
+          className="h-11 px-fib-2"
+          aria-label={`Ubah ${account.name}`}
+          onClick={() => onOpen({ kind: "edit", account })}
+        >
+          <Pencil aria-hidden />
+          Ubah
+        </Button>
+      ) : (
+        <Button
+          variant="outline"
+          className="h-11 px-fib-2"
+          aria-label={`Aktifkan ${account.name}`}
+          title="Aktifkan dengan kata sandi baru"
+          onClick={() => onOpen({ kind: "reset", account })}
+        >
+          <KeyRound aria-hidden />
+          Aktifkan
+        </Button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -124,6 +128,17 @@ function AccountActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
+          {account.active ? (
+            <DropdownMenuItem onSelect={() => onOpen({ kind: "reset", account })}>
+              <KeyRound aria-hidden />
+              Reset kata sandi
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => onOpen({ kind: "edit", account })}>
+              <Pencil aria-hidden />
+              Ubah
+            </DropdownMenuItem>
+          )}
           {account.active ? (
             <DropdownMenuItem onSelect={() => onOpen({ kind: "deactivate", account })}>
               <UserX aria-hidden />
@@ -213,7 +228,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[19, 11, 22, 14, 34].map((width, index) => (
+                {[27, 13, 30, 14, 16].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -247,11 +262,11 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
                         >
                           {nameInitials(account.name)}
                         </span>
-                        <span className="truncate font-medium">{account.name}</span>
+                        <span className="min-w-0 font-medium break-words">{account.name}</span>
                       </div>
                     </td>
                     <td className={bodyCell}>{account.outlet}</td>
-                    <td className={cn(bodyCell, "truncate")}>{account.email}</td>
+                    <td className={cn(bodyCell, "[overflow-wrap:anywhere]")}>{account.email}</td>
                     <td className={bodyCell}>
                       <AccountStatus account={account} />
                     </td>
