@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "db:stok-awal": "tsx --conditions=react-server prisma/opening-stock.ts"
+    "db:stok-awal": "tsx --conditions=react-server prisma/opening-stock.ts",
+    "db:tandai-stok-awal": "tsx --conditions=react-server prisma/mark-opening.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

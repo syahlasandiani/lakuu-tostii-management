@@ -69,8 +69,11 @@ async function main() {
       );
       console.log(`✓ ${warehouse.name}: stok awal ${entries.length} barang per ${date}`);
     } catch (error) {
-      if (error instanceof BusinessError && error.code === "WAREHOUSE_HAS_HISTORY") {
-        console.log(`- ${warehouse.name}: dilewati, sudah punya stok awal atau riwayat stok`);
+      if (
+        error instanceof BusinessError &&
+        (error.code === "WAREHOUSE_HAS_HISTORY" || error.code === "OPENING_AFTER_MOVEMENT")
+      ) {
+        console.log(`- ${warehouse.name}: dilewati, ${error.message}`);
         continue;
       }
       throw error;

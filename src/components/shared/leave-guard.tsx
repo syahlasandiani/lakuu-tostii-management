@@ -63,7 +63,9 @@ export function LeaveGuard({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Kembali</AlertDialogCancel>
+          {/* Membuang isian: tombol merah, bukan aksi utama maroon. */}
           <AlertDialogAction
+            variant="destructive"
             onClick={() => {
               if (target) router.push(target);
               setTarget(null);

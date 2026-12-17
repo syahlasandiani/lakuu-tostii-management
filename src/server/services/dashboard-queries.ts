@@ -55,19 +55,24 @@ export async function getDashboard(tx: Tx, user: UserContext, today: DateKey) {
         select: { itemId: true, minStock: true },
       }),
       await getStockLevels(tx, warehouse.id, today),
-      await tx.stockMovement.count({ where: { warehouseId: warehouse.id }, take: 1 }),
+      await tx.countSession.count({
+        where: { warehouseId: warehouse.id, type: "opening" },
+        take: 1,
+      }),
     ];
-    const count = opened
+    const levelOf = (itemId: number) => new Prisma.Decimal(levels.get(itemId) ?? 0);
+    const flagged = opened
       ? registered.filter((row) => {
-          const level = new Prisma.Decimal(levels.get(row.itemId) ?? 0);
+          const level = levelOf(row.itemId);
           return level.lessThanOrEqualTo(0) || level.lessThan(row.minStock);
-        }).length
-      : 0;
+        })
+      : [];
     lowStock.push({
       warehouseId: warehouse.id,
       name: warehouse.name,
       central: warehouse.type === "central",
-      count,
+      count: flagged.length,
+      out: flagged.filter((row) => levelOf(row.itemId).lessThanOrEqualTo(0)).length,
     });
   }
 

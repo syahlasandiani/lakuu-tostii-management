@@ -2,12 +2,12 @@ import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 import { todayKey, toDbDate, type DateKey } from "@/server/time";
 import type { ShipmentDisplayStatus } from "@/server/services/shipment-queries";
 
-// Warna mengikuti arti: abu = belum berangkat atau batal, kuning = menunggu tindakan orang lain
-// (diterima outlet, atau selisih diputuskan Super Admin), hijau = selesai. Merah tidak dipakai
-// karena kiriman bukan lewat batas waktu.
+// Warna mengikuti arti: kuning = masih menunggu tindakan (Disiapkan menunggu Kirim, Dikirim menunggu
+// diterima outlet, selisih menunggu keputusan Super Admin), hijau = selesai, abu = batal. Merah
+// tidak dipakai karena kiriman bukan lewat batas waktu.
 // Status kiriman yang sama di layar Super Admin dan admin outlet.
 const statusStyle: Record<ShipmentDisplayStatus, { tone: StatusTone; label: string }> = {
-  prepared: { tone: "idle", label: "Disiapkan" },
+  prepared: { tone: "pending", label: "Disiapkan" },
   in_transit: { tone: "pending", label: "Dikirim" },
   received: { tone: "done", label: "Diterima" },
   shortfall_open: { tone: "pending", label: "Diterima kurang" },

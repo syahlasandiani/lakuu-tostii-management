@@ -167,9 +167,16 @@ export async function DashboardOverview() {
                       </span>
                       <span className="font-medium">{row.name}</span>
                     </span>
+                    {/* Kuning untuk stok rendah; merah hanya bila ada barang yang habis. */}
                     <StatusBadge
-                      tone={row.count > 0 ? "late" : "done"}
-                      label={row.count > 0 ? `${row.count} barang` : "Aman"}
+                      tone={row.out > 0 ? "late" : row.count > 0 ? "pending" : "done"}
+                      label={
+                        row.count === 0
+                          ? "Aman"
+                          : row.out > 0
+                            ? `${row.count} barang · ${row.out} habis`
+                            : `${row.count} barang`
+                      }
                     />
                   </Link>
                 </li>

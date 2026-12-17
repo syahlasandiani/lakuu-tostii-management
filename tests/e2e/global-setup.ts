@@ -19,6 +19,9 @@ export default function setup() {
   };
   execSync("npx prisma migrate deploy", { env, stdio: "ignore" });
   execSync("npx prisma db seed", { env, stdio: "ignore" });
+  // Gudang contoh yang sudah dipakai tes sebelumnya dianggap sudah mulai (punya stok awal), seperti
+  // sistem yang sudah go-live. Outlet uji baru di bawah tetap tanpa stok awal.
+  execSync("npm run db:tandai-stok-awal", { env, stdio: "ignore" });
 
   // Outlet baru untuk jalannya pengujian ini, diteruskan ke semua tes lewat environment.
   const output = execSync("npx tsx tests/e2e/fresh-outlet.ts", { env, encoding: "utf8" });
