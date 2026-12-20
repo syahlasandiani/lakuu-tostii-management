@@ -3,7 +3,12 @@ import {
   Ban,
   CalendarClock,
   CalendarX,
+  CircleCheck,
   ClipboardCheck,
+  ClipboardList,
+  FilePen,
+  Package,
+  PackageCheck,
   PackagePlus,
   PackageX,
   ShoppingCart,
@@ -51,13 +56,17 @@ export function toActionItem(item: AttentionItem): ActionItem {
     };
   }
   if (item.kind === "incoming_shipment") {
+    // Dikirim sebelum hari ini dan sudah lewat pukul 08.00: diingatkan dengan tanda merah.
     return {
       key: `incoming-${item.shipmentId}`,
       icon: Truck,
-      title: "Kiriman menunggu diterima",
-      detail: `${item.number} · dikirim ${formatDateKey(item.date)}`,
+      title: item.late ? "Kiriman belum ditekan Diterima" : "Kiriman sudah dikirim dari Pusat",
+      detail: item.late
+        ? `${item.number} · dikirim ${formatDateKey(item.date)}. Bila barang sudah sampai, periksa lalu tekan Diterima.`
+        : `${item.number} · periksa dan tekan Diterima setelah barang sampai`,
       href: `/outlet/shipments/${item.shipmentId}`,
       actionLabel: "Periksa",
+      tone: item.late ? "urgent" : undefined,
     };
   }
   if (item.kind === "stock_request") {
@@ -183,12 +192,62 @@ export function toActionItem(item: AttentionItem): ActionItem {
       actionLabel: "Lihat",
     };
   }
+  if (item.kind === "shipment_prepared") {
+    return {
+      key: `prepared-${item.shipmentId}`,
+      icon: Package,
+      title: `Kiriman ${item.number} disiapkan di Pusat`,
+      detail: `Tanggal kirim ${formatDateKey(item.date)}`,
+      href: `/outlet/shipments/${item.shipmentId}`,
+      actionLabel: "Lihat",
+    };
+  }
+  if (item.kind === "request_approved") {
+    return {
+      key: `approved-${item.requestId}`,
+      icon: CircleCheck,
+      title: `Permintaan ${item.number} disetujui`,
+      detail: item.shipment ? `Disiapkan sebagai kiriman ${item.shipment}` : undefined,
+      href: `/outlet/requests/${item.requestId}`,
+      actionLabel: "Lihat",
+    };
+  }
+  if (item.kind === "count_corrected") {
+    return {
+      key: `corrected-${item.date}`,
+      icon: FilePen,
+      title: `Rekap stok ${formatDateKey(item.date)} dikoreksi Super Admin`,
+      detail: `${item.itemCount} barang diubah${item.reason ? ` · ${item.reason}` : ""}`,
+      href: `/outlet/counts?date=${item.date}`,
+      actionLabel: "Lihat",
+    };
+  }
+  if (item.kind === "shipment_received") {
+    return {
+      key: `received-${item.shipmentId}`,
+      icon: PackageCheck,
+      title: `${item.outletName} menerima kiriman ${item.number}`,
+      detail: item.short ? "Diterima kurang, selisih sudah diputuskan" : "Diterima lengkap",
+      href: `/super/stock/shipments/${item.shipmentId}`,
+      actionLabel: "Lihat",
+    };
+  }
+  if (item.kind === "report_in") {
+    return {
+      key: `report-${item.outletId}-${item.date}`,
+      icon: ClipboardList,
+      title: `${item.outletName} mengirim rekap stok`,
+      detail: formatDateKey(item.date),
+      href: `/super/stock/counts/${item.outletId}?date=${item.date}`,
+      actionLabel: "Lihat",
+    };
+  }
   if (item.kind === "shipment_pending") {
     return {
       key: `shipment-${item.shipmentId}`,
       icon: Truck,
       title: `Kiriman ke ${item.outletName} belum diterima outlet`,
-      detail: `Dikirim ${formatDateKey(item.date)}`,
+      detail: `Dikirim ${formatDateKey(item.date)} · belum ditekan Diterima`,
       href: `/super/stock/shipments/${item.shipmentId}`,
       actionLabel: "Periksa",
     };
@@ -203,36 +262,67 @@ export function toActionItem(item: AttentionItem): ActionItem {
   };
 }
 
-// Kabar untuk admin outlet (permintaan ditolak, kiriman dibatalkan): tidak menuntut tindakan, jadi
-// tidak ikut angka lonceng dan tampil terpisah di bawahnya.
-const NEWS_KINDS: AttentionItem["kind"][] = ["request_rejected", "shipment_cancelled"];
+// Kabar: tidak menuntut tindakan, jadi tidak ikut angka lonceng dan tampil terpisah di bawahnya.
+// Kabar sejenis yang lebih dari satu digabung jadi satu baris menuju daftarnya.
+const NEWS_GROUPS: Partial<
+  Record<
+    AttentionItem["kind"],
+    { icon: LucideIcon; title: (count: number) => string; href: string }
+  >
+> = {
+  request_rejected: {
+    icon: Ban,
+    title: (n) => `${n} permintaan ditolak`,
+    href: "/outlet/requests",
+  },
+  shipment_cancelled: {
+    icon: Ban,
+    title: (n) => `${n} kiriman dibatalkan`,
+    href: "/outlet/shipments",
+  },
+  shipment_prepared: {
+    icon: Package,
+    title: (n) => `${n} kiriman disiapkan di Pusat`,
+    href: "/outlet/shipments",
+  },
+  request_approved: {
+    icon: CircleCheck,
+    title: (n) => `${n} permintaan disetujui`,
+    href: "/outlet/requests",
+  },
+  count_corrected: {
+    icon: FilePen,
+    title: (n) => `${n} rekap stok dikoreksi Super Admin`,
+    href: "/outlet/audit",
+  },
+  shipment_received: {
+    icon: PackageCheck,
+    title: (n) => `${n} kiriman diterima outlet`,
+    href: "/super/stock/shipments",
+  },
+  report_in: {
+    icon: ClipboardList,
+    title: (n) => `${n} rekap stok masuk`,
+    href: "/super/stock/counts",
+  },
+};
 
-// Isi lonceng: hal yang perlu ditindaklanjuti (dihitung di angka lonceng) dan kabar. Kabar sejenis
-// yang lebih dari satu digabung jadi satu baris menuju daftarnya, supaya lonceng tidak memanjang.
+// Isi lonceng: hal yang perlu ditindaklanjuti (dihitung di angka lonceng) dan kabar.
 export function toBellItems(items: AttentionItem[]): { actions: ActionItem[]; news: ActionItem[] } {
-  const actions = items.filter((item) => !NEWS_KINDS.includes(item.kind)).map(toActionItem);
-  const rejected = items.filter((item) => item.kind === "request_rejected");
-  const cancelled = items.filter((item) => item.kind === "shipment_cancelled");
+  const actions = items.filter((item) => !(item.kind in NEWS_GROUPS)).map(toActionItem);
   const news: ActionItem[] = [];
-  if (rejected.length === 1) news.push(toActionItem(rejected[0]));
-  if (rejected.length > 1) {
-    news.push({
-      key: "rejected-all",
-      icon: Ban,
-      title: `${rejected.length} permintaan ditolak`,
-      href: "/outlet/requests",
-      actionLabel: "Lihat",
-    });
-  }
-  if (cancelled.length === 1) news.push(toActionItem(cancelled[0]));
-  if (cancelled.length > 1) {
-    news.push({
-      key: "cancelled-all",
-      icon: Ban,
-      title: `${cancelled.length} kiriman dibatalkan`,
-      href: "/outlet/shipments",
-      actionLabel: "Lihat",
-    });
+  for (const [kind, group] of Object.entries(NEWS_GROUPS)) {
+    const same = items.filter((item) => item.kind === kind);
+    if (same.length === 1) news.push(toActionItem(same[0]));
+    if (same.length > 1 && group) {
+      news.push({
+        key: `${kind}-all`,
+        icon: group.icon,
+        title: group.title(same.length),
+        href: group.href,
+        actionLabel: "Lihat",
+      });
+    }
   }
   return { actions, news };
 }

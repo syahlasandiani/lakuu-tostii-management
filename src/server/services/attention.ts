@@ -12,7 +12,14 @@ import { averageDailyUsage } from "@/server/services/usage-stats";
 import { isUnusualUsage } from "@/lib/usage-alert";
 import { missedYesterdayReport } from "@/server/services/counts";
 import { getStockLevels } from "@/server/services/stock";
-import { clockKey, fromDbDate, previousDateKey, toDbDate, type DateKey } from "@/server/time";
+import {
+  clockKey,
+  fromDbDate,
+  previousDateKey,
+  toDbDate,
+  todayKey,
+  type DateKey,
+} from "@/server/time";
 
 // Batas notifikasi (keputusan 3 Desember 2026, dikonfirmasi client 6 Desember 2026): pengingat
 // Cek Stok mulai pukul 21.00, dan kabar permintaan ditolak atau kiriman dibatalkan tampil selama 3
@@ -20,6 +27,10 @@ import { clockKey, fromDbDate, previousDateKey, toDbDate, type DateKey } from "@
 // bulan itu belum ada opname, supaya opname dilakukan sebelum bulan diakhiri.
 export const STOCKTAKE_REMINDER_DAY = 25;
 export const COUNT_REMINDER_CLOCK = "21:00";
+// Pengingat kiriman yang belum ditekan Diterima (keputusan 18 Desember 2026, asumsi yang perlu
+// dikonfirmasi client): mulai pukul 08.00 pagi sesudah hari barang dikirim, karena barang yang
+// dikirim kemarin seharusnya sudah sampai dan diperiksa.
+export const RECEIVE_REMINDER_CLOCK = "08:00";
 const NEWS_DAYS = 3;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -32,7 +43,7 @@ export type AttentionItem =
       // Rekap stok kemarin yang belum dikirim.
       date: DateKey;
     }
-  // Kiriman sebelum hari ini yang belum ditekan Diterima oleh outlet.
+  // Kiriman yang dikirim sebelum hari ini dan belum ditekan Diterima (mulai pukul 08.00).
   | { kind: "shipment_pending"; shipmentId: number; outletName: string; date: DateKey }
   // Kiriman bertanggal sebelum hari ini yang masih disiapkan di Pusat (belum ditekan Kirim).
   | { kind: "shipment_unsent"; shipmentId: number; outletName: string; date: DateKey }
@@ -40,8 +51,15 @@ export type AttentionItem =
   | { kind: "shipment_shortfall"; shipmentId: number; outletName: string; date: DateKey }
   // Permintaan stok dari outlet yang belum disetujui atau ditolak.
   | { kind: "stock_request"; requestId: number; outletName: string; itemCount: number }
-  // Untuk admin outlet: kiriman ke outletnya yang belum ditekan Diterima.
-  | { kind: "incoming_shipment"; shipmentId: number; number: string; date: DateKey }
+  // Untuk admin outlet: kiriman ke outletnya yang sudah dikirim dan belum ditekan Diterima. late:
+  // dikirim sebelum hari ini dan sudah lewat pukul 08.00 (pengingat).
+  | {
+      kind: "incoming_shipment";
+      shipmentId: number;
+      number: string;
+      date: DateKey;
+      late: boolean;
+    }
   // Untuk admin outlet: rekap stok kemarin outletnya yang belum dikirim (bukan libur).
   | { kind: "own_late_report"; date: DateKey }
   // Barang Gudang Pusat di bawah stok minimum (daftar belanja).
@@ -65,7 +83,31 @@ export type AttentionItem =
   // Untuk admin outlet: permintaan yang ditolak Super Admin dalam beberapa hari terakhir.
   | { kind: "request_rejected"; requestId: number; number: string; reason: string | null }
   // Untuk admin outlet: kiriman ke outletnya yang dibatalkan dalam beberapa hari terakhir.
-  | { kind: "shipment_cancelled"; shipmentId: number; number: string; reason: string | null };
+  | { kind: "shipment_cancelled"; shipmentId: number; number: string; reason: string | null }
+  // Kabar admin outlet (keputusan 18 Desember 2026): kiriman disiapkan di Pusat (bukan dari
+  // permintaan), permintaan disetujui, dan rekap stok yang dikoreksi Super Admin.
+  | { kind: "shipment_prepared"; shipmentId: number; number: string; date: DateKey }
+  | { kind: "request_approved"; requestId: number; number: string; shipment: string | null }
+  | { kind: "count_corrected"; date: DateKey; itemCount: number; reason: string | null }
+  // Kabar Super Admin (keputusan 18 Desember 2026): kiriman diterima outlet dan rekap stok masuk.
+  | {
+      kind: "shipment_received";
+      shipmentId: number;
+      number: string;
+      outletName: string;
+      short: boolean;
+    }
+  | { kind: "report_in"; outletId: number; outletName: string; date: DateKey };
+
+// Hari kirim sebuah kiriman: waktu menekan Kirim, atau tanggal kirim untuk kiriman lama.
+function sentDay(row: { shippedAt: Date | null; date: Date }) {
+  return row.shippedAt ? todayKey(row.shippedAt) : fromDbDate(row.date);
+}
+
+// Kiriman yang perlu diingatkan: dikirim sebelum hari ini dan sekarang sudah lewat pukul 08.00.
+function receiveOverdue(row: { shippedAt: Date | null; date: Date }, today: DateKey, now: Date) {
+  return sentDay(row) < today && clockKey(now) >= RECEIVE_REMINDER_CLOCK;
+}
 
 // Hal yang perlu ditindaklanjuti Super Admin (Dashboard dan lonceng notifikasi): rekap stok outlet
 // kemarin yang belum dikirim (bukan libur), kiriman yang belum diterima outlet sejak sebelum hari
@@ -82,7 +124,7 @@ export async function getAttentionItems(
   const [outlets, sessions, pending, short, requests, unsent] = await Promise.all([
     tx.warehouse.findMany({
       where: { type: "outlet" },
-      orderBy: { id: "asc" },
+      orderBy: [{ type: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     }),
     tx.countSession.findMany({
@@ -90,10 +132,10 @@ export async function getAttentionItems(
       select: { warehouseId: true },
     }),
     tx.shipment.findMany({
-      where: { status: "in_transit", date: { lt: toDbDate(today) } },
-      orderBy: { date: "asc" },
-      take: 20,
-      select: { id: true, date: true, toWarehouse: { select: { name: true } } },
+      where: { status: "in_transit", date: { lte: toDbDate(today) } },
+      orderBy: [{ date: "asc" }, { id: "asc" }],
+      take: 50,
+      select: { id: true, date: true, shippedAt: true, toWarehouse: { select: { name: true } } },
     }),
     tx.shipment.findMany({
       where: {
@@ -150,12 +192,15 @@ export async function getAttentionItems(
       outletName: row.toWarehouse.name,
       date: fromDbDate(row.date),
     })),
-    ...pending.map((row): AttentionItem => ({
-      kind: "shipment_pending",
-      shipmentId: row.id,
-      outletName: row.toWarehouse.name,
-      date: fromDbDate(row.date),
-    })),
+    ...pending
+      .filter((row) => receiveOverdue(row, today, now))
+      .slice(0, 20)
+      .map((row): AttentionItem => ({
+        kind: "shipment_pending",
+        shipmentId: row.id,
+        outletName: row.toWarehouse.name,
+        date: sentDay(row),
+      })),
   ];
   const asked = requests.map((row): AttentionItem => ({
     kind: "stock_request",
@@ -174,6 +219,62 @@ export async function getAttentionItems(
     ...shipments,
     ...(await centralAttention(tx, today)),
     ...(await usageNews(tx, now)),
+    ...(await superNews(tx, today, now, new Set(short.map((row) => row.id)))),
+  ];
+}
+
+// Kabar Super Admin (keputusan 18 Desember 2026): kiriman yang diterima outlet dan rekap stok yang
+// masuk. Kiriman yang diterima kurang dan selisihnya belum diputuskan sudah tampil sebagai hal yang
+// perlu ditindaklanjuti, jadi tidak diulang di sini.
+async function superNews(
+  tx: Tx,
+  today: DateKey,
+  now: Date,
+  undecided: Set<number>,
+): Promise<AttentionItem[]> {
+  const recent = new Date(now.getTime() - NEWS_DAYS * DAY_MS);
+  const [received, reports] = await Promise.all([
+    tx.shipment.findMany({
+      where: { status: "received", receivedAt: { gte: recent } },
+      orderBy: { receivedAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        createdAt: true,
+        toWarehouse: { select: { name: true } },
+        items: { select: { quantity: true, receivedQuantity: true } },
+      },
+    }),
+    // Rekap hari ini dan kemarin yang sudah dikirim (bukan libur).
+    tx.countSession.findMany({
+      where: {
+        type: "daily",
+        status: "completed",
+        date: { gte: toDbDate(previousDateKey(today)), lte: toDbDate(today) },
+      },
+      orderBy: [{ date: "desc" }, { completedAt: "desc" }],
+      take: 10,
+      select: { date: true, warehouseId: true, warehouse: { select: { name: true } } },
+    }),
+  ]);
+  return [
+    ...received
+      .filter((row) => !undecided.has(row.id))
+      .map((row): AttentionItem => ({
+        kind: "shipment_received",
+        shipmentId: row.id,
+        number: shipmentNumber(row.id, row.createdAt),
+        outletName: row.toWarehouse.name,
+        short: row.items.some(
+          (line) => line.receivedQuantity !== null && line.receivedQuantity.lessThan(line.quantity),
+        ),
+      })),
+    ...reports.map((row): AttentionItem => ({
+      kind: "report_in",
+      outletId: row.warehouseId,
+      outletName: row.warehouse.name,
+      date: fromDbDate(row.date),
+    })),
   ];
 }
 
@@ -275,7 +376,7 @@ export async function getOutletAttentionItems(
       where: { toWarehouseId: warehouseId, status: "in_transit" },
       orderBy: [{ date: "asc" }, { id: "asc" }],
       take: 20,
-      select: { id: true, date: true, createdAt: true },
+      select: { id: true, date: true, shippedAt: true, createdAt: true },
     }),
     missedYesterdayReport(tx, warehouseId, today),
   ]);
@@ -285,7 +386,8 @@ export async function getOutletAttentionItems(
       kind: "incoming_shipment",
       shipmentId: row.id,
       number: shipmentNumber(row.id, row.createdAt),
-      date: fromDbDate(row.date),
+      date: sentDay(row),
+      late: receiveOverdue(row, today, now),
     })),
     ...(await outletExtras(tx, warehouseId, today, now)),
   ];
@@ -365,6 +467,65 @@ async function outletExtras(
       shipmentId: row.id,
       number: shipmentNumber(row.id, row.createdAt),
       reason: row.cancelReason,
+    });
+  }
+
+  // Kabar tambahan (keputusan 18 Desember 2026). Kiriman dari permintaan tidak diberitakan dua kali:
+  // kabar "permintaan disetujui" sudah menyebut nomor kirimannya.
+  const [prepared, approved, corrected] = await Promise.all([
+    tx.shipment.findMany({
+      where: { toWarehouseId: warehouseId, status: "prepared", request: null },
+      orderBy: [{ date: "asc" }, { id: "asc" }],
+      take: 10,
+      select: { id: true, date: true, createdAt: true },
+    }),
+    tx.stockRequest.findMany({
+      where: { warehouseId, status: "approved", decidedAt: { gte: recent } },
+      orderBy: { decidedAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        createdAt: true,
+        shipment: { select: { id: true, createdAt: true } },
+      },
+    }),
+    // Koreksi rekap oleh Super Admin, supaya admin outlet tahu angkanya diubah dan alasannya.
+    tx.auditLog.findMany({
+      where: {
+        tableName: "stock_counts",
+        action: "update",
+        warehouseId,
+        changedAt: { gte: recent },
+        changedBy: { role: "super_admin" },
+      },
+      orderBy: { changedAt: "desc" },
+      take: 10,
+      select: { recordId: true, newValues: true, reason: true },
+    }),
+  ]);
+  for (const row of prepared) {
+    items.push({
+      kind: "shipment_prepared",
+      shipmentId: row.id,
+      number: shipmentNumber(row.id, row.createdAt),
+      date: fromDbDate(row.date),
+    });
+  }
+  for (const row of approved) {
+    items.push({
+      kind: "request_approved",
+      requestId: row.id,
+      number: requestNumber(row.id, row.createdAt),
+      shipment: row.shipment ? shipmentNumber(row.shipment.id, row.shipment.createdAt) : null,
+    });
+  }
+  for (const row of corrected) {
+    const entries = (row.newValues as { entries?: unknown[] } | null)?.entries;
+    items.push({
+      kind: "count_corrected",
+      date: row.recordId.split(":")[1] as DateKey,
+      itemCount: Array.isArray(entries) ? entries.length : 0,
+      reason: row.reason,
     });
   }
   return items;

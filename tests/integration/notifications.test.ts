@@ -2,11 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { getAttentionItems, getOutletAttentionItems } from "@/server/services/attention";
 import { setWarehouseItems } from "@/server/services/items";
-import { cancelShipment, createShipment } from "@/server/services/shipments";
+import { correctDailyCount, submitDailyCount } from "@/server/services/counts";
+import { cancelShipment, createShipment, dispatchShipment } from "@/server/services/shipments";
 import { countCentralLowStock } from "@/server/services/central-low-stock";
 import { createStockRequest, rejectStockRequest } from "@/server/services/stock-requests";
-import { todayKey, zonedDateTime } from "@/server/time";
-import { addPurchaseMovement, createTestOutlet, inRollback } from "../support/db";
+import { previousDateKey, todayKey, zonedDateTime } from "@/server/time";
+import {
+  addPurchaseMovement,
+  createTestOutlet,
+  inRollback,
+  receiveSent,
+  SIGNED_DISPATCH,
+} from "../support/db";
 
 // Notifikasi tambahan (keputusan 3 Desember 2026). Batas hari dan jam adalah asumsi di attention.ts.
 
@@ -127,6 +134,134 @@ describe("notifikasi admin outlet", () => {
       await cancelShipment(tx, boss, shipment.id, "Salah jumlah");
       expect(await getOutletAttentionItems(tx, admin, today, noon)).toContainEqual(
         expect.objectContaining({ kind: "shipment_cancelled", reason: "Salah jumlah" }),
+      );
+    });
+  });
+});
+
+describe("kabar kegiatan penting dan pengingat Diterima (keputusan 18 Desember 2026)", () => {
+  const morning = (clock: string) => zonedDateTime(today, clock);
+
+  it("disiapkan, permintaan disetujui, dikirim, dan pengingat mulai 08.00 besok paginya", async () => {
+    await inRollback(async (tx) => {
+      const { admin, boss, outlet, pusat, gula, cup } = await createTestOutlet(tx);
+      const outletKinds = async (now = noon) =>
+        (await getOutletAttentionItems(tx, admin, today, now)).map((item) => item.kind);
+      for (const item of [gula, cup]) {
+        await addPurchaseMovement(tx, {
+          userId: boss.userId,
+          itemId: item.id,
+          warehouseId: pusat.id,
+          quantity: "50",
+          date: today,
+        });
+      }
+
+      // Kiriman biasa disiapkan: kabar untuk outlet.
+      const plain = await createShipment(tx, boss, {
+        date: today,
+        toWarehouseId: outlet.id,
+        note: null,
+        items: [{ itemId: cup.id, quantity: "5" }],
+      });
+      expect(await getOutletAttentionItems(tx, admin, today, noon)).toContainEqual(
+        expect.objectContaining({ kind: "shipment_prepared", shipmentId: plain.id }),
+      );
+
+      // Permintaan disetujui: satu kabar yang menyebut kirimannya, tanpa kabar disiapkan ganda.
+      const request = await createStockRequest(tx, admin, {
+        items: [{ itemId: gula.id, quantity: "4" }],
+        note: null,
+      });
+      const fromRequest = await createShipment(
+        tx,
+        boss,
+        {
+          date: today,
+          toWarehouseId: outlet.id,
+          note: null,
+          items: [{ itemId: gula.id, quantity: "4" }],
+        },
+        { requestId: request.id },
+      );
+      const items = await getOutletAttentionItems(tx, admin, today, noon);
+      expect(items).toContainEqual(
+        expect.objectContaining({ kind: "request_approved", requestId: request.id }),
+      );
+      expect(items).not.toContainEqual(
+        expect.objectContaining({ kind: "shipment_prepared", shipmentId: fromRequest.id }),
+      );
+
+      // Dikirim hari ini: outlet diberi tahu, belum pengingat; Super Admin belum diingatkan.
+      await dispatchShipment(tx, boss, plain.id, SIGNED_DISPATCH);
+      expect(await getOutletAttentionItems(tx, admin, today, noon)).toContainEqual(
+        expect.objectContaining({ kind: "incoming_shipment", shipmentId: plain.id, late: false }),
+      );
+      expect((await getAttentionItems(tx, boss, today, noon)).map((i) => i.kind)).not.toContain(
+        "shipment_pending",
+      );
+
+      // Dikirim kemarin: sebelum pukul 08.00 belum diingatkan, sesudahnya diingatkan.
+      await tx.shipment.update({
+        where: { id: plain.id },
+        data: { shippedAt: zonedDateTime(previousDateKey(today), "15:00") },
+      });
+      expect(await getOutletAttentionItems(tx, admin, today, morning("07:30"))).toContainEqual(
+        expect.objectContaining({ kind: "incoming_shipment", late: false }),
+      );
+      expect(await getOutletAttentionItems(tx, admin, today, morning("08:00"))).toContainEqual(
+        expect.objectContaining({ kind: "incoming_shipment", late: true }),
+      );
+      expect(await getAttentionItems(tx, boss, today, morning("07:30"))).not.toContainEqual(
+        expect.objectContaining({ kind: "shipment_pending", shipmentId: plain.id }),
+      );
+      expect(await getAttentionItems(tx, boss, today, morning("08:00"))).toContainEqual(
+        expect.objectContaining({ kind: "shipment_pending", shipmentId: plain.id }),
+      );
+
+      // Diterima: kabar untuk Super Admin, pengingat hilang.
+      await receiveSent(tx, admin, plain.id, {
+        items: [{ itemId: cup.id, receivedQuantity: "5" }],
+        note: null,
+      });
+      const boss9 = await getAttentionItems(tx, boss, today, morning("09:00"));
+      expect(boss9).toContainEqual(
+        expect.objectContaining({ kind: "shipment_received", shipmentId: plain.id, short: false }),
+      );
+      expect(boss9).not.toContainEqual(
+        expect.objectContaining({ kind: "shipment_pending", shipmentId: plain.id }),
+      );
+      expect(await outletKinds()).not.toContain("incoming_shipment");
+    });
+  });
+
+  it("rekap masuk untuk Super Admin, koreksi rekap untuk outlet", async () => {
+    await inRollback(async (tx) => {
+      const { admin, boss, outlet, gula, cup } = await createTestOutlet(tx);
+      await submitDailyCount(tx, admin, {
+        date: today,
+        entries: [
+          { itemId: gula.id, physicalQuantity: "0" },
+          { itemId: cup.id, physicalQuantity: "0" },
+        ],
+      });
+      expect(await getAttentionItems(tx, boss, today, noon)).toContainEqual(
+        expect.objectContaining({ kind: "report_in", outletId: outlet.id, date: today }),
+      );
+
+      await correctDailyCount(tx, boss, {
+        warehouseId: outlet.id,
+        date: today,
+        entries: [{ itemId: gula.id, physicalQuantity: "0.5" }],
+        reason: "Salah hitung",
+      });
+      expect(await getOutletAttentionItems(tx, admin, today, noon)).toContainEqual(
+        expect.objectContaining({
+          kind: "count_corrected",
+          date: today,
+          itemCount: 1,
+          reason: "Salah hitung",
+        }),
       );
     });
   });

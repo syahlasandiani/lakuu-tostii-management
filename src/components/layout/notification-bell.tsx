@@ -57,9 +57,7 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
         <button
           type="button"
           aria-label={
-            actions.length > 0
-              ? `Notifikasi, ${actions.length} perlu ditindaklanjuti`
-              : "Notifikasi"
+            actions.length > 0 ? `Notifikasi, ${actions.length} perlu tindakan` : "Notifikasi"
           }
           className="relative flex size-11 items-center justify-center rounded-lg border bg-card text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/30"
         >
@@ -76,13 +74,13 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-96 p-1">
         <DropdownMenuLabel className="px-fib-2 py-fib-1 text-sm font-semibold text-foreground">
-          Perlu Ditindaklanjuti
+          Perlu tindakan
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {actions.length === 0 ? (
           <p className="flex items-center gap-fib-1 px-fib-2 py-fib-2 text-sm text-muted-foreground">
             <CircleCheck className="size-4 text-success" aria-hidden />
-            Semua rekap, kiriman, dan permintaan sudah beres.
+            Tidak ada yang perlu dikerjakan.
           </p>
         ) : (
           actions.map((item) => <BellRow key={item.key} item={item} />)
@@ -91,7 +89,7 @@ export function NotificationBell({ items }: { items: AttentionItem[] }) {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="px-fib-2 py-fib-1 text-sm font-semibold text-foreground">
-              Kabar terbaru
+              Aktivitas terbaru
             </DropdownMenuLabel>
             {news.map((item) => (
               <BellRow key={item.key} item={item} news />

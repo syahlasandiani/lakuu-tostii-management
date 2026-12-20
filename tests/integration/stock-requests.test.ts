@@ -25,6 +25,7 @@ import {
   inRollback,
   TOSTII_ADMIN_EMAIL,
   receiveSent,
+  SIGNED_DISPATCH,
 } from "../support/db";
 
 const today = todayKey();
@@ -313,13 +314,13 @@ describe("lonceng notifikasi admin outlet", () => {
         carrierName: "Budi",
         items: [{ itemId: gula.id, quantity: "2" }],
       });
-      // Masih disiapkan di Pusat: belum perlu diperiksa outlet.
+      // Masih disiapkan di Pusat: belum perlu diperiksa outlet, cukup kabar disiapkan.
       expect(
         (await getOutletAttentionItems(tx, admin, today, zonedDateTime(today, "12:00"))).map(
           (item) => item.kind,
         ),
-      ).toEqual(["own_late_report"]);
-      await dispatchShipment(tx, boss, shipment.id);
+      ).toEqual(["own_late_report", "shipment_prepared"]);
+      await dispatchShipment(tx, boss, shipment.id, SIGNED_DISPATCH);
       // Jam tetap (siang) supaya pengingat Cek Stok malam tidak ikut muncul.
       const items = await getOutletAttentionItems(tx, admin, today, zonedDateTime(today, "12:00"));
       expect(items.map((item) => item.kind)).toEqual(["own_late_report", "incoming_shipment"]);
