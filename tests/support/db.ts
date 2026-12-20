@@ -12,6 +12,10 @@ export async function inRollback(fn: (tx: Tx) => Promise<void>) {
   await expect(
     db.$transaction(
       async (tx) => {
+        // Persiapan uji e2e (npm run db:tandai-stok-awal) menandai stok awal Pusat dan outlet di
+        // database uji yang sama. Tes integrasi ditulis untuk data contoh tanpa stok awal, jadi
+        // penanda itu dibuang di dalam transaksi ini (ikut dibatalkan, data e2e tetap utuh).
+        await tx.countSession.deleteMany({ where: { type: "opening" } });
         await fn(tx);
         throw new Rollback();
       },
@@ -108,18 +112,34 @@ export async function createTestOutlet(tx: Tx) {
   return { admin, boss, outlet, pusat, gula, cup };
 }
 
+// Tanda tangan contoh (PNG 1×1) untuk pengirim, pengantar, dan penerima.
+export const SIGNATURE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+// Kirim yang sudah ditandatangani: pengirim mengantar sendiri, jadi pengantar sama dengan pengirim.
+export const SIGNED_DISPATCH = { sender: { name: "Fasya", signature: SIGNATURE }, carrier: null };
+
+export const RECEIVER = { name: "Budi", signature: SIGNATURE };
+
+type ReceiveInput = Parameters<typeof receiveShipment>[3];
+
 // Kiriman dari Pusat dimulai "disiapkan" dan baru bisa diterima setelah Super Admin menekan Kirim.
-// Pembantu tes: tekan Kirim dulu (bila masih disiapkan), lalu terima seperti biasa.
-export async function receiveSent(...args: Parameters<typeof receiveShipment>) {
-  const [tx, , shipmentId] = args;
+// Pembantu tes: tekan Kirim dulu (bila masih disiapkan), lalu terima seperti biasa. Tanda tangan
+// penerima diisi contoh bila tes tidak memberikannya.
+export async function receiveSent(
+  tx: Tx,
+  user: Parameters<typeof receiveShipment>[1],
+  shipmentId: number,
+  input: Omit<ReceiveInput, "receiver"> & { receiver?: ReceiveInput["receiver"] },
+) {
   const shipment = await tx.shipment.findUnique({
     where: { id: shipmentId },
     select: { status: true },
   });
   if (shipment?.status === "prepared") {
-    await dispatchShipment(tx, await contextFor(tx, SUPER_EMAIL), shipmentId);
+    await dispatchShipment(tx, await contextFor(tx, SUPER_EMAIL), shipmentId, SIGNED_DISPATCH);
   }
-  return receiveShipment(...args);
+  return receiveShipment(tx, user, shipmentId, { ...input, receiver: input.receiver ?? RECEIVER });
 }
 
 // Rekap harian lampau langsung ke database (admin outlet hanya boleh hari ini dan kemarin).

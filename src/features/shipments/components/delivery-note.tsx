@@ -12,10 +12,9 @@ const cell = "border border-zinc-300 px-2 py-1.5 align-top";
 const person = (name: string | null) => (name ? formatPersonName(name) : null);
 
 // Surat jalan satu kiriman, siap dicetak di kertas A4 atau disimpan sebagai PDF. Ikut bersama
-// barang: pengirim membawanya, penerima mencocokkan setiap barang dan menulis jumlah diterima,
-// lalu ketiga pihak menandatangani. Setelah diterima di aplikasi, jumlah diterima, nama penerima,
-// dan tanda tangannya (bila sudah diarsipkan) terisi otomatis. Isinya sama
-// untuk Super Admin dan admin outlet.
+// barang. Pengirim dan pengantar menandatangani di aplikasi saat menekan Kirim, penerima saat
+// menekan Diterima; tanda tangan itu tampil di sini. Kiriman lama yang belum punya tanda tangan
+// digital tetap bisa ditandatangani di kertas. Isinya sama untuk Super Admin dan admin outlet.
 export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: string }) {
   const cancelled = note.cancellation;
   // Baris "Diterima" hanya untuk kiriman yang benar-benar sudah diterima; Disiapkan dan Dikirim belum.
@@ -26,6 +25,7 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
     ["Tanggal kirim", formatDateKey(note.date)],
     ["Dari", note.origin],
     ["Tujuan", note.destination],
+    ...(note.sender ? ([["Pengirim", person(note.sender.name) ?? "–"]] as [string, string][]) : []),
     ["Pengantar", person(note.carrierName) ?? "–"],
     ["Dicatat oleh", person(note.createdBy) ?? "–"],
     ["Waktu dicatat", formatDateTime(note.createdAt)],
@@ -48,9 +48,20 @@ export function DeliveryNote({ note, back }: { note: DeliveryNoteData; back: str
     ...(note.note ? ([["Catatan", note.note]] as [string, string][]) : []),
     ...(note.receiptNote ? ([["Catatan penerima", note.receiptNote]] as [string, string][]) : []),
   ];
+  // Sebelum dikirim, kolom pengirim dan pengantar kosong: diisi saat menekan Kirim. Kiriman lama
+  // (tanpa tanda tangan pengirim) tetap menampilkan pencatatnya untuk ditandatangani di kertas.
+  const sent = note.shippedAt !== null;
   const signatures: { label: string; name: string | null; image?: string }[] = [
-    { label: "Dibuat oleh", name: person(note.createdBy) },
-    { label: "Pengantar", name: person(note.carrierName) },
+    {
+      label: "Pengirim",
+      name: note.sender ? person(note.sender.name) : sent ? person(note.createdBy) : null,
+      image: note.sender?.signature,
+    },
+    {
+      label: "Pengantar",
+      name: sent ? person(note.carrierName) : null,
+      image: note.carrierSignature ?? undefined,
+    },
     // Kosong sampai barang diterima, supaya ditandatangani orang yang benar-benar menerima.
     {
       label: "Penerima",

@@ -24,7 +24,7 @@ export const errorMessages = {
   SHIPMENT_FROM_PURCHASE:
     "Kiriman ini dibuat dari pembelian langsung ke outlet. Ubah atau batalkan lewat pembeliannya.",
   PURCHASE_ITEMS_RECEIVED:
-    "Barang pembelian ini sudah diterima outlet, jadi barang dan jumlahnya tidak bisa diubah.",
+    "Barang pembelian ini sudah dikirim ke outlet, jadi barang dan jumlahnya tidak bisa diubah.",
   SHIPMENT_ALREADY_RECEIVED: "Kiriman ini sudah diterima sebelumnya.",
   STOCKTAKE_NEGATIVE:
     "Hasil opname ini membuat stok Pusat minus karena barang yang dikirim sesudahnya.",

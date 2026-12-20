@@ -177,8 +177,8 @@ async function validate(tx: Tx, input: PurchaseInput, purchaseId?: number) {
 }
 
 // Barang untuk Gudang Pusat langsung menambah stok Pusat (mutasi "purchase"). Barang untuk outlet
-// diantar sendiri oleh pemilik, jadi dibuatkan satu kiriman per outlet berstatus diantar; stok
-// outlet baru bertambah setelah admin outlet menekan Diterima (receiveShipment).
+// diantar sendiri oleh pemilik, jadi dibuatkan satu kiriman per outlet berstatus disiapkan; stok
+// outlet baru bertambah setelah pemilik menekan Kirim dan admin outlet menekan Diterima.
 async function createItemsWithMovements(
   tx: Tx,
   purchaseId: number,
@@ -230,10 +230,10 @@ async function createItemsWithMovements(
           toWarehouseId: line.warehouseId,
           createdById: userId,
           purchaseId,
-          // Barang dibawa langsung dari tempat belanja: tidak disiapkan di Pusat.
-          status: "in_transit",
-          shippedAt: new Date(),
-          shippedById: userId,
+          // Barang dibawa langsung dari tempat belanja tanpa lewat stok Pusat, tetapi tetap dimulai
+          // disiapkan: pemilik menekan Kirim dan menandatangani surat jalan seperti kiriman lain
+          // (keputusan 18 Desember 2026).
+          status: "prepared",
         },
       });
       shipmentId = shipment.id;
@@ -353,7 +353,7 @@ export async function updatePurchase(
     if (!unchanged) {
       throw new BusinessError(
         "PURCHASE_ITEMS_RECEIVED",
-        `Barang ke ${name} sudah diterima outlet, jadi barang dan jumlahnya tidak bisa diubah. Barang yang kurang diputuskan di rincian kirimannya.`,
+        `Barang ke ${name} sudah dikirim, jadi barang dan jumlahnya tidak bisa diubah. Selisihnya dicatat outlet saat menerima dan diputuskan di rincian kirimannya.`,
       );
     }
   }
@@ -375,15 +375,15 @@ export async function updatePurchase(
     });
   }
 
-  // Kiriman yang masih diantar tidak dihapus, supaya nomor surat jalannya tetap: kiriman ke outlet
+  // Kiriman yang masih disiapkan tidak dihapus, supaya nomor surat jalannya tetap: kiriman ke outlet
   // yang masih ada di pembelian dipakai ulang (barangnya dibuat ulang mengikuti isian baru), kiriman
   // ke outlet yang dihapus dari pembelian dibatalkan dengan isi lamanya tetap tercatat. Menghapus
   // barang pembelian lama ikut menghapus mutasi dan barang kiriman yang terhubung (relasi cascade).
-  // Barang ke outlet yang sudah diterima tidak disentuh.
+  // Barang ke outlet yang sudah dikirim atau diterima tidak disentuh.
   const lockedIds = [...locked.keys()];
   const wantedOutlets = new Set(input.items.map((line) => line.warehouseId));
   const openShipments = await tx.shipment.findMany({
-    where: { purchaseId, status: "in_transit" },
+    where: { purchaseId, status: "prepared" },
     include: { items: true },
   });
   const reuse = new Map<number, number>();
@@ -399,7 +399,7 @@ export async function updatePurchase(
     });
     await markCancelled(tx, user, shipment, "Barang untuk outlet ini dihapus dari pembelian.");
   }
-  // Tempat beli dan tanggal kedaluwarsa tetap boleh dibetulkan pada barang yang sudah diterima outlet, karena tidak
+  // Tempat beli dan tanggal kedaluwarsa tetap boleh dibetulkan pada barang yang sudah dikirim ke outlet, karena tidak
   // mengubah stok: barisnya diperbarui di tempat.
   for (const line of input.items.filter((entry) => locked.has(entry.warehouseId))) {
     await tx.purchaseItem.updateMany({

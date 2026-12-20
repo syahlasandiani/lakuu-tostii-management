@@ -52,13 +52,32 @@ export async function chooseOption(select: Locator, label: string) {
 }
 
 // Mengisi nama penerima dan menggambar satu coretan di kotak tanda tangan (form terima kiriman).
-export async function signReceipt(page: Page, name = "Budi") {
-  await page.getByLabel("Nama penerima").fill(name);
-  const pad = page.getByLabel("Kotak tanda tangan penerima");
+// Menggores satu tanda tangan di kotak tanda tangan (penerima, pengirim, atau pengantar).
+async function drawSignature(page: Page, who: string) {
+  const pad = page.getByLabel(`Kotak tanda tangan ${who}`);
   const box = (await pad.boundingBox())!;
   await page.mouse.move(box.x + 40, box.y + 60);
   await page.mouse.down();
   await page.mouse.move(box.x + 120, box.y + 90, { steps: 8 });
   await page.mouse.move(box.x + 200, box.y + 50, { steps: 8 });
   await page.mouse.up();
+}
+
+export async function signReceipt(page: Page, name = "Budi") {
+  await page.getByLabel("Nama penerima").fill(name);
+  await drawSignature(page, "penerima");
+}
+
+// Super Admin menekan Kirim di rincian kiriman yang masih Disiapkan, lalu pengirim (dan pengantar,
+// bila bukan pengirim sendiri) menandatangani surat jalan (keputusan 18 Desember 2026). Nama
+// pengirim sudah terisi nama Super Admin.
+export async function dispatchSigned(page: Page) {
+  await page.getByRole("button", { name: "Kirim", exact: true }).click();
+  const dialog = page.getByRole("alertdialog");
+  await drawSignature(page, "pengirim");
+  if (await dialog.getByLabel("Nama pengantar").isVisible()) {
+    await drawSignature(page, "pengantar");
+  }
+  await dialog.getByRole("button", { name: "Kirim sekarang" }).click();
+  await expect(dialog).toBeHidden();
 }

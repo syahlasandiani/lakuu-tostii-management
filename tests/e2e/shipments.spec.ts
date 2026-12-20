@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  dispatchSigned,
   chooseItem,
   chooseOption,
   expectNoHorizontalScroll,
@@ -31,8 +32,7 @@ test("Super Admin mengirim gula ke Lakuu, admin Lakuu memeriksa lalu menekan Dit
   await expect(page.getByText("Kiriman disiapkan.")).toBeVisible();
   // Kiriman dimulai Disiapkan; Super Admin menekan Kirim saat barang berangkat.
   await expect(page.locator("h1").getByText("Disiapkan", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Kirim", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Kirim sekarang" }).click();
+  await dispatchSigned(page);
   await expect(page.locator("h1").getByText("Dikirim", { exact: true })).toBeVisible();
   const shipmentPath = new URL(page.url()).pathname;
   const shipmentId = shipmentPath.split("/").pop();
@@ -188,6 +188,12 @@ test("daftar pengiriman dibagi per halaman", async ({ page }) => {
   await page.goto("/super/stock/shipments");
   const rows = page.locator("tbody tr");
   await expect(rows.first()).toBeVisible();
-  expect(await rows.count()).toBeLessThanOrEqual(25);
-  await expect(page.getByText(/^Menampilkan \d+–\d+ dari \d+ kiriman$/)).toBeVisible();
+  // Jumlah kiriman bulan ini bergantung pada data uji, jadi kaki tabel dibaca dulu: satu halaman
+  // menulis "N kiriman", lebih dari satu halaman menulis "Menampilkan 1–25 dari N kiriman".
+  const footer = page.getByRole("status").filter({ hasText: /kiriman$/ });
+  const text = (await footer.textContent()) ?? "";
+  const total = Number(text.match(/([\d.]+) kiriman$/)![1].replace(/\./g, ""));
+  expect(await rows.count()).toBe(Math.min(total, 25));
+  if (total > 25) expect(text).toMatch(/^Menampilkan 1–25 dari [\d.]+ kiriman$/);
+  else expect(text).toBe(`${total} kiriman`);
 });

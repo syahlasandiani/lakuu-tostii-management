@@ -17,6 +17,8 @@ import {
   SUPER_EMAIL,
   TOSTII_ADMIN_EMAIL,
   receiveSent,
+  RECEIVER,
+  SIGNATURE,
 } from "../support/db";
 
 // Barang khusus tes ini, supaya tidak terpengaruh pembelian dari tes lain di database uji.
@@ -108,7 +110,9 @@ describe("pengiriman Pusat ke outlet", () => {
         itemId: item.id,
         warehouseId: pusat.id,
         quantity: "40",
-        date: "2026-10-10",
+        // Hari ini, supaya selalu sesudah penanda stok awal dari persiapan uji e2e (tes ini memakai
+        // transaksi sungguhan, jadi penanda itu tidak bisa dibuang seperti di inRollback).
+        date: todayKey(),
       });
       return { itemId: item.id, tostiiId: tostii.id, user };
     });
@@ -116,7 +120,7 @@ describe("pengiriman Pusat ke outlet", () => {
     await expect(
       db.$transaction((tx) =>
         createShipment(tx, user, {
-          date: "2026-10-12",
+          date: todayKey(),
           toWarehouseId: tostiiId,
           note: null,
           items: [{ itemId, quantity: "50" }],
@@ -353,19 +357,44 @@ describe("pengiriman Pusat ke outlet", () => {
         receiveShipment(tx, admin, shipment.id, {
           items: [{ itemId: gula.id, receivedQuantity: "12" }],
           note: null,
+          receiver: RECEIVER,
         });
       await expect(receive()).rejects.toMatchObject({ code: "SHIPMENT_NOT_SENT" });
       await updateShipment(tx, user, shipment.id, input("12"));
 
-      await dispatchShipment(tx, user, shipment.id, { carrierName: "Budi" });
+      // Tanpa tanda tangan pengirim atau pengantar, barang tidak bisa berangkat.
+      const signed = { sender: { name: "Fasya", signature: SIGNATURE }, carrier: null };
+      await expect(
+        dispatchShipment(tx, user, shipment.id, {
+          ...signed,
+          sender: { name: "Fasya", signature: "" },
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(
+        dispatchShipment(tx, user, shipment.id, {
+          ...signed,
+          carrier: { name: "Budi", signature: "" },
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+
+      await dispatchShipment(tx, user, shipment.id, {
+        ...signed,
+        carrier: { name: "Budi", signature: SIGNATURE },
+      });
       const sent = await tx.shipment.findUniqueOrThrow({ where: { id: shipment.id } });
-      expect(sent).toMatchObject({ status: "in_transit", carrierName: "Budi" });
+      expect(sent).toMatchObject({
+        status: "in_transit",
+        senderName: "Fasya",
+        senderSignature: SIGNATURE,
+        carrierName: "Budi",
+        carrierSignature: SIGNATURE,
+      });
       expect(sent.shippedAt).not.toBeNull();
       expect(sent.shippedById).toBe(user.userId);
       await expect(updateShipment(tx, user, shipment.id, input("5"))).rejects.toMatchObject({
         code: "SHIPMENT_SENT",
       });
-      await expect(dispatchShipment(tx, user, shipment.id)).rejects.toMatchObject({
+      await expect(dispatchShipment(tx, user, shipment.id, signed)).rejects.toMatchObject({
         code: "SHIPMENT_SENT",
       });
       await receive();

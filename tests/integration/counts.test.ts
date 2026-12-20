@@ -14,7 +14,13 @@ import { recalculateFrom } from "@/server/services/recalc";
 import { cancelShipment, createShipment, dispatchShipment } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
 import { previousDateKey, todayKey, toDbDate } from "@/server/time";
-import { addPurchaseMovement, createTestOutlet, inRollback, receiveSent } from "../support/db";
+import {
+  addPurchaseMovement,
+  createTestOutlet,
+  inRollback,
+  receiveSent,
+  SIGNED_DISPATCH,
+} from "../support/db";
 
 const today = todayKey();
 const yesterday = previousDateKey(today);
@@ -264,7 +270,7 @@ describe("hitung ulang mutasi dari hitung fisik", () => {
       });
       // Kiriman yang masih disiapkan di Pusat belum menahan rekap; yang sudah dikirim menahan.
       expect(await pendingShipmentsUntil(tx, outlet.id, today)).toBe(0);
-      await dispatchShipment(tx, boss, shipment.id);
+      await dispatchShipment(tx, boss, shipment.id, SIGNED_DISPATCH);
       await expect(
         submitDailyCount(tx, admin, {
           date: today,

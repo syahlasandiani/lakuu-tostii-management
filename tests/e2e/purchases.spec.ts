@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 import {
+  dispatchSigned,
   signReceipt,
   chooseItem,
   chooseOption,
@@ -63,10 +64,16 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toMatch(/^image\//);
 
-  // Barang untuk Tostii menjadi kiriman yang langsung dikirim; admin Tostii memeriksa lalu menekan Diterima.
+  // Barang untuk Tostii menjadi kiriman yang dimulai Disiapkan; Super Admin mengirimnya dengan tanda
+  // tangan (keputusan 18 Desember 2026), lalu admin Tostii memeriksa dan menekan Diterima.
   const delivery = page.getByRole("link", { name: /^Kiriman SJ-.* ke Tostii/ });
-  await expect(delivery).toContainText("Dikirim");
+  await expect(delivery).toContainText("Disiapkan");
   const href = await delivery.getAttribute("href");
+  const purchaseUrl = page.url();
+  await page.goto(href!);
+  await dispatchSigned(page);
+  await expect(page.locator("h1").getByText("Dikirim", { exact: true })).toBeVisible();
+  await page.goto(purchaseUrl);
   const tostii = await (await browser.newContext()).newPage();
   await signIn(tostii, { email: "admin.tostii@example.com", password: "password123" });
   await tostii.goto(`/outlet/shipments/${href!.split("/").pop()}`);
@@ -87,11 +94,11 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(page.getByLabel("Jumlah baris 2")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Hapus barang baris 2" })).toBeDisabled();
   await expect(page.getByLabel("Tempat beli baris 2")).toBeEnabled();
-  // Outlet yang sudah menerima tetap tampil di pilihan gudang baris baru, tetapi tidak bisa dipilih.
+  // Outlet yang sudah dikirimi tetap tampil di pilihan gudang baris baru, tetapi tidak bisa dipilih.
   await page.getByRole("button", { name: "Tambah barang" }).click();
   await chooseItem(page, "Barang baris 3", "UHT");
   await page.getByLabel("Gudang tujuan baris 3").click();
-  await expect(page.getByRole("option", { name: "Tostii · sudah diterima" })).toBeDisabled();
+  await expect(page.getByRole("option", { name: "Tostii · sudah dikirim" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Hapus barang baris 3" }).click();
   // Belum ada yang diubah: tidak ada yang perlu disimpan.
@@ -106,7 +113,7 @@ test("Super Admin mencatat pembelian untuk dua gudang dengan foto nota", async (
   await expect(page).toHaveURL(/\/edit$/);
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   const confirmEdit = page.getByRole("alertdialog");
-  await expect(confirmEdit).toContainText("Sudah diterima Tostii");
+  await expect(confirmEdit).toContainText("Sudah dikirim ke Tostii");
   // Tempat beli yang diubah ditulis lama → baru.
   await expect(confirmEdit).toContainText(/Eceran → Toko Lain · .*diubah/);
   await confirmEdit.getByRole("button", { name: "Ya, simpan" }).click();

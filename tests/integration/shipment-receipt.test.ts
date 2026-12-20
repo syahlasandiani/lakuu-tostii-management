@@ -13,7 +13,7 @@ import { submitDailyCount } from "@/server/services/counts";
 import { getPurchaseDetail } from "@/server/services/purchase-queries";
 import { createPurchase, updatePurchase } from "@/server/services/purchases";
 import { getStockLevels } from "@/server/services/stock";
-import { fromDbDate, nextDateKey, previousDateKey, todayKey } from "@/server/time";
+import { fromDbDate, nextDateKey, previousDateKey, todayKey, zonedDateTime } from "@/server/time";
 import {
   addPurchaseMovement,
   contextFor,
@@ -21,6 +21,7 @@ import {
   inRollback,
   TOSTII_ADMIN_EMAIL,
   receiveSent,
+  SIGNED_DISPATCH,
 } from "../support/db";
 
 const today = todayKey();
@@ -305,9 +306,15 @@ describe("selisih kiriman", () => {
       expect(await getAttentionItems(tx, boss, today)).toContainEqual(
         expect.objectContaining({ kind: "shipment_unsent", shipmentId: shipment.id }),
       );
-      // Sudah dikirim tetapi belum diterima outlet.
-      await dispatchShipment(tx, boss, shipment.id);
-      expect(await getAttentionItems(tx, boss, today)).toContainEqual(
+      // Dikirim kemarin dan belum diterima: diingatkan mulai pukul 08.00 hari ini.
+      await dispatchShipment(tx, boss, shipment.id, SIGNED_DISPATCH);
+      await tx.shipment.update({
+        where: { id: shipment.id },
+        data: { shippedAt: zonedDateTime(yesterday, "15:00") },
+      });
+      expect(
+        await getAttentionItems(tx, boss, today, zonedDateTime(today, "09:00")),
+      ).toContainEqual(
         expect.objectContaining({ kind: "shipment_pending", shipmentId: shipment.id }),
       );
     });
@@ -342,13 +349,14 @@ describe("pembelian langsung ke outlet", () => {
     return { ...base, purchase, input, level, shipmentOf };
   }
 
-  it("barang untuk outlet menjadi kiriman diantar dan tidak melewati stok Pusat", async () => {
+  it("barang untuk outlet menjadi kiriman disiapkan dan tidak melewati stok Pusat", async () => {
     await inRollback(async (tx) => {
       const { admin, pusat, outlet, gula, cup, level, shipmentOf } = await buy(tx);
       expect(await level(pusat.id, gula.id)).toBe("6");
       expect(await level(outlet.id, gula.id)).toBeUndefined();
       const shipment = await shipmentOf();
-      expect(shipment).toMatchObject({ status: "in_transit", toWarehouseId: outlet.id });
+      // Tetap ditandatangani saat Kirim seperti kiriman lain (keputusan 18 Desember 2026).
+      expect(shipment).toMatchObject({ status: "prepared", toWarehouseId: outlet.id });
       expect(shipment.items).toHaveLength(2);
       expect(shipment.items.every((line) => line.purchaseItemId !== null)).toBe(true);
       // Tidak ada mutasi keluar Pusat untuk kiriman dari pembelian.
@@ -385,7 +393,7 @@ describe("pembelian langsung ke outlet", () => {
         code: "SHIPMENT_FROM_PURCHASE",
       });
 
-      // Selama masih diantar, mengubah pembelian membuat ulang kirimannya.
+      // Selama masih disiapkan, mengubah pembelian membuat ulang kirimannya.
       const receipts = await tx.purchaseReceipt.findMany({ where: { purchaseId: purchase.id } });
       await updatePurchase(tx, boss, purchase.id, {
         ...input,
@@ -397,11 +405,25 @@ describe("pembelian langsung ke outlet", () => {
         ),
       });
       const recreated = await shipmentOf();
-      expect(recreated.status).toBe("in_transit");
+      expect(recreated.status).toBe("prepared");
       expect(recreated.items.find((line) => line.itemId === gula.id)?.quantity.toString()).toBe(
         "5",
       );
       expect(await tx.shipment.count({ where: { purchaseId: purchase.id } })).toBe(1);
+
+      // Setelah ditandatangani dan dikirim, barang ke outlet itu terkunci.
+      await dispatchShipment(tx, boss, recreated.id, SIGNED_DISPATCH);
+      await expect(
+        updatePurchase(tx, boss, purchase.id, {
+          ...input,
+          receipts,
+          items: input.items.map((line) =>
+            line.warehouseId === outlet.id && line.itemId === gula.id
+              ? { ...line, quantity: "3" }
+              : line,
+          ),
+        }),
+      ).rejects.toMatchObject({ code: "PURCHASE_ITEMS_RECEIVED" });
     });
   });
 

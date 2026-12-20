@@ -304,30 +304,48 @@ export async function markCancelled(
   });
 }
 
+// Tanda tangan saat menekan Kirim: pengirim wajib, pengantar wajib kecuali pengirim mengantar
+// sendiri (carrier null), dan tanda tangan pengantar lalu sama dengan pengirim.
+export type DispatchInput = {
+  sender: { name: string; signature: string };
+  carrier: { name: string; signature: string } | null;
+};
+
 // Super Admin memberangkatkan kiriman yang sudah disiapkan: status menjadi dikirim, waktu dan
-// pengirimnya dicatat, dan isinya terkunci (hanya bisa dibatalkan). Nama pengantar boleh dilengkapi
-// saat ini. Stok tidak berubah: stok Pusat sudah berkurang saat disiapkan, stok outlet bertambah
-// saat diterima.
+// pengirimnya dicatat, dan isinya terkunci (hanya bisa dibatalkan). Barang baru boleh berangkat
+// setelah pengirim dan pengantar menandatangani (keputusan 18 Desember 2026), sama seperti penerima
+// wajib menandatangani sebelum Diterima. Stok tidak berubah: stok Pusat sudah berkurang saat
+// disiapkan, stok outlet bertambah saat diterima.
 export async function dispatchShipment(
   tx: Tx,
   user: UserContext,
   shipmentId: number,
-  input: { carrierName?: string | null } = {},
+  input: DispatchInput,
 ) {
   assertSuperAdmin(user);
+  const sender = checkedSignature(input.sender, "pengirim");
+  const carrier = input.carrier ? checkedSignature(input.carrier, "pengantar") : sender;
   await lockShipment(tx, shipmentId);
   const shipment = await tx.shipment.findUnique({
     where: { id: shipmentId },
-    select: { status: true, toWarehouseId: true, carrierName: true },
+    select: { status: true, toWarehouseId: true },
   });
   if (!shipment) throw new BusinessError("NOT_FOUND");
   if (shipment.status === "cancelled") throw new BusinessError("SHIPMENT_CANCELLED");
   if (shipment.status !== "prepared") throw new BusinessError("SHIPMENT_SENT");
-  const carrierName = input.carrierName?.trim() || shipment.carrierName;
+  const carrierName = carrier.name;
   const shippedAt = new Date();
   await tx.shipment.update({
     where: { id: shipmentId },
-    data: { status: "in_transit", shippedAt, shippedById: user.userId, carrierName },
+    data: {
+      status: "in_transit",
+      shippedAt,
+      shippedById: user.userId,
+      senderName: sender.name,
+      senderSignature: sender.signature,
+      carrierName,
+      carrierSignature: carrier.signature,
+    },
   });
   await writeAudit(tx, {
     tableName: "shipments",
@@ -338,6 +356,7 @@ export async function dispatchShipment(
     newValues: {
       status: "in_transit",
       toWarehouseId: shipment.toWarehouseId,
+      senderName: sender.name,
       carrierName,
       shippedAt,
     },
@@ -354,17 +373,16 @@ export async function receiveShipment(
   tx: Tx,
   user: UserContext,
   shipmentId: number,
-  // receiver: nama dan tanda tangan orang yang menerima barang, disimpan bersama penerimaan
-  // (keputusan 12 Des: tanda tangan sebelum stok bertambah). Wajib dari layar (lihat action);
-  // opsional di sini supaya pemanggil lain, misalnya pengujian, tetap sederhana.
+  // receiver: nama dan tanda tangan orang yang menerima barang, disimpan bersama penerimaan. Wajib
+  // (keputusan 12 dan 18 Desember 2026): tanpa tanda tangan, barang tidak bisa diterima.
   input: {
     items: ReceiptLineInput[];
     note: string | null;
-    receiver?: { name: string; signature: string };
+    receiver: { name: string; signature: string };
   },
 ) {
   const warehouseId = assertOutletAdmin(user);
-  const receiver = input.receiver ? checkedReceiver(input.receiver) : null;
+  const receiver = checkedSignature(input.receiver, "penerima");
   await lockShipment(tx, shipmentId);
   const shipment = await tx.shipment.findUnique({
     where: { id: shipmentId },
@@ -429,13 +447,9 @@ export async function receiveShipment(
       receivedById: user.userId,
       receivedAt: new Date(),
       receiptNote: short ? note : null,
-      ...(receiver
-        ? {
-            receiverName: receiver.name,
-            receiverSignature: receiver.signature,
-            signedAt: new Date(),
-          }
-        : {}),
+      receiverName: receiver.name,
+      receiverSignature: receiver.signature,
+      signedAt: new Date(),
     },
   });
   // Rekap pada tanggal kirim dan sesudahnya dihitung ulang dengan barang yang baru masuk.
@@ -454,7 +468,7 @@ export async function receiveShipment(
         quantity: line.quantity,
         receivedQuantity: byItem.get(line.itemId),
       })),
-      ...(receiver ? { receiverName: receiver.name } : {}),
+      receiverName: receiver.name,
     },
     reason: short ? note : "Diterima outlet",
     userId: user.userId,
@@ -581,11 +595,12 @@ function shipped(input: ShipmentInput) {
 // Batas gambar tanda tangan (data URL PNG). Coretan tangan di kanvas biasanya 5–40 KB.
 const SIGNATURE_MAX_LENGTH = 400_000;
 
-// Nama penerima (2–80 huruf) dan gambar tanda tangan PNG yang masuk akal ukurannya.
-function checkedReceiver(input: { name: string; signature: string }) {
+// Nama (2–80 huruf) dan gambar tanda tangan PNG yang masuk akal ukurannya, untuk pengirim,
+// pengantar, dan penerima.
+function checkedSignature(input: { name: string; signature: string }, who: string) {
   const name = input.name.trim();
   if (name.length < 2 || name.length > 80) {
-    throw new BusinessError("INVALID_INPUT", "Isi nama penerima (2–80 huruf).");
+    throw new BusinessError("INVALID_INPUT", `Isi nama ${who} (2–80 huruf).`);
   }
   if (
     !input.signature.startsWith("data:image/png;base64,") ||
@@ -593,7 +608,7 @@ function checkedReceiver(input: { name: string; signature: string }) {
   ) {
     throw new BusinessError(
       "INVALID_INPUT",
-      "Tanda tangan belum terbaca. Coba tanda tangani lagi.",
+      `Tanda tangan ${who} belum terbaca. Coba tanda tangani lagi.`,
     );
   }
   return { name, signature: input.signature };
@@ -618,7 +633,7 @@ export async function signShipmentReceipt(
   if (shipment.status !== "received") {
     throw new BusinessError("INVALID_INPUT", "Tekan Diterima dulu sebelum mengisi tanda tangan.");
   }
-  const { name, signature } = checkedReceiver(input);
+  const { name, signature } = checkedSignature(input, "penerima");
   const signedAt = new Date();
   const updated = await tx.shipment.updateMany({
     where: { id: shipmentId, signedAt: null },

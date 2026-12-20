@@ -247,7 +247,7 @@ export async function getShipmentFormOptions(tx: Tx, user: UserContext, today: D
   const [outlets, registrations, levels] = await Promise.all([
     tx.warehouse.findMany({
       where: { type: "outlet" },
-      orderBy: { id: "asc" },
+      orderBy: [{ type: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     }),
     tx.warehouseItem.findMany({
@@ -449,6 +449,9 @@ export type DeliveryNote = {
   receivedAt: Date | null;
   receiptNote: string | null;
   receiver: ReceiverArchive | null;
+  // Tanda tangan saat Kirim; kosong untuk kiriman lama dan yang belum dikirim.
+  sender: { name: string; signature: string } | null;
+  carrierSignature: string | null;
   cancellation: ShipmentCancellation | null;
   shippedAt: Date | null;
   items: {
@@ -504,6 +507,11 @@ export async function getDeliveryNote(tx: Tx, user: UserContext, shipmentId: num
     receivedAt: shipment.receivedAt,
     receiptNote: shipment.receiptNote,
     receiver: receiverArchive(shipment),
+    sender:
+      shipment.senderName && shipment.senderSignature
+        ? { name: shipment.senderName, signature: shipment.senderSignature }
+        : null,
+    carrierSignature: shipment.carrierSignature,
     cancellation: cancellationOf(shipment),
     shippedAt: shipment.shippedAt,
     items: shipment.items.map((line) => ({

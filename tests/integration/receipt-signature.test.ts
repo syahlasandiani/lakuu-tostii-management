@@ -12,13 +12,28 @@ import {
   inRollback,
   TOSTII_ADMIN_EMAIL,
   receiveSent,
+  SIGNATURE,
 } from "../support/db";
 
 const today = todayKey();
 const yesterday = previousDateKey(today);
-// Gambar PNG 1×1 piksel: cukup untuk menguji penyimpanan arsip.
-const SIGNATURE =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+// Kiriman lama: diterima sebelum tanda tangan wajib, jadi arsipnya masih kosong.
+async function receiveOld(
+  tx: Tx,
+  admin: Parameters<typeof receiveSent>[1],
+  shipmentId: number,
+  itemId: number,
+) {
+  await receiveSent(tx, admin, shipmentId, {
+    items: [{ itemId, receivedQuantity: "5" }],
+    note: null,
+  });
+  await tx.shipment.update({
+    where: { id: shipmentId },
+    data: { receiverName: null, receiverSignature: null, signedAt: null },
+  });
+}
 
 async function setup(tx: Tx) {
   const base = await createTestOutlet(tx);
@@ -86,10 +101,7 @@ describe("tanda tangan penerima (arsip penerimaan)", () => {
       // Belum diterima: ditolak.
       await expect(sign()).rejects.toMatchObject({ code: "INVALID_INPUT" });
 
-      await receiveSent(tx, admin, shipment.id, {
-        items: [{ itemId: gula.id, receivedQuantity: "5" }],
-        note: null,
-      });
+      await receiveOld(tx, admin, shipment.id, gula.id);
       // Admin outlet lain dan Super Admin tidak bisa menandatangani.
       await expect(sign(await contextFor(tx, TOSTII_ADMIN_EMAIL))).rejects.toMatchObject({
         code: "NOT_FOUND",
@@ -122,10 +134,7 @@ describe("tanda tangan penerima (arsip penerimaan)", () => {
   it("menolak gambar yang bukan PNG", async () => {
     await inRollback(async (tx) => {
       const { admin, gula, shipment } = await setup(tx);
-      await receiveSent(tx, admin, shipment.id, {
-        items: [{ itemId: gula.id, receivedQuantity: "5" }],
-        note: null,
-      });
+      await receiveOld(tx, admin, shipment.id, gula.id);
       await expect(
         signShipmentReceipt(tx, admin, shipment.id, {
           name: "Budi",

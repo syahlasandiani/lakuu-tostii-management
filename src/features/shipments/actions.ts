@@ -105,17 +105,29 @@ export async function cancelShipmentAction(
   return result;
 }
 
-// Super Admin memberangkatkan kiriman yang sudah disiapkan; nama pengantar boleh dilengkapi.
+// Super Admin memberangkatkan kiriman yang sudah disiapkan. Pengirim wajib menandatangani; pengantar
+// juga, kecuali pengirim mengantar sendiri (carrier null).
 export async function dispatchShipmentAction(
   shipmentId: number,
-  carrierName: string,
+  sender: { name: string; signature: string },
+  carrier: { name: string; signature: string } | null,
 ): Promise<ActionResult> {
-  const carrier = formatPersonName(carrierName.trim());
-  if (carrier.length > 80) return fail("Nama pengantar terlalu panjang.");
+  const senderName = formatPersonName(sender.name.trim());
+  if (senderName.length < 2) return fail("Isi nama pengirim.");
+  if (!sender.signature) return fail("Pengirim belum menandatangani.");
+  const carrierName = carrier ? formatPersonName(carrier.name.trim()) : null;
+  if (carrier) {
+    if (!carrierName || carrierName.length < 2) return fail("Isi nama pengantar.");
+    if (!carrier.signature) return fail("Pengantar belum menandatangani.");
+  }
   const result = await runAction(async () => {
     const user = await requireActionUser("super_admin");
     await db.$transaction(
-      (tx) => dispatchShipment(tx, user, shipmentId, { carrierName: carrier || null }),
+      (tx) =>
+        dispatchShipment(tx, user, shipmentId, {
+          sender: { name: senderName, signature: sender.signature },
+          carrier: carrier ? { name: carrierName!, signature: carrier.signature } : null,
+        }),
       { timeout: 20_000 },
     );
     return undefined;

@@ -25,7 +25,7 @@ async function Detail({ params, searchParams }: PageProps<"/super/stock/shipment
         : query.saved === "updated"
           ? "Perubahan tersimpan."
           : null;
-  return <ShipmentDetail shipment={shipment} flash={flash} />;
+  return <ShipmentDetail shipment={shipment} flash={flash} senderName={user.name} />;
 }
 
 export default function ShipmentDetailPage(props: PageProps<"/super/stock/shipments/[id]">) {

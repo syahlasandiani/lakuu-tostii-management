@@ -13,9 +13,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { signShipmentReceiptAction } from "@/features/shipments/actions";
 import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 // Kotak tanda tangan: digambar dengan tetikus atau layar sentuh. Coretan disimpan sebagai PNG.
-export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
+// who: siapa yang menandatangani (untuk pembaca layar); className mengatur tinggi kotak.
+export function SignaturePad({
+  onChange,
+  who = "penerima",
+  className,
+}: {
+  onChange: (dataUrl: string | null) => void;
+  who?: string;
+  className?: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [empty, setEmpty] = useState(true);
@@ -85,8 +95,11 @@ export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) 
       <div className="relative">
         <canvas
           ref={canvas}
-          aria-label="Kotak tanda tangan penerima"
-          className="h-40 w-full touch-none rounded-lg border border-dashed border-input bg-white"
+          aria-label={`Kotak tanda tangan ${who}`}
+          className={cn(
+            "h-40 w-full touch-none rounded-lg border border-dashed border-input bg-white",
+            className,
+          )}
           onPointerDown={start}
           onPointerMove={move}
           onPointerUp={end}

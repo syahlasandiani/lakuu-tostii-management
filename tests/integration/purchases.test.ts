@@ -318,7 +318,7 @@ describe("pembelian", () => {
         where: { id: first.id },
         include: { items: true },
       });
-      expect(reused.status).toBe("in_transit");
+      expect(reused.status).toBe("prepared");
       expect(reused.date.toISOString().slice(0, 10)).toBe("2026-10-11");
       expect(reused.items.map((line) => line.quantity.toString())).toEqual(["14"]);
 
@@ -357,7 +357,7 @@ describe("pembelian", () => {
         where: { purchaseId: purchase.id },
         orderBy: { id: "asc" },
       });
-      expect(shipments.map((row) => row.status)).toEqual(["cancelled", "in_transit"]);
+      expect(shipments.map((row) => row.status)).toEqual(["cancelled", "prepared"]);
     });
   });
 

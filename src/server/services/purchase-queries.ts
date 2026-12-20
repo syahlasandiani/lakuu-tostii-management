@@ -23,18 +23,23 @@ export type PurchaseListRow = {
 export async function listPurchases(
   tx: Tx,
   user: UserContext,
-  filter: { from: DateKey; to: DateKey },
+  filter: { from: DateKey; to: DateKey; warehouseId?: number },
 ) {
   assertSuperAdmin(user);
+  // Saring per gudang tujuan seperti rekap Excel: hanya pembelian yang punya baris ke gudang itu,
+  // dan ringkasannya hanya memuat baris ke gudang itu.
+  const lineFilter = filter.warehouseId ? { warehouseId: filter.warehouseId } : undefined;
   const purchases = await tx.purchase.findMany({
     where: {
       date: { gte: toDbDate(filter.from), lte: toDbDate(filter.to) },
+      ...(lineFilter ? { items: { some: lineFilter } } : {}),
     },
     orderBy: [{ date: "desc" }, { id: "desc" }],
     include: {
       createdBy: { select: { name: true } },
       receipts: { select: { id: true } },
       items: {
+        where: lineFilter,
         select: {
           store: true,
           item: { select: { name: true } },
@@ -59,9 +64,10 @@ export async function listPurchases(
   }));
 }
 
-// Outlet yang barangnya sudah masuk stok: kiriman dari pembelian ini sudah diterima, atau pembelian
-// lama (sebelum ada konfirmasi penerimaan) yang langsung menambah stok outlet tanpa kiriman.
-// Barang ke outlet seperti ini tidak boleh berubah lagi lewat ubah pembelian.
+// Outlet yang barangnya sudah berangkat: kiriman dari pembelian ini sudah dikirim (surat jalannya
+// sudah ditandatangani pengirim dan pengantar) atau sudah diterima, atau pembelian lama (sebelum ada
+// konfirmasi penerimaan) yang langsung menambah stok outlet tanpa kiriman. Barang ke outlet seperti
+// ini tidak boleh berubah lagi lewat ubah pembelian, sama seperti kiriman biasa setelah Kirim.
 export async function receivedOutlets(tx: Tx, purchaseId: number) {
   const lines = await tx.purchaseItem.findMany({
     where: { purchaseId, warehouse: { type: "outlet" } },
@@ -73,7 +79,8 @@ export async function receivedOutlets(tx: Tx, purchaseId: number) {
   });
   const locked = new Map<number, string>();
   for (const line of lines) {
-    if (!line.shipmentItem || line.shipmentItem.shipment.status === "received") {
+    const status = line.shipmentItem?.shipment.status;
+    if (!status || status === "in_transit" || status === "received") {
       locked.set(line.warehouseId, line.warehouse.name);
     }
   }
@@ -198,7 +205,7 @@ export async function getPurchaseFormOptions(
       },
     }),
     tx.warehouse.findMany({
-      orderBy: [{ type: "asc" }, { id: "asc" }],
+      orderBy: [{ type: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     }),
     tx.$queryRaw<{ store: string }[]>`

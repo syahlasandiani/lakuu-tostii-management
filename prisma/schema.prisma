@@ -319,9 +319,15 @@ model Shipment {
   // Kosong untuk kiriman yang dibuat otomatis dari pembelian.
   carrierName       String?        @map("carrier_name")
   status            ShipmentStatus @default(prepared)
-  // Kapan dan oleh siapa barang diberangkatkan (status menjadi dikirim). Kiriman dari pembelian
-  // langsung dikirim saat dicatat.
+  // Kapan dan oleh siapa barang diberangkatkan (status menjadi dikirim). Semua kiriman, termasuk
+  // yang dibuat dari pembelian, dimulai disiapkan dan baru dikirim lewat tombol Kirim.
   shippedAt         DateTime?      @map("shipped_at") @db.Timestamptz
+  // Tanda tangan saat menekan Kirim (keputusan 18 Desember 2026): pengirim (pemilik) dan pengantar
+  // wajib menandatangani sebelum barang berangkat. Bila pengirim mengantar sendiri, tanda tangan
+  // pengantar sama dengan pengirim. Kosong untuk kiriman lama sebelum aturan ini.
+  senderName        String?        @map("sender_name")
+  senderSignature   String?        @map("sender_signature")
+  carrierSignature  String?        @map("carrier_signature")
   shippedById       Int?           @map("shipped_by_id")
   receivedById      Int?           @map("received_by_id")
   receivedAt        DateTime?      @map("received_at") @db.Timestamptz

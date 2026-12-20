@@ -58,7 +58,16 @@ function ReceivedCell({ line, waiting }: { line: Line; waiting: boolean }) {
   );
 }
 
-export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: string | null }) {
+// senderName: nama akun yang sedang masuk, sebagai isian awal nama pengirim saat menekan Kirim.
+export function ShipmentDetail({
+  shipment,
+  flash,
+  senderName,
+}: {
+  shipment: Detail;
+  flash: string | null;
+  senderName: string;
+}) {
   const prepared = shipment.status === "prepared";
   const inTransit = shipment.status === "in_transit";
   // Belum diterima dan belum dibatalkan: masih disiapkan atau sedang dikirim.
@@ -106,13 +115,24 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
           </Link>
         ) : null}
         {fromPurchase ? (
-          <Link
-            href={`/super/stock/purchases/${shipment.purchaseId}`}
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
-          >
-            <ShoppingCart className="size-4" aria-hidden />
-            Lihat pembelian
-          </Link>
+          <>
+            <Link
+              href={`/super/stock/purchases/${shipment.purchaseId}`}
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
+            >
+              <ShoppingCart className="size-4" aria-hidden />
+              Lihat pembelian
+            </Link>
+            {/* Barang belanjaan untuk outlet tetap ditandatangani saat berangkat. */}
+            {prepared ? (
+              <DispatchShipmentButton
+                shipmentId={shipment.id}
+                destination={shipment.destination}
+                carrierName={shipment.carrierName}
+                senderName={senderName}
+              />
+            ) : null}
+          </>
         ) : waiting ? (
           <>
             {/* Isi kiriman hanya bisa diubah selama masih disiapkan di Pusat. */}
@@ -137,6 +157,7 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
                 shipmentId={shipment.id}
                 destination={shipment.destination}
                 carrierName={shipment.carrierName}
+                senderName={senderName}
               />
             ) : null}
           </>
@@ -192,11 +213,6 @@ export function ShipmentDetail({ shipment, flash }: { shipment: Detail; flash: s
         ]}
       />
 
-      {fromPurchase ? (
-        <p className="text-sm text-muted-foreground">
-          {waiting ? "Dibuat dari pembelian. Ubah lewat pembeliannya." : "Dibuat dari pembelian."}
-        </p>
-      ) : null}
       {shipment.receiver ? <ReceiverArchiveCard receiver={shipment.receiver} /> : null}
       {!prepared && !fromPurchase ? (
         <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
