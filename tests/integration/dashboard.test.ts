@@ -99,8 +99,23 @@ describe("dashboard", () => {
 
       const data = await getDashboard(tx, boss, today);
       const summary = data.stock.find((row) => row.id === outlet.id)!;
-      expect(summary).toMatchObject({ opened: true, out: 2, low: 1, sendable: 1, toBuy: 1 });
+      expect(summary).toMatchObject({
+        opened: true,
+        out: 2,
+        low: 1,
+        available: 0,
+        sendable: 1,
+        toBuy: 1,
+        // Nama barang habis disebut menurut abjad, supaya terbaca barang apa yang habis.
+        outNames: ["Cup uji", "Gula uji"],
+      });
       expect(data.stock.find((row) => row.central)?.sendable).toBeNull();
+      // Rekap hari ini ditulis per outlet; outlet uji belum mengirim.
+      expect(data.reports.find((row) => row.id === outlet.id)).toEqual({
+        id: outlet.id,
+        name: outlet.name,
+        status: null,
+      });
     });
   });
 
@@ -227,14 +242,14 @@ describe("dashboard", () => {
     });
   });
 
-  it("pergerakan bulan ini dibanding tanggal yang sama bulan lalu", async () => {
+  it("paling sering dan paling jarang keluar bulan ini, dari banyaknya hari keluar", async () => {
     await inRollback(async (tx) => {
       const { admin, boss, outlet, gula, cup } = await createTestOutlet(tx);
       await addItem(tx, "UJI-D-TEH", "Teh uji", [outlet.id]);
       const last = samePeriodLastMonth(today);
       await opening(tx, outlet.id, admin.userId, previousDateKey(last.from));
-      // Bulan lalu: gula 2, cup 4. Bulan ini: gula 3 (naik 50%), cup di tanggal 1 dan hari ini
-      // (bila hari ini bukan tanggal 1), teh tidak dipakai.
+      // Bulan lalu: gula 2, cup 4. Bulan ini: gula 3 sekali, cup di tanggal 1 dan hari ini (bila hari
+      // ini bukan tanggal 1), teh tidak dipakai.
       const use = (itemId: number, date: DateKey, quantity: string) =>
         usage(tx, { warehouseId: outlet.id, itemId, userId: admin.userId, date, quantity });
       const firstDay = today === monthStartKey(today);
@@ -249,18 +264,17 @@ describe("dashboard", () => {
       }
 
       const movement = (await getDashboard(tx, boss, today, outlet.id)).detail?.movement;
-      expect(movement).toMatchObject({
-        moving: 2,
-        previousMoving: 2,
-        idle: 1,
-        topRise: { name: "Gula uji", percent: 50 },
-      });
-      // Pada tanggal 1 keduanya sama-sama sehari; yang lebih dulu menurut abjad dipilih.
-      expect(movement?.mostFrequent).toEqual({
-        itemId: cup.id,
-        name: "Cup uji",
-        days: firstDay ? 1 : 2,
-      });
+      expect(movement).toMatchObject({ moving: 2, previousMoving: 2, idle: 1 });
+      // Cup keluar lebih sering (2 hari) walau jumlahnya lebih kecil dari gula; pada tanggal 1
+      // keduanya sama-sama sehari dan urutannya menurut abjad.
+      expect(movement?.frequent.map(({ name, days, total }) => ({ name, days, total }))).toEqual([
+        { name: "Cup uji", days: firstDay ? 1 : 2, total: firstDay ? "1" : "2" },
+        { name: "Gula uji", days: 1, total: "3" },
+      ]);
+      // Paling jarang: barang yang tidak keluar sama sekali, tanpa yang sudah ada di daftar sering.
+      expect(movement?.rare).toEqual([
+        expect.objectContaining({ name: "Teh uji", days: 0, total: "0" }),
+      ]);
     });
   });
 

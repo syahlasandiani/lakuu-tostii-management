@@ -37,6 +37,8 @@
   --color-lakuu-soft: var(--lakuu-soft);
   --color-tostii: var(--tostii);
   --color-tostii-soft: var(--tostii-soft);
+  --color-lakuu-foreground: var(--lakuu-foreground);
+  --color-tostii-foreground: var(--tostii-foreground);
 
   /* Tangga ukuran huruf berbasis golden ratio (langkah = akar 1,618): 13, 16, 20, 26, 33, 42 px. */
   --text-xs: 0.8125rem;
@@ -161,12 +163,15 @@
   --latte-foreground: #5a3a22;
   --cream: #fefcef;
   --cream-deep: #f3edd3;
-  /* Warna usaha di kontainer Dashboard, beda dari marun utama tapi sama-sama hangat dan redup:
-     Lakuu biru tinta, Tostii cokelat roti panggang. Teksnya lolos kontras 4,5:1 di atas "-soft". */
-  --lakuu: #2f4d7e;
-  --lakuu-soft: #eef2f8;
-  --tostii: #8a4b17;
-  --tostii-soft: #fbf2e7;
+  /* Warna usaha di kontainer Dashboard, dari palet pilihan user (17 Des 2026) yang senada dengan
+     marun dan krem: Lakuu Mocha Brown, Tostii Antique Brass. "-soft" latar pastel kartunya;
+     "-foreground" warna nama (brass asli terlalu terang untuk teks, jadi dipakai versi tuanya). */
+  --lakuu: #6b4a32;
+  --lakuu-soft: #f1e4d6;
+  --lakuu-foreground: #6b4a32;
+  --tostii: #b08a4d;
+  --tostii-soft: #f7edd9;
+  --tostii-foreground: #7f6130;
   /* Abu muda: baris judul tabel dan latar halus */
   --surface: #f5f5f4;
   /* Latar aplikasi di belakang kartu putih */

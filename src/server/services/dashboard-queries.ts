@@ -25,8 +25,12 @@ import {
 // FORECAST_MIN_DAYS, perkiraan belum ditampilkan.
 export const FORECAST_WINDOW_DAYS = 14;
 export const FORECAST_MIN_DAYS = 7;
-// Barang yang ditampilkan di tabel "Segera habis".
+// Barang yang ditampilkan di tabel "Segera habis" dan di daftar paling sering dan paling jarang
+// dipakai (arahan dosen 18 Desember 2026: cukup 3 sampai 5 teratas, sisanya di rincian).
 export const RUNNING_OUT_ROWS = 5;
+export const RANK_ROWS = 5;
+// Nama barang habis yang disebut di kontainer outlet, supaya terbaca barang apa yang habis.
+export const OUT_NAMES = 3;
 // Barang keluar: pemakaian (rekap harian outlet) dan kiriman keluar (Gudang Pusat). Barang terbuang
 // dan selisih opname tidak dihitung karena bukan pemakaian rutin.
 const OUTFLOW_TYPES = ["usage", "shipment_out"] as const;
@@ -53,14 +57,21 @@ export type WarehouseSummary = {
   business: string | null;
   // Gudang yang belum punya stok awal belum dihitung (semua angka 0).
   opened: boolean;
-  // Habis: sisa 0 atau kurang. Menipis: masih ada tapi di bawah stok minimum.
+  // Habis: sisa 0 atau kurang. Menipis: masih ada tapi di bawah stok minimum. Tersedia: sisanya.
   out: number;
   low: number;
+  available: number;
+  // Nama barang habis pertama menurut abjad (paling banyak OUT_NAMES).
+  outNames: string[];
   // Barang habis di outlet yang stoknya masih ada di Pusat (bisa dikirim) dan yang tidak (harus
   // dibeli). Di Pusat semua barang habis harus dibeli, jadi sendable null.
   sendable: number | null;
   toBuy: number;
 };
+
+// Satu barang di daftar paling sering atau paling jarang keluar: banyaknya hari barang itu keluar
+// bulan ini dan jumlah totalnya (dalam satuan barang itu sendiri).
+export type UsageRank = ItemMovement & { unit: string; days: number; total: string };
 
 export type Movement = {
   // Jumlah barang yang keluar di bulan berjalan dan di rentang tanggal yang sama bulan lalu;
@@ -69,10 +80,16 @@ export type Movement = {
   previousMoving: number | null;
   // Barang terdaftar yang sama sekali tidak keluar bulan ini.
   idle: number;
-  // Barang yang paling sering keluar (jumlah hari) dan yang keluarnya paling naik dari bulan lalu.
-  mostFrequent: (ItemMovement & { days: number }) | null;
-  topRise: (ItemMovement & { percent: number }) | null;
+  // ASUMSI (menunggu client): "sering" diukur dari banyaknya hari barang keluar, bukan jumlahnya,
+  // karena satuan barang berbeda-beda (gram, liter, pcs) sehingga jumlahnya tidak bisa dibandingkan.
+  // Paling jarang memuat barang yang tidak keluar sama sekali, tanpa barang yang sudah ada di daftar
+  // paling sering.
+  frequent: UsageRank[];
+  rare: UsageRank[];
 };
+
+// Rekap stok hari ini per outlet: terkirim, libur, atau belum (null).
+export type OutletReport = { id: number; name: string; status: "completed" | "holiday" | null };
 
 // Rincian satu lokasi yang dipilih: barang segera habis dan pergerakan bulan ini. Hanya dihitung
 // untuk lokasi itu supaya Dashboard tetap cepat walau gudangnya banyak.
@@ -108,13 +125,14 @@ export async function getDashboard(
   const outlets = warehouses.filter((warehouse) => warehouse.type === "outlet");
 
   const [reported, levelRows, registrations, openings] = await Promise.all([
-    // Rekap stok hari ini per outlet, untuk bilah kemajuan (libur dihitung masuk).
-    tx.countSession.count({
+    // Rekap stok hari ini per outlet (libur dihitung masuk).
+    tx.countSession.findMany({
       where: {
         type: "daily",
         date: toDbDate(today),
         warehouseId: { in: outlets.map((row) => row.id) },
       },
+      select: { warehouseId: true, status: true },
     }),
     // Stok semua gudang sekaligus: jumlah mutasi sampai hari ini.
     tx.stockMovement.groupBy({
@@ -159,7 +177,16 @@ export async function getDashboard(
       business: warehouse.business?.name ?? null,
     };
     if (!openedOn.has(warehouse.id)) {
-      return { ...base, opened: false, out: 0, low: 0, sendable: central ? null : 0, toBuy: 0 };
+      return {
+        ...base,
+        opened: false,
+        out: 0,
+        low: 0,
+        available: 0,
+        outNames: [],
+        sendable: central ? null : 0,
+        toBuy: 0,
+      };
     }
     const registered = registrations.filter((row) => row.warehouseId === warehouse.id);
     const outItems = registered.filter((row) =>
@@ -178,6 +205,8 @@ export async function getDashboard(
       opened: true,
       out: outItems.length,
       low,
+      available: registered.length - outItems.length - low,
+      outNames: outItems.slice(0, OUT_NAMES).map((row) => row.item.name),
       sendable,
       toBuy: outItems.length - (sendable ?? 0),
     };
@@ -197,7 +226,11 @@ export async function getDashboard(
     : null;
 
   return {
-    reports: { done: reported, total: outlets.length },
+    reports: outlets.map((outlet): OutletReport => ({
+      id: outlet.id,
+      name: outlet.name,
+      status: reported.find((row) => row.warehouseId === outlet.id)?.status ?? null,
+    })),
     stock,
     detail,
     shipments: await summarizeShipments(tx, today),
@@ -311,7 +344,7 @@ async function summarizeMovement(
   warehouseId: number,
   today: DateKey,
   openedOn: DateKey,
-  registered: { itemId: number; item: { name: string } }[],
+  registered: { itemId: number; item: { name: string; unit: string } }[],
 ): Promise<Movement> {
   const previous = samePeriodLastMonth(today);
   const where = (gte: DateKey, lte: DateKey) => ({
@@ -345,34 +378,38 @@ async function summarizeMovement(
       .filter(([, total]) => total.greaterThan(0)),
   );
   const comparable = openedOn <= previous.from;
-  const nameOf = new Map(registered.map((row) => [row.itemId, row.item.name]));
 
-  let mostFrequent: Movement["mostFrequent"] = null;
-  let topRise: Movement["topRise"] = null;
-  for (const [itemId, entry] of current) {
-    const name = nameOf.get(itemId);
-    if (!name) continue;
-    if (
-      !mostFrequent ||
-      entry.days > mostFrequent.days ||
-      (entry.days === mostFrequent.days && name.localeCompare(mostFrequent.name, "id") < 0)
-    ) {
-      mostFrequent = { itemId, name, days: entry.days };
-    }
-    const last = before.get(itemId);
-    if (!comparable || !last || !entry.total.greaterThan(last)) continue;
-    const percent = entry.total.sub(last).div(last).mul(100).round().toNumber();
-    if (!topRise || percent > topRise.percent) topRise = { itemId, name, percent };
-  }
+  // Semua barang terdaftar beserta hari dan jumlah keluarnya bulan ini (0 bila tidak keluar).
+  const ranks: UsageRank[] = registered.map((row) => {
+    const entry = current.get(row.itemId);
+    return {
+      itemId: row.itemId,
+      name: row.item.name,
+      unit: row.item.unit,
+      days: entry?.days ?? 0,
+      total: (entry?.total ?? ZERO).toString(),
+    };
+  });
+  const byName = (a: UsageRank, b: UsageRank) => a.name.localeCompare(b.name, "id");
+  const frequent = ranks
+    .filter((rank) => rank.days > 0)
+    .sort((a, b) => b.days - a.days || byName(a, b))
+    .slice(0, RANK_ROWS);
+  const shown = new Set(frequent.map((rank) => rank.itemId));
+  const rare = ranks
+    .filter((rank) => !shown.has(rank.itemId))
+    .sort((a, b) => a.days - b.days || byName(a, b))
+    .slice(0, RANK_ROWS);
+  const registeredIds = new Set(registered.map((row) => row.itemId));
 
   return {
-    moving: [...current.keys()].filter((itemId) => nameOf.has(itemId)).length,
+    moving: [...current.keys()].filter((itemId) => registeredIds.has(itemId)).length,
     previousMoving: comparable
-      ? [...before.keys()].filter((itemId) => nameOf.has(itemId)).length
+      ? [...before.keys()].filter((itemId) => registeredIds.has(itemId)).length
       : null,
     idle: registered.filter((row) => !current.has(row.itemId)).length,
-    mostFrequent,
-    topRise,
+    frequent,
+    rare,
   };
 }
 
