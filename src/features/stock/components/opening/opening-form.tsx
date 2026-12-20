@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Info, Search } from "lucide-react";
 
 import { actionBarClass } from "@/components/shared/action-bar";
+import { DateField } from "@/components/shared/date-field";
 import { Field } from "@/components/shared/field";
 import { FormError } from "@/components/shared/form-error";
 import { LeaveGuard } from "@/components/shared/leave-guard";
@@ -247,13 +248,12 @@ function OpeningStockFormBody({
               </Select>
             </Field>
             <Field label="Tanggal hitung" htmlFor="opening-date">
-              <Input
+              <DateField
                 id="opening-date"
-                type="date"
                 value={date}
                 max={latest}
-                onChange={(event) => setDate(event.target.value)}
-                className="h-11 w-full lg:w-48"
+                onChange={setDate}
+                className="w-full lg:w-64"
               />
             </Field>
           </div>

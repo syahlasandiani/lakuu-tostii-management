@@ -21,7 +21,7 @@ async function Shipments({
     listShipments(db, user, { from, to, toWarehouseId: outlet ? Number(outlet) : undefined }),
     db.warehouse.findMany({
       where: { type: "outlet" },
-      orderBy: { id: "asc" },
+      orderBy: [{ type: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     }),
   ]);

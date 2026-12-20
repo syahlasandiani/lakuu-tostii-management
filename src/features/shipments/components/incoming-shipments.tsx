@@ -6,6 +6,15 @@ import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SectionCard } from "@/components/shared/section-card";
+import { CardCount } from "@/components/shared/card-count";
+import {
+  bodyCell,
+  headCell,
+  headRow,
+  itemSummaryText,
+  recordColumnsNoLocation,
+  statusCell,
+} from "@/components/shared/table-styles";
 import { ReceiveForm } from "@/features/shipments/components/receive-form";
 import {
   ReceiptSignatureForm,
@@ -25,36 +34,73 @@ function itemsLabel(row: IncomingShipmentRow) {
   return more > 0 ? `${row.itemSummary} +${more} lainnya` : row.itemSummary;
 }
 
-// Status tidak ditulis per baris kecuali dibatalkan: judul kelompoknya ("Belum diterima", "Disiapkan di
-// Gudang Pusat", atau "Riwayat") sudah menyatakannya. Kiriman yang sudah diterima cukup menampilkan
-// kapan dan oleh siapa.
-function ShipmentRows({ rows }: { rows: IncomingShipmentRow[] }) {
+// Tabel kiriman masuk, bentuknya sama dengan tabel Kiriman Super Admin dan tab Permintaan di
+// sebelahnya (keputusan 20 Desember 2026): Tanggal (nomor surat jalan di bawahnya), Barang, Asal,
+// Status, lalu Rincian. Kiriman yang sudah diterima menyebut kapan dan oleh siapa di bawah statusnya.
+function ShipmentTable({ rows }: { rows: IncomingShipmentRow[] }) {
   return (
-    <ul className="flex flex-col">
-      {rows.map((row) => (
-        <li key={row.id} className="border-b last:border-0">
-          <Link
-            href={`/outlet/shipments/${row.id}`}
-            className="flex items-center justify-between gap-fib-2 py-fib-2"
-          >
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="truncate font-medium">{itemsLabel(row)}</span>
-              <span className="text-xs text-muted-foreground">
-                {row.number} · {row.purchaseId ? "Dari pembelian · " : ""}
-                {row.status === "prepared"
-                  ? `Tanggal kirim ${formatDateKey(row.date)}`
-                  : row.status === "cancelled"
-                    ? `Dibatalkan · dikirim ${formatDateKey(row.date)}`
-                    : row.receivedAt
-                      ? `Diterima ${formatDateTime(row.receivedAt)}${row.receivedBy ? ` · ${row.receivedBy}` : ""}`
-                      : `Dikirim ${formatDateKey(row.date)}`}
+    <table className="w-full table-fixed border-collapse">
+      <colgroup>
+        {recordColumnsNoLocation.map((width, index) => (
+          <col key={index} style={{ width: `${width}%` }} />
+        ))}
+      </colgroup>
+      <thead>
+        <tr className={headRow}>
+          <th scope="col" className={headCell}>
+            Tanggal
+          </th>
+          <th scope="col" className={headCell}>
+            Barang
+          </th>
+          <th scope="col" className={headCell}>
+            Asal
+          </th>
+          <th scope="col" className={cn(headCell, statusCell)}>
+            Status
+          </th>
+          <th scope="col" className={headCell}>
+            <span className="sr-only">Rincian</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.id} className="relative border-b transition-colors hover:bg-surface/60">
+            <td className={cn(bodyCell, "whitespace-nowrap")}>
+              <p>{formatDateKey(row.date)}</p>
+              <p className="text-xs text-muted-foreground">{row.number}</p>
+            </td>
+            <td className={bodyCell}>
+              <span className={itemSummaryText} title={itemsLabel(row)}>
+                {itemsLabel(row)}
               </span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          </Link>
-        </li>
-      ))}
-    </ul>
+            </td>
+            <td className={bodyCell}>{row.purchaseId ? "Pembelian" : "Pusat"}</td>
+            <td className={cn(bodyCell, statusCell)}>
+              <ShipmentStatusBadge status={row.status} since={row.date} />
+              {row.receivedAt ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {formatDateTime(row.receivedAt)}
+                  {row.receivedBy ? ` · ${row.receivedBy}` : ""}
+                </p>
+              ) : null}
+            </td>
+            <td className={cn(bodyCell, "text-right")}>
+              {/* Seluruh baris bisa diklik lewat tautan yang membentang. */}
+              <Link
+                href={`/outlet/shipments/${row.id}`}
+                aria-label={`Rincian kiriman ${row.number}`}
+                className="inline-flex items-center gap-0.5 text-sm font-medium text-primary after:absolute after:inset-0"
+              >
+                Rincian
+                <ChevronRight className="size-4" aria-hidden />
+              </Link>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -65,6 +111,9 @@ export function IncomingShipmentList({ rows }: { rows: IncomingShipmentRow[] }) 
   const waiting = rows.filter((row) => row.status === "in_transit");
   const prepared = rows.filter((row) => row.status === "prepared");
   const done = rows.filter((row) => row.status !== "in_transit" && row.status !== "prepared");
+  const count = (list: IncomingShipmentRow[]) => (
+    <CardCount items={[{ value: list.length, label: "kiriman" }]} />
+  );
   return (
     <>
       <PageHeader title="Pengiriman" />
@@ -73,18 +122,18 @@ export function IncomingShipmentList({ rows }: { rows: IncomingShipmentRow[] }) 
         <EmptyState icon={Truck} title="Tidak ada kiriman yang menunggu" />
       ) : null}
       {waiting.length > 0 ? (
-        <SectionCard title={`Belum diterima (${waiting.length})`}>
-          <ShipmentRows rows={waiting} />
+        <SectionCard title="Belum diterima" action={count(waiting)}>
+          <ShipmentTable rows={waiting} />
         </SectionCard>
       ) : null}
       {prepared.length > 0 ? (
-        <SectionCard title={`Disiapkan di Gudang Pusat (${prepared.length})`}>
-          <ShipmentRows rows={prepared} />
+        <SectionCard title="Disiapkan di Gudang Pusat" action={count(prepared)}>
+          <ShipmentTable rows={prepared} />
         </SectionCard>
       ) : null}
       {done.length > 0 ? (
-        <SectionCard title="Riwayat (14 hari terakhir)">
-          <ShipmentRows rows={done} />
+        <SectionCard title="Riwayat 14 hari terakhir" action={count(done)}>
+          <ShipmentTable rows={done} />
         </SectionCard>
       ) : null}
     </>

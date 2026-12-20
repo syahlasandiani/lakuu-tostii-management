@@ -60,7 +60,7 @@ export function CountToolbar({
             aria-label="Filter kategori"
             value={category}
             onChange={(event) => onCategoryChange(event.target.value)}
-            wrapperClassName="w-full sm:w-56"
+            wrapperClassName="w-full sm:w-52"
           >
             <option value="all">Semua kategori</option>
             {categories.map((name) => (
@@ -71,7 +71,7 @@ export function CountToolbar({
           </Select>
           <SwitchField {...toggle} className="w-fit" />
         </div>
-        <div className="relative min-w-0 shrink-0 sm:w-72 lg:w-80">
+        <div className="relative min-w-0 shrink-0 sm:w-80">
           <Input
             type="search"
             value={query}
@@ -133,9 +133,9 @@ export function CountGroups({
         aria-hidden
       >
         <span>Barang</span>
-        {/* Angka tercatat rata kanan, supaya dekat dengan kolom isian di sebelahnya. */}
+        {/* Judul kolom angka rata kanan, sejajar dengan angkanya (aturan tabel 18 Desember 2026). */}
         <span className="text-right">Tercatat</span>
-        <span>Sisa di gudang</span>
+        <span className="text-right">Sisa di gudang</span>
         <span>{lastColumn}</span>
       </div>
 

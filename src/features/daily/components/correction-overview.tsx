@@ -17,7 +17,7 @@ import { requirePageUser } from "@/server/auth/current-user";
 import { db } from "@/server/db";
 import { getCorrectionCountSheet } from "@/server/dto/counts";
 import { isMonthClosed } from "@/server/services/periods";
-import { clockKey, fromDbDate, isValidDateKey, todayKey, type DateKey } from "@/server/time";
+import { clockKey, isValidDateKey, todayKey, type DateKey } from "@/server/time";
 
 // Koreksi rekap stok satu outlet pada satu tanggal oleh Super Admin (spesifikasi 3.8 dan 5.3).
 // Super Admin tidak mengisi rekap: hanya laporan yang sudah dikirim yang bisa dikoreksi, dan libur
@@ -32,22 +32,24 @@ export async function CorrectionOverview({
   const today = todayKey();
   const outlets = await db.warehouse.findMany({
     where: { type: "outlet" },
-    orderBy: { id: "asc" },
+    orderBy: [{ type: "asc" }, { name: "asc" }],
     select: { id: true, name: true },
   });
   const outlet = outlets.find((item) => String(item.id) === warehouseId);
   if (!outlet) notFound();
-  // Tanpa tanggal di alamat, halaman dibuka pada laporan terakhir yang sudah dikirim outlet ini
-  // (laporan hari ini baru masuk menjelang tutup), atau hari ini bila belum pernah ada laporan.
+  // Tanpa tanggal di alamat, halaman dibuka pada hari ini, sama dengan halaman bertanggal lain
+  // (keputusan 18 Desember 2026).
   const date = (
     typeof query.date === "string" && isValidDateKey(query.date) && query.date <= today
       ? query.date
-      : await latestReportDate(outlet.id, today)
+      : today
   ) as DateKey;
   const [sheet, closed] = await Promise.all([
     getCorrectionCountSheet(db, user, outlet.id, date),
     isMonthClosed(db, date),
   ]);
+  // Judul kartu berpola isi + lokasi · waktu, sama dengan Opname Pusat.
+  const title = `Rekap ${outlet.name} · ${formatDateKey(date)}`;
   const closedMonth = closed ? formatMonth(date.slice(0, 7)) : null;
   const session = sheet.session;
   const holiday = session?.status === "holiday";
@@ -98,11 +100,11 @@ export async function CorrectionOverview({
 
       {!session ? (
         // Super Admin tidak mengisi rekap stok; laporan yang belum dikirim belum bisa dikoreksi.
-        <SectionCard title="Laporan rekap stok" action={statusBar}>
+        <SectionCard title={title} action={statusBar}>
           <EmptyState plain icon={ClipboardList} title="Belum ada laporan untuk dikoreksi" />
         </SectionCard>
       ) : holiday ? (
-        <SectionCard title="Laporan rekap stok" action={statusBar}>
+        <SectionCard title={title} action={statusBar}>
           {/* Nama penanda libur sudah ada di kepala kartu; di sini cukup kapan ditandai. */}
           <EmptyState
             plain
@@ -125,7 +127,7 @@ export async function CorrectionOverview({
           key={`${outlet.id}:${date}`}
           warehouseId={outlet.id}
           date={date}
-          title="Laporan rekap stok"
+          title={title}
           headerAction={statusBar}
           closedMonth={closedMonth}
           notice={
@@ -151,13 +153,4 @@ export async function CorrectionOverview({
       )}
     </>
   );
-}
-
-async function latestReportDate(warehouseId: number, today: DateKey): Promise<DateKey> {
-  const latest = await db.countSession.findFirst({
-    where: { warehouseId, type: "daily", status: "completed" },
-    orderBy: { date: "desc" },
-    select: { date: true },
-  });
-  return latest ? fromDbDate(latest.date) : today;
 }

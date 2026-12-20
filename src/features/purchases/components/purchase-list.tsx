@@ -1,16 +1,24 @@
 import Link from "next/link";
-import { Download, Plus, ReceiptText, ChevronRight } from "lucide-react";
+import { ChevronRight, Download, Layers, Plus, ReceiptText, Store, Warehouse } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PagedTable } from "@/components/shared/paged-table";
 import { PageToolbar } from "@/components/shared/page-toolbar";
+import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SectionCard } from "@/components/shared/section-card";
-import { SummaryStrip } from "@/components/shared/summary-strip";
+import { CardCount } from "@/components/shared/card-count";
 import { MonthForm } from "@/components/shared/month-form";
 import { formatDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PurchaseListRow } from "@/server/services/purchase-queries";
-import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
+import {
+  headCell,
+  headRow,
+  bodyCell,
+  numberCell,
+  itemSummaryText,
+  recordColumns,
+} from "@/components/shared/table-styles";
 import { PageHeader } from "@/components/layout/page-header";
 
 function itemsLabel(row: PurchaseListRow) {
@@ -22,10 +30,15 @@ type PurchaseListProps = {
   rows: PurchaseListRow[];
   month: string;
   monthLabel: string;
+  warehouses: { id: number; name: string; central: boolean }[];
+  // Gudang tujuan yang dipilih (id sebagai teks), kosong untuk Semua.
+  warehouse: string;
 };
 
-export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
-  const itemLines = rows.reduce((sum, row) => sum + row.itemCount, 0);
+export function PurchaseList({ rows, month, monthLabel, warehouses, warehouse }: PurchaseListProps) {
+  const href = (id: string) =>
+    `/super/stock/purchases?${new URLSearchParams({ month, ...(id ? { warehouse: id } : {}) })}`;
+  const exportHref = `/api/export?${new URLSearchParams({ type: "purchases", month, ...(warehouse ? { warehouse } : {}) })}`;
 
   return (
     <>
@@ -33,7 +46,7 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
         {/* Bulan tanpa pembelian tidak punya rekap untuk diunduh. */}
         {rows.length > 0 ? (
           <a
-            href={`/api/export?type=purchases&month=${month}`}
+            href={exportHref}
             aria-label={`Unduh Excel rekap pembelian ${monthLabel}`}
             className="inline-flex h-11 items-center gap-1.5 rounded-lg border bg-card px-fib-2 text-sm font-medium transition-colors hover:bg-surface"
           >
@@ -58,18 +71,36 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
         </Link>
       </PageHeader>
 
-      {/* Baris pilihan yang sama dengan halaman lain: bulan di kanan. */}
-      <PageToolbar end={<MonthForm action="/super/stock/purchases" month={month} />} />
-
-      <SummaryStrip
-        label="Ringkasan pembelian"
-        items={[
-          { label: `Jumlah pembelian ${monthLabel}`, value: String(rows.length) },
-          { label: "Baris barang", value: String(itemLines) },
-        ]}
+      {/* Baris pilihan yang sama dengan halaman lain: gudang tujuan di kiri, bulan di kanan. */}
+      <PageToolbar
+        start={
+          <SegmentedNav
+            label="Pilih gudang tujuan"
+            active={warehouse || "all"}
+            items={[
+              { key: "all", label: "Semua", href: href(""), icon: Layers },
+              ...warehouses.map((option) => ({
+                key: String(option.id),
+                label: option.name,
+                href: href(String(option.id)),
+                icon: option.central ? Warehouse : Store,
+              })),
+            ]}
+          />
+        }
+        end={
+          <MonthForm
+            action="/super/stock/purchases"
+            month={month}
+            hidden={warehouse ? { warehouse } : undefined}
+          />
+        }
       />
 
-      <SectionCard>
+      <SectionCard
+        title={`Pembelian ${monthLabel}`}
+        action={<CardCount items={[{ value: rows.length, label: "pembelian" }]} />}
+      >
         {rows.length === 0 ? (
           <EmptyState plain icon={ReceiptText} title={`Belum ada pembelian ${monthLabel}`} />
         ) : (
@@ -79,7 +110,7 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
             head={
               <>
                 <colgroup>
-                  {[16, 32, 18, 14, 10, 10].map((width, index) => (
+                  {recordColumns.map((width, index) => (
                     <col key={index} style={{ width: `${width}%` }} />
                   ))}
                 </colgroup>
@@ -92,7 +123,7 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
                       Barang
                     </th>
                     <th scope="col" className={headCell}>
-                      Gudang tujuan
+                      Tujuan
                     </th>
                     <th scope="col" className={headCell}>
                       Dicatat oleh
@@ -111,7 +142,9 @@ export function PurchaseList({ rows, month, monthLabel }: PurchaseListProps) {
               <tr key={row.id} className="relative border-b transition-colors hover:bg-surface/60">
                 <td className={cn(bodyCell, "whitespace-nowrap")}>{formatDateKey(row.date)}</td>
                 <td className={bodyCell}>
-                  <p className="truncate">{itemsLabel(row)}</p>
+                  <p className={itemSummaryText} title={itemsLabel(row)}>
+                    {itemsLabel(row)}
+                  </p>
                   {row.stores.length > 0 ? (
                     <p className="truncate text-xs text-muted-foreground">
                       {row.stores.join(", ")}

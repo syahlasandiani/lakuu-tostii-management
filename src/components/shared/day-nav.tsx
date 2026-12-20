@@ -27,37 +27,44 @@ export function DayNav({
   const today = todayKey();
 
   return (
-    <nav
-      aria-label="Pilih tanggal"
-      className="inline-flex h-11 items-center overflow-hidden rounded-lg border bg-card"
-    >
-      <Link
-        href={href(previous)}
-        aria-label={`Hari sebelumnya (${formatDateKey(previous)})`}
-        className={arrowClass}
+    <div className="flex items-center gap-fib-2">
+      {date === today ? null : (
+        <Link href={href(today)} className="text-sm font-medium text-primary hover:underline">
+          Hari ini
+        </Link>
+      )}
+      <nav
+        aria-label="Pilih tanggal"
+        className="inline-flex h-11 items-center overflow-hidden rounded-lg border bg-card"
       >
-        <ChevronLeft className="size-5" aria-hidden />
-      </Link>
-      <DayPickerButton
-        action={action}
-        date={date}
-        max={today}
-        label={`${weekdayOfKey(date)}, ${formatDateKey(date)}`}
-        hidden={hidden}
-      />
-      {next <= today ? (
         <Link
-          href={href(next)}
-          aria-label={`Hari berikutnya (${formatDateKey(next)})`}
+          href={href(previous)}
+          aria-label={`Hari sebelumnya (${formatDateKey(previous)})`}
           className={arrowClass}
         >
-          <ChevronRight className="size-5" aria-hidden />
+          <ChevronLeft className="size-5" aria-hidden />
         </Link>
-      ) : (
-        <span className={`${arrowClass} text-muted-foreground/40`} aria-hidden>
-          <ChevronRight className="size-5" />
-        </span>
-      )}
-    </nav>
+        <DayPickerButton
+          action={action}
+          date={date}
+          max={today}
+          label={`${weekdayOfKey(date)}, ${formatDateKey(date)}`}
+          hidden={hidden}
+        />
+        {next <= today ? (
+          <Link
+            href={href(next)}
+            aria-label={`Hari berikutnya (${formatDateKey(next)})`}
+            className={arrowClass}
+          >
+            <ChevronRight className="size-5" aria-hidden />
+          </Link>
+        ) : (
+          <span className={`${arrowClass} text-muted-foreground/40`} aria-hidden>
+            <ChevronRight className="size-5" />
+          </span>
+        )}
+      </nav>
+    </div>
   );
 }

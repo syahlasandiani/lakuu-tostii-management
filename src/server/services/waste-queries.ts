@@ -50,7 +50,7 @@ export async function getWasteFormOptions(tx: Tx, user: UserContext): Promise<Wa
   if (!where) throw new BusinessError("UNAUTHORIZED");
   const warehouses = await tx.warehouse.findMany({
     where,
-    orderBy: [{ type: "asc" }, { id: "asc" }],
+    orderBy: [{ type: "asc" }, { name: "asc" }],
     select: {
       id: true,
       name: true,

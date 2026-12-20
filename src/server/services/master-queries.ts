@@ -64,7 +64,7 @@ const masterOptions = (tx: Tx) =>
   Promise.all([
     tx.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     tx.warehouse.findMany({
-      orderBy: [{ type: "asc" }, { id: "asc" }],
+      orderBy: [{ type: "asc" }, { name: "asc" }],
       select: { id: true, name: true, type: true },
     }),
   ]);
@@ -181,7 +181,7 @@ export async function getAccounts(tx: Tx, user: UserContext) {
     }),
     tx.warehouse.findMany({
       where: { type: "outlet" },
-      orderBy: { id: "asc" },
+      orderBy: [{ type: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     }),
     tx.user.findMany({

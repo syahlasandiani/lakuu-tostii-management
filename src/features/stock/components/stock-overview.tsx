@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, Info, PackagePlus, Plus, Store, Warehouse as WarehouseIcon } from "lucide-react";
+import { Download, Info, PackagePlus, Store, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
@@ -28,7 +28,7 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
   const initialStatus = status === "restock" ? "restock" : "all";
   const today = todayKey();
 
-  const warehouses = await db.warehouse.findMany({ orderBy: [{ type: "asc" }, { id: "asc" }] });
+  const warehouses = await db.warehouse.findMany({ orderBy: [{ type: "asc" }, { name: "asc" }] });
   const active = warehouses.find((item) => String(item.id) === warehouse) ?? warehouses[0];
   const [stocks, withoutOpening] = await Promise.all([
     Promise.all(warehouses.map((item) => getSuperStock(db, user, item.id, today))),
@@ -72,12 +72,6 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
             </Link>
           </Button>
         ) : null}
-        <Button asChild className="h-11 px-fib-3">
-          <Link href="/super/stock/shipments/new">
-            <Plus aria-hidden />
-            Siapkan kiriman
-          </Link>
-        </Button>
       </PageHeader>
       <SectionTabs section="stock" />
 
@@ -142,13 +136,16 @@ export async function SuperStockOverview({ searchParams }: { searchParams: Searc
       ) : null}
 
       {compare ? (
-        <StockComparison {...await getStockComparison(db, user, active.id, today)} />
+        <StockComparison
+          title={`Stok ${active.name}`}
+          {...await getStockComparison(db, user, active.id, today)}
+        />
       ) : (
         <>
           {/* key: pencarian, filter, dan halaman kembali ke awal saat gudang atau kata kunci diganti */}
           <StockTable
             key={`${active.id}:${initialQuery}:${initialStatus}`}
-            title={`Barang di ${active.name}`}
+            title={`Stok ${active.name}`}
             rows={rows}
             initialQuery={initialQuery}
             initialStatus={initialStatus}

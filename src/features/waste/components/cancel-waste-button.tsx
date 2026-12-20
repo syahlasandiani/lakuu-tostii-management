@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { rowActionDanger } from "@/components/shared/table-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cancelWasteAction } from "@/features/waste/actions";
@@ -34,13 +35,9 @@ export function CancelWasteButton({ wasteId, label }: { wasteId: number; label: 
 
   return (
     <>
-      <Button
-        variant="outline"
-        className="h-11 px-fib-2 text-destructive"
-        onClick={() => setOpen(true)}
-      >
+      <button type="button" className={rowActionDanger} onClick={() => setOpen(true)}>
         Batalkan
-      </Button>
+      </button>
       <AlertDialog
         open={open}
         onOpenChange={(next) => {

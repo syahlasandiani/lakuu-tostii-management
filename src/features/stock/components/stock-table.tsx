@@ -5,14 +5,21 @@ import Link from "next/link";
 import { ChevronRight, PackageSearch, Search } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { ItemIcon } from "@/components/shared/item-icon";
+import { ItemCell } from "@/components/shared/item-cell";
 import { Select } from "@/components/shared/select";
 import { Pagination } from "@/components/shared/pagination";
 import { SectionCard } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Input } from "@/components/ui/input";
-import { headCell, headRow, bodyCell, numberCell } from "@/components/shared/table-styles";
-import { StockStatusBadge, stockStatusColor } from "@/features/stock/components/stock-status-badge";
+import { CardCount } from "@/components/shared/card-count";
+import {
+  headCell,
+  headRow,
+  bodyCell,
+  numberCell,
+  statusCell,
+} from "@/components/shared/table-styles";
+import { StockStatusBadge, stockTone } from "@/features/stock/components/stock-status-badge";
 import { stockStatusLabel } from "@/features/stock/lib/stock-status";
 import type { StockRow, StockStatus } from "@/features/stock/types";
 import { formatQuantity } from "@/lib/format";
@@ -34,7 +41,7 @@ const statusRank: Record<StockStatus, number> = { out_of_stock: 0, low_stock: 1,
 const legendOrder: StockStatus[] = ["in_stock", "low_stock", "out_of_stock"];
 
 type StockTableProps = {
-  // Judul kartu, misalnya "Barang di Pusat".
+  // Judul kartu, misalnya "Stok Pusat".
   title: string;
   rows: StockRow[];
   initialQuery?: string;
@@ -84,25 +91,22 @@ export function StockTable({
       : matches;
   }, [rows, query, status, category, opened]);
 
-  // Jumlah barang per status di kepala kartu, pengganti kartu ringkasan terpisah.
+  // Jumlah barang per status di kepala kartu, pengganti kartu ringkasan terpisah. Setiap jumlah
+  // berlatar warna statusnya (arahan dosen 18 Desember 2026) supaya angka Habis, Stok rendah, dan
+  // Tersedia tidak tertukar saat dibaca sekilas.
   const legend = (
-    <ul className="flex flex-wrap items-center gap-x-fib-3 gap-y-fib-1 text-sm">
-      <li className="text-muted-foreground">
-        <span className="font-medium text-foreground">{rows.length}</span> barang
-      </li>
-      {opened
-        ? legendOrder.map((key) => (
-            <li key={key} className="flex items-center gap-1.5">
-              <span
-                className={cn("size-2 shrink-0 rounded-full", stockStatusColor[key].dot)}
-                aria-hidden
-              />
-              <span className="text-muted-foreground">{stockStatusLabel[key]}</span>
-              <span className="font-medium">{rows.filter((row) => row.status === key).length}</span>
-            </li>
-          ))
-        : null}
-    </ul>
+    <CardCount
+      items={[
+        { value: rows.length, label: "barang" },
+        ...(opened
+          ? legendOrder.map((key) => ({
+              value: rows.filter((row) => row.status === key).length,
+              label: stockStatusLabel[key],
+              tone: stockTone[key],
+            }))
+          : []),
+      ]}
+    />
   );
 
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -116,6 +120,23 @@ export function StockTable({
         {opened ? (
           <>
             <Select
+              aria-label="Saring kategori barang"
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value);
+                setPage(1);
+              }}
+              wrapperClassName="sm:w-52"
+            >
+              <option value="all">Semua kategori</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </Select>
+
+            <Select
               aria-label="Saring status stok"
               value={status}
               onChange={(event) => {
@@ -127,23 +148,6 @@ export function StockTable({
               {statusFilters.map((filter) => (
                 <option key={filter.value} value={filter.value}>
                   {filter.label}
-                </option>
-              ))}
-            </Select>
-
-            <Select
-              aria-label="Saring kategori barang"
-              value={category}
-              onChange={(event) => {
-                setCategory(event.target.value);
-                setPage(1);
-              }}
-              wrapperClassName="sm:w-48"
-            >
-              <option value="all">Semua kategori</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
                 </option>
               ))}
             </Select>
@@ -176,9 +180,10 @@ export function StockTable({
         <>
           {/* Laptop: tabel */}
           <table className="w-full table-fixed border-collapse">
-            {/* Kolom terbagi rata dan semuanya rata kiri, supaya jarak antar kolom seragam. */}
+            {/* Kolom terbagi rata dan rata kiri, kecuali Stok (angka, rata kanan) dan Status yang
+                rata tengah (arahan dosen 18 Desember 2026). */}
             <colgroup>
-              {[40, 18, 15, 17, 10].map((width, index) => (
+              {[52, 18, 18, 12].map((width, index) => (
                 <col key={index} style={{ width: `${width}%` }} />
               ))}
             </colgroup>
@@ -187,13 +192,10 @@ export function StockTable({
                 <th scope="col" className={headCell}>
                   Barang
                 </th>
-                <th scope="col" className={headCell}>
-                  Kategori
-                </th>
                 <th scope="col" className={cn(headCell, "text-right")}>
                   Stok
                 </th>
-                <th scope="col" className={headCell}>
+                <th scope="col" className={cn(headCell, statusCell)}>
                   Status
                 </th>
                 <th scope="col" className={headCell}>
@@ -208,19 +210,12 @@ export function StockTable({
                   className="relative border-b transition-colors hover:bg-surface/60"
                 >
                   <td className={bodyCell}>
-                    <div className="flex items-center gap-fib-2">
-                      <ItemIcon category={row.category} />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{row.name}</p>
-                        <p className="text-xs text-muted-foreground">{row.code}</p>
-                      </div>
-                    </div>
+                    <ItemCell name={row.name} code={row.code} category={row.category} />
                   </td>
-                  <td className={bodyCell}>{row.category}</td>
                   <td className={cn(bodyCell, numberCell, "font-medium")}>
                     {formatQuantity(row.quantity, row.baseUnit)}
                   </td>
-                  <td className={bodyCell}>
+                  <td className={cn(bodyCell, statusCell)}>
                     {opened ? (
                       <StockStatusBadge status={row.status} />
                     ) : (

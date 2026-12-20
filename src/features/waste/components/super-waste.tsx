@@ -5,8 +5,8 @@ import { SectionTabs } from "@/components/shared/section-tabs";
 import { MonthForm } from "@/components/shared/month-form";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
-import { SummaryStrip } from "@/components/shared/summary-strip";
-import { WasteForm } from "@/features/waste/components/waste-form";
+import { CardCount } from "@/components/shared/card-count";
+import { WasteDialogButton } from "@/features/waste/components/waste-form";
 import { WasteList } from "@/features/waste/components/waste-list";
 import { wasteReasonLabel } from "@/lib/waste";
 import { requirePageUser } from "@/server/auth/current-user";
@@ -38,7 +38,7 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
     to,
   });
 
-  // Ringkasan per kategori dari catatan yang tidak dibatalkan.
+  // Jumlah per kategori dari catatan yang tidak dibatalkan, untuk kepala kartu daftar.
   const live = rows.filter((row) => row.cancellation === null);
   const byReason = Object.entries(wasteReasonLabel)
     .map(([reason, label]) => {
@@ -47,22 +47,6 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
     })
     .filter((entry) => entry.count > 0)
     .sort((a, b) => b.count - a.count);
-  // Kartu ringkasan muat empat kotak: total, lalu tiga kategori. Bila lebih, dua kategori terbesar
-  // tampil sendiri dan sisanya digabung, supaya tidak ada kategori yang hilang dari ringkasan.
-  const shown = byReason.length <= 3 ? byReason : byReason.slice(0, 2);
-  const rest = byReason.slice(shown.length);
-  const reasonItems = [
-    ...shown.map((entry) => ({ label: entry.label, value: `${entry.count} kejadian` })),
-    ...(rest.length > 0
-      ? [
-          {
-            label: "Kategori lain",
-            value: `${rest.reduce((sum, entry) => sum + entry.count, 0)} kejadian`,
-            note: rest.map((entry) => entry.label).join(", "),
-          },
-        ]
-      : []),
-  ];
   const initialStock = formLocations[0]
     ? await getWasteStock(db, user, formLocations[0].id, today)
     : {};
@@ -71,7 +55,14 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
 
   return (
     <>
-      <PageHeader title="Rekap Stok" />
+      <PageHeader title="Rekap Stok">
+        <WasteDialogButton
+          locations={formLocations}
+          dates={null}
+          today={today}
+          initialStock={initialStock}
+        />
+      </PageHeader>
       <SectionTabs section="recap" />
       <PageToolbar
         start={
@@ -97,30 +88,23 @@ export async function SuperWaste({ searchParams }: { searchParams: SearchParams 
           />
         }
       />
-      <SummaryStrip
-        label="Ringkasan barang terbuang"
-        items={[
-          {
-            label: `Barang terbuang ${period.label}`,
-            value: `${live.length} kejadian`,
-          },
-          ...reasonItems,
-        ]}
-      />
-      <div id="waste-list" className="scroll-mt-fib-3">
-        <WasteList
-          title={`Daftar barang terbuang ${period.label}`}
-          rows={rows}
-          showLocation={!active}
-          canCancel={() => true}
-        />
-      </div>
-      <WasteForm
-        locations={formLocations}
-        dates={null}
-        today={today}
-        initialStock={initialStock}
-        listId="waste-list"
+      <WasteList
+        title={`Barang terbuang ${period.label}`}
+        action={
+          <CardCount
+            items={[
+              { value: live.length, label: "kejadian" },
+              ...byReason.map((entry) => ({
+                value: entry.count,
+                label: entry.label,
+                tone: "holiday" as const,
+              })),
+            ]}
+          />
+        }
+        rows={rows}
+        showLocation={!active}
+        canCancel={() => true}
       />
     </>
   );

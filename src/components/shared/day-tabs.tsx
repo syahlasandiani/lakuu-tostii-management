@@ -1,7 +1,4 @@
-import Link from "next/link";
-
-import { pillTabClass } from "@/components/shared/pill-tab";
-import { cn } from "@/lib/utils";
+import { SegmentedNav } from "@/components/shared/segmented-nav";
 
 type DayTabsProps = {
   days: { date: string; status: string }[];
@@ -12,28 +9,21 @@ type DayTabsProps = {
   label: string;
 };
 
-// Pilihan "Hari ini" atau "Kemarin" untuk isian harian admin outlet, beserta statusnya.
+// Pilihan "Hari ini" atau "Kemarin" untuk isian harian admin outlet, beserta statusnya. Bentuknya
+// kontrol segmen yang sama dengan pilihan lokasi dan tampilan di halaman lain (keputusan
+// 20 Desember 2026); statusnya ("Belum dikirim", "Lewat batas") tertulis kecil di samping label.
 export function DayTabs({ days, active, today, basePath, label }: DayTabsProps) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-fib-1">
-      {days.map((day) => (
-        <Link
-          key={day.date}
-          href={day.date === today ? basePath : `${basePath}?date=${day.date}`}
-          aria-current={day.date === active ? "page" : undefined}
-          className={pillTabClass(day.date === active)}
-        >
-          {day.date === today ? "Hari ini" : "Kemarin"}
-          <span
-            className={cn(
-              "text-xs font-normal",
-              day.date === active ? "text-primary-foreground/80" : "text-muted-foreground",
-            )}
-          >
-            {day.status}
-          </span>
-        </Link>
-      ))}
-    </nav>
+    <SegmentedNav
+      label={label}
+      active={active}
+      className="self-start"
+      items={days.map((day) => ({
+        key: day.date,
+        label: day.date === today ? "Hari ini" : "Kemarin",
+        href: day.date === today ? basePath : `${basePath}?date=${day.date}`,
+        note: day.status,
+      }))}
+    />
   );
 }

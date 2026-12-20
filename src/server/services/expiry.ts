@@ -71,7 +71,7 @@ export async function getExpiryAlerts(tx: Tx, today: DateKey): Promise<ExpiryAle
     });
     const warehouses = await tx.warehouse.findMany({
       where: { id: { in: stock.map((row) => row.warehouseId) } },
-      orderBy: [{ type: "asc" }, { id: "asc" }],
+      orderBy: [{ type: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     });
     const locations = warehouses.flatMap((warehouse) => {

@@ -5,6 +5,7 @@ import { Camera, FileText, Plus, Trash2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { actionBarClass } from "@/components/shared/action-bar";
+import { DateField } from "@/components/shared/date-field";
 import { Field } from "@/components/shared/field";
 import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
@@ -200,7 +201,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
   const focusAfterRender = useFocusAfterRender();
 
   // Setelah nota atau baris dihapus, fokus pindah ke penggantinya (atau yang sebelumnya). Baris
-  // yang sudah diterima outlet hanya bisa diubah tempat belinya, jadi kolom itu menjadi cadangan.
+  // yang sudah dikirim ke outlet hanya bisa diubah tempat belinya, jadi kolom itu menjadi cadangan.
   function removeReceipt(index: number) {
     const neighbor = receipts[index + 1] ?? receipts[index - 1];
     focusAfterRender(...(neighbor ? [fieldId.receiptRemove(neighbor.key)] : []), "receipt-files");
@@ -366,13 +367,11 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
       <SectionCard title="Data pembelian">
         <div className="grid gap-fib-2 md:grid-cols-2">
           <Field label="Tanggal belanja" htmlFor="purchase-date">
-            <Input
+            <DateField
               id="purchase-date"
-              type="date"
               value={date}
               max={today}
-              onChange={(event) => setDate(event.target.value)}
-              className="h-11"
+              onChange={setDate}
               {...invalidProps(errorOf("purchase-date"), "purchase-date")}
             />
             <FieldError id="purchase-date" message={errorOf("purchase-date")} />
@@ -433,7 +432,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">Belum ada nota. Minimal satu foto nota.</p>
+          <p className="text-sm text-muted-foreground">Belum ada nota.</p>
         )}
         <div className="flex flex-col gap-1">
           <input
@@ -508,7 +507,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     }}
                   />
                   <FieldError id={ids.item} message={errorOf(ids.item)} />
-                  {row.received ? <StatusBadge tone="done" label="Diterima" /> : null}
+                  {row.received ? <StatusBadge tone="done" label="Sudah dikirim" /> : null}
                 </div>
                 <div className="col-span-2 flex flex-col gap-1 md:col-span-1 md:col-start-2 md:row-start-1">
                   <Select
@@ -522,7 +521,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                     <option value="" disabled>
                       Pilih gudang
                     </option>
-                    {/* Outlet yang sudah menerima barang pembelian ini tetap tampil, tetapi tidak
+                    {/* Outlet yang sudah dikirimi barang pembelian ini tetap tampil, tetapi tidak
                         bisa dipilih untuk baris baru, supaya tidak hilang tanpa alasan. */}
                     {options.warehouses
                       .filter((warehouse) => item?.warehouseIds.includes(warehouse.id))
@@ -531,7 +530,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                           !row.received && receivedWarehouses.has(String(warehouse.id));
                         return (
                           <option key={warehouse.id} value={warehouse.id} disabled={locked}>
-                            {locked ? `${warehouse.name} · sudah diterima` : warehouse.name}
+                            {locked ? `${warehouse.name} · sudah dikirim` : warehouse.name}
                           </option>
                         );
                       })}
@@ -662,7 +661,7 @@ export function PurchaseForm({ options, initial, today }: PurchaseFormProps) {
                 <div key={group.id}>
                   <p className="font-medium">
                     {receivedWarehouses.has(group.id)
-                      ? `Sudah diterima ${group.name}`
+                      ? `Sudah dikirim ke ${group.name}`
                       : `Masuk ke ${group.name}`}
                   </p>
                   <ul className="list-disc pl-fib-3 text-muted-foreground">

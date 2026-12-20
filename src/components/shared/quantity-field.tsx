@@ -37,8 +37,9 @@ export function QuantityField({
   const unitLabel = formatUnit(unit);
   const message = result.kind === "invalid" ? result.message : (error ?? null);
   const describedBy =
-    [message !== null ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ") ||
-    undefined;
+    [message !== null ? `${id}-error` : null, hint ? `${id}-hint` : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   return (
     <div className="flex flex-col gap-1">

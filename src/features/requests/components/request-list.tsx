@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, PackagePlus, Plus, Store } from "lucide-react";
+import { ChevronRight, Layers, PackagePlus, Plus, Store } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
@@ -7,7 +7,16 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { SectionCard } from "@/components/shared/section-card";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
-import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
+import { CardCount } from "@/components/shared/card-count";
+import {
+  bodyCell,
+  headCell,
+  headRow,
+  statusCell,
+  itemSummaryText,
+  recordColumns,
+  recordColumnsNoLocation,
+} from "@/components/shared/table-styles";
 import { RequestStatusBadge } from "@/features/requests/components/request-status";
 import { formatDateKey, toDateKey } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -29,7 +38,7 @@ function RequestTable({
   href: (id: number) => string;
   showOutlet: boolean;
 }) {
-  const widths = showOutlet ? [18, 26, 12, 14, 18, 12] : [18, 34, 16, 20, 12];
+  const widths = showOutlet ? recordColumns : recordColumnsNoLocation;
   return (
     <table className="w-full table-fixed border-collapse">
       <colgroup>
@@ -40,7 +49,7 @@ function RequestTable({
       <thead>
         <tr className={headRow}>
           <th scope="col" className={headCell}>
-            Tanggal diminta
+            Tanggal
           </th>
           <th scope="col" className={headCell}>
             Barang
@@ -53,7 +62,7 @@ function RequestTable({
           <th scope="col" className={headCell}>
             Diminta oleh
           </th>
-          <th scope="col" className={headCell}>
+          <th scope="col" className={cn(headCell, statusCell)}>
             Status
           </th>
           <th scope="col" className={headCell}>
@@ -68,15 +77,14 @@ function RequestTable({
               <p>{formatDateKey(toDateKey(row.createdAt))}</p>
               <p className="text-xs text-muted-foreground">{row.number}</p>
             </td>
-            {/* Ringkasan barang boleh dua baris, supaya "+2 lainnya" tidak terpotong. */}
             <td className={bodyCell}>
-              <span className="line-clamp-2 break-words" title={itemsLabel(row)}>
+              <span className={itemSummaryText} title={itemsLabel(row)}>
                 {itemsLabel(row)}
               </span>
             </td>
             {showOutlet ? <td className={bodyCell}>{row.outlet}</td> : null}
             <td className={bodyCell}>{row.requestedBy}</td>
-            <td className={bodyCell}>
+            <td className={cn(bodyCell, statusCell)}>
               <RequestStatusBadge
                 status={row.status}
                 shipmentStatus={row.shipmentStatus}
@@ -122,16 +130,25 @@ export function OutletRequestList({ rows }: { rows: StockRequestRow[] }) {
         <EmptyState icon={PackagePlus} title="Tidak ada permintaan yang menunggu" />
       ) : waiting.length === 0 ? (
         // Riwayat ada: cukup satu baris, supaya riwayat tidak terdorong ke bawah.
-        <SectionCard title="Menunggu keputusan (0)">
+        <SectionCard
+          title="Menunggu keputusan"
+          action={<CardCount items={[{ value: 0, label: "permintaan" }]} />}
+        >
           <p className="text-sm text-muted-foreground">Tidak ada permintaan yang menunggu.</p>
         </SectionCard>
       ) : (
-        <SectionCard title={`Menunggu keputusan (${waiting.length})`}>
+        <SectionCard
+          title="Menunggu keputusan"
+          action={<CardCount items={[{ value: waiting.length, label: "permintaan" }]} />}
+        >
           <RequestTable rows={waiting} href={href} showOutlet={false} />
         </SectionCard>
       )}
       {done.length > 0 ? (
-        <SectionCard title="Riwayat (30 hari terakhir)">
+        <SectionCard
+          title="Riwayat 30 hari terakhir"
+          action={<CardCount items={[{ value: done.length, label: "permintaan" }]} />}
+        >
           <RequestTable rows={done} href={href} showOutlet={false} />
         </SectionCard>
       ) : null}
@@ -160,7 +177,7 @@ export function SuperRequestList({ pending, outlets, outlet }: SuperRequestListP
             label="Pilih outlet"
             active={outlet || "all"}
             items={[
-              { key: "all", label: "Semua", href: "/super/stock/requests" },
+              { key: "all", label: "Semua", href: "/super/stock/requests", icon: Layers },
               ...outlets.map((option) => ({
                 key: String(option.id),
                 label: option.name,
@@ -174,7 +191,10 @@ export function SuperRequestList({ pending, outlets, outlet }: SuperRequestListP
       {pending.length === 0 ? (
         <EmptyState icon={PackagePlus} title="Tidak ada permintaan yang menunggu" />
       ) : (
-        <SectionCard title={`Menunggu keputusan (${pending.length})`}>
+        <SectionCard
+          title="Menunggu keputusan"
+          action={<CardCount items={[{ value: pending.length, label: "permintaan" }]} />}
+        >
           <RequestTable rows={pending} href={(id) => `/super/stock/requests/${id}`} showOutlet />
         </SectionCard>
       )}

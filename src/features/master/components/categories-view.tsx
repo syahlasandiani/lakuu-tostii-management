@@ -7,8 +7,15 @@ import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
+import { CardCount } from "@/components/shared/card-count";
 import { SectionCard } from "@/components/shared/section-card";
-import { bodyCell, headCell, headRow, numberCell } from "@/components/shared/table-styles";
+import {
+  bodyCell,
+  headCell,
+  headRow,
+  numberCell,
+  rowAction,
+} from "@/components/shared/table-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createCategoryAction, renameCategoryAction } from "@/features/master/actions";
@@ -31,7 +38,10 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
       </PageHeader>
       <SectionTabs section="master" />
 
-      <SectionCard>
+      <SectionCard
+        title="Kategori barang"
+        action={<CardCount items={[{ value: categories.length, label: "kategori" }]} />}
+      >
         {categories.length === 0 ? (
           <p className="rounded-lg border border-dashed p-fib-2 text-sm text-muted-foreground">
             Belum ada kategori.
@@ -59,16 +69,16 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
                   </th>
                   <td className={cn(bodyCell, numberCell)}>{category.itemCount}</td>
                   <td className={cn(bodyCell, "text-right")}>
-                    {/* Sama dengan tombol Ubah di tabel Akun: ikon beserta teksnya. */}
-                    <Button
-                      variant="outline"
-                      className="h-11 px-fib-2"
+                    {/* Tautan teks seperti tindakan baris lain. */}
+                    <button
+                      type="button"
+                      className={rowAction}
                       aria-label={`Ubah nama ${category.name}`}
                       onClick={() => setEditing(category)}
                     >
                       <Pencil aria-hidden />
                       Ubah
-                    </Button>
+                    </button>
                   </td>
                 </tr>
               ))}

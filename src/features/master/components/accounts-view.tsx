@@ -23,9 +23,16 @@ import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { Select } from "@/components/shared/select";
 import { SectionCard } from "@/components/shared/section-card";
+import { CardCount } from "@/components/shared/card-count";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { SwitchField } from "@/components/shared/switch-field";
-import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
+import {
+  bodyCell,
+  headCell,
+  headRow,
+  rowAction,
+  statusCell,
+} from "@/components/shared/table-styles";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -96,31 +103,31 @@ function AccountActions({
   return (
     <div className={cn("flex flex-nowrap items-center gap-fib-1", className)}>
       {account.active ? (
-        <Button
-          variant="outline"
-          className="h-11 px-fib-2"
+        <button
+          type="button"
+          className={rowAction}
           aria-label={`Ubah ${account.name}`}
           onClick={() => onOpen({ kind: "edit", account })}
         >
           <Pencil aria-hidden />
           Ubah
-        </Button>
+        </button>
       ) : (
-        <Button
-          variant="outline"
-          className="h-11 px-fib-2"
+        <button
+          type="button"
+          className={rowAction}
           aria-label={`Aktifkan ${account.name}`}
           title="Aktifkan dengan kata sandi baru"
           onClick={() => onOpen({ kind: "reset", account })}
         >
           <KeyRound aria-hidden />
           Aktifkan
-        </Button>
+        </button>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant="outline"
+            variant="ghost"
             className="h-11 w-11 px-0"
             aria-label={`Lainnya untuk ${account.name}`}
           >
@@ -189,29 +196,30 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
 
       <SectionCard
         title="Akun admin outlet"
-        action={
-          <div className="flex flex-wrap items-center gap-fib-2">
-            <SwitchField
-              label="Tampilkan nonaktif"
-              checked={showInactive}
-              onChange={setShowInactive}
-            />
-            <Select
-              aria-label="Filter outlet"
-              value={outletFilter}
-              onChange={(event) => setOutletFilter(event.target.value)}
-              wrapperClassName="w-48"
-            >
-              <option value="all">Semua outlet</option>
-              {outlets.map((outlet) => (
-                <option key={outlet.id} value={outlet.id}>
-                  {outlet.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        }
+        action={<CardCount items={[{ value: filtered.length, label: "akun" }]} />}
       >
+        {/* Saringan di bawah judul seperti daftar Barang: pilihan di kiri, sakelar di sebelahnya. */}
+        <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center">
+          <Select
+            aria-label="Saring outlet"
+            value={outletFilter}
+            onChange={(event) => setOutletFilter(event.target.value)}
+            wrapperClassName="sm:w-52"
+          >
+            <option value="all">Semua outlet</option>
+            {outlets.map((outlet) => (
+              <option key={outlet.id} value={outlet.id}>
+                {outlet.name}
+              </option>
+            ))}
+          </Select>
+          <SwitchField
+            label="Tampilkan nonaktif"
+            checked={showInactive}
+            onChange={setShowInactive}
+            className="w-fit"
+          />
+        </div>
         {filtered.length === 0 ? (
           <EmptyState
             plain
@@ -228,7 +236,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[27, 13, 30, 14, 16].map((width, index) => (
+                {[25, 12, 29, 19, 15].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -243,7 +251,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
                   <th scope="col" className={headCell}>
                     Email
                   </th>
-                  <th scope="col" className={headCell}>
+                  <th scope="col" className={cn(headCell, statusCell)}>
                     Status
                   </th>
                   <th scope="col" className={headCell}>
@@ -267,7 +275,7 @@ export function AccountsView({ accounts, outlets, superAdmins, currentUserId }: 
                     </td>
                     <td className={bodyCell}>{account.outlet}</td>
                     <td className={cn(bodyCell, "[overflow-wrap:anywhere]")}>{account.email}</td>
-                    <td className={bodyCell}>
+                    <td className={cn(bodyCell, statusCell)}>
                       <AccountStatus account={account} />
                     </td>
                     <td className={bodyCell}>

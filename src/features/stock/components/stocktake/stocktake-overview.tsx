@@ -59,7 +59,7 @@ export async function StocktakeOverview({
     submitted: row.physicalQuantity === null ? null : Number(row.physicalQuantity),
   }));
   const session = sheet.session;
-  const title = `Gudang Pusat · ${formatDateKey(date)}`;
+  const title = `Opname Pusat · ${formatDateKey(date)}`;
 
   return (
     <>

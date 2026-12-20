@@ -31,7 +31,12 @@ export function MonthForm({
   const next = shiftMonth(month, 1);
 
   return (
-    <div className="flex items-center gap-fib-1">
+    <div className="flex items-center gap-fib-2">
+      {month === current ? null : (
+        <Link href={href(current)} className="text-sm font-medium text-primary hover:underline">
+          Bulan ini
+        </Link>
+      )}
       <nav
         aria-label="Pilih bulan"
         className="inline-flex h-11 items-center overflow-hidden rounded-lg border bg-card"
@@ -43,7 +48,7 @@ export function MonthForm({
         >
           <ChevronLeft className="size-5" aria-hidden />
         </Link>
-        <span className="inline-flex min-w-48 items-center justify-center gap-fib-1 self-stretch border-x px-fib-3 text-sm font-medium">
+        <span className="inline-flex w-72 items-center justify-center gap-fib-1 self-stretch border-x px-fib-3 whitespace-nowrap text-sm font-medium">
           <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
           {monthFromParam(month).label}
         </span>
@@ -62,11 +67,6 @@ export function MonthForm({
           </span>
         )}
       </nav>
-      {month === current ? null : (
-        <Link href={href(current)} className="text-sm font-medium text-primary hover:underline">
-          Bulan ini
-        </Link>
-      )}
     </div>
   );
 }

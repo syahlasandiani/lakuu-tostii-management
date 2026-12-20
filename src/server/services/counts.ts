@@ -361,7 +361,7 @@ export async function markHoliday(tx: Tx, user: UserContext, date: DateKey) {
 export async function warehousesWithoutOpening(tx: Tx) {
   const warehouses = await tx.warehouse.findMany({
     where: { countSessions: { none: { type: "opening" } } },
-    orderBy: { id: "asc" },
+    orderBy: [{ type: "asc" }, { name: "asc" }],
     select: { id: true, name: true, type: true },
   });
   if (warehouses.length === 0) return [];

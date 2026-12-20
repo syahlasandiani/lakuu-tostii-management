@@ -387,7 +387,7 @@ function CountFormBody({
         </p>
       ) : null}
 
-      <SectionCard title="Sisa di gudang per barang">
+      <SectionCard title={`Rekap ${warehouseName} · ${formatDateKey(date)}`}>
         <CountToolbar
           query={query}
           onQueryChange={setQuery}

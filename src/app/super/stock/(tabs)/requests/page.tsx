@@ -21,7 +21,7 @@ async function Requests({
     }),
     db.warehouse.findMany({
       where: { type: "outlet" },
-      orderBy: { id: "asc" },
+      orderBy: [{ type: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     }),
   ]);

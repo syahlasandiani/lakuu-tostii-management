@@ -39,8 +39,10 @@ test("riwayat aktivitas bisa disaring per jenis data", async ({ page }) => {
 
   // Rentang tanggal terbalik ditukar, dan kolomnya menampilkan rentang yang benar-benar dipakai.
   await page.goto("/super/audit?from=2026-12-10&to=2026-12-01");
-  await expect(page.getByLabel("Dari tanggal")).toHaveValue("2026-12-01");
-  await expect(page.getByLabel("Sampai tanggal")).toHaveValue("2026-12-10");
+  await expect(page.getByRole("button", { name: "Dari tanggal: 1 Desember 2026" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Sampai tanggal: 10 Desember 2026" }),
+  ).toBeVisible();
 });
 
 test("halaman alat Super Admin tidak bisa digeser ke samping", async ({ page }) => {

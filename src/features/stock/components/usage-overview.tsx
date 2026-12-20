@@ -4,7 +4,8 @@ import { ChevronRight, Download, Lock, Store, Warehouse as WarehouseIcon } from 
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
 import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
-import { ItemIcon } from "@/components/shared/item-icon";
+import { ItemCell } from "@/components/shared/item-cell";
+import { CardCount } from "@/components/shared/card-count";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { MonthForm } from "@/components/shared/month-form";
 import { PagedTable } from "@/components/shared/paged-table";
@@ -46,7 +47,7 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
 
   const warehouses = await db.warehouse.findMany({
     select: { id: true, name: true, type: true },
-    orderBy: [{ type: "asc" }, { id: "asc" }],
+    orderBy: [{ type: "asc" }, { name: "asc" }],
   });
   const active = warehouses.find((item) => String(item.id) === text("warehouse")) ?? warehouses[0];
   const period = monthFromParam(text("month"));
@@ -171,6 +172,8 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
       ) : (
         <StockCardSummary
           rows={summary}
+          location={active.name}
+          periodLabel={period.label}
           from={from}
           to={to}
           filter={itemFilter}
@@ -183,19 +186,27 @@ export async function UsageOverview({ searchParams }: { searchParams: SearchPara
 
 function StockCardSummary({
   rows,
+  location,
+  periodLabel,
   from,
   to,
   filter,
   itemHref,
 }: {
   rows: StockCardSummaryRow[];
+  // Nama gudang untuk judul kartu, misalnya "Pemakaian Pusat · Desember 2026".
+  location: string;
+  periodLabel: string;
   from: DateKey;
   to: DateKey;
   filter: React.ReactNode;
   itemHref: (itemId: number) => string;
 }) {
   return (
-    <SectionCard>
+    <SectionCard
+      title={`Pemakaian ${location} · ${periodLabel}`}
+      action={<CardCount items={[{ value: rows.length, label: "barang" }]} />}
+    >
       {filter}
       <PagedTable
         className="w-full table-fixed border-collapse"
@@ -203,7 +214,7 @@ function StockCardSummary({
         head={
           <>
             <colgroup>
-              {[29, 12, 12, 12, 12, 14, 9].map((width, index) => (
+              {[34, 11, 11, 11, 11, 13, 9].map((width, index) => (
                 <col key={index} style={{ width: `${width}%` }} />
               ))}
             </colgroup>
@@ -237,15 +248,7 @@ function StockCardSummary({
         rows={rows.map((row) => (
           <tr key={row.itemId} className="relative border-b transition-colors hover:bg-surface/60">
             <th scope="row" className={cn(bodyCell, "text-left font-normal")}>
-              <span className="flex items-center gap-fib-2">
-                <ItemIcon category={row.category} />
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{row.name}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {row.code} · {row.category}
-                  </span>
-                </span>
-              </span>
+              <ItemCell name={row.name} code={row.code} category={row.category} />
             </th>
             <td className={cn(bodyCell, numberCell, "text-muted-foreground")}>
               {qty(row.opening, row.unit)}
@@ -295,7 +298,10 @@ function StockCardLedger({
           { label: `Stok ${formatDayMonthKey(card.to)}`, value: qty(card.closing, unit) },
         ]}
       />
-      <SectionCard>
+      <SectionCard
+        title={`Keluar-masuk ${card.item.name}`}
+        action={<CardCount items={[{ value: card.entries.length, label: "catatan" }]} />}
+      >
         {filter}
         {card.entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">

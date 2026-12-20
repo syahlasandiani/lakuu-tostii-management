@@ -19,12 +19,12 @@ import { AutoSubmitForm } from "@/components/shared/auto-submit-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LinkPagination } from "@/components/shared/pagination";
 import { DEFAULT_PAGE_SIZE, parsePageSize } from "@/components/shared/page-size";
-import { Field } from "@/components/shared/field";
 import { Select } from "@/components/shared/select";
-import { cardClass } from "@/components/shared/section-card";
+import { SectionCard } from "@/components/shared/section-card";
+import { CardCount } from "@/components/shared/card-count";
+import { DateFilterField } from "@/components/shared/date-filter-field";
 import { bodyCell, headCell, headRow } from "@/components/shared/table-styles";
 import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
 import {
   describeAudit,
   shownReason,
@@ -173,75 +173,70 @@ export async function AuditOverview({
   return (
     <>
       <PageHeader title="Riwayat Aktivitas" />
-      <section className={cn(cardClass, "flex flex-col gap-fib-2 p-fib-2 sm:p-fib-3")}>
-        {/* Saringan di satu baris; pilihan pertama setiap daftar sudah menjelaskan dirinya. */}
+      <SectionCard
+        title="Aktivitas"
+        action={<CardCount items={[{ value: data.total, label: "aktivitas" }]} />}
+      >
+        {/* Saringan di satu baris tanpa label, seperti halaman lain: pilihan pertama setiap daftar
+            ("Semua data", "Dari tanggal") sudah menjelaskan dirinya. */}
         {/* Kunci ikut rentang tanggal: rentang terbalik yang ditukar di atas langsung tampil di
             kolomnya, tidak tertinggal nilai lama dari browser. */}
         <AutoSubmitForm
           key={`${filter.from ?? ""}_${filter.to ?? ""}`}
           action={basePath}
-          className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-[1.15fr_1fr_1.2fr_1fr_1fr] lg:items-end"
+          className="grid grid-cols-2 gap-fib-2 sm:grid-cols-3 lg:grid-cols-[1.15fr_1fr_1.2fr_1fr_1fr]"
         >
           {/* Jumlah baris per halaman ikut terbawa saat saringan berubah. */}
           {filter.pageSize !== DEFAULT_PAGE_SIZE ? (
             <input type="hidden" name="size" value={filter.pageSize} />
           ) : null}
-          <Field label="Jenis data" htmlFor="audit-table" className="col-span-2 sm:col-span-1">
-            <Select id="audit-table" name="table" defaultValue={filter.table ?? ""}>
-              <option value="">Semua data</option>
-              {[...data.tables]
-                .sort((a, b) => (tableLabel[a] ?? a).localeCompare(tableLabel[b] ?? b, "id"))
-                .map((table) => (
-                  <option key={table} value={table}>
-                    {tableLabel[table] ?? table}
-                  </option>
-                ))}
-            </Select>
-          </Field>
-          <Field label="Aksi" htmlFor="audit-action">
-            <Select id="audit-action" name="action" defaultValue={filter.action ?? ""}>
-              <option value="">Semua aksi</option>
-              {Object.entries(actionLabel).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
+          <Select
+            aria-label="Saring jenis data"
+            name="table"
+            defaultValue={filter.table ?? ""}
+            wrapperClassName="col-span-2 sm:col-span-1"
+          >
+            <option value="">Semua data</option>
+            {[...data.tables]
+              .sort((a, b) => (tableLabel[a] ?? a).localeCompare(tableLabel[b] ?? b, "id"))
+              .map((table) => (
+                <option key={table} value={table}>
+                  {tableLabel[table] ?? table}
                 </option>
               ))}
-            </Select>
-          </Field>
-          <Field label="Pengguna" htmlFor="audit-user">
-            <Select id="audit-user" name="user" defaultValue={filter.userId ?? ""}>
-              <option value="">Semua pengguna</option>
-              {data.users.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Dari tanggal" htmlFor="audit-from">
-            <Input
-              id="audit-from"
-              type="date"
-              name="from"
-              defaultValue={filter.from}
-              max={filter.to}
-              className="h-11"
-            />
-          </Field>
-          <Field label="Sampai tanggal" htmlFor="audit-to">
-            {/* Kalender tidak menawarkan tanggal sebelum "Dari tanggal". */}
-            <Input
-              id="audit-to"
-              type="date"
-              name="to"
-              defaultValue={filter.to}
-              min={filter.from}
-              className="h-11"
-            />
-          </Field>
+          </Select>
+          <Select aria-label="Saring aksi" name="action" defaultValue={filter.action ?? ""}>
+            <option value="">Semua aksi</option>
+            {Object.entries(actionLabel).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select aria-label="Saring pengguna" name="user" defaultValue={filter.userId ?? ""}>
+            <option value="">Semua pengguna</option>
+            {data.users.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </Select>
+          <DateFilterField
+            name="from"
+            placeholder="Dari tanggal"
+            defaultValue={filter.from}
+            max={filter.to}
+          />
+          {/* Kalender tidak menawarkan tanggal sebelum "Dari tanggal". */}
+          <DateFilterField
+            name="to"
+            placeholder="Sampai tanggal"
+            defaultValue={filter.to}
+            min={filter.from}
+          />
         </AutoSubmitForm>
 
-        {/* Jumlah aktivitas sudah tertulis di kaki tabel; di sini hanya jalan pintas menghapus saringan. */}
+        {/* Jalan pintas menghapus semua saringan sekaligus. */}
         {anyFilter ? (
           <Link
             href={basePath}
@@ -319,7 +314,7 @@ export async function AuditOverview({
             />
           </>
         )}
-      </section>
+      </SectionCard>
     </>
   );
 }
@@ -371,10 +366,10 @@ function Description({
       {reason ? <p className="text-xs text-muted-foreground">Alasan: {reason}</p> : null}
       {details.length > 0 ? (
         <details className="group">
-          <summary className="-mx-1 inline-flex cursor-pointer list-none items-center gap-0.5 rounded-sm px-1 text-xs font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+          <summary className="-mx-1 inline-flex cursor-pointer list-none items-center gap-0.5 rounded-sm px-1 text-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
             Rincian
             <ChevronDown
-              className="size-3.5 transition-transform duration-200 ease-out group-open:rotate-180"
+              className="size-4 transition-transform duration-200 ease-out group-open:rotate-180"
               aria-hidden
             />
           </summary>

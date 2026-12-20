@@ -7,6 +7,7 @@ import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { formatPersonName } from "@/lib/person-name";
 import { cn } from "@/lib/utils";
 import { actionBarClass } from "@/components/shared/action-bar";
+import { DateField } from "@/components/shared/date-field";
 import { Field } from "@/components/shared/field";
 import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
@@ -273,13 +274,11 @@ export function ShipmentForm({ options, initial, today, request = null }: Shipme
       <SectionCard title="Tujuan">
         <div className="grid grid-cols-4 gap-fib-2">
           <Field label="Tanggal kirim" htmlFor="shipment-date">
-            <Input
+            <DateField
               id="shipment-date"
-              type="date"
               value={date}
               max={today}
-              onChange={(event) => setDate(event.target.value)}
-              className="h-11"
+              onChange={setDate}
               {...invalidProps(errorOf("shipment-date"), "shipment-date")}
             />
             <FieldError id="shipment-date" message={errorOf("shipment-date")} />

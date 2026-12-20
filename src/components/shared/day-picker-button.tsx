@@ -37,7 +37,7 @@ export function DayPickerButton({
         type="button"
         aria-label={`Pilih tanggal (${label})`}
         onClick={() => input.current?.showPicker()}
-        className="inline-flex h-full min-w-56 items-center justify-center gap-fib-1 px-fib-3 text-sm font-medium transition-colors outline-none hover:bg-surface focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="inline-flex h-full w-72 items-center whitespace-nowrap justify-center gap-fib-1 px-fib-3 text-sm font-medium transition-colors outline-none hover:bg-surface focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
         {label}

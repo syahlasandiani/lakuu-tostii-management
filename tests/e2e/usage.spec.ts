@@ -29,7 +29,13 @@ test("Super Admin melihat pemakaian (kartu stok) per gudang dan per bulan", asyn
     .first()
     .click();
   await expect(page).toHaveURL(/item=\d+/);
-  await expect(page.getByText("Sisa dari bulan sebelumnya")).toBeVisible();
+  // Isinya bergantung pada data uji bulan ini: tabel mutasi yang diawali sisa bulan sebelumnya,
+  // atau kalimat pengganti bila barang itu tidak keluar-masuk sama sekali.
+  await expect(
+    page
+      .getByText("Sisa dari bulan sebelumnya")
+      .or(page.getByText(/^Tidak ada barang masuk atau keluar pada/)),
+  ).toBeVisible();
   await chooseOption(page.getByLabel("Pilih barang"), "Semua barang");
   await expect(page).not.toHaveURL(/item=\d/);
 

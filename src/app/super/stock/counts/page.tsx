@@ -18,7 +18,7 @@ async function OpenFirstOutlet(): Promise<null> {
   await requirePageUser("super_admin");
   const outlet = await db.warehouse.findFirst({
     where: { type: "outlet" },
-    orderBy: { id: "asc" },
+    orderBy: { name: "asc" },
     select: { id: true },
   });
   redirect(outlet ? `/super/stock/counts/${outlet.id}` : "/super/stock");

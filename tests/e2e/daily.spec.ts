@@ -12,7 +12,9 @@ test("Super Admin mengoreksi rekap stok", async ({ page }) => {
 
   // Rekap stok outlet uji hari ini sudah dikirim (counts.spec).
   await page.goto(`/super/stock/counts/${outlet.id}`);
-  await expect(page.getByRole("heading", { name: "Laporan rekap stok" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: new RegExp(`^Rekap ${outlet.name} · `) }),
+  ).toBeVisible();
   // Status laporan berupa pil di kepala daftar: "Terkirim · 09.23".
   await expect(page.getByText(/^Terkirim · \d{2}\.\d{2}$/)).toBeVisible();
   await page.waitForLoadState("networkidle");

@@ -1,12 +1,20 @@
 import Link from "next/link";
-import { Plus, Store, Truck, ChevronRight } from "lucide-react";
+import { ChevronRight, Layers, Plus, Store, Truck } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageToolbar } from "@/components/shared/page-toolbar";
 import { PagedTable } from "@/components/shared/paged-table";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 import { SectionCard } from "@/components/shared/section-card";
-import { headCell, headRow, bodyCell } from "@/components/shared/table-styles";
+import { CardCount } from "@/components/shared/card-count";
+import {
+  headCell,
+  headRow,
+  bodyCell,
+  statusCell,
+  itemSummaryText,
+  recordColumns,
+} from "@/components/shared/table-styles";
 import { MonthForm } from "@/components/shared/month-form";
 import { ShipmentStatusBadge } from "@/features/shipments/components/shipment-status";
 import { formatDateKey } from "@/lib/format";
@@ -53,6 +61,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                 key: "all",
                 label: "Semua",
                 href: `/super/stock/shipments?${new URLSearchParams({ month })}`,
+                icon: Layers,
               },
               ...outlets.map((option) => ({
                 key: String(option.id),
@@ -72,7 +81,10 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
         }
       />
 
-      <SectionCard>
+      <SectionCard
+        title={`Kiriman ${monthLabel}`}
+        action={<CardCount items={[{ value: rows.length, label: "kiriman" }]} />}
+      >
         {rows.length === 0 ? (
           <EmptyState plain icon={Truck} title={`Belum ada pengiriman ${monthLabel}`} />
         ) : (
@@ -82,14 +94,14 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
             head={
               <>
                 <colgroup>
-                  {[16, 23, 14, 12, 25, 10].map((width, index) => (
+                  {recordColumns.map((width, index) => (
                     <col key={index} style={{ width: `${width}%` }} />
                   ))}
                 </colgroup>
                 <thead>
                   <tr className={headRow}>
                     <th scope="col" className={headCell}>
-                      Tanggal kirim
+                      Tanggal
                     </th>
                     <th scope="col" className={headCell}>
                       Barang
@@ -100,7 +112,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                     <th scope="col" className={headCell}>
                       Dicatat oleh
                     </th>
-                    <th scope="col" className={headCell}>
+                    <th scope="col" className={cn(headCell, statusCell)}>
                       Status
                     </th>
                     <th scope="col" className={headCell}>
@@ -116,8 +128,10 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                   <p>{formatDateKey(row.date)}</p>
                   <p className="text-xs text-muted-foreground">{row.number}</p>
                 </td>
-                <td className={cn(bodyCell, "truncate")} title={itemsLabel(row)}>
-                  {itemsLabel(row)}
+                <td className={bodyCell}>
+                  <span className={itemSummaryText} title={itemsLabel(row)}>
+                    {itemsLabel(row)}
+                  </span>
                 </td>
                 <td className={bodyCell}>
                   <p>{row.destination}</p>
@@ -126,7 +140,7 @@ export function ShipmentList({ rows, month, monthLabel, outlets, outlet }: Shipm
                   ) : null}
                 </td>
                 <td className={bodyCell}>{row.createdBy}</td>
-                <td className={bodyCell}>
+                <td className={cn(bodyCell, statusCell)}>
                   <ShipmentStatusBadge status={row.status} since={row.date} />
                 </td>
                 <td className={cn(bodyCell, "text-right")}>

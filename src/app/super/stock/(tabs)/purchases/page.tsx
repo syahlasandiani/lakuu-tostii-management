@@ -16,8 +16,27 @@ async function Purchases({
   const user = await requirePageUser("super_admin");
   const params = await searchParams;
   const { month, from, to, label } = monthFromParam(params.month);
-  const rows = await listPurchases(db, user, { from, to });
-  return <PurchaseList rows={rows} month={month} monthLabel={label} />;
+  // Gudang tujuan: Pusat dulu, lalu outlet menurut nama (sama dengan halaman lain).
+  const warehouses = await db.warehouse.findMany({
+    orderBy: [{ type: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, type: true },
+  });
+  const chosen = typeof params.warehouse === "string" ? params.warehouse : "";
+  const active = warehouses.find((entry) => String(entry.id) === chosen);
+  const rows = await listPurchases(db, user, { from, to, warehouseId: active?.id });
+  return (
+    <PurchaseList
+      rows={rows}
+      month={month}
+      monthLabel={label}
+      warehouses={warehouses.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        central: entry.type === "central",
+      }))}
+      warehouse={active ? String(active.id) : ""}
+    />
+  );
 }
 
 export default function PurchasesPage({ searchParams }: PageProps<"/super/stock/purchases">) {

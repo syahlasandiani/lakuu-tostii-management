@@ -19,11 +19,14 @@ type Column = { key: string; label: string; width: number; number?: boolean; hid
 // showLocation (lokasi di bawah tanggal) untuk Super Admin yang melihat semua lokasi. canCancel menentukan catatan mana yang masih boleh dibatalkan pengguna ini.
 export function WasteList({
   title,
+  action,
   rows,
   showLocation = false,
   canCancel,
 }: {
   title: string;
+  // Jumlah di kepala kartu (CardCount), bila ada.
+  action?: React.ReactNode;
   rows: WasteRow[];
   showLocation?: boolean;
   canCancel: (row: WasteRow) => boolean;
@@ -41,7 +44,7 @@ export function WasteList({
   const spare = 100 - columns.reduce((sum, column) => sum + column.width, 0);
 
   return (
-    <SectionCard title={title}>
+    <SectionCard title={title} action={action}>
       {rows.length === 0 ? (
         <EmptyState plain icon={Trash2} title="Belum ada barang terbuang" />
       ) : (

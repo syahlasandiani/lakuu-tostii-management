@@ -9,9 +9,10 @@ import { SectionTabs } from "@/components/shared/section-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Field } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
-import { ItemIcon } from "@/components/shared/item-icon";
+import { ItemCell } from "@/components/shared/item-cell";
 import { Select } from "@/components/shared/select";
 import { Pagination } from "@/components/shared/pagination";
+import { CardCount } from "@/components/shared/card-count";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -106,7 +107,10 @@ export function ItemsView({
       </PageHeader>
       <SectionTabs section="master" />
 
-      <SectionCard>
+      <SectionCard
+        title="Daftar barang"
+        action={<CardCount items={[{ value: filtered.length, label: "barang" }]} />}
+      >
         <div className="flex flex-col gap-fib-2 sm:flex-row sm:items-center">
           <div className="flex gap-fib-1">
             <Select
@@ -134,7 +138,7 @@ export function ItemsView({
                 remember({ status: event.target.value });
                 setPage(1);
               }}
-              wrapperClassName="min-w-0 flex-1 sm:w-44 sm:flex-none"
+              wrapperClassName="min-w-0 flex-1 sm:w-52 sm:flex-none"
             >
               <option value="active">Barang aktif</option>
               <option value="inactive">Barang nonaktif</option>
@@ -167,7 +171,7 @@ export function ItemsView({
           <>
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                {[32, 20, 10, 28, 10].map((width, index) => (
+                {[42, 12, 34, 12].map((width, index) => (
                   <col key={index} style={{ width: `${width}%` }} />
                 ))}
               </colgroup>
@@ -175,9 +179,6 @@ export function ItemsView({
                 <tr className={headRow}>
                   <th scope="col" className={headCell}>
                     Barang
-                  </th>
-                  <th scope="col" className={headCell}>
-                    Kategori
                   </th>
                   <th scope="col" className={headCell}>
                     Satuan
@@ -197,23 +198,20 @@ export function ItemsView({
                     className="relative border-b transition-colors hover:bg-surface/60"
                   >
                     <td className={bodyCell}>
-                      <div className="flex items-center gap-fib-2">
-                        <ItemIcon category={item.category} />
-                        <div className="min-w-0">
-                          <div className="flex min-w-0 items-center gap-fib-1">
-                            <Link
-                              href={`/super/items/${item.id}`}
-                              className="block truncate font-medium hover:text-primary hover:underline"
-                            >
-                              {item.name}
-                            </Link>
-                            <ItemStatusBadge status={item.status} />
-                          </div>
-                          <p className="text-xs text-muted-foreground">{item.code}</p>
-                        </div>
-                      </div>
+                      <ItemCell
+                        name={
+                          <Link
+                            href={`/super/items/${item.id}`}
+                            className="hover:text-primary hover:underline"
+                          >
+                            {item.name}
+                          </Link>
+                        }
+                        code={item.code}
+                        category={item.category}
+                        badge={<ItemStatusBadge status={item.status} />}
+                      />
                     </td>
-                    <td className={bodyCell}>{item.category}</td>
                     <td className={bodyCell}>{formatUnit(item.unit)}</td>
                     <td className={bodyCell}>
                       {item.warehouses.length === 0 ? (
