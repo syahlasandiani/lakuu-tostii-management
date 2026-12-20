@@ -13,6 +13,7 @@ import { FieldError, invalidProps } from "@/components/shared/field-error";
 import { FormError } from "@/components/shared/form-error";
 import { LeaveGuard } from "@/components/shared/leave-guard";
 import { SectionCard } from "@/components/shared/section-card";
+import { CardCount } from "@/components/shared/card-count";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +29,7 @@ import { correctCountAction } from "@/features/stock/actions";
 import {
   countInputId,
   emptyEntry,
+  needsCheck,
   resolveEntry,
   type CountEntry,
 } from "@/features/stock/components/count/count-fields";
@@ -77,7 +79,10 @@ export function CountCorrection({
   );
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
-  const [onlyFilled, setOnlyFilled] = useState(false);
+  // Bawaannya hanya barang yang diisi outlet (atau opname), ditambah yang sedang dikoreksi supaya
+  // barisnya tidak hilang saat diketik. "Tampilkan semua barang" untuk mengoreksi barang lain.
+  const [showAll, setShowAll] = useState(false);
+  const [touched, setTouched] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -111,8 +116,15 @@ export function CountCorrection({
   const groups = groupCountItems(items, {
     query,
     category,
-    hide: (item) => onlyFilled && !isFilled(item),
+    hide: (item) => !showAll && item.submitted === null && !touched.has(item.code),
   });
+  const filledCount = items.filter(isFilled).length;
+  const checkCount = items.filter((item) =>
+    needsCheck(item, entries[item.code] ?? emptyEntry, {
+      difference: central,
+      usageHint: !central,
+    }),
+  ).length;
 
   // Sama dengan Rekap Stok outlet: saringan dilepas, kelompoknya dibuka, lalu isian salah pertama
   // (urutan tampilan) difokus.
@@ -124,7 +136,6 @@ export function CountCorrection({
     flushSync(() => {
       setQuery("");
       setCategory("all");
-      setOnlyFilled(false);
       setCollapsed((current) => {
         const next = new Set(current);
         next.delete(target.category);
@@ -172,7 +183,20 @@ export function CountCorrection({
 
   return (
     <>
-      <SectionCard title={title} action={headerAction}>
+      <SectionCard
+        title={title}
+        action={
+          <div className="flex flex-wrap items-center gap-x-fib-3 gap-y-fib-1">
+            {headerAction}
+            <CardCount
+              items={[
+                { value: filledCount, label: "diisi" },
+                { value: checkCount, label: "perlu dicek", tone: "pending" },
+              ]}
+            />
+          </div>
+        }
+      >
         {notice}
         {closedMonth ? (
           <p className="-mt-fib-1 flex items-start gap-fib-1 text-sm text-muted-foreground">
@@ -186,10 +210,18 @@ export function CountCorrection({
           categories={categories}
           category={category}
           onCategoryChange={setCategory}
-          toggle={{ label: "Hanya yang sudah diisi", checked: onlyFilled, onChange: setOnlyFilled }}
+          toggle={{ label: "Tampilkan semua barang", checked: showAll, onChange: setShowAll }}
         />
         {groups.length === 0 ? (
-          <EmptyState plain icon={PackageSearch} title="Tidak ada barang yang cocok" />
+          <EmptyState
+            plain
+            icon={PackageSearch}
+            title={
+              !showAll && query.trim() === "" && category === "all"
+                ? "Tidak ada barang yang diisi"
+                : "Tidak ada barang yang cocok"
+            }
+          />
         ) : (
           <CountGroups
             groups={groups}
@@ -202,6 +234,7 @@ export function CountCorrection({
             renderRow={(item) => (
               <CountRow
                 key={item.code}
+                review
                 difference={central}
                 usageHint={!central}
                 previous={
@@ -213,7 +246,12 @@ export function CountCorrection({
                 entry={entries[item.code] ?? emptyEntry}
                 disabled={pending}
                 readOnly={closedMonth !== null}
-                onChange={(entry) => setEntries((current) => ({ ...current, [item.code]: entry }))}
+                onChange={(entry) => {
+                  setEntries((current) => ({ ...current, [item.code]: entry }));
+                  setTouched((current) =>
+                    current.has(item.code) ? current : new Set(current).add(item.code),
+                  );
+                }}
               />
             )}
           />

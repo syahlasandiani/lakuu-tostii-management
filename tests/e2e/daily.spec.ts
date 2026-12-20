@@ -18,6 +18,12 @@ test("Super Admin mengoreksi rekap stok", async ({ page }) => {
   // Status laporan berupa pil di kepala daftar: "Terkirim · 09.23".
   await expect(page.getByText(/^Terkirim · \d{2}\.\d{2}$/)).toBeVisible();
   await page.waitForLoadState("networkidle");
+  // Kepala kartu: jumlah barang yang diisi dan yang perlu dicek (UHT lebih dari catatan).
+  await expect(page.locator("li", { hasText: "perlu dicek" })).toContainText("1");
+  // Bawaannya hanya barang yang diisi outlet; yang kosong muncul lewat "Tampilkan semua barang".
+  await expect(page.getByLabel("Cup 12")).toHaveCount(0);
+  await page.getByRole("switch", { name: "Tampilkan semua barang" }).click();
+  await expect(page.getByLabel("Cup 12")).toHaveAttribute("placeholder", "Ikut catatan");
   await page.getByLabel("Gula pasir").fill("2");
   // Baris yang diubah menyebut angka kiriman karyawan.
   await expect(page.getByText("semula 1 kg", { exact: true })).toBeVisible();

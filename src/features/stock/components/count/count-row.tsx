@@ -23,8 +23,9 @@ export const countGrid =
 // latar krem dan tanda centang di ikonnya; centang memantul hanya bila baru saja diketik (bukan
 // isian yang dipulihkan saat halaman dibuka).
 export function CountRow(props: CountRowProps) {
-  const { item, entry, previous } = props;
-  const ready = resolveEntry(item, entry).kind === "ready";
+  const { item, entry, previous, review = false } = props;
+  // Latar krem dan centang menandai barang yang sudah diisi, hanya untuk yang mengisi.
+  const ready = !review && resolveEntry(item, entry).kind === "ready";
   const expected = formatQuantity(item.expected, item.baseUnit);
   const [typed, setTyped] = useState(false);
   const onChange = (next: CountEntry) => {

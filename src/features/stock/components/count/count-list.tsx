@@ -136,7 +136,7 @@ export function CountGroups({
         {/* Judul kolom angka rata kanan, sejajar dengan angkanya (aturan tabel 18 Desember 2026). */}
         <span className="text-right">Tercatat</span>
         <span className="text-right">Sisa di gudang</span>
-        <span>{lastColumn}</span>
+        <span className="text-right">{lastColumn}</span>
       </div>
 
       {groups.map((group) => {

@@ -9,7 +9,7 @@ import {
   updateShipment,
 } from "@/server/services/shipments";
 import { getStockLevels } from "@/server/services/stock";
-import { fromDbDate, todayKey } from "@/server/time";
+import { fromDbDate, todayKey, toDbDate } from "@/server/time";
 import {
   addPurchaseMovement,
   contextFor,
@@ -235,6 +235,12 @@ describe("pengiriman Pusat ke outlet", () => {
     await inRollback(async (tx) => {
       const { user, pusat, tostii, gula } = await setup(tx);
       const today = todayKey();
+      // Rekap Tostii hari ini bisa sudah dikirim lewat pengujian browser, dan barang kiriman lalu
+      // masuk besok (keputusan 13 Oktober). Tes ini memeriksa hari yang sama, jadi rekap itu dibuang
+      // di dalam transaksi ini.
+      await tx.countSession.deleteMany({
+        where: { warehouseId: tostii.id, type: "daily", date: toDbDate(today) },
+      });
       await addPurchaseMovement(tx, {
         userId: user.userId,
         itemId: gula.id,
@@ -252,8 +258,9 @@ describe("pengiriman Pusat ke outlet", () => {
         items: [{ itemId: gula.id, receivedQuantity: "3" }],
         note: null,
       });
+      // Hanya mutasi kiriman ini: database uji bisa berisi kiriman gula lain dari pengujian browser.
       const movements = await tx.stockMovement.findMany({
-        where: { itemId: gula.id, shipmentItemId: { not: null } },
+        where: { itemId: gula.id, shipmentItem: { shipmentId: shipment.id } },
         select: { date: true, quantity: true, type: true },
       });
       expect(movements.map((row) => fromDbDate(row.date))).toEqual([today, today]);
